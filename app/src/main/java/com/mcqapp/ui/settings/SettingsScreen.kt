@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +40,7 @@ import androidx.navigation.NavController
 import com.mcqapp.AppLocale
 import com.mcqapp.R
 import com.mcqapp.data.repository.McqRepository
-import com.mcqapp.ui.common.CompletionActions
+import com.mcqapp.ui.common.CompletionReportDialog
 import com.mcqapp.ui.common.LocalAnnouncer
 import com.mcqapp.util.stampedFileName
 
@@ -425,37 +426,27 @@ fun SettingsScreen(
         )
     }
     restoreReport?.let { report ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { viewModel.dismissRestoreReport() },
-            title = { Text(stringResource(R.string.restore_backup)) },
-            text = { Text(report) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { viewModel.dismissRestoreReport() }) {
-                    Text(stringResource(R.string.ok))
-                }
+        RestoreReportDialog(
+            report = report,
+            paperId = identifiableRestoredPaper(restoredPapers.map { it.id }),
+            onDismiss = { viewModel.dismissRestoreReport() },
+            onStudy = { id ->
+                viewModel.dismissRestoreReport()
+                navController.navigate(com.mcqapp.ui.navigation.studyRoute(id))
             },
-            dismissButton = {
-                CompletionActions(
-                    paperId = identifiableRestoredPaper(restoredPapers.map { it.id }),
-                    onStudy = { id ->
-                        viewModel.dismissRestoreReport()
-                        navController.navigate(com.mcqapp.ui.navigation.studyRoute(id))
-                    },
-                    onTest = { id ->
-                        viewModel.dismissRestoreReport()
-                        navController.navigate(com.mcqapp.ui.navigation.testRoute(id))
-                    },
-                    onOpenPaper = { id ->
-                        viewModel.dismissRestoreReport()
-                        navController.navigate(com.mcqapp.ui.navigation.browseRoute(id))
-                    },
-                    onOpenLibrary = {
-                        viewModel.dismissRestoreReport()
-                        navController.navigate("library") {
-                            popUpTo("library") { inclusive = true }
-                        }
-                    }
-                )
+            onTest = { id ->
+                viewModel.dismissRestoreReport()
+                navController.navigate(com.mcqapp.ui.navigation.testRoute(id))
+            },
+            onOpenPaper = { id ->
+                viewModel.dismissRestoreReport()
+                navController.navigate(com.mcqapp.ui.navigation.browseRoute(id))
+            },
+            onOpenLibrary = {
+                viewModel.dismissRestoreReport()
+                navController.navigate("library") {
+                    popUpTo("library") { inclusive = true }
+                }
             }
         )
     }
@@ -495,6 +486,47 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+/**
+ * The backup-restore completion report, in the same bounded dialog host as the
+ * import report. A restore can name a paper (then Study/Test/Open paper are
+ * offered) or be an empty backup (only Open library). The old `AlertDialog`'s
+ * bottom row clipped those buttons on a small screen; this host keeps every
+ * action and OK inside the viewport. Dismiss on outside/back and on OK both
+ * still close the report, and each action closes it before navigating.
+ */
+@Composable
+internal fun RestoreReportDialog(
+    report: String,
+    paperId: String?,
+    onDismiss: () -> Unit,
+    onStudy: (String) -> Unit,
+    onTest: (String) -> Unit,
+    onOpenPaper: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    CompletionReportDialog(
+        titleRes = R.string.restore_backup,
+        onDismissRequest = onDismiss,
+        onOk = onDismiss,
+        paperId = paperId,
+        onStudy = onStudy,
+        onTest = onTest,
+        onOpenPaper = onOpenPaper,
+        onOpenLibrary = onOpenLibrary,
+        modifier = modifier,
+        report = {
+            Text(
+                text = report,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            )
+        }
+    )
 }
 
 /**

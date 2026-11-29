@@ -48,9 +48,14 @@ internal fun CompletionAction.labelRes(): Int = when (this) {
 }
 
 /**
- * Renders [completionActionsFor] as buttons in a dialog's `dismissButton` slot.
+ * Renders [completionActionsFor] as the follow-up buttons inside a bounded
+ * completion dialog (see [CompletionReportDialog]). These used to sit in an
+ * `AlertDialog` `dismissButton` slot, whose bottom row is not height-bounded;
+ * a column of buttons there was clipped on a small screen.
+ *
  * The caller still owns dismissing its dialog inside each callback; keeping
  * that here avoids every call site repeating the dismiss-then-navigate order.
+ * The tags and callback parameters are unchanged.
  */
 @Composable
 internal fun CompletionActions(

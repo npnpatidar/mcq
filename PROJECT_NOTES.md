@@ -324,13 +324,20 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.76` is the
-  published release (rich table cells — text, formulas, pictures and chemical
-  structures in one cell — with a chip/popup editor, formulas typeset instead
-  of raw MathML, fixed-layout wrapping, structure capture and export-time
-  rendering in HTML/DOCX/PDF/Anki/ZIP, same-line reaction labels, a water
-  question drawn as H–O–H, AI-schema cell objects and validated examples, and
-  backup/import/round-trip coverage). `0.0.75` centred reaction schemes whose
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.77` is the
+  published release (the in-app rich passage editor — text/image/table/formula/
+  chemistry blocks, editable rich cells, a pickable passage picture, live
+  preview and Save/Cancel/Discard — with a Browse passage-header edit action,
+  a sticky content-gated member-schedule reset notice read from a fresh count,
+  structure captures that no longer dirty an untouched passage, the passage
+  picture in Results, and JVM/Robolectric/instrumentation coverage including
+  category-only schedule preservation). `0.0.76` shipped rich table cells —
+  text, formulas, pictures and chemical structures in one cell — with a
+  chip/popup editor, formulas typeset instead of raw MathML, fixed-layout
+  wrapping, structure capture and export-time rendering in
+  HTML/DOCX/PDF/Anki/ZIP, same-line reaction labels, a water question drawn as
+  H–O–H, AI-schema cell objects and validated examples, and backup/import/
+  round-trip coverage. `0.0.75` centred reaction schemes whose
   atom labels keep the standalone bond proportion, terminal CH₃ labels,
   molecular formulas in options as typeset MathML formula blocks, standalone
   structures sized by a common bond scale, a true content-height pin for

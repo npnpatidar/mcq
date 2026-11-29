@@ -1,7 +1,12 @@
 package com.mcqapp
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.rememberNavController
@@ -82,6 +87,57 @@ class BrowseDeepLinkUiTest {
     }
 
     /**
+     * Waits until the deep-linked row is in the semantics tree.
+     *
+     * [DEEP_LINK_TIMEOUT_MS] is a ceiling for a jump that never lands, not a
+     * performance budget. The beyond-threshold case reloads the window around
+     * the target and is the slow one: it overran the old fixed 30 s on three
+     * CI runs (37-39 s total) while the other two deep links finish in 7-8 s,
+     * so the wait is deliberately generous. When it does expire the failure
+     * says what the list was showing — a bare "condition not satisfied"
+     * cannot distinguish "still loading" from "landed at the top of the paper".
+     */
+    private fun waitForRow(row: String) {
+        try {
+            compose.waitUntil(DEEP_LINK_TIMEOUT_MS) {
+                compose.onAllNodesWithText(row, substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: ComposeTimeoutException) {
+            // The description must never replace the timeout with its own
+            // failure, so a tree mid-teardown degrades to a plain note.
+            val state = runCatching { browseListState() }
+                .getOrElse { "list state unavailable (${it.message})" }
+            throw AssertionError(
+                "Timed out after ${DEEP_LINK_TIMEOUT_MS / 1000} s waiting for Browse row " +
+                    "\"$row\"; $state",
+                e
+            )
+        }
+    }
+
+    /** The list's scroll position and composed rows, for [waitForRow]'s failure. */
+    private fun browseListState(): String {
+        val list = compose.onAllNodesWithTag(BROWSE_LIST_TAG)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false)
+            .firstOrNull() ?: return "the browse list is not composed yet"
+        val labels = linkedSetOf<String>()
+        fun collect(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.Text)?.forEach { text ->
+                if (ROW_LABEL.matches(text.text)) labels.add(text.text)
+            }
+            node.children.forEach(::collect)
+        }
+        collect(list)
+        val firstVisible = list.config
+            .getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            ?.value?.invoke()?.toInt()
+        return "browse list at item ${firstVisible ?: "unknown"}, " +
+            "${labels.size} composed row labels" +
+            if (labels.isEmpty()) "" else ": ${labels.joinToString(", ")}"
+    }
+
+    /**
      * Row [FAR] is past the two pages the list loads to begin with, so it is
      * not merely below the viewport — it is not in the list at all until paging
      * is asked to jump to it.
@@ -89,10 +145,7 @@ class BrowseDeepLinkUiTest {
     @Test
     fun aDeepLinkLandsOnAQuestionTheFirstPagesDoNotHold() {
         openFocused(BIG_PAPER, "$BIG_PAPER-q$FAR")
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText("Q$FAR", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForRow("Q$FAR")
         compose.waitForIdle()
         compose.onNodeWithText("Q$FAR", substring = true).assertIsDisplayed()
         // Numbered by its place in the paper, not by its place in the window:
@@ -109,10 +162,7 @@ class BrowseDeepLinkUiTest {
     @Test
     fun aDeepLinkLandsOnAQuestionInsideTheFirstPage() {
         openFocused(SMALL_PAPER, "$SMALL_PAPER-q$NEAR")
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText("S$NEAR", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForRow("S$NEAR")
         compose.waitForIdle()
         compose.onNodeWithText("S$NEAR", substring = true).assertIsDisplayed()
         compose.onNodeWithText("$NEAR.").assertIsDisplayed()
@@ -130,16 +180,25 @@ class BrowseDeepLinkUiTest {
     @Test
     fun aDeepLinkBeyondTheJumpThresholdLandsOnTheRow() {
         openFocused(HUGE_PAPER, "$HUGE_PAPER-q$HUGE_JUMP")
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithText("H$HUGE_JUMP", substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForRow("H$HUGE_JUMP")
         compose.waitForIdle()
         compose.onNodeWithText("H$HUGE_JUMP", substring = true).assertIsDisplayed()
         compose.onNodeWithText("$HUGE_JUMP.").assertIsDisplayed()
     }
 
     private companion object {
+        /**
+         * Generous on purpose: the beyond-threshold jump reloads the window and
+         * has taken over 37 s on a loaded CI emulator. See [waitForRow].
+         */
+        const val DEEP_LINK_TIMEOUT_MS = 60_000L
+
+        /** The list's stable tag, used only to describe a timed-out wait. */
+        const val BROWSE_LIST_TAG = "browse-list"
+
+        /** A rendered row label: "151", "151.", or a question's "Q151". */
+        val ROW_LABEL = Regex("^(?:[A-Z]+)?\\d+\\.?$")
+
         const val BIG_PAPER = "uitest-deeplink-paper"
         const val BIG_CAT = "uitest-deeplink-c"
         const val BIG_COUNT = 200

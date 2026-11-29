@@ -1550,6 +1550,11 @@ private fun ResultCard(
                             passage.elements,
                             textStyle = MaterialTheme.typography.bodySmall
                         )
+                        QuestionImage(
+                            src = passage.image,
+                            contentDescription = stringResource(R.string.passage_image),
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))

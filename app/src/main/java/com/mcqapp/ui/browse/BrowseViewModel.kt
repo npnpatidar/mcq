@@ -284,11 +284,13 @@ class BrowseViewModel(
     private var rowMovesGeneration = 0L
 
     /**
-     * How many reorder refreshes have been started. Read-only seam: a test can
-     * tell the one eager refresh per window from an extra post-context one
-     * without changing production behaviour.
+     * Rebuild starts, counted only in [refreshRowMoves]. Unlike
+     * [rowMovesGeneration] this is never bumped by invalidation, so a test can
+     * tell the one eager refresh per window from an extra post-context one by
+     * comparing deltas. Read-only seam; no production behaviour depends on it.
      */
-    internal val rowMovesRefreshStarts: Long get() = rowMovesGeneration
+    private var _rowMovesRefreshCalls = 0L
+    internal val rowMovesRefreshCalls: Long get() = _rowMovesRefreshCalls
 
     init {
         Logger.i("BROWSEVM", "BrowseViewModel created: paperId=$paperId")
@@ -492,6 +494,7 @@ class BrowseViewModel(
             publishRowMoves(emptyMap())
             return
         }
+        _rowMovesRefreshCalls++
         viewModelScope.launch {
             val moves = withContext(kotlinx.coroutines.Dispatchers.Default) {
                 rowMoveStates(window, _state.value.categoryContexts)

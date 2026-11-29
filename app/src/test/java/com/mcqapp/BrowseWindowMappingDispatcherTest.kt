@@ -135,15 +135,19 @@ class BrowseWindowMappingDispatcherTest {
                 bookmarkReader = { emptySet() }
             )
 
+            // Deltas, not absolutes: an init-time invalidation may bump the
+            // stale-work generation, but the dedicated rebuild counter only
+            // moves when refreshRowMoves actually starts a rebuild.
+            val beforeFirst = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q1))
             settle()
             assertEquals(1, contextLoads)
             val firstState = viewModel.state.value
             val firstBookmarks = viewModel.bookmarkedIds.value
-            val startsAfterFirst = viewModel.rowMovesRefreshStarts
             // Eager window refresh plus the one after contexts land.
-            assertEquals(2L, startsAfterFirst)
+            assertEquals(2L, viewModel.rowMovesRefreshCalls - beforeFirst)
 
+            val beforeIdentical = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q1))
             settle()
             assertSame(
@@ -156,17 +160,17 @@ class BrowseWindowMappingDispatcherTest {
             )
             assertEquals(
                 "only the eager refresh may start",
-                startsAfterFirst + 1, viewModel.rowMovesRefreshStarts
+                1L, viewModel.rowMovesRefreshCalls - beforeIdentical
             )
             assertEquals("cached contexts must not be re-read", 1, contextLoads)
 
+            val beforeChanged = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q2))
             settle()
             assertEquals(2, contextLoads)
             assertEquals(
                 "unchanged contexts must not start a post-context rebuild",
-                startsAfterFirst + 2,
-                viewModel.rowMovesRefreshStarts
+                1L, viewModel.rowMovesRefreshCalls - beforeChanged
             )
         } finally {
             executor.shutdown()

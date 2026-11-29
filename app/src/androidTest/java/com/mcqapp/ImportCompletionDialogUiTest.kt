@@ -119,9 +119,10 @@ class ImportCompletionDialogUiTest {
         compose.waitForIdle()
     }
 
-    private val actionTags: List<String> =
+    /** With a named paper the action set is study/test/open paper only. */
+    private val paperActionTags: List<String> =
         listOf(CompletionAction.STUDY, CompletionAction.TEST, CompletionAction.OPEN_PAPER)
-            .map { it.testTag() } + CompletionAction.OPEN_LIBRARY.testTag()
+            .map { it.testTag() }
 
     private fun viewport(): DpRect = compose.onNodeWithTag(COMPLETION_DIALOG_VIEWPORT_TAG)
         .getUnclippedBoundsInRoot()
@@ -149,7 +150,7 @@ class ImportCompletionDialogUiTest {
         compose.onNodeWithTag(importReportLineTag(ImportReportLineKind.NEW_QUESTIONS)).assertIsDisplayed()
         compose.onNodeWithTag(importReportLineTag(ImportReportLineKind.UPDATED_QUESTIONS)).assertIsDisplayed()
 
-        (actionTags + COMPLETION_OK_TAG).forEach { tag ->
+        (paperActionTags + COMPLETION_OK_TAG).forEach { tag ->
             compose.onNodeWithTag(tag).assertIsDisplayed()
             assertInside(tag, viewport)
         }
@@ -168,7 +169,7 @@ class ImportCompletionDialogUiTest {
         setDialog(maximalReport)
         val viewport = viewport()
 
-        (actionTags + COMPLETION_OK_TAG).forEach { tag ->
+        (paperActionTags + COMPLETION_OK_TAG).forEach { tag ->
             compose.onNodeWithTag(tag).assertIsDisplayed()
             assertInside(tag, viewport)
         }
@@ -219,27 +220,42 @@ class ImportCompletionDialogUiTest {
         var studied = ""
         var tested = ""
         var opened = ""
-        var libraryCalls = 0
         var okCalls = 0
         setDialog(
             report = shortReport,
             onStudy = { studied = it },
             onTest = { tested = it },
             onOpenPaper = { opened = it },
-            onOpenLibrary = { libraryCalls++ },
             onOk = { okCalls++ }
         )
 
         compose.onNodeWithTag("import-study-now").performClick()
         compose.onNodeWithTag("import-take-test").performClick()
         compose.onNodeWithTag("import-open-paper").performClick()
-        compose.onNodeWithTag("import-open-library").performClick()
         compose.onNodeWithTag(COMPLETION_OK_TAG).performClick()
 
         assertEquals("p1", studied)
         assertEquals("p1", tested)
         assertEquals("p1", opened)
-        assertEquals(1, libraryCalls)
         assertEquals(1, okCalls)
+    }
+
+    /** An import with no identifiable paper offers only Open library. */
+    @Test
+    fun anUnidentifiablePaperOffersOnlyOpenLibrary() {
+        var libraryCalls = 0
+        setDialog(
+            report = shortReport,
+            paperId = null,
+            onOpenLibrary = { libraryCalls++ }
+        )
+
+        compose.onNodeWithTag("import-open-library")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, libraryCalls)
+        paperActionTags.forEach { tag ->
+            compose.onNodeWithTag(tag).assertDoesNotExist()
+        }
     }
 }

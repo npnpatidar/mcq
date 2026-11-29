@@ -92,7 +92,7 @@ class SettingsRestoreCompletionDialogUiTest {
             .assertIsDisplayed()
             .assertTextEquals(app.getString(R.string.restore_backup))
         (listOf(CompletionAction.STUDY, CompletionAction.TEST, CompletionAction.OPEN_PAPER)
-            .map { it.testTag() } + CompletionAction.OPEN_LIBRARY.testTag() + COMPLETION_OK_TAG)
+            .map { it.testTag() } + COMPLETION_OK_TAG)
             .forEach { tag ->
                 compose.onNodeWithTag(tag).assertIsDisplayed()
                 assertInside(tag, viewport)

@@ -1097,12 +1097,34 @@ class PassagesViewModel(application: Application) : AndroidViewModel(application
 @Composable
 fun PassagesScreen(
     repository: McqRepository,
-    navController: androidx.navigation.NavController
+    navController: androidx.navigation.NavController,
+    editPassageId: String = ""
 ) {
     val viewModel: PassagesViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val passages by viewModel.passages.collectAsStateWithLifecycle()
     val visiblePassages by viewModel.visiblePassages.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // A Browse header can open one passage's editor directly. The marker is
+    // saveable: a rotation after the user cancels or saves must not reopen it,
+    // and a missing id is consumed rather than retried on every recomposition.
+    // Read before consuming: a rotation inside the read must run it again, and
+    // the form-null guard keeps a second run from discarding an editor the
+    // first one already opened (there is no suspension between openForm and the
+    // marker write).
+    var editRequestConsumed by rememberSaveable(editPassageId) { mutableStateOf(false) }
+    LaunchedEffect(editPassageId) {
+        if (editRequestConsumed || editPassageId.isBlank()) return@LaunchedEffect
+        val passage = try {
+            repository.getPassage(editPassageId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (passage != null && viewModel.form.value == null) viewModel.openForm(passage)
+        editRequestConsumed = true
+    }
 
     // Sheet choreography is view state: which step and which paper step 2 is
     // about. Both survive rotation. Only the opening event seeds them — an

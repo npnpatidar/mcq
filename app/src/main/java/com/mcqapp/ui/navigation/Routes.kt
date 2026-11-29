@@ -49,6 +49,18 @@ fun editorRoute(
         if (source.isBlank()) "" else "&source=${encode(source)}"
 
 /**
+ * The passage management route. [editPassageId] opens the full-screen editor
+ * for one passage on arrival; it is percent-encoded like every other id and
+ * omitted when blank, so the Library entry point keeps its exact URL shape.
+ */
+fun passagesRoute(editPassageId: String? = null): String =
+    if (editPassageId.isNullOrBlank()) {
+        "passages"
+    } else {
+        "passages?editId=" + encode(editPassageId)
+    }
+
+/**
  * Browse's route. [categoryIds] seed the screen's category filter (the ticked
  * branches, not the expanded scope: the destination re-expands them from the
  * paper it already loads), and are appended only when there are any, so every

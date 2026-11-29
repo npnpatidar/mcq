@@ -847,6 +847,11 @@ fun BrowseScreen(
                         passage = passage,
                         canMoveUp = questionMoveEnabled && moves?.passageCanMoveUp == true,
                         canMoveDown = questionMoveEnabled && moves?.passageCanMoveDown == true,
+                        onEdit = {
+                            navController.navigate(
+                                com.mcqapp.ui.navigation.passagesRoute(passageId)
+                            )
+                        },
                         onMoveUp = {
                             com.mcqapp.domain.PassageReorder
                                 .movePassageBlock(categoryList, passageId, up = true, { it.id }, { it.passageId })
@@ -1880,6 +1885,7 @@ private fun PassageHeaderCard(
     passage: com.mcqapp.domain.Passage,
     canMoveUp: Boolean = false,
     canMoveDown: Boolean = false,
+    onEdit: () -> Unit = {},
     onMoveUp: () -> Unit = {},
     onMoveDown: () -> Unit = {}
 ) {
@@ -1901,6 +1907,15 @@ private fun PassageHeaderCard(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
+                // Deliberately live in selection/bulk mode too: this edits the
+                // passage context, not a row action, so it does NOT follow the
+                // arrows' disabled state.
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag("browse-edit-passage-" + passage.id)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_passage))
+                }
                 // The whole group — passage plus its questions — moves as a
                 // block; a member's own up/down stay inside the group.
                 IconButton(onClick = onMoveUp, enabled = canMoveUp) {

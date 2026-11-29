@@ -1415,7 +1415,13 @@ object DocxPaperWriter {
     /** OfficeArt extension URI carrying a baked drawing's original picture. */
     private const val BAKED_ORIGINAL_EXT_URI = "{6C1F0A52-58D4-4D0E-9A97-2B7F4E1C3D85}"
 
-    /** OfficeArt extension URI naming the product-label run after a drawing. */
+    /**
+     * OfficeArt extension URI naming the product-label run after a drawing.
+     * The marker is what makes the run identifiable: an unmarked label run (an
+     * intermediate build, or Word dropping this extension) is ordinary text to
+     * the reader and makes the payload read stale. The baked shape needs no
+     * marker because it prints no run.
+     */
     private const val LABEL_EXT_URI = "{0D9B4B57-6A3E-46C2-8F1B-5E7C2A9D4B63}"
 
     /**

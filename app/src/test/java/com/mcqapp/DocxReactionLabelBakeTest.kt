@@ -648,6 +648,8 @@ class DocxReactionLabelBakeTest {
      * A formula between the picture and the text ends any label association:
      * the reader clears the pending label, so the run after the formula is
      * never treated as the label even when it starts with its characters.
+     * This is the baked shape (no label run); the fallback variant below has a
+     * marked label run.
      */
     @Test
     fun aFormulaAfterABakedReactionDoesNotEatTheFollowingProse() {
@@ -666,6 +668,104 @@ class DocxReactionLabelBakeTest {
             restored.elements.filterIsInstance<ContentElement.TableElement>().single().rows
         )
         assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
+    }
+
+    /**
+     * The fallback shape has a marked label run; a formula before the prose
+     * must not leave the label pending for it.
+     */
+    @Test
+    fun aFormulaAfterAFallbackReactionDoesNotEatTheFollowingProse() {
+        val cell = chemCellHtml(reaction(undecodablePng())) +
+            "<math><mi>x</mi></math>A later sentence."
+        val original = cellPaper(cell)
+        val parsed = parseDocx(docxOf(original))
+
+        assertTrue("prose after a formula must survive the marked label: ${parsed.warnings}",
+            parsed.warnings.isEmpty())
+        val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
+        assertEquals(
+            "the stored cell after the formula round-trips",
+            listOf(listOf(cell)),
+            restored.elements.filterIsInstance<ContentElement.TableElement>().single().rows
+        )
+        assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
+    }
+
+    /**
+     * Exercises the formula's pending-label clear directly: with the marked
+     * label run removed (as a Word edit can), the drawing's label is still
+     * pending when the formula is met. The run after the formula is exactly the
+     * label text, so a missing clear would eat it and read stale.
+     */
+    @Test
+    fun aFormulaClearsAPendingLabelEvenWithoutItsRun() {
+        val cell = chemCellHtml(reaction(undecodablePng())) +
+            "<math><mi>x</mi></math>A"
+        val original = cellPaper(cell)
+        val files = entries(docxOf(original))
+        val withoutRun = withDocument(files) {
+            it.replaceFirst(
+                Regex(
+                    "(</w:drawing></w:r>)<w:r><w:t xml:space=\"preserve\">A</w:t></w:r>"
+                ),
+                "$1"
+            )
+        }
+
+        val parsed = parseDocx(withoutRun)
+        assertTrue("the formula must clear the pending label: ${parsed.warnings}",
+            parsed.warnings.isEmpty())
+        val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
+        assertEquals(
+            "the exact-label prose after the formula survives",
+            listOf(listOf(cell)),
+            restored.elements.filterIsInstance<ContentElement.TableElement>().single().rows
+        )
+    }
+
+    /**
+     * The pre-marker shape: a generated fallback DOCX whose `mcqapp:label`
+     * extension is removed (an intermediate build, or Word dropping the
+     * extension). Nothing identifies the label run, so it is ordinary visible
+     * text: parsing must not crash, the payload must read stale, and the
+     * visible body — label run included — must win with only the payload
+     * metadata resetting.
+     */
+    @Test
+    fun aPreMarkerLabelRunReadsAsVisibleTextAndStale() {
+        val elements = listOf(
+            ContentElement.TextElement("Identify the product:"),
+            reaction(undecodablePng()),
+            ContentElement.TextElement("Aqueous layer gives the alcohol.")
+        )
+        val original = paperOf(elements, marks = 2.5, tags = listOf("fallback"))
+        val files = entries(docxOf(original))
+        val unmarked = withDocument(files) {
+            it.replace(Regex("<a:ext[^>]*><mcqapp:label[^>]*/></a:ext>"), "")
+        }
+
+        val parsed = parseDocx(unmarked)
+        assertTrue(
+            "the unmarked label run cannot be identified, so the payload is stale: " +
+                "${parsed.warnings}",
+            parsed.warnings.any { it.contains("out of date") }
+        )
+        val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
+        assertTrue(
+            "the picture is still imported",
+            restored.elements.any { it is ContentElement.ImageElement }
+        )
+        val visibleText = restored.elements.filterIsInstance<ContentElement.TextElement>()
+            .joinToString(" ") { it.text }
+        assertTrue("the label run is ordinary visible text now", visibleText.contains("A"))
+        assertTrue(
+            "the prose survives",
+            visibleText.contains("Aqueous layer gives the alcohol.")
+        )
+        // Only the payload metadata resets; the visible content wins.
+        assertEquals(1.0, restored.marks, 0.0)
+        assertTrue("the payload tags reset with the payload", restored.tags.isEmpty())
     }
 
     @Test
@@ -689,10 +789,6 @@ class DocxReactionLabelBakeTest {
         )
     }
 
-    /**
-     * Prose after a formula that happens to start with the label's characters
-     * is still prose: a formula ends any label association.
-     */
     /** A good scheme and a corrupt one, both reactions with labels. */
     private fun mixedReactionField(): List<ContentElement> {
         val good = schemePng()

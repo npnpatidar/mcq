@@ -581,7 +581,9 @@ private class BodyReader(
      * The product-label run text a drawing names in its mcqapp extension, or
      * null when it prints no label run (the label is baked into the pixels, or
      * there is none). Only this app writes the marker; foreign drawings have
-     * no label run to drop.
+     * no label run to drop. An unmarked label run (an intermediate build, or
+     * Word dropping the extension) is ordinary text to the reader and reads
+     * stale — the marker is what identifies it; the baked shape needs none.
      */
     private fun drawingLabel(drawing: Element): String? =
         descendants(drawing)

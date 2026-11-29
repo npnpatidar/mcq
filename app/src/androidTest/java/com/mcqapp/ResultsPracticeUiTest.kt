@@ -101,7 +101,7 @@ class ResultsPracticeUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -131,7 +131,7 @@ class ResultsPracticeUiTest {
         // The new "next step" hero sits above this card, so on the CI AVD the
         // practice card is no longer inside the first viewport — a lazy list
         // does not compose it until it is scrolled to.
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("results-list").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("results-list")

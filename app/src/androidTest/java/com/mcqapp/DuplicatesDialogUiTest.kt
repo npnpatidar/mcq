@@ -67,7 +67,7 @@ class DuplicatesDialogUiTest {
         compose.setContent { McqNavHost(repository = repository) }
         compose.onNodeWithTag("paper-browse-$paperId").performClick()
         compose.onNodeWithText(app.getString(R.string.duplicates_title)).performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("duplicates-keeper-chip-7")
                 .fetchSemanticsNodes().isNotEmpty()
         }

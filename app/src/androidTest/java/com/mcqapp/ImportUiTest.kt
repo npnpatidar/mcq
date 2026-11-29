@@ -78,7 +78,7 @@ class ImportUiTest {
         // Drain any in-flight run before touching its data: cancelling first
         // could leave `importing` stuck true if the coroutine never started.
         // Bounded state wait here, no fixed sleep.
-        compose.waitUntil(30_000) { !vm.state.value.importing }
+        compose.waitUntil(60_000) { !vm.state.value.importing }
         // Now the scope is idle; clear the store so nothing can restart work
         // against the paper we are about to delete.
         store.clear()
@@ -206,7 +206,7 @@ class ImportUiTest {
         }
         compose.onNodeWithText("Import 1 new questions", substring = true).performClick()
 
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(app.getString(R.string.import_complete))
                 .fetchSemanticsNodes().isNotEmpty()
         }

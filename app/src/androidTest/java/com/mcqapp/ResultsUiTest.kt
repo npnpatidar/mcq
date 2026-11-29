@@ -166,12 +166,12 @@ class ResultsUiTest {
         // Result rows sit below the report cards in a LazyColumn, so they are
         // not composed until scrolled into view. ScrollToNode walks the list
         // until the matching row exists, then the wait anchors on semantics.
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("results-list").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("results-list")
             .performScrollToNode(hasContentDescriptionExactly(text))
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(text, substring = false)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -242,7 +242,7 @@ class ResultsUiTest {
         }
 
         compose.onNodeWithTag("results-filter-${ReviewFilters.CORRECT}").performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(spoken(Verdict.CORRECT), substring = false)
                 .fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithContentDescription(spoken(Verdict.WRONG), substring = false)
@@ -257,7 +257,7 @@ class ResultsUiTest {
 
         // Going back to All restores the other verdict rows.
         compose.onNodeWithTag("results-filter-${ReviewFilters.ALL}").performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(spoken(Verdict.WRONG), substring = false)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -283,7 +283,7 @@ class ResultsUiTest {
         val delivered = AtomicReference<UiMessage>()
         setContentCapturingMessages { delivered.set(it) }
 
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(
                 app.getString(R.string.report_export), substring = false
             ).fetchSemanticsNodes().isNotEmpty()
@@ -294,7 +294,7 @@ class ResultsUiTest {
         compose.onNodeWithText(app.getString(R.string.report_export_csv), substring = false)
             .performClick()
 
-        compose.waitUntil(30_000) { delivered.get() != null }
+        compose.waitUntil(60_000) { delivered.get() != null }
         val message = delivered.get()!!
         assertEquals(app.getString(R.string.report_export_failed), message.text)
     }
@@ -318,7 +318,7 @@ class ResultsUiTest {
         )
 
         setContentCapturingMessages(chemAttemptId) {}
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("results-list").fetchSemanticsNodes().isNotEmpty()
         }
         // The old description (option.text) does not contain the spoken

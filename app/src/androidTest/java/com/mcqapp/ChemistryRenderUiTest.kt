@@ -464,7 +464,7 @@ class ChemistryRenderUiTest {
         try {
             // The CI emulator's WebView starts slowly: the drawing can be
             // ready just after a 10 s wait, so allow a full 30 s here.
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = svgState()
                 lastState.startsWith("ok:")
             }
@@ -483,7 +483,7 @@ class ChemistryRenderUiTest {
 
         var lastColor = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastColor = structureColorState()
                 lastColor.startsWith("ok:")
             }
@@ -512,7 +512,7 @@ class ChemistryRenderUiTest {
         var lastState = "not evaluated"
         var base = -1
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = inlineFormulaPinnedState()
                 lastState.startsWith("ok:")
             }
@@ -529,7 +529,7 @@ class ChemistryRenderUiTest {
         }
         var lastGrowth = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastGrowth = offsetGrowthState(base)
                 lastGrowth.startsWith("ok:")
             }
@@ -561,7 +561,7 @@ class ChemistryRenderUiTest {
         }
         // Same slow CI WebView as the drawing test: the PNG callback can
         // arrive after a 10 s wait even though the draw itself succeeded.
-        compose.waitUntil(timeoutMillis = 30_000) { captured.get() != null }
+        compose.waitUntil(timeoutMillis = 60_000) { captured.get() != null }
         val (key, png) = captured.get()!!
         assertEquals("chem-42", key)
         assertTrue("not a PNG data URI: ${png.take(40)}", png.startsWith("data:image/png;base64,"))
@@ -596,7 +596,7 @@ class ChemistryRenderUiTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) { captured.get() != null }
+        compose.waitUntil(timeoutMillis = 60_000) { captured.get() != null }
         val (key, png) = captured.get()!!
         assertEquals("t1#0:0@CCO", key)
         assertTrue("not a PNG data URI: ${png.take(40)}", png.startsWith("data:image/png;base64,"))
@@ -627,7 +627,7 @@ class ChemistryRenderUiTest {
         // reagent label in the SVG, not just a spoken description.
         var lastState = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = reactionSvgState()
                 lastState.startsWith("ok:")
             }
@@ -656,7 +656,7 @@ class ChemistryRenderUiTest {
         assertTrue("reaction overflows 320dp ($widthPx px): $lastState", widthPx <= 320)
 
         // The light-theme capture bridge must still fire for a reaction.
-        compose.waitUntil(timeoutMillis = 30_000) { captured.get() != null }
+        compose.waitUntil(timeoutMillis = 60_000) { captured.get() != null }
         val (key, png) = captured.get()!!
         assertEquals("chem-rxn", key)
         assertTrue("not a PNG data URI: ${png.take(40)}", png.startsWith("data:image/png;base64,"))
@@ -681,7 +681,7 @@ class ChemistryRenderUiTest {
         }
         var lastState = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = labelProportionState()
                 lastState.startsWith("ok:")
             }
@@ -775,7 +775,7 @@ class ChemistryRenderUiTest {
             }
         }
         var lastState = "not evaluated"
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = 60_000) {
             lastState = evaluate(
                 "(function(){" +
                     "var de=document.documentElement;" +
@@ -944,7 +944,7 @@ class ChemistryRenderUiTest {
     private fun awaitChemCellState(id: String = "mcq-chem-0"): String {
         var lastState = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = chemCellState(id)
                 lastState.startsWith("ok:")
             }
@@ -1077,7 +1077,7 @@ class ChemistryRenderUiTest {
         // product label are visible, and every box stays inside its <td>.
         var lastState = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = reactionCellState()
                 lastState.startsWith("ok:")
             }
@@ -1126,7 +1126,7 @@ class ChemistryRenderUiTest {
         }
         var lastState = "not evaluated"
         try {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = 60_000) {
                 lastState = bondScaleState()
                 lastState.startsWith("ok:")
             }

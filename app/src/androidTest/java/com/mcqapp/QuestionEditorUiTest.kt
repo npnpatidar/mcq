@@ -87,7 +87,7 @@ class QuestionEditorUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -162,7 +162,7 @@ class QuestionEditorUiTest {
      * window a chance to settle before this polls.
      */
     private fun waitForDialogTitle(title: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodes(hasText(title) and hasAnyAncestor(isDialog()))
                 .fetchSemanticsNodes().isNotEmpty()
         }

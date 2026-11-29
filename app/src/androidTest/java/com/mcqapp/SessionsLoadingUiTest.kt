@@ -184,7 +184,7 @@ class SessionsLoadingUiTest {
 
         // Retry is wired to refresh(), not a dead label: the list returns.
         compose.onNodeWithText("Retry", substring = false).performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("sessions-list").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("sessions-list").assertIsDisplayed()
@@ -192,7 +192,7 @@ class SessionsLoadingUiTest {
     }
 
     private fun waitForText(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }

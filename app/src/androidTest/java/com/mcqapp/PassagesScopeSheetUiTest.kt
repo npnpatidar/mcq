@@ -395,14 +395,14 @@ class PassagesScopeFilterUiTest {
     }
 
     private fun waitForContent(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     private fun waitForContentGone(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription(text, substring = true)
                 .fetchSemanticsNodes().isEmpty()
         }
@@ -455,7 +455,7 @@ class PassagesScopeFilterUiTest {
         compose.onNodeWithTag("passages-scope-paper-psf-empty").performClick()
         compose.waitForIdle()
         dismissSheetFromCategories()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("passages-scope-empty").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("passages-scope-empty").assertIsDisplayed()

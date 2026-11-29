@@ -324,11 +324,16 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.78` is the
-  published release (the import/restore completion summary fits on a small
-  screen: a bounded scrollable report with the follow-up actions and OK always
-  reachable, a clickable scrim restoring outside-tap dismissal for restore,
-  and small-screen instrumentation coverage). `0.0.77` shipped the in-app rich
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.79` is the
+  published release. Nothing user-visible changed: it ships display-preserving
+  performance work — conditional MathJax, width-aware measured-height cache,
+  decoded data-URI image cache, Browse window parsing/publication off Main,
+  isolated Test countdown, and batched import/restore work. Questions render
+  exactly as in Study/Test and as stored. `0.0.78` shipped the import/restore
+  completion summary fitting on a small screen: a bounded scrollable report
+  with the follow-up actions and OK always reachable, a clickable scrim
+  restoring outside-tap dismissal for restore, and small-screen instrumentation
+  coverage. `0.0.77` shipped the in-app rich
   passage editor — text/image/table/formula/chemistry blocks, editable rich
   cells, a pickable passage picture, live preview and Save/Cancel/Discard —
   with a Browse passage-header edit action, a sticky content-gated member-

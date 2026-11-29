@@ -63,7 +63,7 @@ import com.mcqapp.data.io.normalizedFlashcard
 import com.mcqapp.domain.ContentElement
 import com.mcqapp.domain.ImportWarnings
 import com.mcqapp.domain.hasVisibleContent
-import com.mcqapp.ui.common.CompletionActions
+import com.mcqapp.ui.common.CompletionReportDialog
 import com.mcqapp.ui.common.LocalAnnouncer
 import com.mcqapp.util.ContentElements
 import com.mcqapp.util.Logger
@@ -149,44 +149,36 @@ fun ImportScreen(
         )
     }
     if (state.importDone && report != null) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text(stringResource(R.string.import_complete)) },
-            text = { ImportReportDetails(report) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.consumeImportResult()
-                    navController.navigate("library") {
-                        popUpTo("library") { inclusive = true }
-                    }
-                }) { Text(stringResource(R.string.ok)) }
+        ImportCompletionDialog(
+            report = report,
+            paperId = state.importedPaperId,
+            // Same follow-up actions as the Library Anki report. The VM
+            // publishes the paper the import created/updated, so an import can
+            // go straight to studying or testing it instead of only returning
+            // to the library.
+            onStudy = { id ->
+                viewModel.consumeImportResult()
+                navController.navigate(com.mcqapp.ui.navigation.studyRoute(id))
             },
-            dismissButton = {
-                // Same follow-up actions as the Library Anki report. The VM
-                // now publishes the paper the import created/updated, so an
-                // import can go straight to studying or testing it instead of
-                // only returning to the library.
-                CompletionActions(
-                    paperId = state.importedPaperId,
-                    onStudy = { id ->
-                        viewModel.consumeImportResult()
-                        navController.navigate(com.mcqapp.ui.navigation.studyRoute(id))
-                    },
-                    onTest = { id ->
-                        viewModel.consumeImportResult()
-                        navController.navigate(com.mcqapp.ui.navigation.testRoute(id))
-                    },
-                    onOpenPaper = { id ->
-                        viewModel.consumeImportResult()
-                        navController.navigate(com.mcqapp.ui.navigation.browseRoute(id))
-                    },
-                    onOpenLibrary = {
-                        viewModel.consumeImportResult()
-                        navController.navigate("library") {
-                            popUpTo("library") { inclusive = true }
-                        }
-                    }
-                )
+            onTest = { id ->
+                viewModel.consumeImportResult()
+                navController.navigate(com.mcqapp.ui.navigation.testRoute(id))
+            },
+            onOpenPaper = { id ->
+                viewModel.consumeImportResult()
+                navController.navigate(com.mcqapp.ui.navigation.browseRoute(id))
+            },
+            onOpenLibrary = {
+                viewModel.consumeImportResult()
+                navController.navigate("library") {
+                    popUpTo("library") { inclusive = true }
+                }
+            },
+            onOk = {
+                viewModel.consumeImportResult()
+                navController.navigate("library") {
+                    popUpTo("library") { inclusive = true }
+                }
             }
         )
     }
@@ -666,6 +658,45 @@ internal fun importNoteRes(note: ImportNote): Pair<Int, List<Any>> = when (note)
         R.string.data_honesty_anki_note_blank to listOf(note.count)
     is ImportNote.AnkiMissingMedia ->
         R.string.data_honesty_anki_note_media to listOf(note.count)
+}
+
+/**
+ * The import completion report, in a dialog that fits a small screen.
+ *
+ * The old `AlertDialog` put a column of follow-up buttons in its bottom
+ * button row, which is neither scrollable nor height-bounded: a long report
+ * pushed the follow-up actions below the window. [CompletionReportDialog]
+ * bounds the report to the space left over and keeps the actions and OK inside
+ * the viewport. Navigation is unchanged — OK consumes the result and returns
+ * to the library; each follow-up consumes it and goes to its own route.
+ *
+ * `modifier` is exposed so a UI test can render this exact composable in a
+ * fixed small viewport; production uses the default (the dialog's own screen).
+ */
+@Composable
+internal fun ImportCompletionDialog(
+    report: ImportReport,
+    paperId: String?,
+    onStudy: (String) -> Unit,
+    onTest: (String) -> Unit,
+    onOpenPaper: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOk: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    CompletionReportDialog(
+        titleRes = R.string.import_complete,
+        // The old import AlertDialog ignored outside/back taps: keep that.
+        onDismissRequest = { },
+        onOk = onOk,
+        paperId = paperId,
+        onStudy = onStudy,
+        onTest = onTest,
+        onOpenPaper = onOpenPaper,
+        onOpenLibrary = onOpenLibrary,
+        modifier = modifier,
+        report = { ImportReportDetails(report) }
+    )
 }
 
 /**

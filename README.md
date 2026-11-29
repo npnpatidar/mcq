@@ -161,6 +161,9 @@ the same block editor.
   replace, or `Remove`) and the block list, followed by a live preview. Saving a
   changed title/body/picture resets the members' study schedules (the screen says
   how many first); changing only the category moves the whole group instead.
+- **Browse:** the passage header has an edit action that opens that same editor
+  for the passage above the group, so a typo found while reading can be fixed
+  without leaving Browse for the Passages list.
 
 ---
 
@@ -1255,7 +1258,7 @@ Modal bottom sheet (Anki's Card Info):
 
 **Per-Row Actions (non-selection):** Edit → Editor with Prev/Next queue; Duplicate; Delete → shared confirmation (`Delete N questions?` / `This cannot be undone.`). The row itself is not clickable; a bookmark's row tap is what opens Browse focused.
 
-**Passage Groups:** Header card before the first member: title, block arrows, the full passage content and image (no preview clamp, no show/hide control). Subsequent members: `In passage: {title}` label.
+**Passage Groups:** Header card before the first member: title, edit action (opens that passage in the passage editor), block arrows, the full passage content and image (no preview clamp, no show/hide control). Subsequent members: `In passage: {title}` label.
 
 ### Editor Screen
 

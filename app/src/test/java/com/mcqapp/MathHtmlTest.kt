@@ -9,6 +9,7 @@ import com.mcqapp.util.CONTENT_HEIGHT_BRIDGE
 import com.mcqapp.util.ContentHeightCache
 import com.mcqapp.util.ContentRenderPath
 import com.mcqapp.util.MATHJAX_ASSET_URL
+import com.mcqapp.util.SMILES_DRAWER_ASSET_URL
 import com.mcqapp.util.chemCellHtml
 import com.mcqapp.util.contentRenderPath
 import com.mcqapp.util.mixedContentHtml
@@ -264,6 +265,123 @@ class MathHtmlTest {
     }
 
     /**
+     * The bundled MathJax is 2.1 MB and was parsed on every rich row, formulas
+     * or not. It may only load when the assembled body asks for a typesetter,
+     * and the decision is taken from the body markup so no path that writes
+     * math can be missed. Each shape below also pins that the page emits
+     * `<math` markup exactly when it loads the script, so nothing can reach the
+     * reader as raw markup.
+     */
+    @Test
+    fun mathJaxLoadsExactlyWhenThePageHasSomethingToTypeset() {
+        fun assertLoads(html: String, mathMarkup: Boolean, label: String) {
+            assertEquals("$label: math markup", mathMarkup, html.contains("<math"))
+            assertEquals(
+                "$label: MathJax must load exactly when math markup is emitted",
+                mathMarkup,
+                html.contains(MATHJAX_ASSET_URL)
+            )
+        }
+
+        // A top-level formula.
+        assertLoads(
+            mixedContentHtml(
+                listOf(ContentElement.MathElement("<math><mi>x</mi></math>")),
+                16f,
+                "#000"
+            ),
+            mathMarkup = true,
+            label = "top-level formula"
+        )
+
+        // A formula inside a table cell (a complete block).
+        assertLoads(
+            mixedContentHtml(
+                listOf(ContentElement.TableElement(listOf(listOf("speed", "<math><mi>v</mi></math> m/s")))),
+                16f,
+                "#000"
+            ),
+            mathMarkup = true,
+            label = "formula in a cell"
+        )
+
+        // A bare MathLive fragment a cell carries; the cell grammar repairs it
+        // into a complete block.
+        assertLoads(
+            mixedContentHtml(
+                listOf(
+                    ContentElement.TableElement(
+                        listOf(listOf("value <mrow><msup><mi>x</mi><mn>2</mn></msup></mrow> units"))
+                    )
+                ),
+                16f,
+                "#000"
+            ),
+            mathMarkup = true,
+            label = "repaired bare fragment in a cell"
+        )
+
+        // A legacy `<math>` sitting in a text run is sanitised into escaped
+        // text on the way into the body, so it can never be raw markup — and
+        // the page therefore needs no typesetter.
+        val textRunMath = mixedContentHtml(
+            listOf(ContentElement.TextElement("before <math><mi>x</mi></math> after")),
+            16f,
+            "#000"
+        )
+        assertLoads(textRunMath, mathMarkup = false, label = "legacy math in prose")
+        assertTrue("the legacy run is visible escaped text: $textRunMath", textRunMath.contains("&lt;math"))
+
+        // A chemistry-only page needs its own drawer, not MathJax.
+        val chemistry = mixedContentHtml(
+            listOf(ContentElement.ChemElement("c1ccccc1")),
+            16f,
+            "#000"
+        )
+        assertTrue("the drawer still loads: $chemistry", chemistry.contains(SMILES_DRAWER_ASSET_URL))
+        assertFalse("no MathML on a chemistry page: $chemistry", chemistry.contains(MATHJAX_ASSET_URL))
+
+        // A picture-cell-only rich table takes the mixed path but needs
+        // neither bundled script.
+        val picture = mixedContentHtml(
+            listOf(
+                ContentElement.TableElement(
+                    listOf(listOf("a <img src=\"data:image/png;base64,AAAA\"/> b"))
+                )
+            ),
+            16f,
+            "#000"
+        )
+        assertTrue("rich table: $picture", picture.contains("class=\"mcq-rich-table\""))
+        assertFalse("no MathML on a picture table: $picture", picture.contains(MATHJAX_ASSET_URL))
+        assertFalse("no chemistry on a picture table: $picture", picture.contains(SMILES_DRAWER_ASSET_URL))
+
+        // A text-only page needs neither.
+        val text = mixedContentHtml(listOf(ContentElement.TextElement("plain prose")), 16f, "#000")
+        assertFalse("no bundled scripts on a text page: $text", text.contains(MATHJAX_ASSET_URL))
+        assertFalse("no chemistry script on a text page: $text", text.contains(SMILES_DRAWER_ASSET_URL))
+
+        // The bundled MathJax typesets TeX by default. Every form it would
+        // have typeset when all pages loaded it must keep loading it, or that
+        // prose would stop being typeset — a rendering change this batch must
+        // not make.
+        for ((label, prose) in listOf(
+            "display TeX" to "energy \$\$E=mc^2\$\$ here",
+            "inline TeX" to "value \\(x^2\\) here",
+            "bracket TeX" to "value \\[x^2\\] here",
+            // processEnvironments / processRefs are on in MathJax 3 by
+            // default: these typeset with no delimiter at all.
+            "TeX environment" to "value \\begin{matrix}a & b \\end{matrix} here",
+            "TeX ref" to "see \\ref{eq:one}",
+            "TeX eqref" to "see \\eqref{eq:one}"
+        )) {
+            val page = mixedContentHtml(listOf(ContentElement.TextElement(prose)), 16f, "#000")
+            assertTrue("$label keeps MathJax: $page", page.contains(MATHJAX_ASSET_URL))
+            assertFalse("$label emits no raw math markup: $page", page.contains("<math"))
+        }
+    }
+
+    /**
      * The page reports the height it settles at, not the height it has while
      * MathJax is still replacing the MathML with SVG. A wrap-content WebView
      * otherwise measures twice when a question appears, which is the "table
@@ -317,15 +435,62 @@ class MathHtmlTest {
     }
 
     @Test
-    fun settledHeightsAreCachedPerPage() {
+    fun settledHeightsAreCachedPerPageAndWidth() {
         val html = mixedContentHtml(sampleElements(), 48f, "rgba(0,0,0,1)")
-        ContentHeightCache.put(html, 321)
-        assertEquals(321, ContentHeightCache.get(html))
-        // Bounded: a long browsing session must not retain one HTML document
-        // per question.
-        for (i in 1..100) ContentHeightCache.put("page-$i", i)
-        assertNull(ContentHeightCache.get(html))
-        assertEquals(100, ContentHeightCache.get("page-100"))
+        ContentHeightCache.put(html, 320, 321)
+        assertEquals(321, ContentHeightCache.get(html, 320))
+        // The page reflows to its width: a different width must not reuse a
+        // height measured at 320 dp (rotation, split screen, a wider row).
+        assertNull(ContentHeightCache.get(html, 411))
+        ContentHeightCache.put(html, 411, 505)
+        assertEquals(321, ContentHeightCache.get(html, 320))
+        assertEquals(505, ContentHeightCache.get(html, 411))
+    }
+
+    @Test
+    fun settledHeightCacheIsBounded() {
+        // The eviction loop below uses this constant, so pin an absolute
+        // ceiling too: an "unbounded" constant would otherwise assert itself.
+        assertTrue(
+            "height cache must stay bounded, was ${ContentHeightCache.MAX_ENTRIES}",
+            ContentHeightCache.MAX_ENTRIES <= 256
+        )
+        val html = mixedContentHtml(sampleElements(), 48f, "rgba(0,0,0,1)")
+        ContentHeightCache.put(html, 320, 321)
+        // One more page than the cache can hold: the first entries are gone.
+        for (i in 1..ContentHeightCache.MAX_ENTRIES + 1) {
+            ContentHeightCache.put("page-$i", 320, i)
+        }
+        assertNull("a page beyond the bound is gone", ContentHeightCache.get(html, 320))
+        assertNull("the oldest page is evicted", ContentHeightCache.get("page-1", 320))
+        assertEquals(
+            ContentHeightCache.MAX_ENTRIES + 1,
+            ContentHeightCache.get("page-${ContentHeightCache.MAX_ENTRIES + 1}", 320)
+        )
+        // A width variant is one more entry, not a free one: it survives while
+        // the LRU still holds exactly its bound.
+        ContentHeightCache.put(html, 411, 505)
+        assertEquals(505, ContentHeightCache.get(html, 411))
+        assertNull("the width variant pushed the oldest page out", ContentHeightCache.get("page-2", 320))
+    }
+
+    /**
+     * The cache key is a 64-bit hash of the page plus its width, not the page
+     * document: an HTML page embeds base64 images, so retaining it as a key
+     * would pin megabytes per browsed row. No reflection needed — the API
+     * accepts the string, stores only the Int, and exposes the hash so two
+     * equal pages at two widths can be told apart.
+     */
+    @Test
+    fun settledHeightKeysAreStableHashesNotPageContent() {
+        val html = mixedContentHtml(sampleElements(), 48f, "rgba(0,0,0,1)")
+        assertEquals(ContentHeightCache.keyOf(html, 320), ContentHeightCache.keyOf(html, 320))
+        assertTrue(ContentHeightCache.keyOf(html, 320) != ContentHeightCache.keyOf(html, 411))
+        // The width is part of the key, not a suffix on the cached value.
+        assertTrue(ContentHeightCache.keyOf("x", 320) != ContentHeightCache.keyOf("x", 411))
+        // Pinned FNV-1a value: the key must stay stable across processes and
+        // refactors, so a changed algorithm cannot silently orphan the display.
+        assertEquals(-8554538835434343503L, ContentHeightCache.keyOf("abc", 320))
     }
 
     @Test

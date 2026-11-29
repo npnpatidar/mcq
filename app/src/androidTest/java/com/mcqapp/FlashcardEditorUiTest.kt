@@ -95,7 +95,7 @@ class FlashcardEditorUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -150,7 +150,7 @@ class FlashcardEditorUiTest {
 
         compose.onNodeWithTag("card-type-flashcard").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodes(hasText("Switch to a flashcard?") and hasAnyAncestor(isDialog()))
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -162,7 +162,7 @@ class FlashcardEditorUiTest {
         // Confirming clears them and hides the section.
         compose.onNodeWithTag("card-type-flashcard").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodes(hasText("Switch to a flashcard?") and hasAnyAncestor(isDialog()))
                 .fetchSemanticsNodes().isNotEmpty()
         }

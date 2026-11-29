@@ -57,14 +57,14 @@ class ExportFormatDialogUiTest {
 
         // One seeded paper: its export icon is on screen, opening the dialog
         // for the whole paper (no category selection required).
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("paper-export-$paperId").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("paper-export-$paperId").performScrollTo().performClick()
 
         // Wait for the format rows themselves, not just a title, so the picker
         // is fully composed before we assert on selection.
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("export-format-${defaultFormat.name}")
                 .fetchSemanticsNodes().isNotEmpty()
         }

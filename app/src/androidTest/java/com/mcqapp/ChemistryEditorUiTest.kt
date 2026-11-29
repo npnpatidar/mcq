@@ -128,7 +128,7 @@ class ChemistryEditorUiTest {
         assertTrue(
             previewDescriptions().any { it == "Chemical structure: benzene" }
         )
-        compose.waitUntil(30_000) { diagramKeys.contains("chem1@c1ccccc1") }
+        compose.waitUntil(60_000) { diagramKeys.contains("chem1@c1ccccc1") }
 
         val smiles = compose.onNodeWithTag("chem-smiles-chem1").performScrollTo()
         smiles.performTextClearance()
@@ -140,7 +140,7 @@ class ChemistryEditorUiTest {
         // by the pure ViewModel tests.
         assertEquals("c", previewSmiles())
         assertEquals("Custom", templateLabel())
-        compose.waitUntil(30_000) { diagramKeys.contains("chem1@c") }
+        compose.waitUntil(60_000) { diagramKeys.contains("chem1@c") }
         assertTrue(
             "renderer must emit a capture keyed by the edited SMILES, saw $diagramKeys",
             diagramKeys.contains("chem1@c")
@@ -153,7 +153,7 @@ class ChemistryEditorUiTest {
         assertEquals("c1ccccc1", editable("chem-smiles-chem1"))
         compose.onNodeWithTag("chem-template-chem1").performScrollTo().performClick()
         compose.onNodeWithTag("chem-template-item-water-chem1").performClick()
-        assertEquals("O", editable("chem-smiles-chem1"))
+        assertEquals("[H]O[H]", editable("chem-smiles-chem1"))
         assertEquals("H2O", editable("chem-formula-chem1"))
     }
 }

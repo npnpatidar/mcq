@@ -78,7 +78,9 @@ internal object ChemTemplates {
     val WATER = ChemTemplate(
         id = "water",
         label = "Water",
-        smiles = "O",
+        // Explicit hydrogens: a bare `O` collapses to the single label "OH₂",
+        // which is water but not a drawing of its bent H–O–H shape.
+        smiles = "[H]O[H]",
         formula = "H2O",
         caption = "water",
         spoken = "water, H two O"

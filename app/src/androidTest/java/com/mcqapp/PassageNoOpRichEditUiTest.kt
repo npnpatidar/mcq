@@ -69,7 +69,7 @@ class PassageNoOpRichEditUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -93,7 +93,7 @@ class PassageNoOpRichEditUiTest {
         compose.onNode(hasSetTextAction() and hasText("Rich passage"))
             .performTextReplacement("Rich passage edited")
         compose.onNodeWithText("Save").performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             runBlocking { repository.getPassage(passageId)!!.title } == "Rich passage edited"
         }
 

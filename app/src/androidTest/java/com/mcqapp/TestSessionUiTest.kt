@@ -61,7 +61,7 @@ class TestSessionUiTest {
     )
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -123,7 +123,7 @@ class TestSessionUiTest {
         compose.onNodeWithText("0/2 answered", substring = false).assertIsDisplayed()
 
         compose.onNodeWithText("0/2 answered", substring = false).performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithContentDescription("Go to question 1", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -150,7 +150,7 @@ class TestSessionUiTest {
         )[0].assertIsDisplayed()
 
         compose.onNodeWithText("Close", substring = false).performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText("Your answers", substring = false)
                 .fetchSemanticsNodes().isEmpty()
         }

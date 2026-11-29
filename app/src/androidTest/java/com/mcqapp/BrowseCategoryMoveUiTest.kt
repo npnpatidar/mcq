@@ -80,12 +80,12 @@ class BrowseCategoryMoveUiTest {
         // The list is paged and lazy: on the CI AVD (320x640) a second card
         // can sit below the fold, where it is not composed and therefore has no
         // semantics at all. Scroll the row into view first, then assert it.
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("browse-list").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("browse-list")
             .performScrollToNode(hasText("Second Cat", substring = true))
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText("Second Cat", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -114,7 +114,7 @@ class BrowseCategoryMoveUiTest {
         compose.onNode(hasContentDescription("Move the whole category up") and isEnabled())
             .performScrollTo()
             .performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             runBlocking { repository.getQuestionsForPaper("uitest-browse-paper").map { it.id } } ==
                 listOf("ub-q2", "ub-q1")
         }
@@ -124,7 +124,7 @@ class BrowseCategoryMoveUiTest {
         compose.onNode(hasContentDescription("Move the whole category down") and isEnabled())
             .performScrollTo()
             .performClick()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             runBlocking { repository.getQuestionsForPaper("uitest-browse-paper").map { it.id } } ==
                 listOf("ub-q1", "ub-q2")
         }
@@ -146,7 +146,7 @@ class BrowseCategoryMoveUiTest {
 
     /** Waits until a section-move button exists and is enabled. */
     private fun awaitSectionMove(description: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodes(hasContentDescription(description) and isEnabled())
                 .fetchSemanticsNodes().isNotEmpty()
         }

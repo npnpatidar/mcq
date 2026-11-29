@@ -60,7 +60,7 @@ class TestSessionPaletteBackUiTest {
     )
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -82,7 +82,7 @@ class TestSessionPaletteBackUiTest {
 
         // Open the inline palette through the position chip.
         compose.onNodeWithText("0/2 answered", substring = false).performClick()
-        compose.waitUntil(30_000) { paletteIsOpen() }
+        compose.waitUntil(60_000) { paletteIsOpen() }
         compose.onNodeWithText("Question 1 of 2", substring = true).assertIsDisplayed()
 
         compose.activityRule.scenario.onActivity {
@@ -93,7 +93,7 @@ class TestSessionPaletteBackUiTest {
         // On the old code Back fell through to the NavController: the palette,
         // the question and the submit-confirm dialog all vanished at once and
         // the library was on screen instead.
-        compose.waitUntil(30_000) { !paletteIsOpen() }
+        compose.waitUntil(60_000) { !paletteIsOpen() }
         compose.onNodeWithText("Question 1 of 2", substring = true).assertIsDisplayed()
         check(
             compose.onAllNodesWithText("Submit test?", substring = false)

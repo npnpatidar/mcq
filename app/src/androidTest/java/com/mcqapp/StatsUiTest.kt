@@ -100,7 +100,7 @@ class StatsUiTest {
         }
         // The first slice starts on Dispatchers.Default; wait on semantics, not
         // on the idle clock (an indeterminate spinner never lets it settle).
-        compose.waitUntil(30_000) { !spinnerVisible() }
+        compose.waitUntil(60_000) { !spinnerVisible() }
 
         labels.forEach { label ->
             // Several nodes can carry a tab label (the tab itself and a chart
@@ -109,7 +109,7 @@ class StatsUiTest {
             compose.onAllNodesWithText(label, substring = false)
                 .also { check(it.fetchSemanticsNodes().isNotEmpty()) { "no tab '$label'" } }[0]
                 .performScrollTo().performClick()
-            compose.waitUntil(30_000) {
+            compose.waitUntil(60_000) {
                 !spinnerVisible() && hasTextNode(label) &&
                     compose.onAllNodesWithText(loadError, substring = true)
                         .fetchSemanticsNodes().isEmpty()

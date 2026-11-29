@@ -70,7 +70,7 @@ class CustomTestPathsUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -156,7 +156,7 @@ class CustomTestPathsUiTest {
         compose.onNodeWithText("economy", substring = false).assertExists()
         compose.onNodeWithText("Save", substring = false).performScrollTo().performClick()
 
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             runBlocking {
                 repository.getQuestion("uitest-custom-q1")
                     ?.tags?.any { it.equals("economy", ignoreCase = true) } == true

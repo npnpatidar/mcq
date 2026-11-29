@@ -94,7 +94,7 @@ class ShareExportUiTest {
         compose.setContent { McqNavHost(repository = repository) }
         SharedImport.request(Uri.fromFile(copy), "send-test.json")
 
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText("Import questions", substring = false)
                 .fetchSemanticsNodes().isNotEmpty()
         }

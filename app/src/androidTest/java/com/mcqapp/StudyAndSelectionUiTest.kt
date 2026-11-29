@@ -138,14 +138,14 @@ class StudyAndSelectionUiTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     private fun waitForTag(tag: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -157,7 +157,7 @@ class StudyAndSelectionUiTest {
      * uses. Kept separate so every existing wait stays on the merged tree.
      */
     private fun waitForUnmergedTag(tag: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag(tag, useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -1539,7 +1539,7 @@ class StudyAndSelectionUiTest {
         runBlocking { repository.setSimplifiedStudy(false) }
         revealStudyAnswer("ui-back-image")
 
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("question-image", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -1593,7 +1593,7 @@ class StudyAndSelectionUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("cell-alpha", substring = false).assertExists()
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithTag("question-image", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }

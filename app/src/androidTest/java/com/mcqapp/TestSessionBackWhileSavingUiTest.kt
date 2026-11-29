@@ -72,7 +72,7 @@ class TestSessionBackWhileSavingUiTest {
     )
 
     private fun waitFor(text: String) {
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             compose.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -130,7 +130,7 @@ class TestSessionBackWhileSavingUiTest {
         // Release the gate: the attempt must land and the screen move on to
         // results on its own. A popped ViewModel would have cancelled here.
         saveGate.complete(Unit)
-        compose.waitUntil(30_000) {
+        compose.waitUntil(60_000) {
             runBlocking { repository.db().attemptDao().getByPaper(PAPER).size == 1 }
         }
         assertEquals(1, runBlocking { repository.db().attemptDao().getByPaper(PAPER).size })

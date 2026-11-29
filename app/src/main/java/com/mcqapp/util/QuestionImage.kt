@@ -2,13 +2,17 @@ package com.mcqapp.util
 
 import android.graphics.Bitmap
 import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -49,37 +53,7 @@ fun QuestionImage(
 ) {
     if (src == null) return
     if (src.startsWith("data:image")) {
-        // Decode off the main thread: large photos stalled list scrolling.
-        // null = still loading, Failed = undecodable (shows the old fallback).
-        val decoded by produceState<DecodeResult>(DecodeResult.Loading, src) {
-            value = withContext(Dispatchers.Default) {
-                try {
-                    val bytes = Base64.decode(src.substringAfter("base64,"), Base64.DEFAULT)
-                    // Subsampled decode: an oversized payload must not be
-                    // expanded to full size before anything can reject it.
-                    val bitmap: Bitmap? = decodeBounded(bytes, MAX_PREVIEW_DIMENSION)
-                    if (bitmap != null) DecodeResult.Ready(bitmap) else DecodeResult.Failed
-                } catch (e: Throwable) {
-                    // Throwable, not Exception: Base64 and BitmapFactory both
-                    // raise OutOfMemoryError on a hostile image.
-                    DecodeResult.Failed
-                }
-            }
-        }
-        val bitmap = (decoded as? DecodeResult.Ready)?.bitmap
-        if (bitmap != null) {
-            androidx.compose.foundation.Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = contentDescription,
-                modifier = modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 240.dp)
-                    .testTag("question-image"),
-                contentScale = ContentScale.Fit
-            )
-        } else if (decoded is DecodeResult.Failed) {
-            Text(stringResource(R.string.invalid_image_data), modifier = modifier)
-        }
+        DataUriPreview(src, modifier, contentDescription)
     } else if (isRemoteImageSrc(src) && !LocalLoadRemoteImages.current) {
         // Privacy default: never hand Coil a network URL while the setting
         // is off. Tell the reader the slot is not empty so a question that
@@ -104,8 +78,57 @@ fun QuestionImage(
     }
 }
 
-private sealed interface DecodeResult {
-    data object Loading : DecodeResult
-    data class Ready(val bitmap: Bitmap) : DecodeResult
-    data object Failed : DecodeResult
+/**
+ * An embedded data-URI picture: a cache hit draws on the first frame, so
+ * scrolling back to it never decodes again. A miss decodes once off the main
+ * thread and draws nothing until the bitmap is ready — the same first frame
+ * the learner saw before the cache existed. The drawn image keeps its
+ * original sizing (`fillMaxWidth`, `heightIn(max = 240.dp)`, `Fit`), so the
+ * final layout is unchanged.
+ */
+@Composable
+private fun DataUriPreview(
+    src: String,
+    modifier: Modifier,
+    contentDescription: String?
+) {
+    var bitmap by remember(src) { mutableStateOf(ImagePreviewCache.decoded(src)) }
+    // Undecodable data shows the old fallback text, as before.
+    var failed by remember(src) { mutableStateOf(false) }
+    LaunchedEffect(src) {
+        if (bitmap != null) return@LaunchedEffect
+        val decoded = withContext(Dispatchers.Default) {
+            try {
+                val bytes = Base64.decode(src.substringAfter("base64,"), Base64.DEFAULT)
+                // Subsampled decode: an oversized payload must not be expanded
+                // to full size before anything can reject it.
+                decodeBounded(bytes, MAX_PREVIEW_DIMENSION)
+            } catch (e: Throwable) {
+                // Base64 and BitmapFactory both raise OutOfMemoryError on a
+                // hostile image, and that is an Error, not an Exception.
+                null
+            }
+        }
+        if (decoded == null) {
+            failed = true
+        } else {
+            ImagePreviewCache.put(src, decoded)
+            bitmap = decoded
+        }
+    }
+    val ready = bitmap
+    if (ready != null) {
+        Image(
+            bitmap = ready.asImageBitmap(),
+            contentDescription = contentDescription,
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(max = 240.dp)
+                .testTag("question-image"),
+            contentScale = ContentScale.Fit
+        )
+    } else if (failed) {
+        Text(stringResource(R.string.invalid_image_data), modifier = modifier)
+    }
+    // Still decoding: draw nothing, exactly as before the cache.
 }

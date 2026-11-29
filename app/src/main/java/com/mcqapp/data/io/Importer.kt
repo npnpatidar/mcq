@@ -238,6 +238,15 @@ class Importer(
                 // into the next (consolidated_bugs.md A3).
                 val passageIdRemap = HashMap<String, String>()
 
+                // Per paper, per category: the current maximum sortOrder, read
+                // from the database once and advanced in memory for each new
+                // row. The streaming twin does the same (its maxSortLoaded flag
+                // resets on every category/paper), so both paths write
+                // identical sortOrders from the same file. A fresh query per
+                // insert asked the database the same question after every
+                // write had already bumped the max by exactly one.
+                val maxSortByCategory = HashMap<String, Int>()
+
                 // Never REPLACE papers/categories: REPLACE deletes the row and
                 // FK CASCADE wipes its questions, which dedup would then skip.
                 if (isNewPaper) {
@@ -664,7 +673,11 @@ class Importer(
                         }
                         val resolvedSortOrder = if (existingQuestion == null || ownedElsewhere) {
                             newQuestions++
-                            (db.questionDao().getMaxSortOrder(effectiveCatId) ?: -1) + 1
+                            val nextSort = (maxSortByCategory.getOrPut(effectiveCatId) {
+                                db.questionDao().getMaxSortOrder(effectiveCatId) ?: -1
+                            }) + 1
+                            maxSortByCategory[effectiveCatId] = nextSort
+                            nextSort
                         } else {
                             updatedQuestions++
                             existingQuestion.sortOrder
@@ -688,6 +701,21 @@ class Importer(
                                 json = json
                             )
                         )
+                        // An upsert of an existing row can MOVE it: it keeps its
+                        // stored sortOrder but lands under effectiveCatId, which
+                        // changes the real max of both categories behind our
+                        // cache. Drop the source (it may have lost its maximum)
+                        // and the destination (it has gained a row at an order
+                        // we did not compute) so the next insert in either one
+                        // re-reads the database. Pure inserts and same-category
+                        // updates leave the cache exact — nextSort above is the
+                        // new max — so a run of fresh inserts still hits it.
+                        if (existingQuestion != null) {
+                            if (existingQuestion.categoryId != effectiveCatId) {
+                                maxSortByCategory.remove(existingQuestion.categoryId)
+                            }
+                            maxSortByCategory.remove(effectiveCatId)
+                        }
                         db.questionTagDao().replaceQuestionTags(effectiveQuestionId, questionForWrite.tags)
                         existingHashes.add(contentHash)
                         // A later question in this same file carrying the same

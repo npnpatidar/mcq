@@ -72,7 +72,7 @@ class TestDurationOverrideTest {
         val viewModel = TestViewModel(app, "p1", emptyList())
         assertTrue(awaitCondition { !viewModel.state.value.loading })
         assertEquals(20 * 60, viewModel.state.value.totalSeconds)
-        assertEquals(20 * 60, viewModel.state.value.remainingSeconds)
+        assertEquals(20 * 60, viewModel.remainingSeconds.value)
     }
 
     @Test
@@ -80,7 +80,7 @@ class TestDurationOverrideTest {
         val viewModel = TestViewModel(app, "p1", emptyList(), durationMinutes = 45)
         assertTrue(awaitCondition { !viewModel.state.value.loading })
         assertEquals(45 * 60, viewModel.state.value.totalSeconds)
-        assertEquals(45 * 60, viewModel.state.value.remainingSeconds)
+        assertEquals(45 * 60, viewModel.remainingSeconds.value)
     }
 
     @Test
@@ -88,6 +88,6 @@ class TestDurationOverrideTest {
         val viewModel = TestViewModel(app, "p1", emptyList(), durationMinutes = 0)
         assertTrue(awaitCondition { !viewModel.state.value.loading })
         assertEquals(0, viewModel.state.value.totalSeconds)
-        assertEquals(0, viewModel.state.value.remainingSeconds)
+        assertEquals(0, viewModel.remainingSeconds.value)
     }
 }

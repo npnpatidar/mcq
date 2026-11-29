@@ -526,4 +526,119 @@ class StreamingImporterEquivalenceTest {
             .import({ ByteArrayInputStream(json.toByteArray()) }) { seen += it }
         assertEquals(listOf(2, 4, 6, 7), seen)
     }
+
+    /**
+     * The bookmark tail is paged, and each page is now restored with one
+     * chunked read plus one bulk insert instead of a query/statement per id.
+     * A page of 600 crosses the 500-bind chunk boundary, and 1,200 ids cross
+     * several parser pages, so this pins both the rows and the report count.
+     */
+    @Test
+    fun aBackupWithManyBookmarksRestoresTheSameRowsAndCount() = runBlocking {
+        val n = 1_200
+        val questions = (1..n).joinToString(",") {
+            """{"id":"q$it","text":"Q$it","options":["a","b"],"correctOptionIds":["a"]}"""
+        }
+        val bookmarks = (1..n).map { "\"q$it\"" }.joinToString(",")
+        val json = """{"version":2,"papers":[{"id":"p","title":"P","categories":[{"id":"c","title":"C","questions":[$questions]}]}],"bookmarks":[$bookmarks]}"""
+
+        val wholeReport = Importer(wholeFileDb).import(
+            LegacyParser.parse(ByteArrayInputStream(json.toByteArray()))
+        )
+        val streamReport = StreamingImporter(streamingDb, batchSize = 600)
+            .import(source = { ByteArrayInputStream(json.toByteArray()) })
+
+        assertSameState()
+        assertEquals(n, wholeReport.restoredBookmarks)
+        assertEquals("the bulk path reports the same count", wholeReport.restoredBookmarks,
+            streamReport.restoredBookmarks)
+        assertEquals(n, wholeFileDb.bookmarkDao().countAll())
+        assertEquals(n, streamingDb.bookmarkDao().countAll())
+    }
+
+    /**
+     * Two file categories with the same title collapse onto one stored row in
+     * this paper. The whole-file importer used to ask the database for the max
+     * before every insert; it now caches that max per category. The cache must
+     * still count on from the row's current max when the second category is
+     * written, exactly as the streaming twin's re-read does.
+     */
+    @Test
+    fun sortOrdersMatchWhenTwoCategoriesResolveToOneRow() = runBlocking {
+        val questionsA = (1..3).joinToString(",") {
+            """{"id":"qa$it","text":"QA$it","options":["a","b"],"correctOptionIds":["a"]}"""
+        }
+        val questionsB = (4..6).joinToString(",") {
+            """{"id":"qb$it","text":"QB$it","options":["a","b"],"correctOptionIds":["a"]}"""
+        }
+        val json = """
+            {"papers":[{"id":"p","title":"P","categories":[
+              {"id":"ca","title":"Same","questions":[$questionsA]},
+              {"id":"cb","title":"Same","questions":[$questionsB]}
+            ]}]}
+        """.trimIndent()
+
+        wholeFileImport(wholeFileDb, json)
+        streamingImport(streamingDb, json)
+        assertSameState()
+        val ids = (1..6).map { "q${if (it <= 3) "a$it" else "b$it"}" }
+        for (db in listOf(wholeFileDb, streamingDb)) {
+            assertEquals(
+                ids.mapIndexed { index, id -> id to index }.toMap(),
+                db.questionDao().getByIds(ids).associate { it.id to it.sortOrder }
+            )
+        }
+    }
+
+    /**
+     * An update whose id already exists in another category MOVES the row: it
+     * keeps its stored sortOrder but changes the real max of both categories.
+     * The pre-cache importer asked the database before every insert, so a
+     * cached max that ignores the move gives the wrong order to the next new
+     * question in either category.
+     *
+     * Seed A with eleven questions (qa11 at 10). Re-import a file whose B runs
+     * `b1, qa11 (edited), b2`, then whose A adds `aNew`. Expected orders come
+     * from the database max at each insert:
+     *   b1 = 0 (empty B), qa11 = 10 (moved at its stored order),
+     *   b2 = 11 (B's max is now 10), aNew = 10 (A's max fell to 9 when qa11 left).
+     */
+    @Test
+    fun movingAHighSortQuestionBetweenCategoriesRefreshesBothMaxes() = runBlocking {
+        val seedQuestions = (1..11).joinToString(",") { i ->
+            """{"id":"qa$i","text":"A$i","options":["a","b"],"correctOptionIds":["a"]}"""
+        }
+        val seed = """
+            {"papers":[{"id":"p","title":"P","categories":[
+              {"id":"ca","title":"A","questions":[$seedQuestions]}
+            ]}]}
+        """.trimIndent()
+        val move = """
+            {"papers":[{"id":"p","title":"P","categories":[
+              {"id":"cb","title":"B","questions":[
+                {"id":"b1","text":"B1","options":["a","b"],"correctOptionIds":["a"]},
+                {"id":"qa11","text":"A11 edited","options":["a","b"],"correctOptionIds":["a"]},
+                {"id":"b2","text":"B2","options":["a","b"],"correctOptionIds":["a"]}
+              ]},
+              {"id":"ca","title":"A","questions":[
+                {"id":"aNew","text":"New in A","options":["a","b"],"correctOptionIds":["a"]}
+              ]}
+            ]}]}
+        """.trimIndent()
+
+        wholeFileImport(wholeFileDb, seed)
+        streamingImport(streamingDb, seed)
+        wholeFileImport(wholeFileDb, move)
+        streamingImport(streamingDb, move)
+
+        assertSameState()
+        for (db in listOf(wholeFileDb, streamingDb)) {
+            assertEquals(
+                mapOf("b1" to 0, "qa11" to 10, "b2" to 11, "aNew" to 10),
+                db.questionDao().getByIds(listOf("b1", "qa11", "b2", "aNew"))
+                    .associate { it.id to it.sortOrder }
+            )
+            assertEquals("qa11 really moved into B", "cb", db.questionDao().getById("qa11")!!.categoryId)
+        }
+    }
 }

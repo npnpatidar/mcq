@@ -300,7 +300,7 @@ class TestSessionResumeTest {
         }
         val relaunched = TestViewModel(app, "p1", listOf("c1"))
         assertTrue("no resume offer was made", awaitCondition { relaunched.state.value.resumeOffer != null })
-        assertEquals("the fresh session must open with a full countdown", 60, relaunched.state.value.remainingSeconds)
+        assertEquals("the fresh session must open with a full countdown", 60, relaunched.remainingSeconds.value)
 
         // A whole timed sitting behind the dialog: virtual time, so free.
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(61))
@@ -308,7 +308,7 @@ class TestSessionResumeTest {
         assertTrue("the offer must still be up", relaunched.state.value.resumeOffer != null)
         assertEquals(
             "the countdown must not have ticked behind the dialog",
-            60, relaunched.state.value.remainingSeconds
+            60, relaunched.remainingSeconds.value
         )
         assertFalse("no empty attempt may be submitted behind the dialog", relaunched.state.value.submitted)
         assertEquals("the offered answers must not be cleared", 2, answerRows().size)
@@ -318,8 +318,8 @@ class TestSessionResumeTest {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
         assertTrue(
             "the fresh countdown must run once the offer resolves: "
-                + "remaining=${relaunched.state.value.remainingSeconds}s",
-            relaunched.state.value.remainingSeconds < 60
+                + "remaining=${relaunched.remainingSeconds.value}s",
+            relaunched.remainingSeconds.value < 60
         )
     }
 

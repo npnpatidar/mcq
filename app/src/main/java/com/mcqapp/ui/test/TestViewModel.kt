@@ -83,7 +83,6 @@ data class TestUiState(
     val selections: Map<String, Set<String>> = emptyMap(),
     val revealed: Set<String> = emptySet(),
     val flagged: Set<String> = emptySet(),
-    val remainingSeconds: Int = 0,
     val totalSeconds: Int = 0,
     val submitted: Boolean = false,
     val saving: Boolean = false,
@@ -246,6 +245,15 @@ class TestViewModel(
      */
     private val _liveDwell = MutableStateFlow(0L)
     val liveDwell: StateFlow<Long> = _liveDwell.asStateFlow()
+
+    /**
+     * The exam countdown, on a flow of its own for the same reason as
+     * [liveDwell]: the top-bar timer reads this, so a second tick invalidates
+     * that readout alone instead of republishing [state] and re-composing the
+     * whole question body (passage, stem, options and images).
+     */
+    private val _remainingSeconds = MutableStateFlow(0)
+    val remainingSeconds: StateFlow<Int> = _remainingSeconds.asStateFlow()
 
     private var timerJob: Job? = null
     private var dwellJob: Job? = null
@@ -596,6 +604,9 @@ class TestViewModel(
                     categoryIds.isEmpty() -> repository.countUngradedForPaper(paperId)
                     else -> repository.countUngradedForCategories(scopeIds)
                 }
+                // The countdown is seeded alongside the state's duration, but
+                // published on its own flow so later ticks never touch [state].
+                _remainingSeconds.value = totalSeconds
                 _state.update {
                     it.copy(
                         loading = false,
@@ -603,7 +614,6 @@ class TestViewModel(
                         order = drilled,
                         ungradedTotal = ungradedTotal,
                         totalSeconds = totalSeconds,
-                        remainingSeconds = totalSeconds,
                         practiceMode = practice,
                         strictMode = strict,
                         autoAdvance = advance,
@@ -789,14 +799,14 @@ class TestViewModel(
      */
     private fun startTimer() {
         timerJob?.cancel()
-        val anchored = _state.value
-        timerAnchorRemaining = anchored.remainingSeconds
+        timerAnchorRemaining = _remainingSeconds.value
         timerAnchorElapsed = SystemClock.elapsedRealtime()
         timerJob = viewModelScope.launch {
             while (true) {
                 delay(1000)
                 val current = _state.value
-                if (current.submitted || current.remainingSeconds <= 0) break
+                val seconds = _remainingSeconds.value
+                if (current.submitted || seconds <= 0) break
                 // A dialog, the palette or the review sheet covers the question:
                 // that is not exam time. Mirror the dwell gate — freeze the
                 // anchor while covered so the interval is neither charged nor
@@ -804,7 +814,7 @@ class TestViewModel(
                 // covered tick re-anchors, so resuming carries the same remaining
                 // forward with no restart and never a second timer job.
                 if (!timerShouldRun(current)) {
-                    timerAnchorRemaining = current.remainingSeconds
+                    timerAnchorRemaining = seconds
                     timerAnchorElapsed = SystemClock.elapsedRealtime()
                     continue
                 }
@@ -813,10 +823,12 @@ class TestViewModel(
                 )
                 // A tick (and its update work) can run past a second; a
                 // recomposition of the same value is no progress, so publish
-                // only when the anchor says the clock moved.
-                if (target >= current.remainingSeconds) continue
-                val previous = current.remainingSeconds
-                _state.update { it.copy(remainingSeconds = target) }
+                // only when the anchor says the clock moved. The tick goes to
+                // [remainingSeconds], not [state]: only the top-bar readout
+                // observes it, so the question body is not re-composed.
+                if (target >= seconds) continue
+                val previous = seconds
+                _remainingSeconds.value = target
                 val due = TimerWarnings.newlyDue(previous, target)
                     .filter { warnedThresholds.add(it) }
                 if (due.isNotEmpty()) {
@@ -974,7 +986,7 @@ class TestViewModel(
         // cancelled or launched here — the single timer loop gates itself on
         // [timerShouldRun], so a cover can never double-start the countdown.
         if (wasVisible != visible) {
-            timerAnchorRemaining = _state.value.remainingSeconds
+            timerAnchorRemaining = _remainingSeconds.value
             timerAnchorElapsed = SystemClock.elapsedRealtime()
         }
     }
@@ -1200,7 +1212,7 @@ class TestViewModel(
         // of every clock before the learner is allowed to retry (see below).
         val submittedAtElapsed = SystemClock.elapsedRealtime()
         Logger.i("TESTVM", "submit() called: answered=${snapshot.answeredCount}/${snapshot.questionCount}, " +
-            "remaining=${snapshot.remainingSeconds}s")
+            "remaining=${_remainingSeconds.value}s")
         timerJob?.cancel()
         dwellJob?.cancel()
         setDwellActive(false)
@@ -1209,7 +1221,7 @@ class TestViewModel(
         // question's dwell, which then saved as zero.
         val current = _state.value
         val durationSeconds = if (current.totalSeconds > 0) {
-            (current.totalSeconds - current.remainingSeconds).toLong()
+            (current.totalSeconds - _remainingSeconds.value).toLong()
         } else {
             ((SystemClock.elapsedRealtime() - startElapsedMs) / 1000)
         }
@@ -1281,7 +1293,7 @@ class TestViewModel(
                     startDwellTicker()
                     setDwellActive(true)
                     val after = _state.value
-                    if (after.totalSeconds > 0 && after.remainingSeconds > 0) startTimer()
+                    if (after.totalSeconds > 0 && _remainingSeconds.value > 0) startTimer()
                 }
             }
         }
@@ -1443,6 +1455,9 @@ class TestViewModel(
         val savedDwell = saved.dwellSeconds.filterKeys { it in orderIds }
         Logger.i("TESTVM", "Resuming saved progress: index=${saved.currentIndex}, " +
             "answered=${savedSelections.size}")
+        // Restore the countdown on its own flow; a resumed sitting must show the
+        // saved seconds in the top bar without republishing the shared state.
+        _remainingSeconds.value = saved.remainingSeconds
         _state.update {
             it.copy(
                 order = ordered,
@@ -1450,7 +1465,6 @@ class TestViewModel(
                 revealed = savedRevealed,
                 flagged = savedFlagged,
                 currentIndex = saved.currentIndex.coerceIn(0, ordered.size - 1),
-                remainingSeconds = saved.remainingSeconds,
                 totalSeconds = saved.totalSeconds,
                 dwellSeconds = savedDwell,
                 // The session shape travels with the snapshot: resume() kept the
@@ -1497,7 +1511,7 @@ class TestViewModel(
         }
         startDwellTicker()
         resolveCurrent()
-        if (saved.totalSeconds > 0 && saved.remainingSeconds > 0) startTimer()
+        if (saved.totalSeconds > 0 && _remainingSeconds.value > 0) startTimer()
     }
 
     fun discardResume() {
@@ -1510,7 +1524,7 @@ class TestViewModel(
         // withheld it while the offer was up (see the timer's start there),
         // so whichever way the dialog resolves, it must be started here.
         val current = _state.value
-        if (!current.submitted && current.totalSeconds > 0 && current.remainingSeconds > 0) startTimer()
+        if (!current.submitted && current.totalSeconds > 0 && _remainingSeconds.value > 0) startTimer()
     }
 
     /**
@@ -1532,7 +1546,7 @@ class TestViewModel(
             // the session ends, so a second resume replays the same order.
             questionIds = legacyResumedIds ?: emptyList(),
             currentIndex = current.currentIndex,
-            remainingSeconds = current.remainingSeconds,
+            remainingSeconds = _remainingSeconds.value,
             totalSeconds = current.totalSeconds,
             questionSeed = if (legacyResumedIds != null) null else sessionSeed,
             questionShuffle = questionShuffleEnabled,

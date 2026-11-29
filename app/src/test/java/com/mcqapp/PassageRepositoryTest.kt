@@ -280,6 +280,57 @@ class PassageRepositoryTest {
     }
 
     @Test
+    fun aCategoryOnlySaveKeepsEveryMemberSchedule() = runBlocking {
+        val c2 = repository.addCategory("p1", "Other", parentId = null)
+        val elements = listOf(com.mcqapp.domain.ContentElement.TextElement("Body"))
+        val pid = repository.savePassage(
+            Passage(id = "", categoryId = "c1", title = "P", elements = elements)
+        )
+        repository.assignQuestionsToPassage(listOf("q1"), pid)
+        repository.recordStudyReview("p1", "q1", ReviewGrade.GOOD, now = 1000L)
+        val before = db.cardStateDao().get("p1", "q1")!!
+        assertTrue(before.reps > 0)
+
+        // Moving the passage (and its members) to another category keeps the
+        // content identical, so the schedule must survive.
+        repository.savePassage(
+            Passage(id = pid, categoryId = c2, title = "P", elements = elements)
+        )
+
+        val after = db.cardStateDao().get("p1", "q1")
+        assertNotNull("a category-only save must not delete the schedule", after)
+        assertEquals(before.reps, after!!.reps)
+        assertEquals(before.stability, after.stability, 0.0)
+        assertEquals(c2, db.questionDao().getById("q1")!!.categoryId)
+    }
+
+    @Test
+    fun aContentSaveStillResetsTheMemberSchedule() = runBlocking {
+        val pid = repository.savePassage(
+            Passage(
+                id = "",
+                categoryId = "c1",
+                title = "P",
+                elements = listOf(com.mcqapp.domain.ContentElement.TextElement("Body"))
+            )
+        )
+        repository.assignQuestionsToPassage(listOf("q1"), pid)
+        repository.recordStudyReview("p1", "q1", ReviewGrade.GOOD, now = 1000L)
+        assertNotNull(db.cardStateDao().get("p1", "q1"))
+
+        repository.savePassage(
+            Passage(
+                id = pid,
+                categoryId = "c1",
+                title = "P",
+                elements = listOf(com.mcqapp.domain.ContentElement.TextElement("Changed body"))
+            )
+        )
+
+        assertEquals("a content edit still resets the card", null, db.cardStateDao().get("p1", "q1"))
+    }
+
+    @Test
     fun renamingAPassageResetsEveryMemberCard() = runBlocking {
         val pid = repository.savePassage(
             Passage(

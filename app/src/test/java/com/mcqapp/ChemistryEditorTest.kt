@@ -62,7 +62,7 @@ class ChemistryEditorTest {
         assertEquals("CCO", ChemTemplates.ETHANOL.smiles)
         assertEquals("C2H5OH", ChemTemplates.ETHANOL.formula)
         assertEquals("ethanol", ChemTemplates.ETHANOL.caption)
-        assertEquals("O", ChemTemplates.WATER.smiles)
+        assertEquals("[H]O[H]", ChemTemplates.WATER.smiles)
         assertEquals("H2O", ChemTemplates.WATER.formula)
         assertEquals("water", ChemTemplates.WATER.caption)
         ChemTemplates.ALL.forEach {

@@ -153,7 +153,7 @@ class ChemistryEditorUiTest {
         assertEquals("c1ccccc1", editable("chem-smiles-chem1"))
         compose.onNodeWithTag("chem-template-chem1").performScrollTo().performClick()
         compose.onNodeWithTag("chem-template-item-water-chem1").performClick()
-        assertEquals("O", editable("chem-smiles-chem1"))
+        assertEquals("[H]O[H]", editable("chem-smiles-chem1"))
         assertEquals("H2O", editable("chem-formula-chem1"))
     }
 }

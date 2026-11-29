@@ -247,7 +247,7 @@ class RichCellSurfaceMatrixTest {
         )
         val storedStructure = cellSegments(row[2], withPng = false)
             .filterIsInstance<CellSegment.Chem>().single().element
-        assertEquals("O", storedStructure.smiles)
+        assertEquals("[H]O[H]", storedStructure.smiles)
         assertEquals("H₂O", storedStructure.formula)
         assertEquals("water", storedStructure.caption)
 
@@ -263,7 +263,7 @@ class RichCellSurfaceMatrixTest {
             question.elements.searchableText,
             stored
         )
-        assertTrue("the handles must be searchable: $stored", stored.contains("water H₂O O"))
+        assertTrue("the handles must be searchable: $stored", stored.contains("water H₂O [H]O[H]"))
         assertTrue("the formula cell must be searchable: $stored", stored.contains("H 2 O"))
         assertFalse("no base64 payload may reach search: $stored", stored.contains("base64"))
         assertFalse("no data URI may reach search: $stored", stored.contains("data:image"))

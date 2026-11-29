@@ -35,7 +35,7 @@ internal object RichCellFixtures {
         "HwAFAAH/q842iQAAAABJRU5ErkJggg=="
 
     val structure = ContentElement.ChemElement(
-        smiles = "O",
+        smiles = "[H]O[H]",
         formula = "H₂O",
         caption = "water",
         spoken = "one oxygen atom bonded to two hydrogen atoms, water",

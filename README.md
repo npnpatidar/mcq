@@ -1627,10 +1627,10 @@ app already sanitises:
 The structure marker is the only non-obvious shape:
 
 ```html
-<span class="mcq-chem-cell" data-smiles="O" data-formula="H₂O"
+<span class="mcq-chem-cell" data-smiles="[H]O[H]" data-formula="H₂O"
       data-caption="water"
       data-spoken="one oxygen atom bonded to two hydrogen atoms, water">
-  water H₂O O
+  water H₂O [H]O[H]
 </span>
 ```
 
@@ -1670,7 +1670,7 @@ string or the same closed chem object a block uses:
 ```json
 ["Water",
  "<math><msub><mtext>H</mtext><mn>2</mn></msub><mtext>O</mtext></math>",
- {"type": "chem", "content": {"smiles": "O", "formula": "H₂O",
+ {"type": "chem", "content": {"smiles": "[H]O[H]", "formula": "H₂O",
   "caption": "water", "spoken": "one oxygen atom bonded to two hydrogen atoms, water"}},
  "<img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=\" alt=\"water molecule\">"]
 ```

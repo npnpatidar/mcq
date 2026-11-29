@@ -177,7 +177,7 @@ class SampleChemistryTest {
         )
 
         val expectedChem = ContentElement.ChemElement(
-            smiles = "O",
+            smiles = "[H]O[H]",
             formula = "H₂O",
             caption = "water",
             spoken = "one oxygen atom bonded to two hydrogen atoms, water",
@@ -209,7 +209,7 @@ class SampleChemistryTest {
         assertEquals("four choices", 4, question.options.size)
         assertEquals("H₂O with one oxygen, two hydrogens", listOf("b"), question.correctOptionIds)
         assertTrue("the explanation names the formula", question.explanation.contains("H₂O"))
-        assertTrue("the explanation names the SMILES", question.explanation.contains("SMILES O"))
+        assertTrue("the explanation names the SMILES", question.explanation.contains("SMILES [H]O[H]"))
         // A formula cell flattens tag-stripped with a space between tokens;
         // "H₂O" in search comes from the structure cell's handles, so pin the
         // formula cell's own contribution or deleting it would go unnoticed.
@@ -225,7 +225,7 @@ class SampleChemistryTest {
         )
         assertTrue(
             "search keeps the structure's handles",
-            question.elements.searchableText.contains("water H₂O O")
+            question.elements.searchableText.contains("water H₂O [H]O[H]")
         )
     }
 

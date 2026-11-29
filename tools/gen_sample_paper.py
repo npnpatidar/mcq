@@ -1041,8 +1041,13 @@ CATEGORIES = [
                             [
                                 "Water",
                                 formula_math("H2O")["content"],
+                                # Explicit hydrogens: SmilesDrawer collapses a
+                                # bare `O` to the single label "OH₂", which is
+                                # water but not a drawing of its bent H–O–H
+                                # shape. `[H]O[H]` draws three atoms and two
+                                # bonds, still with formula H₂O.
                                 chem_cell(
-                                    smiles="O",
+                                    smiles="[H]O[H]",
                                     formula="H₂O",
                                     caption="water",
                                     spoken="one oxygen atom bonded to two hydrogen atoms, water",
@@ -1083,10 +1088,11 @@ CATEGORIES = [
                 [
                     txt(
                         "The name cell says water. The formula cell typesets H₂O — two hydrogen "
-                        "atoms for every oxygen atom. The structure cell draws the SMILES O, the "
-                        "same one-oxygen, two-hydrogen molecule, and the picture shows its bent "
-                        "H–O–H shape. Methane, sodium chloride and benzene are different "
-                        "substances, so the other options are wrong."
+                        "atoms for every oxygen atom. The structure cell draws the SMILES "
+                        "[H]O[H], the bent H–O–H shape of one oxygen bonded to two hydrogen "
+                        "atoms, and the picture shows the same molecule. Methane, sodium "
+                        "chloride and benzene are different substances, so the other options "
+                        "are wrong."
                     )
                 ],
                 difficulty="easy",

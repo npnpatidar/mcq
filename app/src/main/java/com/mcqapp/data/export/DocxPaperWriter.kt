@@ -812,24 +812,29 @@ object DocxPaperWriter {
             maxCx,
             chemAccessibleText(element)
         ) ?: return null
+        // A bake that could not register its original falls back to the unbaked
+        // picture, so the label must still print as a run. An already-baked
+        // picture only suppresses the run when it carries the same label; a
+        // stored baked label is frozen, so a changed label keeps the pre-bake
+        // shape rather than baking a second one.
+        val labelInPicture = when (bake) {
+            is LabelBake.Baked -> original != null
+            is LabelBake.AlreadyBaked -> bake.sameLabel
+            LabelBake.NotBaked -> false
+        }
         return ChemPicture(
-            pic = if (baked == null || original == null) {
-                picture
-            } else {
-                picture.copy(
-                    original = OriginalPicture(original.rid, original.sha256, baked.sha256)
-                )
-            },
-            // A bake that could not register its original falls back to the
-            // unbaked picture, so the label must still print as a run. An
-            // already-baked picture only suppresses the run when it carries the
-            // same label; a stored baked label is frozen, so a changed label
-            // keeps the pre-bake shape rather than baking a second one.
-            labelInPicture = when (bake) {
-                is LabelBake.Baked -> original != null
-                is LabelBake.AlreadyBaked -> bake.sameLabel
-                LabelBake.NotBaked -> false
-            }
+            pic = picture.copy(
+                original = if (baked == null || original == null) {
+                    null
+                } else {
+                    OriginalPicture(original.rid, original.sha256, baked.sha256)
+                },
+                // The run the caller is about to print. Mark it on the drawing
+                // so the reader can drop exactly that run (never a prefix of
+                // merged prose) when it builds the visible text.
+                labelRun = if (labelInPicture) null else label.takeIf { it.isNotBlank() }
+            ),
+            labelInPicture = labelInPicture
         )
     }
 
@@ -1325,17 +1330,35 @@ object DocxPaperWriter {
         // so the reader can refuse a stale reference: Word's "Change Picture"
         // keeps `wp:docPr`, and a crafted file could point the extension at an
         // arbitrary part.
-        val original = pic.original?.let { ref ->
-            "<a:extLst><a:ext uri=\"$BAKED_ORIGINAL_EXT_URI\">" +
-                "<mcqapp:original r:embed=\"${ref.rid}\"" +
-                " originalSha256=\"${ref.originalSha256}\"" +
-                " bakedSha256=\"${ref.bakedSha256}\"/></a:ext></a:extLst>"
-        }.orEmpty()
-        val docPr = if (original.isEmpty()) {
+        //
+        // A drawing whose label prints as a run names that exact run here too:
+        // the reader drops a run that equals this text, so the visible canon
+        // never has to guess whether text after the picture is a label or
+        // prose that merely starts with the same characters.
+        val extensions = buildList {
+            pic.original?.let { ref ->
+                add(
+                    "<a:ext uri=\"$BAKED_ORIGINAL_EXT_URI\">" +
+                        "<mcqapp:original r:embed=\"${ref.rid}\"" +
+                        " originalSha256=\"${ref.originalSha256}\"" +
+                        " bakedSha256=\"${ref.bakedSha256}\"/></a:ext>"
+                )
+            }
+            pic.labelRun?.let { label ->
+                add(
+                    "<a:ext uri=\"$LABEL_EXT_URI\">" +
+                        "<mcqapp:label value=\"" +
+                        escapeXmlText(label).replace("\"", "&quot;") +
+                        "\"/></a:ext>"
+                )
+            }
+        }.joinToString("")
+        val extension = if (extensions.isEmpty()) "" else "<a:extLst>$extensions</a:extLst>"
+        val docPr = if (extension.isEmpty()) {
             "<wp:docPr id=\"${pic.docPrId}\" name=\"Picture ${pic.docPrId}\"$descr/>"
         } else {
             "<wp:docPr id=\"${pic.docPrId}\" name=\"Picture ${pic.docPrId}\"$descr>" +
-                "$original</wp:docPr>"
+                "$extension</wp:docPr>"
         }
         return "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">" +
             "<wp:extent cx=\"${pic.cx}\" cy=\"${pic.cy}\"/>" +
@@ -1362,7 +1385,14 @@ object DocxPaperWriter {
          * drawing's original-picture extension names it; the reader uses it —
          * after verifying both hashes — to recover the stored diagram.
          */
-        val original: OriginalPicture? = null
+        val original: OriginalPicture? = null,
+        /**
+         * The product label the writer prints as a run right after this
+         * drawing. The reader drops exactly that run when it builds the
+         * visible text, so prose that merely starts with the label survives.
+         * Null when the label is baked into the pixels (or absent).
+         */
+        val labelRun: String? = null
     ) : FieldItem
 
     /**
@@ -1384,6 +1414,9 @@ object DocxPaperWriter {
 
     /** OfficeArt extension URI carrying a baked drawing's original picture. */
     private const val BAKED_ORIGINAL_EXT_URI = "{6C1F0A52-58D4-4D0E-9A97-2B7F4E1C3D85}"
+
+    /** OfficeArt extension URI naming the product-label run after a drawing. */
+    private const val LABEL_EXT_URI = "{0D9B4B57-6A3E-46C2-8F1B-5E7C2A9D4B63}"
 
     /**
      * Pixels → the drawing's EMU extent, computed in LONG: pixel headers the

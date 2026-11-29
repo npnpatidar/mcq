@@ -245,6 +245,14 @@ private class BodyReader(
     private val contentTypes: Map<String, String>,
     private val warnings: MutableList<String>
 ) {
+    /**
+     * The product-label run a drawing just named, waiting for the next run.
+     * Dropping it by exact run equality is the only way to tell a label run
+     * from prose that starts with the same characters; the writer marks the
+     * run on the drawing, and the next non-empty run is checked against it.
+     */
+    private var pendingLabel: String? = null
+
     /** A paragraph read to its HTML line plus its paragraph style, if any. */
     internal class ParaRead(val html: String, val style: String?)
 
@@ -315,7 +323,9 @@ private class BodyReader(
                 child.isWord("pPr") || child.isWord("bookmarkStart") ||
                     child.isWord("bookmarkEnd") || child.isWord("proofErr") -> Unit
                 child.namespaceURI == MATH_NS -> {
-                    // A display equation on its own line.
+                    // A display equation on its own line; a label run can no
+                    // longer follow the last drawing once a formula intervenes.
+                    pendingLabel = null
                     val math = ommlToMathMl(child, warnings, "equation")
                     if (math != null) {
                         sb.append(math)
@@ -337,6 +347,9 @@ private class BodyReader(
                 }
             }
         }
+        // A paragraph break ends any drawing's label association, even when
+        // this paragraph contributed no content.
+        pendingLabel = null
         if (!hasContent) return null
         // Lines never end with stray spaces (pandoc output doesn't either);
         // leading space is kept as authored.
@@ -348,6 +361,10 @@ private class BodyReader(
      * or equation counts even though its text is empty).
      */
     private fun runHtml(run: Element, inDel: Boolean): Pair<String, Boolean> {
+        // The label a previous drawing named applies to this run only. Consume
+        // it up front so a drawing inside this run can name the next run.
+        val labelToMatch = pendingLabel
+        pendingLabel = null
         val sb = StringBuilder()
         var text = StringBuilder()
         // NOTE: raw text is intentionally NOT entity-escaped (bare & and <
@@ -413,6 +430,9 @@ private class BodyReader(
                         sb.append(it)
                         content = true
                     }
+                    // The writer marks the run it prints the product label as;
+                    // the next run is compared to it exactly.
+                    pendingLabel = drawingLabel(child)
                 }
                 child.namespaceURI == MATH_NS && child.localName == "oMath" -> {
                     flushText()
@@ -433,6 +453,15 @@ private class BodyReader(
             }
         }
         flushText()
+        // A label run is dropped whole: the writer marked this drawing's label
+        // run and the run's text equals it (Word may append whitespace). Prose
+        // that merely starts with the label's characters is a different run and
+        // stays verbatim.
+        if (labelToMatch != null && sb.isNotEmpty() &&
+            sb.toString().trimEnd() == labelToMatch.trimEnd()
+        ) {
+            return "" to false
+        }
         var html = sb.toString()
         // Fixed nesting order so output is deterministic.
         if (sub) html = "<sub>$html</sub>"
@@ -547,6 +576,18 @@ private class BodyReader(
         if (sha256Hex(original) != originalSha) return null
         return ResolvedImage(original, target)
     }
+
+    /**
+     * The product-label run text a drawing names in its mcqapp extension, or
+     * null when it prints no label run (the label is baked into the pixels, or
+     * there is none). Only this app writes the marker; foreign drawings have
+     * no label run to drop.
+     */
+    private fun drawingLabel(drawing: Element): String? =
+        descendants(drawing)
+            .firstOrNull { it.localName == "label" && it.namespaceURI == MCQAPP_DOCX_NS }
+            ?.getAttribute("value")
+            ?.takeIf { it.isNotBlank() }
 
     private fun descendants(el: Element): Sequence<Element> = sequence {
         for (child in el.childElements()) {

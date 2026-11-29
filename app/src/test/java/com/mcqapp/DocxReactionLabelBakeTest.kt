@@ -524,10 +524,9 @@ class DocxReactionLabelBakeTest {
     }
 
     /**
-     * Only the label characters are normalised away, never the prose that
-     * follows them: the writer prints the label run and the next text in the
-     * same visible paragraph, and a whole-buffer drop would lose the prose and
-     * read an untouched export as edited.
+     * The reader drops only the run the writer marked as the label. Prose that
+     * merely starts with the label's characters is a different run and must
+     * survive verbatim.
      */
     @Test
     fun trailingProseAfterABakedReactionStaysFresh() {
@@ -535,7 +534,7 @@ class DocxReactionLabelBakeTest {
         val elements = listOf(
             ContentElement.TextElement("Identify the product:"),
             reaction(scheme.dataUri),
-            ContentElement.TextElement("Explain your choice.")
+            ContentElement.TextElement("Aqueous layer gives the alcohol.")
         )
         val original = paperOf(elements, marks = 2.5, tags = listOf("organic"))
         val parsed = parseDocx(docxOf(original))
@@ -544,9 +543,9 @@ class DocxReactionLabelBakeTest {
             parsed.warnings.isEmpty())
         val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
         assertTrue(
-            "the tail text survives",
+            "the tail text survives in full",
             restored.elements.filterIsInstance<ContentElement.TextElement>()
-                .any { it.text.contains("Explain your choice.") }
+                .any { it.text.contains("Aqueous layer gives the alcohol.") }
         )
         assertEquals(2.5, restored.marks, 0.0)
         assertEquals(listOf("organic"), restored.tags)
@@ -573,8 +572,9 @@ class DocxReactionLabelBakeTest {
     }
 
     /**
-     * A field with a formula flows inline, so the reaction, its label and the
-     * prose after it share one paragraph and one text buffer.
+     * A field with a formula flows inline, so the reaction, its marked label
+     * run and the prose after it share one paragraph; the drop is by exact run,
+     * not by text prefix.
      */
     @Test
     fun trailingProseInAnInlineFieldStaysFresh() {
@@ -583,7 +583,7 @@ class DocxReactionLabelBakeTest {
             ContentElement.TextElement("Identify "),
             ContentElement.MathElement("<math><mi>x</mi></math>"),
             reaction(scheme.dataUri),
-            ContentElement.TextElement("Explain your choice.")
+            ContentElement.TextElement("Aqueous layer gives the alcohol.")
         )
         val original = paperOf(elements, marks = 2.5)
         val parsed = parseDocx(docxOf(original))
@@ -592,9 +592,9 @@ class DocxReactionLabelBakeTest {
             parsed.warnings.isEmpty())
         val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
         assertTrue(
-            "the inline tail survives",
+            "the inline tail survives in full",
             restored.elements.filterIsInstance<ContentElement.TextElement>()
-                .any { it.text.contains("Explain your choice.") }
+                .any { it.text.contains("Aqueous layer gives the alcohol.") }
         )
         assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
     }
@@ -604,49 +604,50 @@ class DocxReactionLabelBakeTest {
         val elements = listOf(
             ContentElement.TextElement("Identify the product:"),
             reaction(undecodablePng()),
-            ContentElement.TextElement("Explain your choice.")
+            ContentElement.TextElement("Aqueous layer gives the alcohol.")
         )
         val original = paperOf(elements, marks = 2.5, tags = listOf("fallback"))
         val parsed = parseDocx(docxOf(original))
 
-        assertTrue("the fallback label run must not eat the prose: ${parsed.warnings}",
+        assertTrue("the exact label run must be dropped, not the prose: ${parsed.warnings}",
             parsed.warnings.isEmpty())
         val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
         assertTrue(
-            "the fallback tail survives",
+            "the fallback tail survives in full",
             restored.elements.filterIsInstance<ContentElement.TextElement>()
-                .any { it.text.contains("Explain your choice.") }
+                .any { it.text.contains("Aqueous layer gives the alcohol.") }
         )
         assertEquals(2.5, restored.marks, 0.0)
         assertEquals(listOf("fallback"), restored.tags)
         assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
     }
 
+    /**
+     * A cell label run shares the paragraph with the prose right after it, with
+     * no space and a prose run that itself starts with the label characters.
+     */
     @Test
-    fun aWordEditToTheTailAfterALabelStillReadsStale() {
-        val scheme = schemePng()
-        val original = paperOf(
-            listOf(
-                ContentElement.TextElement("Identify the product:"),
-                reaction(scheme.dataUri),
-                ContentElement.TextElement("Explain your choice.")
-            )
-        )
-        val edited = withDocument(entries(docxOf(original))) {
-            it.replace("Explain your choice.", "Explain your decision.")
-        }
+    fun aCellLabelRunDoesNotEatFollowingProse() {
+        val cell = chemCellHtml(reaction(undecodablePng())) + "A later sentence."
+        val original = cellPaper(cell, marks = 2.5)
+        val parsed = parseDocx(docxOf(original))
 
-        val parsed = parseDocx(edited)
-        assertTrue(
-            "a changed tail is an edit: ${parsed.warnings}",
-            parsed.warnings.any { it.contains("out of date") }
+        assertTrue("the cell label run must not eat the prose: ${parsed.warnings}",
+            parsed.warnings.isEmpty())
+        val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
+        assertEquals(
+            "the stored cell, label run and prose included, round-trips",
+            listOf(listOf(cell)),
+            restored.elements.filterIsInstance<ContentElement.TableElement>().single().rows
         )
+        assertEquals(2.5, restored.marks, 0.0)
+        assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
     }
 
     /**
-     * The label plan must be consumed by the label (or cleared), not left
-     * pending across a formula: prose that follows a formula and happens to
-     * start with the label's characters is still prose.
+     * A formula between the picture and the text ends any label association:
+     * the reader clears the pending label, so the run after the formula is
+     * never treated as the label even when it starts with its characters.
      */
     @Test
     fun aFormulaAfterABakedReactionDoesNotEatTheFollowingProse() {
@@ -656,7 +657,7 @@ class DocxReactionLabelBakeTest {
         val original = cellPaper(cell)
         val parsed = parseDocx(docxOf(original))
 
-        assertTrue("prose after a formula must survive the label plan: ${parsed.warnings}",
+        assertTrue("prose after a formula must survive: ${parsed.warnings}",
             parsed.warnings.isEmpty())
         val restored = questionOf(LegacyParser.parse(parsed.json).papers.single())
         assertEquals(
@@ -667,6 +668,31 @@ class DocxReactionLabelBakeTest {
         assertEquals(CardContent.of(questionOf(original)), CardContent.of(restored))
     }
 
+    @Test
+    fun aWordEditToTheTailAfterALabelStillReadsStale() {
+        val scheme = schemePng()
+        val original = paperOf(
+            listOf(
+                ContentElement.TextElement("Identify the product:"),
+                reaction(scheme.dataUri),
+                ContentElement.TextElement("Aqueous layer gives the alcohol.")
+            )
+        )
+        val edited = withDocument(entries(docxOf(original))) {
+            it.replace("Aqueous layer gives the alcohol.", "Aqueous layer gives the ketone.")
+        }
+
+        val parsed = parseDocx(edited)
+        assertTrue(
+            "a changed tail is an edit: ${parsed.warnings}",
+            parsed.warnings.any { it.contains("out of date") }
+        )
+    }
+
+    /**
+     * Prose after a formula that happens to start with the label's characters
+     * is still prose: a formula ends any label association.
+     */
     /** A good scheme and a corrupt one, both reactions with labels. */
     private fun mixedReactionField(): List<ContentElement> {
         val good = schemePng()

@@ -306,7 +306,6 @@
     <string name="remove_from_passage">Remove from passage</string>
     <string name="delete_passage">Delete passage</string>
     <string name="passage_title">Passage title</string>
-    <string name="passage_text">Passage text</string>
     <string name="passage_has_members_warning">This passage still has %1$d question(s). Remove them from the passage first.</string>
     <string name="passage_member_count">%1$d question(s)</string>
     <string name="in_passage_label">In passage: %1$s</string>

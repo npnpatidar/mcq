@@ -28,7 +28,6 @@
     <string name="passage_has_members_warning">इस अनुच्छेद में अभी भी %1$d प्रश्न हैं। पहले उन्हें अनुच्छेद से हटाएँ।</string>
     <string name="passage_image">अनुच्छेद की छवि</string>
     <string name="passage_member_count">%1$d प्रश्न</string>
-    <string name="passage_text">अनुच्छेद का पाठ</string>
     <string name="passage_title">अनुच्छेद का शीर्षक</string>
     <string name="passages">अनुच्छेद</string>
     <string name="passages_empty">अभी कोई अनुच्छेद नहीं है</string>

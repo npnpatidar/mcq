@@ -86,7 +86,7 @@ or Anki (.apkg).
 | **Study** | `study/{paperId}?...` | One card at a time. Classic footer (Show answer → Again/Hard/Good/Easy) or Simplified (Guessing switch → Check → Change grade → Next). **Any question without an answer key** — a flashcard (zero options) or a keyless multiple-choice question — uses Show answer → Again/Hard/Good/Easy in both modes and is self-graded (no Check, no verdict tint). Clocks, passage header, summary on stop. |
 | **Browse** | `browse/{paperId}?...` | Question list with search, 4 filter chips (All / No answer key (multiple choice) / No explanation / Uncategorized), category dropdown, selection mode (bulk edit/move/copy/delete/export), reorder arrows, passage headers, Flashcard labels. |
 | **Editor** | `editor?...` | Full question editor: category, passage, BlockListEditor (text/image/table/math/chemistry), options with checkboxes, marks, difficulty, tags, explanation, validation, Prev/Next over current filter, Save/Delete. |
-| **Passages** | `passages` | List of passages with member counts. Create/Edit/Delete/Move. Tap member → opens in Browse. Delete guarded if members exist. |
+| **Passages** | `passages` | List of passages with member counts. Create/Edit/Delete/Move. The editor takes a title, category, rich body blocks (text/image/table/math/chemistry, with editable rich table cells) and an optional picture. Tap member → opens in Browse. Delete guarded if members exist. |
 | **Bookmarks** | `bookmarks` | Paged list. Tap → opens in Browse (reading list). Remove icon. Export (all bookmarks as pseudo-paper). |
 | **Search** | `search` | Query field, 3 scope chips (All / Questions / Options). 300 ms debounce. Results: preview + paper title → tap opens in Browse. |
 | **Settings** | `settings` | Five collapsible sections (all expanded by default): Appearance, Tests, Study/Spaced repetition, Backup & data, About. |
@@ -96,9 +96,10 @@ per-paper category trees (expandable, tri-state checkboxes, Study/Test buttons w
 ticked) → Import questions.
 
 **Back behaviour:** Library = exit app; Browse/Editor/Passages/Bookmarks/Search/
-Settings = pop back stack. Editor back asks before discarding unsaved changes
-(Save / Cancel / Discard), and Prev/Next refuse to leave a dirty, invalid edit. Test session back opens the Submit dialog; a second back cancels the
-dialog.
+Settings = pop back stack. Editor and the passage editor ask before discarding
+unsaved changes (Save / Cancel / Discard), and Prev/Next refuse to leave a
+dirty, invalid edit. Test session back opens the Submit dialog; a second back
+cancels the dialog.
 
 **Messages:** short snackbars carry a leading icon and tint for success,
 information or error alongside the same text — colour is never the only
@@ -139,9 +140,12 @@ and a visible back. Buttons stay disabled until valid. A blank marks field means
 
 ## Reading Passages (Comprehension Sets)
 
-A **passage** is a shared reading context (title, rich body, optional image) that
-groups several questions. Members are ordinary questions pointing at the passage
-by `passageId`.
+A **passage** is a shared reading context (title, rich body, optional picture)
+that groups several questions. Members are ordinary questions pointing at the
+passage by `passageId`. The body is the same content-element list a question
+uses — text, pictures, tables, formulas and chemical structures, including
+formula/picture/structure parts inside a table cell — and it is authored with
+the same block editor.
 
 **Where it matters:**
 - **Test session:** members are kept contiguous; shuffling moves the whole block;
@@ -152,7 +156,14 @@ by `passageId`.
 - **Editor:** passage picker (Remove + passages in current category). Changing
   category drops the assignment if the passage isn't in the new category.
 - **Passages screen:** create/edit/delete/reorder; expand to see paged member list;
-  tap member → opens in Browse. Delete guarded if members exist.
+  tap member → opens in Browse. Delete guarded if members exist. The editor is a
+  full-screen rich editor: title, category, picture (`Pick`; pick again to
+  replace, or `Remove`) and the block list, followed by a live preview. Saving a
+  changed title/body/picture resets the members' study schedules (the screen says
+  how many first); changing only the category moves the whole group instead.
+- **Browse:** the passage header has an edit action that opens that same editor
+  for the passage above the group, so a typo found while reading can be fixed
+  without leaving Browse for the Passages list.
 
 ---
 
@@ -718,6 +729,7 @@ Empty state: `No <filter.lowercase()> questions` → `No all questions`, `No
 correct questions`, etc.
 
 **Per-question card** (numbered):
+- Passage: a comprehension member shows its passage card above the stem — title, rich body and picture (a11y `Passage image`), resolved live from the question row.
 - Container: green correct, red wrong, grey skipped, tertiary ungraded. A graded question left unanswered keeps the `Skipped` verdict (it is not shown as Wrong).
 - Status word: `Correct` / `Wrong` / `Skipped` / `Not scored`, each from a string resource (localized).
 - Bookmark icon: a11y `Remove bookmark` / `Bookmark question`; tap toggles. Last
@@ -1246,7 +1258,7 @@ Modal bottom sheet (Anki's Card Info):
 
 **Per-Row Actions (non-selection):** Edit → Editor with Prev/Next queue; Duplicate; Delete → shared confirmation (`Delete N questions?` / `This cannot be undone.`). The row itself is not clickable; a bookmark's row tap is what opens Browse focused.
 
-**Passage Groups:** Header card before the first member: title, block arrows, the full passage content and image (no preview clamp, no show/hide control). Subsequent members: `In passage: {title}` label.
+**Passage Groups:** Header card before the first member: title, edit action (opens that passage in the passage editor), block arrows, the full passage content and image (no preview clamp, no show/hide control). Subsequent members: `In passage: {title}` label.
 
 ### Editor Screen
 
@@ -1282,13 +1294,13 @@ Modal bottom sheet (Anki's Card Info):
 
 ### Passages Screen
 
-**App Bar:** Title `Passages`; back → pop. FAB `Add` → New Passage dialog.
+**App Bar:** Title `Passages`; back → pop. FAB `Add` → New Passage editor.
 
-**List:** Empty `No passages yet`. Per row: title (or `Passage`), paper title, member count, body preview (4 lines), `Show/Hide questions` toggle, Move up/down, Edit, Delete (guarded if members → refusal dialog `This passage still has N question(s). Remove them from the passage first.`).
+**List:** Empty `No passages yet`. Per row: title (or `Passage`), paper title, member count, rich body preview (4 lines), `Show/Hide questions` toggle, Move up/down, Edit, Delete (guarded if members → refusal dialog `This passage still has N question(s). Remove them from the passage first.`).
 
 **Expanded Member List:** Paged (50/page), index + stem (2 lines). Tap → opens in Browse focused.
 
-**New/Edit Passage Dialog:** Title (required), Text (multi-line, 160 dp; rich elements preserved if text unchanged), Category picker (all categories, no depth indent, required). Save enabled when title+category non-blank.
+**New/Edit Passage Editor (full screen):** Title (required), Category picker (all categories, no depth indent, required), `Passage image` row (`Pick`, then `Pick`/`Remove` — pick again to replace), the block editor (`Add block`: Text / Image / Table / Formula / Chemistry, with reorder and delete per block; tables get row/column controls and the cell menu for formula/picture/structure parts), then a live `Preview` of the body blocks and picture as Study and Browse draw them. Save enabled when title+category are non-blank. Back/Cancel on a changed form asks Save / Cancel / Discard. When a content change would reset study schedules, a notice above the editor says how many member cards it affects; the notice is not shown for a category-only or untouched save.
 
 **Passage Picker (Editor):** `Remove from passage` + passages in current category. Changing category drops assignment if passage not in new category.
 

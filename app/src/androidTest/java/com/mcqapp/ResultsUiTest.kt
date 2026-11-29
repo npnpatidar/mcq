@@ -3,6 +3,7 @@ package com.mcqapp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasTestTag
@@ -19,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mcqapp.domain.AttemptMetadata
 import com.mcqapp.domain.ContentElement
+import com.mcqapp.domain.Passage
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.domain.ReviewFilters
@@ -58,6 +60,17 @@ class ResultsUiTest {
 
     /** A separate attempt for the formula-option regression (see [seed]). */
     private var chemAttemptId = 0L
+
+    /** A separate attempt whose question is a member of a picture passage. */
+    private var passageAttemptId = 0L
+    private var passageId = ""
+
+    /**
+     * A real 1x1 PNG. [com.mcqapp.util.QuestionImage] only tags its slot once
+     * the data URI decodes, so a placeholder base64 string would never appear.
+     */
+    private val tinyPng =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
     /**
      * The elements a formula-carrying answer stores: a text run and a MathML
@@ -139,6 +152,44 @@ class ResultsUiTest {
                 dwellSeconds = mapOf("uitest-results-chem" to 10L),
                 metadata = AttemptMetadata()
             )
+            // A comprehension card shows its passage above the stem. The
+            // passage picture is a scalar column beside the rich body, so it
+            // has a slot of its own; this fixture's attempt holds one member
+            // question, and the card's image must reach the review surface.
+            passageId = repository.savePassage(
+                Passage(
+                    id = "",
+                    categoryId = categoryId,
+                    title = "Results passage",
+                    elements = listOf(ContentElement.TextElement("Results passage body")),
+                    image = tinyPng
+                )
+            )
+            val passageQuestion = Question(
+                id = "uitest-results-passage",
+                categoryId = categoryId,
+                passageId = passageId,
+                elements = listOf(ContentElement.TextElement("Which reading is right?")),
+                options = listOf(
+                    QuestionOption("uitest-results-passage-a", "Alpha"),
+                    QuestionOption("uitest-results-passage-b", "Beta")
+                ),
+                correctOptionIds = setOf("uitest-results-passage-a")
+            )
+            // The passage is resolved live from the question row, so the
+            // member must exist in the database, not just in the save call.
+            repository.saveQuestion(passageQuestion)
+            passageAttemptId = repository.saveAttempt(
+                paperId = paperId,
+                paperTitle = "Results Paper",
+                questions = listOf(passageQuestion),
+                selections = mapOf("uitest-results-passage" to setOf("uitest-results-passage-a")),
+                negativeMarking = 0.0,
+                durationSeconds = 60,
+                finishedAt = System.currentTimeMillis(),
+                dwellSeconds = mapOf("uitest-results-passage" to 10L),
+                metadata = AttemptMetadata()
+            )
             // A clean slate for the export-failure injection.
             File(app.cacheDir, "reports").deleteRecursively()
         }
@@ -148,7 +199,10 @@ class ResultsUiTest {
     fun cleanup() {
         runBlocking<Unit> {
             File(app.cacheDir, "reports").deleteRecursively()
+            // Drop the paper (and its questions) before the passage, because
+            // the members point at it.
             repository.deletePaper(paperId)
+            if (passageId.isNotBlank()) repository.deletePassage(passageId)
         }
     }
 
@@ -327,5 +381,32 @@ class ResultsUiTest {
             .performScrollToNode(hasContentDescription(expected, substring = true))
         compose.onNodeWithContentDescription(expected, substring = true)
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun comprehensionPassageShowsItsPicture() {
+        // Regression: Study, Browse and the test session all render the
+        // passage's scalar image after its rich body; Results dropped it, so a
+        // picture-only reading context disappeared from review.
+        val passageImage = app.getString(R.string.passage_image)
+        setContentCapturingMessages(attempt = passageAttemptId) {}
+
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithTag("results-list").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("results-list")
+            .performScrollToNode(hasTestTag("result-passage"))
+
+        // Scoped to the passage card: a result row has other image slots, and
+        // the old card had none, so this can only match once the passage
+        // picture is rendered there. QuestionImage tags its slot only after
+        // the data URI decodes, so the wait covers the async decode too.
+        val inPassageCard = hasContentDescription(passageImage) and
+            hasAnyAncestor(hasTestTag("result-passage"))
+        compose.waitUntil(60_000) {
+            compose.onAllNodes(inPassageCard, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(inPassageCard, useUnmergedTree = true).assertIsDisplayed()
     }
 }

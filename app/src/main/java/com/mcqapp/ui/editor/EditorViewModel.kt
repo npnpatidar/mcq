@@ -7,6 +7,7 @@ import com.mcqapp.McqApplication
 import com.mcqapp.R
 import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.io.CardContent
+import com.mcqapp.data.io.ImageDownscale
 import com.mcqapp.data.io.QuestionDto
 import com.mcqapp.domain.CategoryNode
 import com.mcqapp.domain.ContentElement
@@ -15,11 +16,13 @@ import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.domain.hasVisibleContent
 import com.mcqapp.domain.textContent
+import com.mcqapp.util.CELL_IMAGE_MAX_DIMENSION
 import com.mcqapp.util.Logger
 import com.mcqapp.util.CellEditPart
 import com.mcqapp.util.canonicalCellImageSrc
 import com.mcqapp.util.cellEditPartHtml
 import com.mcqapp.util.cellEditParts
+import com.mcqapp.util.cellImageAllowed
 import com.mcqapp.util.cellTokenKey
 import com.mcqapp.util.cellWithPartInserted
 import com.mcqapp.util.cellWithPartRemoved
@@ -27,11 +30,13 @@ import com.mcqapp.util.cellWithPartReplaced
 import com.mcqapp.util.isRendererPngDataUri
 import com.mcqapp.util.withCellEditorText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * What kind of study card a question is.
@@ -186,6 +191,19 @@ internal fun ContentElement.isSignificant(): Boolean = when (this) {
     is ContentElement.ChemElement -> smiles.isNotBlank() || formula.isNotBlank() ||
         caption.isNotBlank() || spoken.isNotBlank() || diagram.isNotBlank()
 }
+
+/**
+ * Id-list arithmetic shared by every form that keeps a block id parallel to
+ * its elements (the question editor and the passage form). Removing or moving
+ * without carrying the id along would hand a moved formula the neighbour's
+ * WebView (question_editor_audit.md M-01).
+ */
+internal fun idsWithout(ids: List<String>, index: Int): List<String> =
+    if (index !in ids.indices) ids else ids.toMutableList().also { it.removeAt(index) }
+
+internal fun idsMoved(ids: List<String>, from: Int, to: Int): List<String> =
+    if (from !in ids.indices || to !in ids.indices) ids
+    else ids.toMutableList().also { it.add(to, it.removeAt(from)) }
 
 data class EditorUiState(
     val loading: Boolean = true,
@@ -432,6 +450,27 @@ internal fun ContentElement.TableElement.withColumnRemoved(col: Int): ContentEle
 }
 
 /**
+ * Applies [transform] to the table block named by [blockId] inside one element
+ * list. Returns the same list for a missing id, a block that is not a table, or
+ * a transform that changes nothing. Shared by the editor's body/explanation/
+ * option lists and by the passage form, which all keep ids parallel to their
+ * elements.
+ */
+internal fun updateTableBlock(
+    elements: List<ContentElement>,
+    blockIds: List<String>,
+    blockId: String,
+    transform: (ContentElement.TableElement) -> ContentElement.TableElement
+): List<ContentElement> {
+    val i = blockIds.indexOf(blockId)
+    if (i !in elements.indices) return elements
+    val table = elements[i] as? ContentElement.TableElement ?: return elements
+    val updated = transform(table)
+    if (updated === table) return elements
+    return elements.toMutableList().also { it[i] = updated }
+}
+
+/**
  * Applies [transform] to the table block named by [blockId], searching the
  * question body, the explanation and every option. Block ids are unique
  * inside one editor instance, so a callback installed before a reorder finds
@@ -443,21 +482,17 @@ internal fun updateTableBlockById(
     blockId: String,
     transform: (ContentElement.TableElement) -> ContentElement.TableElement
 ): EditorUiState {
-    fun replace(elements: List<ContentElement>, ids: List<String>): List<ContentElement> {
-        val i = ids.indexOf(blockId)
-        if (i !in elements.indices) return elements
-        val table = elements[i] as? ContentElement.TableElement ?: return elements
-        val updated = transform(table)
-        if (updated === table) return elements
-        return elements.toMutableList().also { it[i] = updated }
-    }
-
-    val body = replace(s.elements, s.blockIds)
+    val body = updateTableBlock(s.elements, s.blockIds, blockId, transform)
     if (body !== s.elements) return s.copy(elements = body)
-    val explanation = replace(s.explanationElements, s.explanationBlockIds)
+    val explanation = updateTableBlock(
+        s.explanationElements,
+        s.explanationBlockIds,
+        blockId,
+        transform
+    )
     if (explanation !== s.explanationElements) return s.copy(explanationElements = explanation)
     val options = s.options.map { o ->
-        val updated = replace(o.elements, o.blockIds)
+        val updated = updateTableBlock(o.elements, o.blockIds, blockId, transform)
         if (updated === o.elements) o else o.copy(elements = updated)
     }
     return if (options.indices.any { options[it] !== s.options[it] }) {
@@ -551,39 +586,65 @@ internal fun applyMathTarget(s: EditorUiState, target: MathTarget, mml: String):
 internal const val CHEM_DIAGRAM_PREFIX = "data:image/png;base64,"
 
 /**
+ * The one gallery contract for a table-cell picture, shared by the question
+ * editor and the passage editor: downscale to the shared 800 px cell cap, store
+ * the canonical unwrapped base64 form, and reject anything that is still not a
+ * portable inline picture under the 512 KB cell cap. Null means "write
+ * nothing".
+ */
+internal suspend fun encodeCellImageSrc(encoded: String): String? {
+    val scaled = withContext(Dispatchers.IO) {
+        ImageDownscale.downscaleDataUri(encoded, CELL_IMAGE_MAX_DIMENSION)
+    }
+    val canonical = scaled?.let { canonicalCellImageSrc(it) } ?: return null
+    return canonical.takeIf { cellImageAllowed(it) }
+}
+
+/**
+ * Stores a renderer-captured PNG on the chem block named by [blockId] inside
+ * one element list. A missing block, a non-chem block, a non-PNG value and an
+ * unchanged value all return the same list instance — the last case is what
+ * stops a capture callback from feeding itself.
+ */
+private fun applyChemDiagramToBlock(
+    elements: List<ContentElement>,
+    blockIds: List<String>,
+    blockId: String,
+    pngDataUri: String
+): List<ContentElement> {
+    if (!isRendererPngDataUri(pngDataUri)) return elements
+    val i = blockIds.indexOf(blockId)
+    if (i !in elements.indices) return elements
+    val el = elements[i] as? ContentElement.ChemElement ?: return elements
+    if (el.diagram == pngDataUri) return elements
+    return elements.toMutableList().also { it[i] = el.copy(diagram = pngDataUri) }
+}
+
+/**
  * Stores a renderer-captured PNG on the chem block named by [blockId].
  *
  * A diagram is generated by the renderer, not typed by the user: the pure
  * helper never touches the draft's dirty flag, and it returns the *same*
  * instance for a missing block, a non-PNG (or empty) value and an unchanged
- * value — the last case is what stops a capture callback from feeding itself.
- * All three block lists are searched because a chem block can live in the
- * question body, an explanation or an option, and block ids are unique here.
+ * value. All three block lists are searched because a chem block can live in
+ * the question body, an explanation or an option, and block ids are unique here.
+ *
+ * Production capture goes through [applyKeyedChemDiagram]; this unkeyed form is
+ * kept as the state-level oracle used by `ChemistryEditorTest`.
  */
 internal fun applyChemDiagram(
     s: EditorUiState,
     blockId: String,
     pngDataUri: String
 ): EditorUiState {
-    // One bounded PNG validator for blocks and cells alike: a renderer capture
-    // must carry the real PNG signature, without decoding the whole payload on
-    // the UI thread. Storage/export still run the strict validator.
-    if (!isRendererPngDataUri(pngDataUri)) return s
-
-    fun replace(elements: List<ContentElement>, ids: List<String>): List<ContentElement> {
-        val i = ids.indexOf(blockId)
-        if (i !in elements.indices) return elements
-        val el = elements[i] as? ContentElement.ChemElement ?: return elements
-        if (el.diagram == pngDataUri) return elements
-        return elements.toMutableList().also { it[i] = el.copy(diagram = pngDataUri) }
-    }
-
-    val body = replace(s.elements, s.blockIds)
+    val body = applyChemDiagramToBlock(s.elements, s.blockIds, blockId, pngDataUri)
     if (body !== s.elements) return s.copy(elements = body)
-    val explanation = replace(s.explanationElements, s.explanationBlockIds)
+    val explanation = applyChemDiagramToBlock(
+        s.explanationElements, s.explanationBlockIds, blockId, pngDataUri
+    )
     if (explanation !== s.explanationElements) return s.copy(explanationElements = explanation)
     val options = s.options.map { o ->
-        val updated = replace(o.elements, o.blockIds)
+        val updated = applyChemDiagramToBlock(o.elements, o.blockIds, blockId, pngDataUri)
         if (updated === o.elements) o else o.copy(elements = updated)
     }
     return if (options.indices.any { options[it] !== s.options[it] }) {
@@ -602,14 +663,18 @@ internal fun applyChemDiagram(
  * capture must be dropped — writing it back would resurrect the old picture
  * after [withChemSmiles] cleared the diagram. An unkeyed or malformed key is
  * rejected for the same reason.
+ *
+ * The list-level rule is [applyChemDiagramToBlocks], so the passage form can
+ * apply the same capture without an [EditorUiState].
  */
-internal fun applyKeyedChemDiagram(
-    s: EditorUiState,
+internal fun applyChemDiagramToBlocks(
+    elements: List<ContentElement>,
+    blockIds: List<String>,
     chemKey: String,
     pngDataUri: String
-): EditorUiState {
+): List<ContentElement> {
     val at = chemKey.indexOf('@')
-    if (at <= 0 || at == chemKey.lastIndex) return s
+    if (at <= 0 || at == chemKey.lastIndex) return elements
     val target = chemKey.substring(0, at)
     val smiles = chemKey.substring(at + 1)
 
@@ -620,52 +685,72 @@ internal fun applyKeyedChemDiagram(
         val blockId = target.substring(0, hash)
         val coords = target.substring(hash + 1)
         val colon = coords.indexOf(':')
-        if (colon <= 0 || colon == coords.lastIndex) return s
-        val row = coords.substring(0, colon).toIntOrNull() ?: return s
-        val col = coords.substring(colon + 1).toIntOrNull() ?: return s
-        return applyCellChemDiagram(s, blockId, row, col, smiles, pngDataUri)
+        if (colon <= 0 || colon == coords.lastIndex) return elements
+        val row = coords.substring(0, colon).toIntOrNull() ?: return elements
+        val col = coords.substring(colon + 1).toIntOrNull() ?: return elements
+        return applyCellChemDiagramToBlocks(
+            elements, blockIds, blockId, row, col, smiles, pngDataUri
+        )
     }
 
-    fun currentSmiles(ids: List<String>, elements: List<ContentElement>): String? {
-        val i = ids.indexOf(target)
-        if (i !in elements.indices) return null
-        return (elements[i] as? ContentElement.ChemElement)?.smiles
-    }
+    if (!isRendererPngDataUri(pngDataUri)) return elements
+    val i = blockIds.indexOf(target)
+    if (i !in elements.indices) return elements
+    val el = elements[i] as? ContentElement.ChemElement ?: return elements
+    if (el.smiles != smiles) return elements
+    return applyChemDiagramToBlock(elements, blockIds, target, pngDataUri)
+}
 
-    val liveSmiles = currentSmiles(s.blockIds, s.elements)
-        ?: currentSmiles(s.explanationBlockIds, s.explanationElements)
-        ?: s.options.firstNotNullOfOrNull { currentSmiles(it.blockIds, it.elements) }
-        ?: return s
-    if (liveSmiles != smiles) return s
-    return applyChemDiagram(s, target, pngDataUri)
+internal fun applyKeyedChemDiagram(
+    s: EditorUiState,
+    chemKey: String,
+    pngDataUri: String
+): EditorUiState {
+    val body = applyChemDiagramToBlocks(s.elements, s.blockIds, chemKey, pngDataUri)
+    if (body !== s.elements) return s.copy(elements = body)
+    val explanation = applyChemDiagramToBlocks(
+        s.explanationElements,
+        s.explanationBlockIds,
+        chemKey,
+        pngDataUri
+    )
+    if (explanation !== s.explanationElements) return s.copy(explanationElements = explanation)
+    val options = s.options.map { o ->
+        val updated = applyChemDiagramToBlocks(o.elements, o.blockIds, chemKey, pngDataUri)
+        if (updated === o.elements) o else o.copy(elements = updated)
+    }
+    return if (options.indices.any { options[it] !== s.options[it] }) {
+        s.copy(options = options)
+    } else {
+        s
+    }
 }
 
 /**
- * Stores a renderer-captured PNG on the structure named by its cell key.
- *
- * The write resolves the table by its stable block id against the *current*
- * draft, so a capture queued before a reorder or a delete finds nothing rather
- * than a neighbouring table. The row/column must still exist, and the cell
- * must still hold a structure drawn from [smiles]; anything else is a no-op.
- * The marker is rebuilt through [chemCellHtml] by way of [cellEditPartHtml],
- * so its other attributes and the text around it stay intact, and the result
- * is identical for a repeated capture (the caller then leaves the state
- * instance untouched).
+ * Stores a renderer-captured PNG on the structure named by its cell key inside
+ * one element list. The write resolves the table by its stable block id against
+ * the *current* list, so a capture queued before a reorder or a delete finds
+ * nothing rather than a neighbouring table. The row/column must still exist,
+ * and the cell must still hold a structure drawn from [smiles]; anything else
+ * is a no-op. The marker is rebuilt through [chemCellHtml] by way of
+ * [cellEditPartHtml], so its other attributes and the text around it stay
+ * intact, and the result is identical for a repeated capture.
  */
-internal fun applyCellChemDiagram(
-    s: EditorUiState,
+internal fun applyCellChemDiagramToBlocks(
+    elements: List<ContentElement>,
+    blockIds: List<String>,
     blockId: String,
     row: Int,
     col: Int,
     smiles: String,
     pngDataUri: String
-): EditorUiState {
+): List<ContentElement> {
     // A cell payload travels into every export and backup part, so the same
     // bounded renderer rule applies here; the writer validates again.
-    if (!isRendererPngDataUri(pngDataUri)) return s
-    return updateTableBlockById(s, blockId) { table ->
+    if (!isRendererPngDataUri(pngDataUri)) return elements
+    return updateTableBlock(elements, blockIds, blockId) { table ->
         val cell = table.rows.getOrNull(row)?.getOrNull(col)
-            ?: return@updateTableBlockById table
+            ?: return@updateTableBlock table
         val parts = cellEditParts(cell)
         var changed = false
         val updated = parts.map { part ->
@@ -942,13 +1027,6 @@ class EditorViewModel(
     private var passagePickSeq: Int = 0
 
     private fun freshBlockIds(count: Int): List<String> = List(count) { "b" + nextBlockId++ }
-
-    private fun idsWithout(ids: List<String>, index: Int): List<String> =
-        if (index !in ids.indices) ids else ids.toMutableList().also { it.removeAt(index) }
-
-    private fun idsMoved(ids: List<String>, from: Int, to: Int): List<String> =
-        if (from !in ids.indices || to !in ids.indices) ids
-        else ids.toMutableList().also { it.add(to, it.removeAt(from)) }
 
     /**
      * An import edit whose draft is gone. Every write path refuses, so a
@@ -2068,7 +2146,7 @@ class EditorViewModel(
         val target = _state.value.pendingImageTarget ?: return
         _state.update { it.copy(pendingImageTarget = null, imageError = null) }
         viewModelScope.launch {
-            val encoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val encoded = withContext(Dispatchers.IO) {
                 com.mcqapp.util.ImageUtils.encodeImageUri(getApplication(), uri)
             }
             if (encoded == null) {
@@ -2084,17 +2162,8 @@ class EditorViewModel(
             // The picker encodes at the top-level 1024 px; one downscale here
             // keeps the stored cell identical to what an import would store.
             val src = if (target is ImageTarget.TableCell) {
-                val scaled = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.mcqapp.data.io.ImageDownscale.downscaleDataUri(
-                        encoded,
-                        com.mcqapp.util.CELL_IMAGE_MAX_DIMENSION
-                    )
-                }
-                // The scaler emits MIME-wrapped base64; store the canonical
-                // unwrapped form so the cell contract, hashes and round trips
-                // agree with an imported picture.
-                val canonical = scaled?.let { canonicalCellImageSrc(it) }
-                if (canonical == null || !com.mcqapp.util.cellImageAllowed(canonical)) {
+                val canonical = encodeCellImageSrc(encoded)
+                if (canonical == null) {
                     Logger.w("EDITORVM", "Picked cell image is invalid or over the cell cap; nothing written")
                     _state.update {
                         it.copy(imageError = friendly(R.string.editor_cell_image_too_large))

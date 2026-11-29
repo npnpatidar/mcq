@@ -2,6 +2,7 @@ package com.mcqapp
 
 import com.mcqapp.domain.ContentElement
 import com.mcqapp.domain.Passage
+import com.mcqapp.ui.editor.PassageForm
 import com.mcqapp.ui.editor.PassageFormStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,21 +31,36 @@ class Round2EditorPassageFormTest {
     fun editsSurviveAnUnmountAndRemount() {
         val store = PassageFormStore()
         store.open(original)
+        val idsBefore = store.form!!.blockIds
         store.setTitle("Edited title")
-        store.setText("Edited body")
+        store.updateBlock(0, ContentElement.TextElement("Edited body"))
         store.setCategory("c2")
 
         // This is the value the ViewModel holds while the warning has unmounted
-        // the dialog. A remount reads it, not a fresh form seeded from original.
+        // the editor. A remount reads it, not a fresh form seeded from original.
         val held = store.form!!
         assertEquals("Edited title", held.title)
-        assertEquals("Edited body", held.text)
+        assertEquals(
+            listOf(ContentElement.TextElement("Edited body")),
+            held.elements
+        )
         assertEquals("c2", held.categoryId)
         assertEquals("p1", held.original!!.id)
+        // A publish (every keystroke) must reuse the ids minted on open, so a
+        // block's WebView is not remounted.
+        assertEquals(idsBefore, held.blockIds)
 
-        // Reopening from the held form (a remount) keeps every edit.
-        val reopened = held.copy(title = held.title, text = held.text, categoryId = held.categoryId)
-        assertEquals(held, reopened)
+        // Reopening from the held form (a remount) is exactly this form: the
+        // same original, ids and edited fields, with no id regeneration.
+        val expected = PassageForm(
+            original = original,
+            title = "Edited title",
+            elements = listOf(ContentElement.TextElement("Edited body")),
+            blockIds = idsBefore,
+            image = original.image,
+            categoryId = "c2"
+        )
+        assertEquals(expected, held)
     }
 
     @Test

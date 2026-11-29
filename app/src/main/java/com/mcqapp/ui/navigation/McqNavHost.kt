@@ -386,11 +386,21 @@ fun McqNavHost(repository: McqRepository) {
                 navController = navController
             )
         }
-        composable("passages") {
+        composable(
+            route = "passages?editId={editId}",
+            arguments = listOf(
+                navArgument("editId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { entry ->
             Logger.i("NAV", "passages screen")
             com.mcqapp.ui.editor.PassagesScreen(
                 repository = repository,
-                navController = navController
+                navController = navController,
+                editPassageId = entry.arguments?.getString("editId").orEmpty()
             )
         }
         composable("settings") {

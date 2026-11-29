@@ -4,6 +4,7 @@ import android.net.Uri
 import com.mcqapp.ui.navigation.browseRoute
 import com.mcqapp.ui.navigation.decodeCategoryList
 import com.mcqapp.ui.navigation.editorRoute
+import com.mcqapp.ui.navigation.passagesRoute
 import com.mcqapp.ui.navigation.resultsRoute
 import com.mcqapp.ui.navigation.studyRoute
 import com.mcqapp.ui.navigation.testRoute
@@ -101,6 +102,28 @@ class RoutesTest {
         val route = testRoute("p1", listOf("c1&mistakes=true"))
         assertEquals(1, route.split("&").count { it.startsWith("categories=") })
         assertEquals("false", route.substringAfter("&mistakes=").substringBefore("&"))
+    }
+
+    @Test
+    fun thePassagesRouteCarriesAnEncodedOptionalEditorId() {
+        assertEquals("passages", passagesRoute())
+        assertEquals("passages", passagesRoute(null))
+        assertEquals("passages", passagesRoute(""))
+        assertEquals("passages", passagesRoute("   "))
+        assertEquals("passages?editId=p1", passagesRoute("p1"))
+
+        // The id is untrusted: every query/path delimiter must be encoded, not
+        // allowed to reshape the destination route.
+        val route = passagesRoute(slashy + "&x=y")
+        assertEquals("passages?editId=a%2Fb%3Fc%23d%26x%3Dy", route)
+        assertEquals("a/b?c#d&x=y", Uri.decode(route.substringAfter("editId=")))
+
+        // A percent is the escape character itself; it must be doubled so one
+        // decode yields the original, not a second decoding pass.
+        val percent = "100%&done"
+        val percentRoute = passagesRoute(percent)
+        assertEquals("passages?editId=100%25%26done", percentRoute)
+        assertEquals(percent, Uri.decode(percentRoute.substringAfter("editId=")))
     }
 
     @Test

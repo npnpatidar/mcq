@@ -125,7 +125,7 @@ class TestSessionTimerOverlayTest {
         // a blocking dialog/palette/review sheet goes up over it.
         vm.setQuestionVisible(true)
         vm.setQuestionVisible(false)
-        val frozen = vm.state.value.remainingSeconds
+        val frozen = vm.remainingSeconds.value
         assertTrue("a running countdown is required for this test", frozen > 0)
 
         // All of the sitting (plus slack) elapses while the cover is up.
@@ -136,7 +136,7 @@ class TestSessionTimerOverlayTest {
         )
         assertEquals(
             "the countdown must not tick behind an overlay",
-            frozen, vm.state.value.remainingSeconds
+            frozen, vm.remainingSeconds.value
         )
 
         // Dismissing the overlay resumes the very same clock; it must still be

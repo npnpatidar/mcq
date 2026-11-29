@@ -462,33 +462,11 @@ fun TestSessionScreen(
                 },
                 actions = {
                     if (state.totalSeconds > 0) {
-                        val minutes = state.remainingSeconds / 60
-                        val seconds = state.remainingSeconds % 60
-                        val urgent = state.remainingSeconds <= 60
-                        // One merged node, not an icon plus a bare number:
-                        // TalkBack reads "Time remaining 00:42" in one breath.
-                        // The ticking value is intentionally not a live region;
-                        // the one-shot threshold warning is announced separately.
-                        val timerLabel = stringResource(
-                            R.string.r2_test_time_remaining, minutes, seconds
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .clearAndSetSemantics { contentDescription = timerLabel }
-                        ) {
-                            Icon(
-                                Icons.Default.Timer,
-                                contentDescription = null,
-                                tint = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                stringResource(R.string.l_02d_02d).format(minutes, seconds),
-                                color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        // Own composable, reading the countdown's own flow: the
+                        // tick invalidates this readout alone, not the shared
+                        // state collected at the screen root (and the rich card
+                        // body in its scope). Same label, colours and layout.
+                        TestTimeRemaining(remainingSeconds = viewModel.remainingSeconds)
                     }
                     val question = state.currentQuestion
                     if (question != null) {
@@ -1221,6 +1199,45 @@ private fun formatMarks(marks: Double): String =
     } else {
         marks.toString()
     }
+
+/**
+ * The top-bar exam countdown, rendered exactly as before.
+ *
+ * Like [QuestionHeader], it collects its own flow so the once-a-second tick is
+ * confined to this composable: the screen root keeps reading only [TestUiState],
+ * which no longer changes on a tick, and the question body (passage, stem,
+ * options and images) is not re-composed. The merged TalkBack node, the urgent
+ * colour and the `00:42` text are unchanged.
+ */
+@Composable
+private fun TestTimeRemaining(remainingSeconds: StateFlow<Int>) {
+    val seconds by remainingSeconds.collectAsStateWithLifecycle()
+    val minutes = seconds / 60
+    val remainder = seconds % 60
+    val urgent = seconds <= 60
+    // One merged node, not an icon plus a bare number:
+    // TalkBack reads "Time remaining 00:42" in one breath.
+    // The ticking value is intentionally not a live region;
+    // the one-shot threshold warning is announced separately.
+    val timerLabel = stringResource(R.string.r2_test_time_remaining, minutes, remainder)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .clearAndSetSemantics { contentDescription = timerLabel }
+    ) {
+        Icon(
+            Icons.Default.Timer,
+            contentDescription = null,
+            tint = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(R.string.l_02d_02d).format(minutes, remainder),
+            color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
 
 /**
  * The "Question 2 of 10 · 1 mark · 0:07 here" control.

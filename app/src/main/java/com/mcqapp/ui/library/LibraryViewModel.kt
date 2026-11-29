@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -1341,6 +1342,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         repository.getScopedMistakeCount(paperId, scopeIds)
 
     /**
+     * Dispatcher the setup preview's signal read and selection run on. The
+     * sheet calls [previewSelection] from Main, so the heavy body must not sit
+     * there; a test swaps in an observing dispatcher to pin the hand-off.
+     */
+    internal var previewDispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    /**
      * The setup sheet's live composition preview: the same selector the session
      * runs, read against the current signals. Display-only — Start recomputes
      * the real selection, so a preview race cannot change what runs.
@@ -1360,7 +1368,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
          * will not see (blueprint.md §8 Bug 4).
          */
         exclusionMode: ExclusionMode = ExclusionMode.NONE
-    ): SelectionPreview {
+    ): SelectionPreview = withContext(previewDispatcher) {
         // A blueprint owns its scope: the preview plan carries the frozen
         // section tree, and signals are read over the section union, so the
         // preview and Start cannot disagree about what the run asks.
@@ -1461,7 +1469,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         } else {
             emptyMap()
         }
-        return TestSelector.preview(
+        TestSelector.preview(
             effectivePlan, pool, breadth, customPool, medianDwellSeconds, exposure
         ).let { preview ->
             // The Bookmarked and Tag reads are testable-only (they are test

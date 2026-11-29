@@ -135,6 +135,21 @@ private data class BrowseFilterRequest(
 data class BrowseError(val titleRes: Int, val message: String)
 
 /**
+ * Publish a whole-state snapshot only when it differs from the live one.
+ *
+ * A `MutableStateFlow` already drops an equal value before notifying collectors,
+ * but every window load still allocated a full `BrowseUiState` copy and ran the
+ * compare-and-set; with several overlapping loads per scroll that meant a copy
+ * per loader even when the maps were identical. Callers compare the map/set they
+ * own *before* building the copy, and this keeps the final write atomic on Main.
+ */
+internal fun MutableStateFlow<BrowseUiState>.publishIfChanged(next: BrowseUiState): Boolean {
+    if (value == next) return false
+    value = next
+    return true
+}
+
+/**
  * Browse's list pages through Room: opening a 250k-question paper streams a
  * window instead of materialising every ref. Filters are SQL predicates in the
  * paging query (the same observable order as before). The only whole-category
@@ -149,10 +164,45 @@ class BrowseViewModel(
      * The ticked branches a card's Browse was opened with. They seed the filter
      * (E10 / §15.2) and are shown in the field, so the user can clear them.
      */
-    initialCategoryFilterIds: List<String> = emptyList()
+    initialCategoryFilterIds: List<String> = emptyList(),
+    /**
+     * Where the per-window reads *and their domain mapping* run. Room already
+     * leaves Main for its own query, but its continuation came back on Main,
+     * where
+     * [com.mcqapp.data.repository.QuestionContentMapper.toDomainBulk] decoded
+     * the stem, every option and the explanation of every row in the window.
+     * The seam lets a test record that thread; production uses IO.
+     */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Test seam for the content read. The production reader is the repository
+     * call, whose mapping runs inside [ioDispatcher]; a test can wrap the same
+     * call (or fake its result) and observe which thread it was invoked on.
+     */
+    private val questionReader: (suspend (List<String>) -> List<Question>)? = null,
+    /** Same idea for the two other live-window reads the screen asks for. */
+    private val contextReader: (suspend (List<String>) -> Map<String, CategoryContext>)? = null,
+    private val bookmarkReader: (suspend (List<String>) -> Set<String>)? = null
 ) : AndroidViewModel(application) {
 
     private val repository: McqRepository = (application as McqApplication).repository
+    private val readQuestions: suspend (List<String>) -> List<Question> =
+        questionReader ?: { ids: List<String> -> repository.getQuestionsByIds(ids) }
+    private val readContexts: suspend (List<String>) -> Map<String, CategoryContext> =
+        contextReader ?: { ids: List<String> ->
+            val values = LinkedHashMap<String, CategoryContext>()
+            for (categoryId in ids) {
+                val refs = repository.browseCategoryRefs(categoryId)
+                values[categoryId] =
+                    CategoryContext(refs, refs.firstOrNull()?.id, refs.lastOrNull()?.id)
+            }
+            values
+        }
+    private val readBookmarks: suspend (List<String>) -> Set<String> =
+        bookmarkReader ?: { ids: List<String> ->
+            repository.db().bookmarkDao().getForQuestionsChunked(ids)
+                .map { it.questionId }.toHashSet()
+        }
 
     private val _state = MutableStateFlow(BrowseUiState())
     /**
@@ -232,6 +282,13 @@ class BrowseViewModel(
 
     /** Guards against a slow reorder-state build landing after a newer one. */
     private var rowMovesGeneration = 0L
+
+    /**
+     * How many reorder refreshes have been started. Read-only seam: a test can
+     * tell the one eager refresh per window from an extra post-context one
+     * without changing production behaviour.
+     */
+    internal val rowMovesRefreshStarts: Long get() = rowMovesGeneration
 
     init {
         Logger.i("BROWSEVM", "BrowseViewModel created: paperId=$paperId")
@@ -397,11 +454,12 @@ class BrowseViewModel(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             try {
-                val found = repository.db().bookmarkDao().getForQuestionsChunked(ids)
-                    .map { it.questionId }.toHashSet()
-                _bookmarkedIds.update { current ->
-                    (current intersect ids.toSet()) + found
-                }
+                // The flags are one chunked read plus a small loop; both stay
+                // off Main, and the flags are published only when they change.
+                val found = withContext(ioDispatcher) { readBookmarks(ids) }
+                val current = _bookmarkedIds.value
+                val next = (current intersect ids.toSet()) + found
+                if (next != current) _bookmarkedIds.value = next
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "bookmark flags failed", e)
             }
@@ -431,11 +489,13 @@ class BrowseViewModel(
         val window = windowRefs
         val generation = ++rowMovesGeneration
         if (window.isEmpty()) {
-            _state.update { it.copy(rowMoves = emptyMap()) }
+            publishRowMoves(emptyMap())
             return
         }
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val moves = rowMoveStates(window, _state.value.categoryContexts)
+        viewModelScope.launch {
+            val moves = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                rowMoveStates(window, _state.value.categoryContexts)
+            }
             // The generation check is deliberately not a lock: a write that
             // lands between this read and the update bumps the counter and
             // this stale result is discarded. A pre-invalidation state can
@@ -443,8 +503,19 @@ class BrowseViewModel(
             // published after); that is cosmetic and cheaper than
             // synchronising every refresh (consolidated_bugs.md K3).
             if (generation != rowMovesGeneration) return@launch
-            _state.update { it.copy(rowMoves = moves) }
+            publishRowMoves(moves)
         }
+    }
+
+    /**
+     * The one place row moves reach the state. Two refreshes of the same
+     * window with the same contexts compute the same map, so the second one
+     * must not copy the state (which used to recompose every visible rich row).
+     */
+    internal fun publishRowMoves(moves: Map<String, RowMoveState>) {
+        val current = _state.value
+        if (moves == current.rowMoves) return
+        _state.publishIfChanged(current.copy(rowMoves = moves))
     }
 
     /**
@@ -505,25 +576,31 @@ class BrowseViewModel(
         if (toRead.isEmpty()) return
         viewModelScope.launch {
             try {
-                val loaded = repository.getQuestionsByIds(toRead.map { it.id }).associateBy { it.id }
+                // The repository read includes QuestionContentMapper's JSON
+                // decode of the stem, every option and the explanation of every
+                // row in the window. Room's own query is already off Main, but
+                // its continuation used to resume on Main where that decode
+                // ran; keep read *and* mapping here, then publish on Main.
+                val loaded = withContext(ioDispatcher) { readQuestions(toRead.map { it.id }) }
+                    .associateBy { it.id }
                 toRead.forEach { contentHashes[it.id] = it.contentHash }
-                _state.update { current ->
-                    // Only what the current window covers is kept: a card
-                    // scrolled far away is read again if it comes back, where
-                    // holding every card ever read would grow with the paper.
-                    //
-                    // "Current", not the window this read started from. Scrolling
-                    // moves the window more than once, so reads land out of
-                    // order, and pruning by its own older window made a read that
-                    // finished last drop the cards a newer read had just landed —
-                    // the rows on screen fell back to their stand-in and nothing
-                    // asked for them again, since the window that covered them had
-                    // already been collected. The other loaders prune by the live
-                    // window for the same reason; this one held a copy.
-                    current.copy(
-                        contentById = current.contentById.filterKeys { it in windowIds } +
-                            loaded.filterKeys { it in windowIds }
-                    )
+                val current = _state.value
+                // Only what the current window covers is kept: a card
+                // scrolled far away is read again if it comes back, where
+                // holding every card ever read would grow with the paper.
+                //
+                // "Current", not the window this read started from. Scrolling
+                // moves the window more than once, so reads land out of
+                // order, and pruning by its own older window made a read that
+                // finished last drop the cards a newer read had just landed —
+                // the rows on screen fell back to their stand-in and nothing
+                // asked for them again, since the window that covered them had
+                // already been collected. The other loaders prune by the live
+                // window for the same reason; this one held a copy.
+                val next = current.contentById.filterKeys { it in windowIds } +
+                    loaded.filterKeys { it in windowIds }
+                if (next != current.contentById) {
+                    _state.publishIfChanged(current.copy(contentById = next))
                 }
                 // Pruned with the cards they describe, so the table stays the
                 // size of the window instead of one entry per row ever read.
@@ -542,9 +619,15 @@ class BrowseViewModel(
         if (missing.isEmpty()) return
         viewModelScope.launch {
             try {
-                val loaded = repository.getPassagesByIds(missing).associateBy { it.id }
-                _state.update {
-                    it.copy(passages = it.passages.filterKeys { id -> id in windowPassageIds } + loaded)
+                // PassageStore maps stored JSON into Passage.elements here, so
+                // the mapping belongs with the read off Main too.
+                val loaded = withContext(ioDispatcher) {
+                    repository.getPassagesByIds(missing).associateBy { it.id }
+                }
+                val current = _state.value
+                val next = current.passages.filterKeys { id -> id in windowPassageIds } + loaded
+                if (next != current.passages) {
+                    _state.publishIfChanged(current.copy(passages = next))
                 }
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "passages for ${missing.size} rows failed", e)
@@ -562,14 +645,17 @@ class BrowseViewModel(
         if (missing.isEmpty()) return
         viewModelScope.launch {
             try {
-                val firsts = LinkedHashMap<String, String?>()
-                for (passageId in missing) {
-                    firsts[passageId] = repository.browsePassageFirstRefId(passageId)
+                val firsts = withContext(ioDispatcher) {
+                    val values = LinkedHashMap<String, String?>()
+                    for (passageId in missing) {
+                        values[passageId] = repository.browsePassageFirstRefId(passageId)
+                    }
+                    values
                 }
-                _state.update {
-                    it.copy(
-                        passageFirstIds = it.passageFirstIds.filterKeys { id -> id in windowPassageIds } + firsts
-                    )
+                val current = _state.value
+                val next = current.passageFirstIds.filterKeys { id -> id in windowPassageIds } + firsts
+                if (next != current.passageFirstIds) {
+                    _state.publishIfChanged(current.copy(passageFirstIds = next))
                 }
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "passage first ids for ${missing.size} rows failed", e)
@@ -587,18 +673,19 @@ class BrowseViewModel(
         if (missing.isEmpty()) return
         viewModelScope.launch {
             try {
-                val loaded = LinkedHashMap<String, CategoryContext>()
-                for (categoryId in missing) {
-                    val refs = repository.browseCategoryRefs(categoryId)
-                    loaded[categoryId] =
-                        CategoryContext(refs, refs.firstOrNull()?.id, refs.lastOrNull()?.id)
+                val loaded = withContext(ioDispatcher) { readContexts(missing) }
+                val current = _state.value
+                val next = current.categoryContexts.filterKeys { id -> id in windowCategoryIds } + loaded
+                if (next != current.categoryContexts) {
+                    _state.publishIfChanged(current.copy(categoryContexts = next))
+                    // One effective refresh after contexts land: the eager
+                    // pass at the window boundary covered the rows whose
+                    // contexts were already cached, this one sees the new
+                    // refs. When the contexts are unchanged (a repeated
+                    // requestRow for a row already loaded) neither the
+                    // rebuild nor a publication is needed at all.
+                    refreshRowMoves()
                 }
-                _state.update {
-                    it.copy(
-                        categoryContexts = it.categoryContexts.filterKeys { id -> id in windowCategoryIds } + loaded
-                    )
-                }
-                refreshRowMoves()
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "reorder context for ${missing.size} categories failed", e)
             } finally {

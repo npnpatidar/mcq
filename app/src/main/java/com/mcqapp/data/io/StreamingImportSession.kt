@@ -11,6 +11,7 @@ import com.mcqapp.data.local.CorrectAnswerEntity
 import com.mcqapp.data.local.PaperEntity
 import com.mcqapp.data.local.QuestionEntity
 import com.mcqapp.data.local.QuestionResultEntity
+import com.mcqapp.data.local.addAllChunked
 import com.mcqapp.data.local.applyQuestionStats
 import com.mcqapp.data.local.deleteByQuestionsChunked
 import com.mcqapp.data.local.getByIdsChunked
@@ -704,6 +705,15 @@ internal class StreamingImportSession(
                 ++currentMaxSort
             } else {
                 updatedQuestions++
+                // An update of a row stored under another category MOVES it
+                // here at its old sortOrder, changing this category's real max
+                // behind the cache. Drop the cache so the next insert here
+                // re-reads the database, exactly as the whole-file importer's
+                // invalidation does. A same-category update leaves the max
+                // alone, so a run of fresh inserts still hits the cache.
+                if (existingQuestion.categoryId != currentCategoryId) {
+                    maxSortLoaded = false
+                }
                 existingQuestion.sortOrder
             }
 
@@ -937,12 +947,19 @@ internal class StreamingImportSession(
     }
 
     private suspend fun restoreBookmarksPage(ids: List<String>) {
-        for (questionId in ids) {
-            if (questionId.isNotBlank() && !db.bookmarkDao().isBookmarked(questionId)) {
-                db.bookmarkDao().add(BookmarkEntity(questionId))
-                restoredBookmarks++
-            }
-        }
+        // One chunked read of this page's already-stored rows, then one bulk
+        // insert of the missing ids. Per-id isBookmarked()+add() paid a query
+        // and a statement for every bookmark — a million-id backup was a
+        // million round trips. Reading and writing stay in the page's existing
+        // transaction, and the count is the number of rows we actually add.
+        val candidates = ids.filter { it.isNotBlank() }.distinct()
+        if (candidates.isEmpty()) return
+        val existing = db.bookmarkDao().getForQuestionsChunked(candidates)
+            .mapTo(HashSet()) { it.questionId }
+        val missing = candidates.filterNot { it in existing }
+        if (missing.isEmpty()) return
+        db.bookmarkDao().addAllChunked(missing.map { BookmarkEntity(it) })
+        restoredBookmarks += missing.size
     }
 
     /** Already-stored attempts, read once for the whole import, never per page. */

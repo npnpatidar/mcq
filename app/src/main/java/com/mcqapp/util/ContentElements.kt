@@ -3,10 +3,12 @@ package com.mcqapp.util
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,7 @@ import com.mcqapp.domain.scanBareMath
 import com.mcqapp.domain.tableCellParts
 import com.mcqapp.domain.wrapBareMathRun
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** Which renderer [ContentElements] picks, exposed for pure-JVM tests. */
 internal enum class ContentRenderPath { PLAIN_TEXT, NATIVE, MIXED }
@@ -907,7 +910,8 @@ private fun chemStructureHtml(
 }
 
 /**
- * Final page heights, keyed by the exact HTML.
+ * Final page heights, keyed by the page content AND the width it was measured
+ * at.
  *
  * A WebView has no intrinsic height before the page loads, and MathJax
  * replaces every `<math>` with an SVG of a different height once typesetting
@@ -917,22 +921,49 @@ private fun chemStructureHtml(
  * Remembering the settled height lets content that comes back (next/previous
  * question, a row scrolled back into view, a list rebuilt) reserve its space
  * from the first frame, so nothing below it moves.
+ *
+ * The reported height depends on the width the page reflowed to, so a page
+ * height measured at one width must never pin another (rotation, split screen,
+ * a different row width). Keys are therefore a 64-bit FNV-1a hash of the page
+ * HTML with the width mixed in — never the document itself, which can hold
+ * base64 images. Two different (page, width) pairs sharing a hash would share
+ * a height; with [MAX_ENTRIES] entries the birthday probability over a 64-bit
+ * space is negligible, and a collision only costs one wrong reservation that
+ * the page's own report corrects.
  */
 internal object ContentHeightCache {
-    private const val MAX_ENTRIES = 32
+    /** Bounded so a long browsing session cannot grow without limit. */
+    internal const val MAX_ENTRIES = 128
+
+    private const val FNV_OFFSET_BASIS = -0x340d631b7bdddcdbL
+    private const val FNV_PRIME = 0x100000001b3L
 
     // Access-ordered LRU: pages are re-visited far more often than created.
-    private val heights = object : LinkedHashMap<String, Int>(MAX_ENTRIES, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>): Boolean =
+    private val heights = object : LinkedHashMap<Long, Int>(MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Int>): Boolean =
             size > MAX_ENTRIES
     }
 
     @Synchronized
-    fun get(html: String): Int? = heights[html]
+    fun get(html: String, widthDp: Int): Int? = heights[keyOf(html, widthDp)]
 
     @Synchronized
-    fun put(html: String, heightPx: Int) {
-        heights[html] = heightPx
+    fun put(html: String, widthDp: Int, heightPx: Int) {
+        heights[keyOf(html, widthDp)] = heightPx
+    }
+
+    /**
+     * Stable 64-bit key for one [html] page at [widthDp]. FNV-1a over the
+     * UTF-16 code units with the width mixed in first, defined here rather
+     * than borrowed from [String.hashCode], so the value is stable across
+     * processes and no page document is retained.
+     */
+    internal fun keyOf(html: String, widthDp: Int): Long {
+        var hash = (FNV_OFFSET_BASIS xor widthDp.toLong()) * FNV_PRIME
+        for (ch in html) {
+            hash = (hash xor ch.code.toLong()) * FNV_PRIME
+        }
+        return hash
     }
 }
 
@@ -1042,13 +1073,36 @@ internal fun mixedContentHtml(
     // Loaded once per chemistry page, before the inline draw scripts in the
     // body run. The asset is local and offline, like MathJax.
     val chemScript = if (hasChem) "<script src=\"$SMILES_DRAWER_ASSET_URL\"></script>" else ""
+    // MathJax is a 2.1 MB script, so it loads only when the assembled body
+    // actually asks for it. Deciding from the body rather than from element
+    // types covers every path that writes math markup: a top-level formula, a
+    // formula inside a table cell, and a bare MathLive fragment the cell
+    // grammar repairs. Prose is sanitised before it reaches the body, so a
+    // legacy `<math>` inside a text run is escaped text, never live markup.
+    //
+    // The bundled MathJax build also typesets TeX by default, beyond `<math>`
+    // markup: `$$…$$`, `\(…\)` and `\[…\]` delimiters, and — with
+    // `processEnvironments` / `processRefs` on, as MathJax 3 ships them —
+    // delimiter-free `\begin{…}` environments and `\ref`/`\eqref` references.
+    // A page carrying any of those keeps the script, so skipping it can never
+    // change what a reader sees; it only skips pages with nothing to typeset.
+    // A false positive here costs one script load, never a display change.
+    val needsMathJax = body.contains("<math", ignoreCase = true) ||
+        body.contains("$$") ||
+        body.contains("\\(") ||
+        body.contains("\\[") ||
+        body.contains("\\begin{") ||
+        body.contains("\\ref{") ||
+        body.contains("\\eqref{")
+    val mathScript = if (needsMathJax) "<script src=\"$MATHJAX_ASSET_URL\"></script>" else ""
     // The policy mirrors what this WebView can actually load: images are
     // data URIs (the picker encodes them, imports downscale to them), so
     // there is no file: image or stylesheet to allow — allowFileAccess=false
     // rules out real files and this page never references an android_asset
-    // image or CSS. script-src keeps file: for the bundled MathJax and
-    // SmilesDrawer assets, and everything else stays off the network,
-    // same as the exports.
+    // image or CSS. script-src keeps file: for whichever bundled asset the
+    // page needs (MathJax only when it holds MathML, SmilesDrawer only for
+    // chemistry), and everything else stays off the network, same as the
+    // exports.
     return """
         <html>
         <head>
@@ -1060,7 +1114,7 @@ internal fun mixedContentHtml(
         // export never enabled them (consolidated_bugs.md G9). Formulas are
         // stored and rendered as MathML blocks.
         </script>
-        <script src="$MATHJAX_ASSET_URL"></script>
+        $mathScript
         $chemScript
         <style>
         html,body{margin:0;padding:0;background:transparent;color:$textColorCss;font-size:${fontSizePx}px}
@@ -1437,22 +1491,6 @@ private fun MixedContentView(
             html = targetHtml
         }
     }
-    // The settled height of this exact page, if it has been rendered before.
-    // Remembered per page so a resize of the block (and everything below it)
-    // only ever happens the first time a page is seen.
-    var heightPx by remember(html) { mutableStateOf(ContentHeightCache.get(html)) }
-    // A page that cannot report (no JS, a missing asset) must still appear.
-    var revealUnmeasured by remember(html) { mutableStateOf(false) }
-    LaunchedEffect(html) {
-        if (heightPx == null) {
-            // Generous: this only fires when the bridge never does, and a
-            // blank block would be worse than the old wrap-content layout.
-            delay(1500)
-            if (heightPx == null) revealUnmeasured = true
-        }
-    }
-    val measuredPx = heightPx
-    val showContent = measuredPx != null || revealUnmeasured
     // The rendered page is one Android view with no accessible text: merge it
     // into one labelled node, but make the label carry the real content (text,
     // cells, formulas) instead of a fixed description that said nothing.
@@ -1465,104 +1503,153 @@ private fun MixedContentView(
         }
     }
     val contentLabel = mixedContentDescription(stringResource(R.string.a11y_rich_content), fallback)
-    // Recreate the WebView when the page changes (e.g. theme toggle),
-    // so the colors baked into the HTML never go stale.
-    androidx.compose.runtime.key(html) {
-        AndroidView(
-            factory = { context ->
-                WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    // Hidden until the page reports a settled height (see the
-                    // update block); a cached height reveals it at once.
-                    alpha = 0f
-                    settings.javaScriptEnabled = true
-                    settings.loadWithOverviewMode = true
-                    // Assets and resources stay reachable without this; it only
-                    // stops the page reading arbitrary file:// paths.
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    // The page is pinned to its content height, so it has
-                    // nothing to scroll; leaving it scrollable would let the
-                    // WebView eat drags meant for the question list.
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    overScrollMode = android.view.View.OVER_SCROLL_NEVER
-                    // The page content comes from imported files. Refuse to
-                    // navigate anywhere, so a link or injected markup cannot
-                    // take over the frame.
-                    webViewClient = object : android.webkit.WebViewClient() {
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView,
-                            request: android.webkit.WebResourceRequest
-                        ): Boolean = true
+    // The settled height depends on the width the page reflowed to, and Compose
+    // knows that width before the WebView lays out only through a constraints
+    // scope: the cache lookup then happens on the first composition, so a hit
+    // reserves the right space on the first frame instead of pinning a height
+    // measured at another width.
+    BoxWithConstraints(modifier = modifier) {
+        // The page's width in dp, or null when the constraints do not give one
+        // (an unbounded parent). With no width there is no correct cache entry,
+        // so the page measures itself exactly as it did before the cache.
+        val widthDp = if (maxWidth.value.isFinite()) {
+            maxWidth.value.roundToInt().takeIf { it > 0 }
+        } else {
+            null
+        }
+        // A resize reflows the SAME WebView (its in-page resize listener
+        // reports again), so the bridge must read the width at report time, not
+        // the width this view was created at.
+        val reportWidthDp by rememberUpdatedState(widthDp)
+        // The settled height of this page. Remembered by the page only: a width
+        // change must keep showing the last measured height until the page
+        // reports the reflowed one, instead of collapsing the block. A fresh
+        // composition (a row scrolled back) looks the page up at its current
+        // width, so a cached value for this exact width is still applied at once.
+        var heightPx by remember(html) {
+            mutableStateOf(widthDp?.let { ContentHeightCache.get(html, it) })
+        }
+        // A page that cannot report (no JS, a missing asset) must still appear.
+        var revealUnmeasured by remember(html) { mutableStateOf(false) }
+        LaunchedEffect(html) {
+            if (heightPx == null) {
+                // Generous: this only fires when the bridge never does, and a
+                // blank block would be worse than the old wrap-content layout.
+                delay(1500)
+                if (heightPx == null) revealUnmeasured = true
+            }
+        }
+        val measuredPx = heightPx
+        val showContent = measuredPx != null || revealUnmeasured
+        // Recreate the WebView only when the page itself changes (a theme
+        // toggle), so the colors baked into the HTML never go stale. A width
+        // change reflows this same view through its in-page resize listener:
+        // reloading it would re-parse 2.1 MB of MathJax and collapse the block
+        // until the new height arrived.
+        androidx.compose.runtime.key(html) {
+            AndroidView(
+                factory = { context ->
+                    WebView(context).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        // Hidden until the page reports a settled height (see the
+                        // update block); a cached height reveals it at once.
+                        alpha = 0f
+                        settings.javaScriptEnabled = true
+                        settings.loadWithOverviewMode = true
+                        // Assets and resources stay reachable without this; it only
+                        // stops the page reading arbitrary file:// paths.
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        // The page is pinned to its content height, so it has
+                        // nothing to scroll; leaving it scrollable would let the
+                        // WebView eat drags meant for the question list.
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                        // The page content comes from imported files. Refuse to
+                        // navigate anywhere, so a link or injected markup cannot
+                        // take over the frame.
+                        webViewClient = object : android.webkit.WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView,
+                                request: android.webkit.WebResourceRequest
+                            ): Boolean = true
 
-                        @Deprecated("Required for API < 24")
-                        override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean = true
-                    }
-                    // The page reports the height it settles at; see the
-                    // script in mixedContentHtml. It runs on the bridge's
-                    // thread, so hop back to the main thread and set state.
-                    addJavascriptInterface(
-                        object {
-                            @JavascriptInterface
-                            fun onHeight(px: Int) {
-                                this@apply.post {
-                                    val clamped = px.coerceIn(1, MAX_CONTENT_HEIGHT_PX)
-                                    ContentHeightCache.put(html, clamped)
-                                    heightPx = clamped
+                            @Deprecated("Required for API < 24")
+                            override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean = true
+                        }
+                        // The page reports the height it settles at; see the
+                        // script in mixedContentHtml. It runs on the bridge's
+                        // thread, so hop back to the main thread and set state.
+                        addJavascriptInterface(
+                            object {
+                                @JavascriptInterface
+                                fun onHeight(px: Int) {
+                                    this@apply.post {
+                                        val clamped = px.coerceIn(1, MAX_CONTENT_HEIGHT_PX)
+                                        // Cache under the width the page is at
+                                        // when it reports: after a resize that is
+                                        // the new width, never the old one. An
+                                        // unknown width is never cached.
+                                        reportWidthDp?.let {
+                                            ContentHeightCache.put(html, it, clamped)
+                                        }
+                                        heightPx = clamped
+                                    }
                                 }
-                            }
-                        },
-                        CONTENT_HEIGHT_BRIDGE
-                    )
-                    // The captured PNG travels through a dedicated bridge: the
-                    // height bridge accepts only an Int. The JS bridge thread
-                    // hops back to main before the app callback runs.
-                    addJavascriptInterface(
-                        object {
-                            @JavascriptInterface
-                            fun onDiagram(key: String, png: String) {
-                                this@apply.post { currentOnChemDiagram(key, png) }
-                            }
-                        },
-                        CHEM_DIAGRAM_BRIDGE
-                    )
-                    loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-                }
-            },
-            // Every WebView owns a renderer and a JS heap for the life of the
-            // process unless it is destroyed. Without this, scrolling a
-            // maths-heavy list leaked one per row scrolled into view, and a
-            // theme or font-scale change leaked every visible one at once.
-            onRelease = { webView ->
-                webView.onPause()
-                webView.stopLoading()
-                webView.removeJavascriptInterface(CONTENT_HEIGHT_BRIDGE)
-                webView.removeJavascriptInterface(CHEM_DIAGRAM_BRIDGE)
-                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-                webView.destroy()
-            },
-            // Hidden until it has something final to show: the intermediate
-            // layouts (empty view, raw MathML, typeset SVG) are what look like
-            // the question being built on screen.
-            update = { webView ->
-                webView.alpha = if (showContent) 1f else 0f
-            },
-            modifier = modifier
-                .padding(vertical = 4.dp)
-                .semantics(mergeDescendants = true) { contentDescription = contentLabel }
-                .then(
-                    when {
-                        // CSS px in this page are density-independent like dp
-                        // (initial-scale=1 and device-width), so the reported
-                        // number is already the height in dp.
-                        measuredPx != null -> Modifier.height(measuredPx.dp)
-                        // Exactly pinned: wrapping content here would measure
-                        // the page mid-load, which is the jump being removed.
-                        !revealUnmeasured -> Modifier.height(1.dp)
-                        else -> Modifier
+                            },
+                            CONTENT_HEIGHT_BRIDGE
+                        )
+                        // The captured PNG travels through a dedicated bridge: the
+                        // height bridge accepts only an Int. The JS bridge thread
+                        // hops back to main before the app callback runs.
+                        addJavascriptInterface(
+                            object {
+                                @JavascriptInterface
+                                fun onDiagram(key: String, png: String) {
+                                    this@apply.post { currentOnChemDiagram(key, png) }
+                                }
+                            },
+                            CHEM_DIAGRAM_BRIDGE
+                        )
+                        loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                     }
-                )
-        )
+                },
+                // Every WebView owns a renderer and a JS heap for the life of the
+                // process unless it is destroyed. Without this, scrolling a
+                // maths-heavy list leaked one per row scrolled into view, and a
+                // theme or font-scale change leaked every visible one at once.
+                onRelease = { webView ->
+                    webView.onPause()
+                    webView.stopLoading()
+                    webView.removeJavascriptInterface(CONTENT_HEIGHT_BRIDGE)
+                    webView.removeJavascriptInterface(CHEM_DIAGRAM_BRIDGE)
+                    (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                    webView.destroy()
+                },
+                // Hidden until it has something final to show: the intermediate
+                // layouts (empty view, raw MathML, typeset SVG) are what look like
+                // the question being built on screen.
+                update = { webView ->
+                    webView.alpha = if (showContent) 1f else 0f
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = contentLabel }
+                    .then(
+                        when {
+                            // CSS px in this page are density-independent like dp
+                            // (initial-scale=1 and device-width), so the reported
+                            // number is already the height in dp.
+                            measuredPx != null -> Modifier.height(measuredPx.dp)
+                            // Exactly pinned: wrapping content here would measure
+                            // the page mid-load, which is the jump being removed.
+                            !revealUnmeasured -> Modifier.height(1.dp)
+                            else -> Modifier
+                        }
+                    )
+            )
+        }
     }
 }

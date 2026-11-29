@@ -4,11 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
-import android.text.TextPaint
 import com.mcqapp.data.export.ChemDiagramPreparation
 import com.mcqapp.data.export.ChemDiagramRenderer
-import com.mcqapp.data.export.DocxPaperWriter
 import com.mcqapp.data.export.PaperStream
 import com.mcqapp.data.export.PdfPaperWriter
 import com.mcqapp.data.export.chemElementText
@@ -438,28 +435,6 @@ class ChemDiagramPdfTextTest {
             listOf(label),
             writer.sink.texts.map { it.text }.filter { it == label || it == "A&B" }
         )
-    }
-
-    /**
-     * DOCX cannot measure text without a Typeface, so its reserve must be
-     * conservative enough for the same 11 pt metrics the PDF uses — including
-     * the widest glyphs.
-     */
-    @Test
-    fun docxLabelReserveCoversThePdfMeasuredWidth() {
-        val paint = TextPaint().apply {
-            textSize = 11f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            isAntiAlias = true
-        }
-        for (label in listOf("A", "WW", "WWWW", "product A <sub>2</sub>")) {
-            val pdfCx = (paint.measureText(label) * 9525).toInt()
-            assertTrue(
-                "reserve for '$label' (${DocxPaperWriter.labelReserveCx(label)}) " +
-                    "must cover the PDF width $pdfCx",
-                DocxPaperWriter.labelReserveCx(label) >= pdfCx
-            )
-        }
     }
 
     @Test

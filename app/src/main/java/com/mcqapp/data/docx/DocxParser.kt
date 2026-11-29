@@ -187,32 +187,57 @@ private fun preferPayload(
         return stale("title")
     }
 
+    // A pictured reaction's product label is payload metadata: the payload
+    // canon never contains it, and the visible canon strips the exact label
+    // the writer may have printed after a reaction picture (a fallback label).
+    // The plan comes from the payload, so a field mixing a baked and a
+    // fallback reaction still matches, while prose after the label stays
+    // content. Only the label characters are normalised away — a Word edit to
+    // the label run no longer matches and reads as an edit.
+    val payloadPassageCanons = payload.passages.associate {
+        it.id to canonPassage(it, labelsFrom = null)
+    }
+    fun visiblePassage(passage: PassageDto): PassageDto? {
+        val title = normalizeStem(passage.title)
+        return payload.passages.firstOrNull { normalizeStem(it.title) == title }
+    }
+    val visiblePassageCanons = visibleFile.passages.associate {
+        it.id to canonPassage(it, labelsFrom = visiblePassage(it))
+    }
+
     // Passage texts, order-independent: the visible side may repeat a
     // passage when it spans category sections (the writer re-emits the
     // block per section so members bind within their section), and the
     // payload's list order is the exporter's, not the document's first-
     // use order. Membership is matched by content canon, not position.
-    if (payload.passages.map { canonPassage(it) }.distinct().sorted() !=
-        visibleFile.passages.map { canonPassage(it) }.distinct().sorted()
+    if (payload.passages.map { canonPassage(it, labelsFrom = null) }.distinct().sorted() !=
+        visibleFile.passages.map { canonPassage(it, labelsFrom = visiblePassage(it)) }
+            .distinct().sorted()
     ) {
         return stale("passages")
     }
-    val payloadPassageCanons = payload.passages.associate { it.id to canonPassage(it) }
-    val visiblePassageCanons = visibleFile.passages.associate { it.id to canonPassage(it) }
 
     if (payloadQuestions.isEmpty() || visibleQuestions.isEmpty()) return visible
     val payloadCanon = payloadQuestions.map { canonQuestion(it, payloadPassageCanons) }
-    val visibleCanon = visibleQuestions.map { canonQuestion(it, visiblePassageCanons) }
 
     // Subsequence walk: every visible question must fingerprint-match a
     // payload question, in order; payload-only questions may sit between.
+    // A visible question's canon depends on the payload question's label plan,
+    // so it is built per candidate rather than once.
     var pi = 0
     val matchedVisible = mutableMapOf<Int, QuestionDto>()
     var matched = 0
     for (visibleQuestion in visibleQuestions) {
-        val canon = visibleCanon[matched]
-        while (pi < payloadCanon.size && payloadCanon[pi] != canon) pi++
-        if (pi == payloadCanon.size) return stale("question ${matched + 1} canon mismatch")
+        while (pi < payloadQuestions.size) {
+            val visibleCanon = canonQuestion(
+                visibleQuestion,
+                visiblePassageCanons,
+                labelsFrom = payloadQuestions[pi]
+            )
+            if (visibleCanon == payloadCanon[pi]) break
+            pi++
+        }
+        if (pi == payloadQuestions.size) return stale("question ${matched + 1} canon mismatch")
         matchedVisible[pi] = visibleQuestion
         pi++
         matched++
@@ -232,9 +257,13 @@ private fun preferPayload(
             questions = graftList(paper.questions)
         )
     }
-    val visibleByCanon = visibleFile.passages.associateBy { canonPassage(it) }
+    val visibleByCanon = visibleFile.passages.associateBy {
+        canonPassage(it, labelsFrom = visiblePassage(it))
+    }
     val graftedPassages = payload.passages.map { passage ->
-        visibleByCanon[canonPassage(passage)]?.let { graftPassage(passage, it) } ?: passage
+        visibleByCanon[canonPassage(passage, labelsFrom = null)]
+            ?.let { graftPassage(passage, it) }
+            ?: passage
     }
     val graftedFile = payload.copy(papers = graftedPapers, passages = graftedPassages)
         .sweepResidualDescriptors()
@@ -266,14 +295,45 @@ private fun preferPayload(
  * prose. Typing it `m:` made payload and visible disagree for a formula Word
  * cannot carry (`msubsup`, `mtable`, `mfenced`, …) and dropped the payload —
  * with the ids, marks, difficulty and tags it holds — on an untouched export.
+ *
+ * **A pictured reaction's product label is payload metadata and is normalised
+ * away.** The payload never contributes the label text for a picture; the
+ * visible side strips the exact label the writer printed right after a
+ * reaction picture (see [fieldLabels]) whether that run is a fallback label or
+ * is already baked into the pixels. Only those label characters are removed —
+ * prose appended after the label stays content, so a field mixing a baked and a
+ * fallback reaction still reads as unedited.
  */
-private fun canonField(elements: List<ContentElement>, scalarImage: String?): String {
+private fun canonField(
+    elements: List<ContentElement>,
+    scalarImage: String?,
+    labels: FieldLabels? = null
+): String {
     if (elements.isEmpty() && scalarImage == null) return ""
     // Consecutive text elements merge: the visible parse splits runs on
     // markup boundaries the payload's stored elements do not share, so
     // only the text itself — not its element packing — is compared.
     val parts = mutableListOf<String>()
     val text = StringBuilder()
+    // The product-label text the writer may have printed after the last
+    // picture. It is stripped as a prefix of the next text, never as a whole
+    // run: the label and the prose after it share one buffer when the field
+    // flows inline.
+    var pendingLabel: String? = null
+    fun appendText(value: String) {
+        var rest = value
+        val label = pendingLabel
+        if (label != null) {
+            if (rest.startsWith(label)) {
+                rest = rest.substring(label.length)
+                // The writer's label run ends with the paragraph's break; the
+                // visible text can keep its newline.
+                if (rest.startsWith("\n")) rest = rest.substring(1)
+            }
+            pendingLabel = null
+        }
+        text.append(rest)
+    }
     fun flushText() {
         if (text.isNotEmpty()) {
             // A whitespace-only run is no content: the visible parse leaves the
@@ -285,16 +345,24 @@ private fun canonField(elements: List<ContentElement>, scalarImage: String?): St
             if (normalized.isNotEmpty()) parts.add("t:$normalized")
             text.clear()
         }
+        pendingLabel = null
+    }
+    var pictureIndex = 0
+    var tableIndex = 0
+    fun addPicture() {
+        parts.add("i")
+        pendingLabel = labels?.pictures?.getOrNull(pictureIndex)
+        pictureIndex++
     }
     for (element in elements) {
         when (element) {
-            is ContentElement.TextElement -> text.append(element.text)
+            is ContentElement.TextElement -> appendText(element.text)
             is ContentElement.MathElement -> {
                 if (mathMlToOmml(element.mathml) == null) {
                     // The writer cannot express this formula as OMML and
                     // prints its linear text into the same run; the visible
                     // side is prose, so canon it as prose too.
-                    text.append(mathMlLinearText(element.mathml))
+                    appendText(mathMlLinearText(element.mathml))
                 } else {
                     flushText()
                     parts.add("m:" + canonMathLeaves(element.mathml))
@@ -305,36 +373,103 @@ private fun canonField(elements: List<ContentElement>, scalarImage: String?): St
                 // A remote URL rides only in the payload (the document body
                 // cannot carry it), so it is metadata like marks — not part
                 // of the freshness comparison.
-                if (isGraftableImage(element.src)) parts.add("i")
+                if (isGraftableImage(element.src)) addPicture()
             }
             is ContentElement.TableElement -> {
                 flushText()
-                parts.add("tbl:" + canonTable(element.rows))
+                parts.add(
+                    "tbl:" + canonTable(element.rows, labels?.tables?.getOrNull(tableIndex))
+                )
+                tableIndex++
             }
             is ContentElement.ChemElement -> {
-                // A structure with a drawable PNG prints only its picture, so
-                // the payload side is one picture part followed by the reaction
-                // label, if any. Without a PNG the writer prints the handles as
-                // a text paragraph; adjacent paragraphs merge on the visible
-                // side, so the payload's handles join the same text buffer
-                // rather than starting a second `t:` part — a stem of
-                // "Identify:" + a structure must canon to one run, not two.
-                // Spoken is an accessibility label and is never printed.
+                // A structure with a drawable PNG prints only its picture; a
+                // reaction's product label is baked into it or printed as the
+                // run [pendingLabel] normalises away. Without a PNG the writer
+                // prints the handles as a text paragraph; adjacent paragraphs
+                // merge on the visible side, so the payload's handles join the
+                // same text buffer rather than starting a second `t:` part — a
+                // stem of "Identify:" + a structure must canon to one run, not
+                // two. Spoken is an accessibility label and is never printed.
                 if (isPngDataUri(element.diagram)) {
                     flushText()
-                    parts.add("i")
-                    val label = chemProductLabel(element)
-                    if (label.isNotBlank()) text.append(label)
+                    addPicture()
                 } else {
                     val handles = chemElementText(element)
-                    if (handles.isNotBlank()) text.append(handles)
+                    if (handles.isNotBlank()) appendText(handles)
                 }
             }
         }
     }
     flushText()
-    if (scalarImage != null && isGraftableImage(scalarImage)) parts.add("i")
+    if (scalarImage != null && isGraftableImage(scalarImage)) {
+        parts.add("i")
+        pendingLabel = null
+    }
     return parts.joinToString(",")
+}
+
+/**
+ * Per-field label plan for the visible side: for each picture in order, the
+ * exact product label the writer may have printed after it (null when it may
+ * not), and for each table in order the same plan per cell. Built from the
+ * payload's field and passed when canonising the visible one; null means "do
+ * not strip any text", which is what the payload canon always uses. Prefix
+ * stripping only removes those label characters, so prose after the label is
+ * still compared.
+ */
+private class FieldLabels(
+    val pictures: List<String?>,
+    val tables: List<List<List<List<String?>>>>
+)
+
+private fun fieldLabels(elements: List<ContentElement>): FieldLabels {
+    val pictures = mutableListOf<String?>()
+    for (element in elements) {
+        when (element) {
+            is ContentElement.ImageElement -> if (isGraftableImage(element.src)) pictures += null
+            is ContentElement.ChemElement -> if (isPngDataUri(element.diagram)) {
+                pictures += chemProductLabel(element).takeIf { it.isNotBlank() }
+            }
+            else -> Unit
+        }
+    }
+    return FieldLabels(
+        pictures = pictures,
+        tables = elements.filterIsInstance<ContentElement.TableElement>()
+            .map { table -> table.rows.map { row -> row.map(::cellLabelPictures) } }
+    )
+}
+
+/** Per-picture label plan for one cell, in the order [canonCell] meets pictures. */
+private fun cellLabelPictures(cell: String): List<String?> {
+    val out = mutableListOf<String?>()
+    for (segment in cellSegments(cell)) {
+        when (segment) {
+            is CellSegment.Chem -> {
+                val element = segment.element
+                val pictured = when {
+                    isPngDataUri(element.diagram) -> imageSrcHash(element.diagram) != null
+                    segment.pngDescriptor != null -> imageSrcHash(segment.pngDescriptor) != null
+                    else -> false
+                }
+                if (pictured) {
+                    out += chemProductLabel(element).takeIf { it.isNotBlank() }
+                }
+            }
+            is CellSegment.Text -> for (part in tableCellParts(segment.html)) {
+                if (part !is CellPart.Text) continue
+                forEachDocxCellImage(part.html) { _, src, _, _ ->
+                    if (src != null &&
+                        (isImageSrcDescriptor(src) || portableCellImageSrc(src))
+                    ) {
+                        out += null
+                    }
+                }
+            }
+        }
+    }
+    return out
 }
 
 /**
@@ -372,10 +507,15 @@ private fun canonField(elements: List<ContentElement>, scalarImage: String?): St
  * This is pre-existing and intentional for stems; do not change it without the
  * owner.
  */
-internal fun canonTable(rows: List<List<String>>): String = buildString {
+internal fun canonTable(
+    rows: List<List<String>>,
+    labels: List<List<List<String?>>>? = null
+): String = buildString {
     append(rows.size).append(':')
-    for (row in rows) {
-        val cells = row.map(::canonCell).dropLastWhile { it.isEmpty() }
+    for ((rowIndex, row) in rows.withIndex()) {
+        val cells = row.mapIndexed { cellIndex, cell ->
+            canonCell(cell, labels?.getOrNull(rowIndex)?.getOrNull(cellIndex))
+        }.dropLastWhile { it.isEmpty() }
         append(cells.size).append(':')
         for (cell in cells) {
             append(cell.length).append(':').append(cell)
@@ -385,9 +525,13 @@ internal fun canonTable(rows: List<List<String>>): String = buildString {
 
 /**
  * One cell's freshness canon. A chemical structure with a drawable PNG
- * contributes one picture position (or the DOCX payload's descriptor for it)
- * followed by its reaction product label, when present; a structure without one
- * contributes its readable handles text. Prose and math follow the body's rules
+ * contributes one picture position (or the DOCX payload's descriptor for it); a
+ * reaction's product label is payload metadata and is normalised away — the
+ * exact label run the writer printed after a reaction picture is stripped by
+ * [labels], the same plan the body uses, so a cell mixing baked and fallback
+ * reactions stays fresh and prose after the label still counts. A structure
+ * without a picture contributes its readable handles text. Prose and math
+ * follow the body's rules
  * (tags stripped, whitespace removed, math by leaf text; a formula the writer
  * must linearise is text), and every picture the writer embeds contributes one
  * `i`. A non-embeddable data picture contributes the same visible `[image]` text
@@ -397,22 +541,46 @@ internal fun canonTable(rows: List<List<String>>): String = buildString {
  * Every text and math part is length-prefixed with its type (`t:<len>:…`,
  * `m:<len>:…`) so no text can mimic a picture marker or a part boundary.
  */
-internal fun canonCell(cell: String): String {
+internal fun canonCell(cell: String, labels: List<String?>? = null): String {
     val parts = mutableListOf<String>()
     val text = StringBuilder()
+    var pendingLabel: String? = null
+    var pictureIndex = 0
+    fun appendText(value: String) {
+        var rest = value
+        val label = pendingLabel
+        if (label != null) {
+            if (rest.startsWith(label)) {
+                rest = rest.substring(label.length)
+                if (rest.startsWith("\n")) rest = rest.substring(1)
+            }
+            pendingLabel = null
+        }
+        text.append(rest)
+    }
     fun flush() {
-        if (text.isEmpty()) return
-        val normalized = normalizeStem(text.toString().replace(Regex("<[^>]*>"), ""))
-        if (normalized.isNotEmpty()) parts.add(canonPart("t", normalized))
-        text.clear()
+        if (text.isNotEmpty()) {
+            val normalized = normalizeStem(text.toString().replace(Regex("<[^>]*>"), ""))
+            if (normalized.isNotEmpty()) parts.add(canonPart("t", normalized))
+            text.clear()
+        }
+        // Clear even on the empty path: a picture followed by a formula must
+        // not leave the label pending for prose that comes after the formula.
+        pendingLabel = null
+    }
+    fun addPicture(hash: String) {
+        parts.add(canonPart("i", hash))
+        pendingLabel = labels?.getOrNull(pictureIndex)
+        pictureIndex++
     }
     for (segment in cellSegments(cell)) {
         when (segment) {
             is CellSegment.Chem -> {
                 // A drawable structure contributes one picture part; its
                 // readable handles are not printed (the in-app page shows only
-                // the drawing), but a reaction's product label is visible text
-                // after the picture. Without a picture the handles are text.
+                // the drawing). The product label is payload metadata, so the
+                // exact run that may follow is stripped through [labels].
+                // Without a picture the handles are text.
                 val hash = when {
                     isPngDataUri(segment.element.diagram) ->
                         imageSrcHash(segment.element.diagram)
@@ -421,11 +589,9 @@ internal fun canonCell(cell: String): String {
                 }
                 if (hash != null) {
                     flush()
-                    parts.add(canonPart("i", hash))
-                    val label = chemProductLabel(segment.element)
-                    if (label.isNotBlank()) text.append(label)
+                    addPicture(hash)
                 } else {
-                    text.append(chemElementText(segment.element))
+                    appendText(chemElementText(segment.element))
                 }
             }
             is CellSegment.Text -> for (part in tableCellParts(segment.html)) {
@@ -435,7 +601,7 @@ internal fun canonCell(cell: String): String {
                             // The cell writer falls back to the same linear
                             // text in the same paragraph, so this formula is
                             // prose on the visible side.
-                            text.append(mathMlLinearText(part.mathml))
+                            appendText(mathMlLinearText(part.mathml))
                         } else {
                             flush()
                             parts.add(canonPart("m", canonMathLeaves(part.mathml)))
@@ -444,25 +610,25 @@ internal fun canonCell(cell: String): String {
                     is CellPart.Text -> {
                         var pos = 0
                         forEachDocxCellImage(part.html) { tag, src, start, end ->
-                            if (start > pos) text.append(part.html, pos, start)
+                            if (start > pos) appendText(part.html.substring(pos, start))
                             when {
                                 src != null &&
                                     (isImageSrcDescriptor(src) || portableCellImageSrc(src)) -> {
                                     flush()
-                                    parts.add(canonPart("i", imageSrcHash(src).orEmpty()))
+                                    addPicture(imageSrcHash(src).orEmpty())
                                 }
                                 // A non-embeddable data picture is printed as
                                 // the marker by the writer, so the payload must
                                 // contribute the same visible text.
                                 tag != null &&
                                     imgTagSrc(tag)?.startsWith("data:", ignoreCase = true) == true ->
-                                    text.append(CELL_IMAGE_MARKER)
+                                    appendText(CELL_IMAGE_MARKER)
                                 // Remote/file/empty/no-source: no visible picture.
                             }
                             pos = end
                         }
                         if (pos < part.html.length) {
-                            text.append(part.html, pos, part.html.length)
+                            appendText(part.html.substring(pos, part.html.length))
                         }
                     }
                 }
@@ -495,8 +661,13 @@ private fun canonMathLeaves(mathml: String): String =
 private fun isGraftableImage(src: String): Boolean =
     isImageSrcDescriptor(src) || src.isEmpty() || src.startsWith("data:", ignoreCase = true)
 
-private fun canonPassage(passage: PassageDto): String =
-    normalizeStem(passage.title) + "|" + canonField(passage.elements, passage.image)
+private fun canonPassage(passage: PassageDto, labelsFrom: PassageDto? = null): String =
+    normalizeStem(passage.title) + "|" +
+        canonField(
+            passage.elements,
+            passage.image,
+            labelsFrom?.let { fieldLabels(it.elements) }
+        )
 
 /**
  * One question's freshness key. Options are compared by content in order
@@ -506,12 +677,28 @@ private fun canonPassage(passage: PassageDto): String =
  * than the ten `(a)`…`(j)` markers does not read as edited. Passage
  * membership is an index into the file's passage list, so the two sides'
  * id schemes (original vs. section-qualified) never collide.
+ *
+ * [labelsFrom] is non-null only when canonising the *visible* question: it is
+ * the payload question this one is being compared with, and supplies the label
+ * plan that strips the exact product-label runs the writer may have printed
+ * after its reaction pictures (never the prose that follows them). The payload
+ * canon always passes null.
  */
-private fun canonQuestion(q: QuestionDto, passageCanons: Map<String, String>): String {
-    val stem = canonText(q.elements, q.image, q.text)
-    val options = q.options.take(10).joinToString(",") { option ->
-        canonText(option.elements, option.image, option.text)
-    }
+private fun canonQuestion(
+    q: QuestionDto,
+    passageCanons: Map<String, String>,
+    labelsFrom: QuestionDto? = null
+): String {
+    val stem = canonText(
+        q.elements, q.image, q.text,
+        labelsFrom?.let { fieldLabels(it.elements) }
+    )
+    val options = q.options.take(10).mapIndexed { index, option ->
+        canonText(
+            option.elements, option.image, option.text,
+            labelsFrom?.options?.getOrNull(index)?.let { fieldLabels(it.elements) }
+        )
+    }.joinToString(",")
     val correctIndices = q.options.withIndex()
         .filter { it.value.id in q.correctOptionIds }
         .map { it.index }
@@ -526,7 +713,10 @@ private fun canonQuestion(q: QuestionDto, passageCanons: Map<String, String>): S
     } else {
         correctIndices.joinToString(",")
     }
-    val explanation = canonText(q.explanationElements, q.explanationImage, q.explanation)
+    val explanation = canonText(
+        q.explanationElements, q.explanationImage, q.explanation,
+        labelsFrom?.let { fieldLabels(it.explanationElements) }
+    )
     // Membership as the passage's content canon, not its id: the two
     // sides' id schemes differ (original vs. section-qualified), and a
     // passage spanning sections appears as a per-section copy.
@@ -545,12 +735,14 @@ private fun canonQuestion(q: QuestionDto, passageCanons: Map<String, String>): S
 private fun canonText(
     elements: List<ContentElement>,
     scalarImage: String?,
-    text: String
+    text: String,
+    labels: FieldLabels? = null
 ): String = canonField(
     elements.ifEmpty {
         listOfNotNull(text.takeIf { it.isNotBlank() }?.let { ContentElement.TextElement(it) })
     },
-    scalarImage
+    scalarImage,
+    labels
 )
 
 /** Restore the image srcs the writer replaced with descriptors, in body order. */

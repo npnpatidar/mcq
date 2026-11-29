@@ -39,6 +39,13 @@ import java.util.zip.ZipInputStream
  * appends its product label after the drawing. The hidden payloads (DOCX's
  * custom property and Anki's third field) must carry the element unchanged so
  * an untouched re-export is not read as an edit.
+ *
+ * DOCX bakes a reaction's label into the picture when the platform can decode
+ * it. This class is a plain-JVM test, where the Android graphics the bake needs
+ * are stubs, so its DOCX expectations describe the fallback shape (the picture
+ * plus a label run) — which the freshness canon must still accept. The bake
+ * itself needs real pixels, so it is verified **on x86_64 CI only** by
+ * [DocxReactionLabelBakeTest].
  */
 class ChemistryExportTest {
 
@@ -427,54 +434,13 @@ class ChemistryExportTest {
     }
 
     /**
-     * A full-width drawing used to leave no room for the label run, so Word
-     * wrapped "A" onto the next line. The labelled picture must be narrower
-     * than the same scheme without a label, and both must stay in one
-     * paragraph.
+     * A corrupt PNG (a header with no image data) cannot be baked, so the
+     * writer keeps the picture at full width plus the label run in the same
+     * paragraph. This is also the plain-JVM shape, where Android graphics are
+     * stubs; the baked shape itself is CI-only (DocxReactionLabelBakeTest).
      */
     @Test
-    fun docxSizesABodyReactionPictureToLeaveRoomForItsLabel() {
-        val wide = sizedPng(600, 300)
-        val labelled = entries(docxOf(paper(reaction(wide))))
-            .getValue("word/document.xml").toString(Charsets.UTF_8)
-        val plain = entries(docxOf(paper(reaction(wide).copy(formula = ""))))
-            .getValue("word/document.xml").toString(Charsets.UTF_8)
-
-        assertTrue(
-            "the labelled picture (${drawingCx(labelled)}) must be narrower than " +
-                "the unlabelled one (${drawingCx(plain)})",
-            drawingCx(labelled) < drawingCx(plain)
-        )
-        assertSameParagraph(labelled, "A")
-        assertTrue(
-            "the handles stay in the picture description",
-            labelled.contains("descr=\"lactone reduced by LiAlH4 and ether A\"")
-        )
-    }
-
-    @Test
-    fun docxSizesAReactionCellPictureToLeaveRoomForItsLabel() {
-        // Wider than the cell clamp, so both variants are actually clamped.
-        val wide = sizedPng(1200, 300)
-        val labelledCell = com.mcqapp.util.chemCellHtml(reaction(wide))
-        val plainCell = com.mcqapp.util.chemCellHtml(reaction(wide).copy(formula = ""))
-        val labelled = entries(
-            docxOf(paper(ContentElement.TableElement(listOf(listOf(labelledCell)))))
-        ).getValue("word/document.xml").toString(Charsets.UTF_8)
-        val plain = entries(
-            docxOf(paper(ContentElement.TableElement(listOf(listOf(plainCell)))))
-        ).getValue("word/document.xml").toString(Charsets.UTF_8)
-
-        assertTrue(
-            "the labelled cell picture (${drawingCx(labelled)}) must be narrower than " +
-                "the unlabelled one (${drawingCx(plain)})",
-            drawingCx(labelled) < drawingCx(plain)
-        )
-        assertSameParagraph(labelled, "A")
-    }
-
-    @Test
-    fun docxLongBodyLabelKeepsTheStackedFallback() {
+    fun docxCorruptBodyPngKeepsTheFullWidthFallback() {
         val wide = sizedPng(600, 300)
         val longLabel = "W".repeat(600)
         val labelled = entries(docxOf(paper(reaction(wide).copy(formula = longLabel))))
@@ -483,7 +449,7 @@ class ChemistryExportTest {
             .getValue("word/document.xml").toString(Charsets.UTF_8)
 
         assertEquals(
-            "a label that cannot fit beside the picture leaves it at full width",
+            "the unbaked fallback keeps the picture at its full width",
             drawingCx(plain),
             drawingCx(labelled)
         )
@@ -491,7 +457,7 @@ class ChemistryExportTest {
     }
 
     @Test
-    fun docxLongCellLabelKeepsTheStackedFallback() {
+    fun docxCorruptCellPngKeepsTheFullWidthFallback() {
         val wide = sizedPng(1200, 300)
         val longLabel = "W".repeat(600)
         val labelledCell = com.mcqapp.util.chemCellHtml(reaction(wide).copy(formula = longLabel))
@@ -504,7 +470,7 @@ class ChemistryExportTest {
         ).getValue("word/document.xml").toString(Charsets.UTF_8)
 
         assertEquals(
-            "a label that cannot fit beside the cell picture leaves it at full column width",
+            "the unbaked cell fallback keeps the picture at its full column width",
             drawingCx(plain),
             drawingCx(labelled)
         )

@@ -1,5 +1,11 @@
 package com.mcqapp.data.export
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.core.graphics.createBitmap
 import com.mcqapp.data.docx.decodeXmlEntities
 import com.mcqapp.data.docx.docxLineStartMarker
 import com.mcqapp.data.docx.escapeXmlText
@@ -25,11 +31,21 @@ import com.mcqapp.util.forEachCellImageSpan
 import com.mcqapp.util.imgTagSrc
 import com.mcqapp.util.portableCellImageSrc
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.math.ceil
+
+/**
+ * The XML namespace for the app's own DOCX extensions. Only one is written
+ * today: a label-baked drawing names its original picture so the importer can
+ * recover the stored scheme (see `DocxPaperWriter.drawingXml`). Word ignores
+ * the namespace, so it keeps showing the baked picture.
+ */
+internal const val MCQAPP_DOCX_NS = "urn:mcqapp:docx"
 
 /**
  * Renders a whole paper as a `.docx` (Office Open XML) the app's own DOCX
@@ -675,26 +691,28 @@ object DocxPaperWriter {
                     // the readable handles move into the picture's description,
                     // exactly as the on-screen page shows the drawing. A broken
                     // or non-PNG diagram keeps the handles as visible text (no
-                    // raw SVG/XML in the document). A reaction carries its
-                    // product label ("A") right after the picture, and the
-                    // picture is clamped to leave it room on that same line.
+                    // raw SVG/XML in the document).
+                    //
+                    // A reaction's product label ("A") is baked into the picture
+                    // itself for DOCX: Word places a run that follows an inline
+                    // drawing on the picture's BASELINE, so a separate label run
+                    // printed at the bottom-right of the scheme — visually below
+                    // it — no matter how much room the line had left. The
+                    // original scheme rides as a second, reference-only media
+                    // entry (see [drawingXml]) so the importer still reads the
+                    // stored scheme, not the labelled copy. A decode/encode
+                    // failure keeps today's picture + separate label run.
                     val label = chemProductLabel(element)
-                    val pic = if (isPngDataUri(element.diagram)) {
-                        media.embedPortable(
-                            element.diagram,
-                            warnings,
-                            labelledPictureMaxCx(MAX_CX, label),
-                            chemAccessibleText(element)
-                        )
-                    } else {
-                        null
-                    }
-                    if (pic != null) {
-                        items.add(pic.copy(breaksParagraph = !flowsInline))
-                        // Same paragraph: the label sits at the picture's side,
-                        // not on a line of its own. Plain text, never inline
+                    val chemPicture = embedChemPicture(element, label, media, warnings, MAX_CX)
+                    if (chemPicture != null) {
+                        items.add(chemPicture.pic.copy(breaksParagraph = !flowsInline))
+                        // Baked (now or already): the label is part of the
+                        // pixels. Fallback: it stays a plain run in the
+                        // picture's paragraph — plain text, never inline
                         // markup: a formula's "<sub>" must print literally.
-                        if (label.isNotBlank()) items.add(Runs(plainRuns(label)))
+                        if (!chemPicture.labelInPicture && label.isNotBlank()) {
+                            items.add(Runs(plainRuns(label)))
+                        }
                     } else {
                         val text = chemElementText(element)
                         if (text.isNotBlank()) {
@@ -761,6 +779,68 @@ object DocxPaperWriter {
         return out
     }
 
+    /**
+     * The drawing for a chemical structure: its captured PNG, with a reaction's
+     * product label baked into the pixels (and the unbaked scheme spooled as
+     * the drawing's original reference). Null when the structure has no
+     * drawable PNG, in which case the caller prints the readable handles.
+     *
+     * [ChemPicture.labelInPicture] tells the caller whether a separate label run
+     * is still needed: false when the bake did not happen (a corrupt capture, a
+     * plain-JVM test with no Android graphics, or a label too wide to bake), so
+     * the pre-bake picture + label-run shape is kept.
+     */
+    private fun embedChemPicture(
+        element: ContentElement.ChemElement,
+        label: String,
+        media: MediaPool,
+        warnings: MutableList<String>,
+        maxCx: Int
+    ): ChemPicture? {
+        if (!isPngDataUri(element.diagram)) return null
+        val bake = if (label.isNotBlank()) {
+            bakeLabelIntoPng(element.diagram, label)
+        } else {
+            LabelBake.NotBaked
+        }
+        val baked = bake as? LabelBake.Baked
+        val original = if (baked != null) media.spoolOriginal(element.diagram) else null
+        val pictureSrc = if (baked != null && original != null) baked.dataUri else element.diagram
+        val picture = media.embedPortable(
+            pictureSrc,
+            warnings,
+            maxCx,
+            chemAccessibleText(element)
+        ) ?: return null
+        return ChemPicture(
+            pic = if (baked == null || original == null) {
+                picture
+            } else {
+                picture.copy(
+                    original = OriginalPicture(original.rid, original.sha256, baked.sha256)
+                )
+            },
+            // A bake that could not register its original falls back to the
+            // unbaked picture, so the label must still print as a run. An
+            // already-baked picture only suppresses the run when it carries the
+            // same label; a stored baked label is frozen, so a changed label
+            // keeps the pre-bake shape rather than baking a second one.
+            labelInPicture = when (bake) {
+                is LabelBake.Baked -> original != null
+                is LabelBake.AlreadyBaked -> bake.sameLabel
+                LabelBake.NotBaked -> false
+            }
+        )
+    }
+
+    /**
+     * One chemical structure's drawing plus whether its product label is already
+     * part of the pixels. [Pic.original] stays on the drawing itself because
+     * the OOXML extension is written from it; this flag is only the call site's
+     * "print the label run or not" decision.
+     */
+    private class ChemPicture(val pic: Pic, val labelInPicture: Boolean)
+
     private fun tableXml(
         rows: List<List<String>>,
         media: MediaPool,
@@ -813,8 +893,9 @@ object DocxPaperWriter {
      * fallback the body uses), a portable picture as a real `word/media`
      * drawing clamped to the column, and a chemical structure as its captured
      * PNG with the readable handles in the drawing's description (a structure
-     * without one prints the handles as text; a reaction appends its product
-     * label after the picture).
+     * without one prints the handles as text; a reaction bakes its product
+     * label into the picture, falling back to a label run after it when the
+     * picture cannot be decoded).
      *
      * A picture or formula never becomes the literal `[image]`/`[formula]`
      * marker here: those belong to text-only surfaces. A non-portable picture
@@ -839,19 +920,15 @@ object DocxPaperWriter {
                     val element = segment.element
                     val handles = chemElementText(element)
                     val label = chemProductLabel(element)
-                    val pic = if (isPngDataUri(element.diagram)) {
-                        media.embedPortable(
-                            element.diagram,
-                            warnings,
-                            labelledPictureMaxCx(maxCx, label),
-                            chemAccessibleText(element)
-                        )
-                    } else {
-                        null
-                    }
-                    if (pic != null) {
-                        builder.addPicture(pic)
-                        if (label.isNotBlank()) builder.add(plainRuns(label))
+                    // The label is baked into the cell picture for the same
+                    // baseline reason the body uses; the cell clamp then sizes
+                    // the whole labelled drawing.
+                    val chemPicture = embedChemPicture(element, label, media, warnings, maxCx)
+                    if (chemPicture != null) {
+                        builder.addPicture(chemPicture.pic)
+                        if (!chemPicture.labelInPicture && label.isNotBlank()) {
+                            builder.add(plainRuns(label))
+                        }
                     } else {
                         if (handles.isNotBlank()) builder.add(inlineRuns(handles))
                         if (handles.isNotBlank() && warnedChem.add(handles)) {
@@ -1163,7 +1240,19 @@ object DocxPaperWriter {
                         "convert it to PNG for compatibility."
                 )
             }
-            val rid = uriToRid.getOrPut(mediaKey(src)) {
+            val rid = register(src, image)
+            val (w, h) = imageDimensions(image.bytes) ?: (320 to 240)
+            val (cx, cy) = emuExtent(w, h, maxCx)
+            return Pic(rid, cx, cy, ++docPrCounter, alt = alt)
+        }
+
+        /**
+         * Spools [src] as a media entry and returns its relationship id. The
+         * one registration path for [embed] and [spoolOriginal], so a picture
+         * used both ways is stored (and related) once.
+         */
+        private fun register(src: String, image: EmbeddedImage): String =
+            uriToRid.getOrPut(mediaKey(src)) {
                 mediaCounter++
                 val target = "media/image$mediaCounter.${imageExtension(image.mimeType)}"
                 // Spooled, not kept: the body registers every picture the paper
@@ -1173,12 +1262,22 @@ object DocxPaperWriter {
                 rels[rid] = target
                 rid
             }
-            val (w, h) = imageDimensions(image.bytes) ?: (320 to 240)
-            val (cx, cy) = emuExtent(w, h, maxCx)
-            return Pic(rid, cx, cy, ++docPrCounter, alt = alt)
-        }
 
         fun copyTo(target: String, out: OutputStream) = spool.copyTo(target, out)
+
+        /**
+         * Spools [src] as a second media entry and returns its relationship id
+         * plus the SHA-256 of its bytes, for a drawing whose visible bytes are
+         * the label-baked copy. The entry has no drawing of its own: only the
+         * drawing's original-picture extension names it (see [drawingXml]), so
+         * Word keeps showing the baked picture while the importer can still
+         * recover the stored scheme. Shares the dedupe map with [embed], so a
+         * scheme also drawn elsewhere is stored once.
+         */
+        fun spoolOriginal(src: String): SpooledOriginal? {
+            val image = parseDataUri(src) ?: return null
+            return SpooledOriginal(register(src, image), sha256Hex(image.bytes))
+        }
 
         override fun close() = spool.close()
     }
@@ -1218,9 +1317,29 @@ object DocxPaperWriter {
         } else {
             ""
         }
+        // A label-baked drawing names its original picture here: a standard
+        // OfficeArt extension (unknown to Word, which ignores it, so it keeps
+        // displaying the baked blip) that the reader uses to hand the importer
+        // the scheme it stored. The extension is also what keeps the second
+        // media entry referenced instead of orphaned. Both SHA-256s are stored
+        // so the reader can refuse a stale reference: Word's "Change Picture"
+        // keeps `wp:docPr`, and a crafted file could point the extension at an
+        // arbitrary part.
+        val original = pic.original?.let { ref ->
+            "<a:extLst><a:ext uri=\"$BAKED_ORIGINAL_EXT_URI\">" +
+                "<mcqapp:original r:embed=\"${ref.rid}\"" +
+                " originalSha256=\"${ref.originalSha256}\"" +
+                " bakedSha256=\"${ref.bakedSha256}\"/></a:ext></a:extLst>"
+        }.orEmpty()
+        val docPr = if (original.isEmpty()) {
+            "<wp:docPr id=\"${pic.docPrId}\" name=\"Picture ${pic.docPrId}\"$descr/>"
+        } else {
+            "<wp:docPr id=\"${pic.docPrId}\" name=\"Picture ${pic.docPrId}\"$descr>" +
+                "$original</wp:docPr>"
+        }
         return "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">" +
             "<wp:extent cx=\"${pic.cx}\" cy=\"${pic.cy}\"/>" +
-            "<wp:docPr id=\"${pic.docPrId}\" name=\"Picture ${pic.docPrId}\"$descr/>" +
+            docPr +
             "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
             "<pic:pic>" +
             "<pic:nvPicPr><pic:cNvPr id=\"${pic.docPrId}\" name=\"image${pic.docPrId}\"/>" +
@@ -1237,45 +1356,34 @@ object DocxPaperWriter {
         val cy: Int,
         val docPrId: Int,
         val alt: String = "",
-        val breaksParagraph: Boolean = false
+        val breaksParagraph: Boolean = false,
+        /**
+         * The unbaked scheme a label-baked drawing was made from. Only the
+         * drawing's original-picture extension names it; the reader uses it —
+         * after verifying both hashes — to recover the stored diagram.
+         */
+        val original: OriginalPicture? = null
     ) : FieldItem
+
+    /**
+     * The relationship and hashes a baked drawing's extension carries: the
+     * stored scheme's [originalSha256] and the visible baked blip's
+     * [bakedSha256], both of the exact media bytes.
+     */
+    private data class OriginalPicture(
+        val rid: String,
+        val originalSha256: String,
+        val bakedSha256: String
+    )
+
+    /** A spooled media entry's relationship id and the SHA-256 of its bytes. */
+    private data class SpooledOriginal(val rid: String, val sha256: String)
 
     private const val EMU_PER_PX = 9525
     private const val MAX_CX = 5486400
 
-    /**
-     * Room to reserve for a reaction's product label so it can share the
-     * picture's line. One em per character at the 11 pt body size plus a 6 px
-     * gap is deliberately wider than any real glyph advance (a `W` is about
-     * 0.94 em), so the reserve can never be smaller than the label the PDF
-     * measures — an estimate that is too small lets Word wrap the label onto
-     * its own line, which is the defect this fixes.
-     */
-    private const val LABEL_CHAR_EM = 1f
-    private const val LABEL_GAP_CX = 6 * EMU_PER_PX
-
-    /**
-     * The narrowest a labelled reaction picture is drawn. 96 px (one inch) is
-     * roughly a dozen body characters; a longer label would shrink the scheme
-     * past legibility, so it keeps the old stacked fallback (the picture fills
-     * the line and Word wraps the label below it) instead.
-     */
-    private const val MIN_LABELLED_PICTURE_CX = 96 * EMU_PER_PX
-
-    /** EMU width reserved beside a reaction picture for [label]. */
-    internal fun labelReserveCx(label: String): Int =
-        (label.length * 11f * LABEL_CHAR_EM * EMU_PER_PX).toInt() + LABEL_GAP_CX
-
-    /**
-     * The picture clamp for a labelled scheme: the line's [maxCx] less the
-     * label's reserve, or the unchanged [maxCx] when that would make the
-     * drawing illegible.
-     */
-    private fun labelledPictureMaxCx(maxCx: Int, label: String): Int {
-        if (label.isBlank()) return maxCx
-        val room = maxCx - labelReserveCx(label)
-        return if (room >= MIN_LABELLED_PICTURE_CX) room else maxCx
-    }
+    /** OfficeArt extension URI carrying a baked drawing's original picture. */
+    private const val BAKED_ORIGINAL_EXT_URI = "{6C1F0A52-58D4-4D0E-9A97-2B7F4E1C3D85}"
 
     /**
      * Pixels → the drawing's EMU extent, computed in LONG: pixel headers the
@@ -1412,6 +1520,7 @@ object DocxPaperWriter {
             " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"" +
             " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"" +
             " xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"" +
+            " xmlns:mcqapp=\"$MCQAPP_DOCX_NS\"" +
             "><w:body>"
 
     private fun documentTail(): String =
@@ -1735,7 +1844,7 @@ internal fun imageSrcHash(src: String?): String? {
 private fun docxEmbedSrc(src: String): String =
     if (src.startsWith("data:")) src else "data:" + src.substring(5)
 
-private fun sha256Hex(bytes: ByteArray): String {
+internal fun sha256Hex(bytes: ByteArray): String {
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
     val hex = CharArray(digest.size * 2)
     var i = 0
@@ -1779,6 +1888,152 @@ internal fun chemAccessibleText(element: ContentElement.ChemElement): String {
             append(element.formula)
         }
     }.trim()
+}
+
+/**
+ * A reaction's product label, drawn beside its scheme in the same bitmap: the
+ * gap to the scheme in pixels (six at the scheme's 96 dpi capture) and the
+ * label's text size — 11 pt at 96 dpi, the body's own type size, so the baked
+ * label reads the same size as the text around it.
+ */
+private const val LABEL_GAP_PX = 6
+private const val LABEL_TEXT_PX = 14.67f
+
+/**
+ * A label wider than this many pixels, or wider than half its scheme, is not
+ * baked: the picture would be a pathological strip (and the writer would
+ * allocate it before the line clamp could help). The caller keeps the
+ * picture + label-run fallback instead.
+ */
+private const val LABEL_MAX_TEXT_PX = 1024
+
+/**
+ * An ASCII trailer after the PNG's IEND chunk marking a picture whose label is
+ * already in the pixels. PNG decoders (`BitmapFactory` included) ignore bytes
+ * after IEND, so Word still displays the picture normally. Without the marker a
+ * file that lost its original-picture extension on a Word re-save would import
+ * the baked blip as the diagram and the next export would draw the label a
+ * second time.
+ */
+private const val BAKED_LABEL_TRAILER = "\nMCQAPP-BAKED-LABEL:"
+
+/** The outcome of trying to draw a reaction's label into its picture. */
+private sealed interface LabelBake {
+    /** A new data URI whose pixels now carry the label, plus its SHA-256. */
+    data class Baked(val dataUri: String, val sha256: String) : LabelBake
+
+    /**
+     * The picture already carries a baked label. [sameLabel] says whether it is
+     * the current one: true means the label run can be suppressed, false keeps
+     * the pre-bake shape (the stored label is frozen in the pixels).
+     */
+    data class AlreadyBaked(val sameLabel: Boolean) : LabelBake
+
+    /** No bake: invalid/corrupt picture, no graphics, or a too-wide label. */
+    data object NotBaked : LabelBake
+}
+
+/**
+ * [src] with a reaction's product [label] drawn into a strip appended to its
+ * right, or [LabelBake.NotBaked] when the picture cannot be decoded, the
+ * label would make it pathologically wide, or the result cannot be encoded.
+ *
+ * DOCX needs this because Word lays a run that follows an inline drawing on the
+ * picture's baseline: a separate label run always printed at the scheme's
+ * bottom-right, visually below it, even when the line had room to spare. Baking
+ * the label into the pixels is the only placement Word honours.
+ *
+ * The scheme keeps its height and gains [LABEL_GAP_PX] plus the measured label
+ * width; the label is black at [LABEL_TEXT_PX] px (11 pt at the 96 dpi the
+ * renderer captures at), vertically centred. A picture that already carries a
+ * [BAKED_LABEL_TRAILER] with the same label is returned as
+ * [LabelBake.AlreadyBaked] so a re-export never appends the label twice; a
+ * different stored label is frozen and the current label keeps the run shape.
+ *
+ * **Accepted limitation:** a label wider than half its scheme (or than
+ * [LABEL_MAX_TEXT_PX]) is not baked, because the bitmap would be a
+ * pathological strip; the caller keeps the picture + label-run fallback, whose
+ * placement Word chooses. Failures are caught broadly (a non-decodable payload,
+ * a hostile size that exhausts memory, or a plain-JVM unit test with no Android
+ * graphics at all) and fall back the same way.
+ */
+private fun bakeLabelIntoPng(src: String, label: String): LabelBake {
+    if (label.isEmpty() || !src.startsWith(PNG_DATA_URI_PREFIX)) return LabelBake.NotBaked
+    return try {
+        val bytes = java.util.Base64.getDecoder().decode(src.substring(PNG_DATA_URI_PREFIX.length))
+        val storedLabel = bakedLabel(bytes)
+        if (storedLabel != null) {
+            return LabelBake.AlreadyBaked(sameLabel = storedLabel == label)
+        }
+        val scheme = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: return LabelBake.NotBaked
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = LABEL_TEXT_PX
+        }
+        val textWidth = ceil(paint.measureText(label)).toInt().coerceAtLeast(1)
+        if (textWidth > LABEL_MAX_TEXT_PX || textWidth.toLong() * 2 > scheme.width) {
+            return LabelBake.NotBaked
+        }
+        val baked = createBitmap(scheme.width + LABEL_GAP_PX + textWidth, scheme.height)
+        val canvas = Canvas(baked)
+        canvas.drawBitmap(scheme, 0f, 0f, null)
+        val metrics = paint.fontMetrics
+        val baseline = (baked.height - (metrics.descent - metrics.ascent)) / 2f - metrics.ascent
+        canvas.drawText(label, (scheme.width + LABEL_GAP_PX).toFloat(), baseline, paint)
+        val png = ByteArrayOutputStream()
+        if (!baked.compress(Bitmap.CompressFormat.PNG, 100, png)) {
+            LabelBake.NotBaked
+        } else {
+            // The trailer is outside every chunk: decoders stop at IEND. The
+            // label is UTF-8 so a hand-written formula ("A₂") survives.
+            png.write(BAKED_LABEL_TRAILER.toByteArray(Charsets.US_ASCII))
+            png.write(label.toByteArray(Charsets.UTF_8))
+            val bakedBytes = png.toByteArray()
+            LabelBake.Baked(
+                PNG_DATA_URI_PREFIX + java.util.Base64.getEncoder().encodeToString(bakedBytes),
+                sha256Hex(bakedBytes)
+            )
+        }
+    } catch (t: Throwable) {
+        // Throwable, not Exception: BitmapFactory raises OutOfMemoryError on a
+        // hostile image, and an off-device JVM test has no graphics at all
+        // ("not mocked"). Both fall back to the separate label run.
+        LabelBake.NotBaked
+    }
+}
+
+/**
+ * The label stored in [bytes]' ASCII trailer after IEND, or null when the
+ * picture is not a PNG or carries no trailer. Chunk lengths are walked rather
+ * than searching the whole file, so compressed pixel data that happens to
+ * contain the marker cannot be mistaken for it.
+ */
+private fun bakedLabel(bytes: ByteArray): String? {
+    if (bytes.size < PNG_SIGNATURE.size || !bytes.isPng()) return null
+    val marker = BAKED_LABEL_TRAILER.toByteArray(Charsets.US_ASCII)
+    var offset = PNG_SIGNATURE.size
+    while (offset + 8 <= bytes.size) {
+        val length = bytes.u32be(offset)
+        if (length < 0 || offset + 12L + length > bytes.size) return null
+        val isIend = bytes[offset + 4] == 'I'.code.toByte() &&
+            bytes[offset + 5] == 'E'.code.toByte() &&
+            bytes[offset + 6] == 'N'.code.toByte() &&
+            bytes[offset + 7] == 'D'.code.toByte()
+        if (isIend) {
+            val trailer = offset + 12L + length
+            if (trailer + marker.size > bytes.size) return null
+            if (!marker.indices.all { bytes[trailer.toInt() + it] == marker[it] }) return null
+            return String(
+                bytes,
+                trailer.toInt() + marker.size,
+                bytes.size - trailer.toInt() - marker.size,
+                Charsets.UTF_8
+            )
+        }
+        offset += 12 + length
+    }
+    return null
 }
 
 /**

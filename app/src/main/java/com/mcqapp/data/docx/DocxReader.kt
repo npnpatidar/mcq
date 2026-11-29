@@ -1,5 +1,7 @@
 package com.mcqapp.data.docx
 
+import com.mcqapp.data.export.MCQAPP_DOCX_NS
+import com.mcqapp.data.export.sha256Hex
 import com.mcqapp.domain.droppedParserMessage
 import com.mcqapp.util.Logger
 import org.w3c.dom.Document
@@ -234,6 +236,9 @@ private fun parseContentTypes(xml: ByteArray?): Map<String, String> {
     return out
 }
 
+/** One resolved picture part: its bytes and the target its MIME is read from. */
+private class ResolvedImage(val bytes: ByteArray, val target: String)
+
 private class BodyReader(
     private val entries: Map<String, ByteArray>,
     private val rels: Map<String, String>,
@@ -453,33 +458,94 @@ private class BodyReader(
         // namespace is `urn:schemas-microsoft-com:vml` — a path-shaped
         // endsWith("/vml") test never matched it, so a VML picture was skipped
         // before its reference was even looked at.
+        //
+        // A drawing this app wrote for a label-baked reaction names its
+        // original picture in the mcqapp extension: the blip is the rendering
+        // Word displays (scheme plus product label), while that entry is the
+        // scheme the app stored. The original is preferred only while the
+        // extension still describes this drawing: Word's "Change Picture"
+        // keeps `wp:docPr`, so the blip's SHA-256 must match `bakedSha256` and
+        // the resolved part's must match `originalSha256`; the part must be an
+        // image MIME under `word/media/`, and an extension without hashes
+        // (anything older, or crafted) is never trusted. Anything that fails
+        // leaves the blip — the picture the user actually sees — as the truth.
+        //
+        // The first extension in document order wins, so duplicates resolve
+        // deterministically; a malformed one (no `r:embed`, an id no
+        // relationship defines) or one in a foreign namespace is ignored. A
+        // dangling extension (relationship present, part missing) falls back
+        // to the blip, which is why the warning only fires when no part loads.
+        val originalElement = descendants(drawing)
+            .firstOrNull { it.localName == "original" && it.namespaceURI == MCQAPP_DOCX_NS }
         val blip = descendants(drawing).firstOrNull {
             (it.localName == "blip" || it.localName == "imagedata") &&
                 (it.namespaceURI == DRAWING_MAIN_NS || it.namespaceURI == WORD_NS ||
                     it.namespaceURI == VML_NS || it.namespaceURI?.endsWith("/vml") == true ||
                     it.namespaceURI == null)
         }
-        val ref = blip?.let {
+        val blipRef = blip?.let {
             // a:blip names its target with r:embed; VML's v:imagedata uses
             // r:id. Both attributes live in the relationships namespace, so
             // only the local name differs — and the NS lookup still finds it
             // when a document binds that namespace to another prefix, since
             // getAttribute is nodeName-based.
             val local = if (it.localName == "imagedata") "id" else "embed"
-            val q = it.getAttribute("r:$local")
-            if (q.isNotBlank()) q else it.getAttributeNS(REL_NS, local)
+            embedRef(it, local)
         }
-        if (ref.isNullOrBlank()) {
-            warnings.add(droppedParserMessage("A picture has no readable image reference and was skipped."))
+        val blipImage = resolveRelation(blipRef)
+        val chosen = (originalElement?.let { trustedOriginal(it, blipImage?.bytes) } ?: blipImage)
+        if (chosen == null) {
+            if (blipRef.isNullOrBlank()) {
+                warnings.add(droppedParserMessage("A picture has no readable image reference and was skipped."))
+            } else {
+                warnings.add(droppedParserMessage("A picture points at a missing file ($blipRef) and was skipped."))
+            }
             return null
         }
-        val bytes = resolveEntry(rels[ref] ?: ref) ?: run {
-            warnings.add(droppedParserMessage("A picture points at a missing file ($ref) and was skipped."))
-            return null
-        }
-        val mime = mimeFor(rels[ref] ?: ref)
-        return "<img src=\"data:$mime;base64," +
-            java.util.Base64.getEncoder().encodeToString(bytes) + "\">"
+        return "<img src=\"data:${mimeFor(chosen.target)};base64," +
+            java.util.Base64.getEncoder().encodeToString(chosen.bytes) + "\">"
+    }
+
+    /** The relationship id a picture element names with `r:embed` (or VML's `r:id`). */
+    private fun embedRef(element: Element, local: String = "embed"): String? {
+        val q = element.getAttribute("r:$local")
+        val value = if (q.isNotBlank()) q else element.getAttributeNS(REL_NS, local)
+        return value.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * The bytes [ref] names, resolved through the document relationships (or
+     * as a direct target when a file does that). Empty parts count as missing:
+     * an empty picture is not a picture.
+     */
+    private fun resolveRelation(ref: String?): ResolvedImage? {
+        if (ref.isNullOrBlank()) return null
+        val target = rels[ref] ?: ref
+        val bytes = resolveEntry(target)?.takeIf { it.isNotEmpty() } ?: return null
+        return ResolvedImage(bytes, target)
+    }
+
+    /**
+     * The stored scheme an extension names, but only while the extension is
+     * still in step with the drawing: hashes present, an image part under
+     * `word/media/`, the blip bytes matching `bakedSha256`, and the part's
+     * bytes matching `originalSha256`. Null means "use the blip".
+     */
+    private fun trustedOriginal(element: Element, blipBytes: ByteArray?): ResolvedImage? {
+        val blip = blipBytes ?: return null
+        val ref = embedRef(element) ?: return null
+        // A relationship id, never a bare path: the extension names a part the
+        // package's rels describe.
+        val target = rels[ref] ?: return null
+        val normalised = target.trimStart('/').removePrefix("word/")
+        if (!normalised.startsWith("media/") || !mimeFor(target).startsWith("image/")) return null
+        val originalSha = element.getAttribute("originalSha256")
+        val bakedSha = element.getAttribute("bakedSha256")
+        if (originalSha.isBlank() || bakedSha.isBlank()) return null
+        if (sha256Hex(blip) != bakedSha) return null
+        val original = resolveEntry(target)?.takeIf { it.isNotEmpty() } ?: return null
+        if (sha256Hex(original) != originalSha) return null
+        return ResolvedImage(original, target)
     }
 
     private fun descendants(el: Element): Sequence<Element> = sequence {

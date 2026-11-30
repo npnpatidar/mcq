@@ -78,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -620,6 +621,13 @@ fun BrowseScreen(
             filterState.query.isBlank()
 
         val listState = rememberLazyListState()
+        // The controls are a sticky header now, so a card scrolled to the top
+        // of the viewport lands underneath them. Measure their real height
+        // after layout: it depends on density and on whether the empty-state
+        // line is present, so a fixed dp offset cannot be safe. The deep-link
+        // effect keys on this value so a first pass before the header was laid
+        // out retries once the measurement arrives.
+        var controlsHeaderHeightPx by remember { mutableStateOf(0) }
         // Deep link from global search: highlight persists on screen.
         val highlightId = focusQuestionId
         // The list is a paging window, so on the first composition it has no
@@ -639,12 +647,19 @@ fun BrowseScreen(
         // list has rows still gets its scroll.
         var scrolledTo by rememberSaveable(focusQuestionId) { mutableStateOf(false) }
         val listHasRows = items.itemCount > 0
-        LaunchedEffect(focusQuestionId, listHasRows) {
-            if (focusQuestionId.isBlank() || !listHasRows || scrolledTo) return@LaunchedEffect
+        LaunchedEffect(focusQuestionId, listHasRows, controlsHeaderHeightPx) {
+            if (focusQuestionId.isBlank() || !listHasRows || controlsHeaderHeightPx <= 0 || scrolledTo) {
+                return@LaunchedEffect
+            }
             viewModel.browseIndexOf(focusQuestionId) { index ->
-                // +1 for the header item above the cards.
+                // +1 for the sticky controls header at index 0. With no offset
+                // the card's top lands at the viewport top, underneath the
+                // pinned header, hiding its index and stem. A negative offset
+                // drops it just below the header instead. The list clamps the
+                // request near its end; the one-shot flag keeps that from
+                // turning into a repeat/overscroll loop on later rebuilds.
                 if (index >= 0) {
-                    listState.scrollToItem(index + 1)
+                    listState.scrollToItem(index + 1, scrollOffset = -controlsHeaderHeightPx)
                     scrolledTo = true
                 }
             }
@@ -692,113 +707,130 @@ fun BrowseScreen(
                     )
                 }
             }
-            item(key = "browse-controls") {
-                androidx.compose.material3.OutlinedTextField(
-                    // The field shows what was typed; the list follows 300 ms
-                    // later, so the filter does not run on every keystroke.
-                    value = searchInput,
-                    onValueChange = { searchInput = it },
-                    label = { Text(stringResource(R.string.search_text_tags_options)) },
-                    singleLine = true,
-                    trailingIcon = {
-                        if (searchInput.isNotEmpty()) {
-                            IconButton(onClick = { searchInput = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
-                            }
-                        }
-                    },
+            // Pinned so search, the chips and the category filter stay reachable
+            // deep in a long paper. A sticky header is still item 0 in the
+            // LazyColumn's index space (cards start at 1), so the deep-link
+            // scrollToItem(index + 1) and browseWindow's lazyIndex-1 mapping
+            // are unchanged. The opaque surface keeps rows scrolling under the
+            // header from showing through its gaps.
+            stickyHeader(key = "browse-controls") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { searchFocused = it.isFocused }
-                )
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .testTag("browse-controls-header")
+                        .onSizeChanged { controlsHeaderHeightPx = it.height }
                 ) {
-                    listOf(
-                        stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
-                        stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
-                        stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
-                        null to BrowseListFilter.UNCATEGORIZED
-                    ).forEach { (label, kind) ->
-                        FilterChip(
-                            selected = filterState.filter == kind,
-                            onClick = { viewModel.updateFilter(kind) },
-                            label = {
-                                // The one resource label is resolved inside the
-                                // Text that renders it; the rest stay literals.
-                                Text(
-                                    label ?: stringResource(R.string.uncategorized),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                // One category at a time: a paper with dozens of categories
-                // otherwise needs endless scrolling to reach a single one.
-                ExposedDropdownMenuBox(
-                    expanded = categoryMenuOpen,
-                    onExpandedChange = { categoryMenuOpen = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedCategoryLabel,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.category)) },
+                    androidx.compose.material3.OutlinedTextField(
+                        // The field shows what was typed; the list follows 300 ms
+                        // later, so the filter does not run on every keystroke.
+                        value = searchInput,
+                        onValueChange = { searchInput = it },
+                        label = { Text(stringResource(R.string.search_text_tags_options)) },
+                        singleLine = true,
                         trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                            if (searchInput.isNotEmpty()) {
+                                IconButton(onClick = { searchInput = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                                }
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            // Tagged: the field shows a category title, and a
-                            // scoped list renders that same title as a row
-                            // label, so text alone is not unique.
-                            .testTag("browse-category-filter")
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            // Tagged so an instrumentation test can reach the
+                            // field after the list has been scrolled to the end.
+                            .testTag("browse-search")
+                            .onFocusChanged { searchFocused = it.isFocused }
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryMenuOpen,
-                        onDismissRequest = { categoryMenuOpen = false }
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.all_categories)) },
-                            onClick = {
-                                viewModel.updateCategoryFilter(null)
-                                categoryMenuOpen = false
-                            }
-                        )
-                        flatCategories.forEach { (node, depth) ->
-                            DropdownMenuItem(
-                                text = {
+                        listOf(
+                            stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
+                            stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
+                            stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
+                            null to BrowseListFilter.UNCATEGORIZED
+                        ).forEach { (label, kind) ->
+                            FilterChip(
+                                selected = filterState.filter == kind,
+                                onClick = { viewModel.updateFilter(kind) },
+                                label = {
+                                    // The one resource label is resolved inside the
+                                    // Text that renders it; the rest stay literals.
                                     Text(
-                                        stringResource(R.string.label).repeat(depth) + node.title,
+                                        label ?: stringResource(R.string.uncategorized),
                                         style = MaterialTheme.typography.labelSmall
                                     )
-                                },
-                                onClick = {
-                                    viewModel.updateCategoryFilter(node.id)
-                                    categoryMenuOpen = false
                                 }
                             )
                         }
                     }
-                }
-                if (!refreshing && items.itemCount == 0) {
-                    val unfiltered = filterState.filter == BrowseListFilter.ALL &&
-                        filterState.query.isBlank() && categoryFilterIds.isEmpty()
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            if (unfiltered) R.string.no_questions_in_this_paper
-                            else R.string.no_questions_match_this_filter
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 16.dp)
-                    )
+                    // One category at a time: a paper with dozens of categories
+                    // otherwise needs endless scrolling to reach a single one.
+                    ExposedDropdownMenuBox(
+                        expanded = categoryMenuOpen,
+                        onExpandedChange = { categoryMenuOpen = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedCategoryLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.category)) },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // Tagged: the field shows a category title, and a
+                                // scoped list renders that same title as a row
+                                // label, so text alone is not unique.
+                                .testTag("browse-category-filter")
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryMenuOpen,
+                            onDismissRequest = { categoryMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.all_categories)) },
+                                onClick = {
+                                    viewModel.updateCategoryFilter(null)
+                                    categoryMenuOpen = false
+                                }
+                            )
+                            flatCategories.forEach { (node, depth) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.label).repeat(depth) + node.title,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    onClick = {
+                                        viewModel.updateCategoryFilter(node.id)
+                                        categoryMenuOpen = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (!refreshing && items.itemCount == 0) {
+                        val unfiltered = filterState.filter == BrowseListFilter.ALL &&
+                            filterState.query.isBlank() && categoryFilterIds.isEmpty()
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(
+                                if (unfiltered) R.string.no_questions_in_this_paper
+                                else R.string.no_questions_match_this_filter
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    }
                 }
             }
             items(

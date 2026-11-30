@@ -52,7 +52,13 @@ class PaperExporter(private val db: AppDatabase) {
         return render(stream, stream.title, format, sink, ::loadScheduling, twoColumnPdf)
     }
 
-    /** Any assembled DTO (e.g. bookmarks) through the same format writers. */
+    /**
+     * Any assembled DTO (e.g. Browse's selection) through the same format
+     * writers. Anki loads the real card schedules just like [exportPaper] does:
+     * the DTO carries questions, not progress, so omitting the loader would
+     * turn every studied card into a new one on export. Only the Anki writer
+     * consults the loader; JSON and ZIP stay byte-faithful copies of the DTO.
+     */
     suspend fun exportDto(
         dto: PaperDto,
         title: String,
@@ -61,7 +67,10 @@ class PaperExporter(private val db: AppDatabase) {
         twoColumnPdf: Boolean = false
     ): ExportFile {
         Logger.i("EXPORT", "Exporting '$title' as ${format.name}")
-        return render(PaperStream.of(dto), title, format, sink, twoColumnPdf = twoColumnPdf)
+        return render(
+            PaperStream.of(dto), title, format, sink, ::loadScheduling,
+            twoColumnPdf = twoColumnPdf
+        )
     }
 
     /**

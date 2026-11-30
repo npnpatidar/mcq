@@ -70,6 +70,10 @@ class BrowseWindowMappingDispatcherTest {
                     ids.map { card }
                 }
             )
+            // Let the init-time invalidation land before the window loads:
+            // unlike BrowseScreen, this test never re-issues the window after
+            // that clear, so loading first would leave the awaited maps empty.
+            awaitPublished { viewModel.state.value.contextsVersion >= 1L }
 
             viewModel.onVisibleRows(listOf(QuestionRef(id = "q1", categoryId = "c1")))
             // Wall-clock bounded, not a fixed pump: on a loaded CI runner the
@@ -133,9 +137,15 @@ class BrowseWindowMappingDispatcherTest {
                 contextReader = { _ -> contextLoads++; mapOf("c1" to context) },
                 bookmarkReader = { emptySet() }
             )
+            // Let the init-time invalidation land before the window loads:
+            // unlike BrowseScreen, this test never re-issues the window after
+            // that clear. The latch also makes the generation bump below
+            // deterministic instead of timing-dependent.
+            awaitPublished { viewModel.state.value.contextsVersion >= 1L }
 
-            // Deltas, not absolutes: an init-time invalidation may bump the
-            // stale-work generation, but the dedicated rebuild counter only
+            // Deltas, not absolutes: the latch above makes the init-time
+            // invalidation deterministic (it bumps the stale-work generation
+            // before this snapshot), and the dedicated rebuild counter only
             // moves when refreshRowMoves actually starts a rebuild.
             val beforeFirst = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q1))

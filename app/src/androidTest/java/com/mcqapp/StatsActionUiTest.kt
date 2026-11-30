@@ -65,6 +65,28 @@ class StatsActionUiTest {
     /** Held by the test so navigation transitions can be awaited, not guessed. */
     private lateinit var navController: NavController
 
+    /**
+     * The category action navigates from a coroutine, so the test must observe
+     * the controller itself: a route assertion only proves that *a* destination
+     * composed, not that exactly one entry was pushed. The listener registered
+     * in [host] records every Study/Test push, so a second push from that
+     * coroutine fails in the test body instead of crashing LifecycleRegistry at
+     * Activity teardown.
+     */
+    private val stepNavigations = mutableListOf<String>()
+
+    private fun isStep(route: String?) =
+        route?.startsWith("study/") == true || route?.startsWith("test?") == true
+
+    /** The current entry's route, read on the UI thread like its lifecycle state. */
+    private fun currentRoute(): String? {
+        var route: String? = null
+        compose.runOnUiThread {
+            route = navController.currentBackStackEntry?.destination?.route
+        }
+        return route
+    }
+
     private val paperId = "uitest-stats-action-paper"
     private val paperTitle = "Stats Action Paper"
     private val categoryId = "uitest-stats-action-cat"
@@ -170,6 +192,13 @@ class StatsActionUiTest {
             compose.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
                 .fetchSemanticsNodes().isEmpty()
         }
+        compose.runOnUiThread {
+            navController.addOnDestinationChangedListener { _, destination, _ ->
+                destination.route?.let { route ->
+                    if (isStep(route)) stepNavigations += route
+                }
+            }
+        }
     }
 
     /**
@@ -274,9 +303,21 @@ class StatsActionUiTest {
         // stub can first compose while the entry is still mid-transition. Wait
         // for that transition to finish before popping it.
         waitForCurrentEntryResumed()
+        val pushed = stepNavigations.size
+        assertTrue(
+            "a finding must push exactly one destination, got $pushed pushes: $stepNavigations",
+            pushed == 1
+        )
         val popped = navController.currentBackStackEntry
         compose.onNodeWithText("STUB_BACK").performClick()
         if (popped != null) waitForEntryDestroyed(popped)
+        // A late push from the coroutine would leave a Study/Test destination
+        // current even after the first entry was popped and destroyed.
+        compose.waitUntil(30_000) { !isStep(currentRoute()) }
+        assertTrue(
+            "Back must leave no destination current, got ${currentRoute()} after $pushed push(es)",
+            !isStep(currentRoute())
+        )
         waitForText(app.getString(R.string.tab_retention))
         assertTrue(
             "Back must return to Statistics",
@@ -288,6 +329,10 @@ class StatsActionUiTest {
         assertTrue(
             "Back must not reopen the drill-down sheet",
             compose.onAllNodesWithTag("stats-card-study").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "no second destination push allowed, got ${stepNavigations.size}: $stepNavigations",
+            stepNavigations.size == 1
         )
     }
 

@@ -42,8 +42,8 @@ class TestSessionSaveAndExitUiTest {
     fun seed() = runBlocking {
         repository.clearTestProgress()
         repository.ensurePaperAndCategory(PAPER, "G03 Paper", CAT, "G03 Cat")
-        repository.saveQuestion(question("g03-q1"))
-        repository.saveQuestion(question("g03-q2"))
+        repository.saveQuestion(question(Q1))
+        repository.saveQuestion(question(Q2))
     }
 
     @After
@@ -73,6 +73,35 @@ class TestSessionSaveAndExitUiTest {
         }
     }
 
+    /**
+     * The bounded RANDOM plan draws a fresh seed, so the two seeded questions
+     * can be presented in either order. Read the one actually on screen instead
+     * of assuming [Q1] is first.
+     */
+    private fun waitForPresentedQuestion(): String {
+        var presented: String? = null
+        compose.waitUntil(60_000) {
+            presented = listOf(Q1, Q2).firstOrNull { id ->
+                compose.onAllNodesWithText("G03 $id?", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            presented != null
+        }
+        return presented!!
+    }
+
+    /**
+     * The progress writer is asynchronous: the answer row and the header that
+     * points at Q2 land after the UI has already moved. Wait for both before
+     * reading them, so the assertions see the settled sitting.
+     */
+    private fun waitForPersistedSitting(answeredId: String) {
+        compose.waitUntil(60_000) {
+            runBlocking { repository.loadTestSnapshot()?.currentIndex } == 1 &&
+                savedAnswerIds() == setOf(answeredId)
+        }
+    }
+
     private fun pressSystemBack() {
         compose.activityRule.scenario.onActivity {
             it.onBackPressedDispatcher.onBackPressed()
@@ -90,21 +119,24 @@ class TestSessionSaveAndExitUiTest {
     fun saveAndExitThenResumeRestoresTheSittingAndBackStillSubmits() {
         compose.setContent { McqNavHost(repository = repository) }
 
-        // A normal test over two questions. Answer Q1, move to Q2 so the saved
-        // index is not the trivial zero, then leave without submitting.
+        // A normal test over two questions. Answer whichever one is presented
+        // first, move to the second so the saved index is not the trivial zero,
+        // then leave without submitting.
         waitFor("G03 Paper")
         compose.onNodeWithTag("paper-test-$PAPER").performClick()
         waitFor("Start a test")
         compose.onNodeWithTag("test-setup-start").performScrollTo().performClick()
         waitFor("Question 1 of 2")
+        // Capture which question is first before Next replaces it.
+        val firstId = waitForPresentedQuestion()
         compose.onNodeWithText("Alpha", substring = false).performClick()
         compose.onNodeWithText("Next", substring = false).performClick()
         waitFor("Question 2 of 2")
 
-        val before = header()!!
+        waitForPersistedSitting(firstId)
         val beforeAnswers = savedAnswerIds()
-        check(beforeAnswers == setOf("g03-q1")) {
-            "expected the answered question in the snapshot"
+        check(beforeAnswers == setOf(firstId)) {
+            "expected the answered question ($firstId) in the snapshot, got $beforeAnswers"
         }
 
         compose.onNodeWithContentDescription(
@@ -116,6 +148,10 @@ class TestSessionSaveAndExitUiTest {
         // the snapshot has landed. No attempt row may have been written.
         waitForTag("unfinished-test-card")
         compose.onNodeWithTag("unfinished-test-card").assertIsDisplayed()
+        // The card is visible only once Save & exit's header has landed. Compare
+        // the resumed header with what was actually saved, not with the header
+        // read earlier: the countdown may have ticked between the two writes.
+        val savedBeforeResume = header()!!
         check(runBlocking { repository.db().attemptDao().getByPaper(PAPER).isEmpty() }) {
             "Save & exit must not submit an attempt"
         }
@@ -138,12 +174,13 @@ class TestSessionSaveAndExitUiTest {
         val after = header()!!
         check(
             after.copy(savedAt = 0, elapsedSeconds = 0) ==
-                before.copy(savedAt = 0, elapsedSeconds = 0)
+                savedBeforeResume.copy(savedAt = 0, elapsedSeconds = 0)
         ) {
             "the resumed timer/header state must match the saved one"
         }
 
-        // The answer itself is back on Q1, not merely counted in the card.
+        // Walk back to the answered question; the restored answer was already
+        // verified in the persisted rows above.
         compose.onNodeWithText("Previous", substring = false).performClick()
         waitFor("Question 1 of 2")
 
@@ -157,5 +194,7 @@ class TestSessionSaveAndExitUiTest {
     private companion object {
         const val PAPER = "uitest-g03-paper"
         const val CAT = "uitest-g03-cat"
+        const val Q1 = "g03-q1"
+        const val Q2 = "g03-q2"
     }
 }

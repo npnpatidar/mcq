@@ -3,10 +3,15 @@ package com.mcqapp
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -82,11 +88,15 @@ class StatsActionUiTest {
             tags = listOf(tag)
         )
         repository.saveQuestion(question)
-        // Three reviews with one failure put the card on the weakest list and
-        // give both retention bars a drilled card.
+        // The first Again arrives while the card is still in learning steps:
+        // that is not a lapse, and the weakest list counts only failures on a
+        // graduated card. Two Good rows graduate it; the final Again is a
+        // REVIEW-state lapse, so the card really appears on that list. All four
+        // rows still feed the retention bars and their tag/category slices.
         repository.recordStudyReview(paperId, question.id, ReviewGrade.AGAIN, 30L)
         repository.recordStudyReview(paperId, question.id, ReviewGrade.GOOD, 30L)
         repository.recordStudyReview(paperId, question.id, ReviewGrade.GOOD, 30L)
+        repository.recordStudyReview(paperId, question.id, ReviewGrade.AGAIN, 30L)
         repository.clearTestProgress()
     }
 
@@ -155,27 +165,48 @@ class StatsActionUiTest {
         }
     }
 
-    private fun waitForText(text: String) {
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
+    /**
+     * The section's LazyColumn composes only the cards near the viewport. A
+     * plain wait on an off-screen card times out forever — its node does not
+     * exist yet — so match the one vertical scroller and step down its items
+     * until the wanted node is really composed. A gesture fling could skip the
+     * very card we are waiting for; scroll-to-index composes every item it
+     * lands on. The stub destinations have no such scroller, so a wait there
+     * simply polls instead of throwing.
+     */
+    private val verticalList = SemanticsMatcher("Stats vertical list") { node ->
+        node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
     }
 
-    /** The bar's parent row is clickable, so its buttons live in the unmerged tree. */
-    private fun waitForBarAction(description: String) {
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithContentDescription(
-                description, substring = true, useUnmergedTree = true
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
-    private fun waitForTag(tag: String) {
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithTag(tag, useUnmergedTree = true)
+    private fun waitForNode(matcher: SemanticsMatcher, timeoutMs: Long = 30_000) {
+        var index = 0
+        compose.waitUntil(timeoutMs) {
+            // The bar's parent row is clickable, so its buttons live in the
+            // unmerged tree; the card tags and list text do too.
+            val found = compose.onAllNodes(matcher, useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
+            if (!found) {
+                compose.onAllNodes(verticalList).fetchSemanticsNodes().firstOrNull()?.let { list ->
+                    // ScrollToIndex rejects an out-of-bounds index; the lazy
+                    // list publishes its item count as a collection.
+                    val info = list.config.getOrNull(SemanticsProperties.CollectionInfo)
+                    val count = info?.let { maxOf(it.rowCount, it.columnCount) } ?: 9
+                    val target = index.coerceAtMost((count - 1).coerceAtLeast(0))
+                    compose.onNode(verticalList).performScrollToIndex(target)
+                    if (index < target) index++
+                }
+            }
+            found
         }
     }
+
+    private fun waitForText(text: String) =
+        waitForNode(hasText(text, substring = true))
+
+    private fun waitForBarAction(description: String) =
+        waitForNode(hasContentDescription(description, substring = true))
+
+    private fun waitForTag(tag: String) = waitForNode(hasTestTag(tag))
 
     private fun noSpinner() = compose.waitUntil(60_000) {
         compose.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
@@ -286,11 +317,19 @@ class StatsActionUiTest {
     fun allPapersRetentionBarsOfferNoCrossPaperAction() {
         host()
         openRetentionTab()
-        // Wait for the bars themselves: an absence check before they render
-        // would pass vacuously. No paper chip was selected, so the tag/category
-        // slices and the interval bands must stay read-only.
-        waitForTag("stats-tag-retention")
+        // Each card is composed only after it is scrolled into view, so assert
+        // while that card's bars are actually on screen — otherwise the absence
+        // check passes vacuously. No paper chip was selected, so the tag,
+        // category and interval slices must stay read-only.
         waitForTag("stats-interval-retention")
+        assertTrue(
+            "interval bars must not offer a cross-paper action",
+            compose.onAllNodes(
+                hasTestTag("stats-bar-study") and hasAnyAncestor(hasTestTag("stats-interval-retention")),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isEmpty()
+        )
+        waitForTag("stats-tag-retention")
         assertTrue(
             "tag bar must not offer a cross-paper Study",
             compose.onAllNodesWithContentDescription(
@@ -298,18 +337,12 @@ class StatsActionUiTest {
                 substring = true, useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
         )
+        waitForTag("stats-category-retention")
         assertTrue(
             "category bar must not offer a cross-paper Retest",
             compose.onAllNodesWithContentDescription(
                 app.getString(R.string.stats_action_retest_these_a11y, categoryTitle),
                 substring = true, useUnmergedTree = true
-            ).fetchSemanticsNodes().isEmpty()
-        )
-        assertTrue(
-            "interval bars must not offer a cross-paper action",
-            compose.onAllNodes(
-                hasTestTag("stats-bar-study") and hasAnyAncestor(hasTestTag("stats-interval-retention")),
-                useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
         )
     }

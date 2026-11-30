@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,6 +91,21 @@ class HistoryActionUiTest {
         }
     }
 
+    /**
+     * One specific weakest row, identified in the merged tree by its tag and
+     * both spoken labels. Other rows (including orphans other UI tests leave in
+     * `question_stats`) can repeat the same "Mastery 0%" description, and the
+     * merged progress-bar node under a row repeats it too but has no tag or
+     * state description. Safe lookups keep nodes without those keys neutral.
+     */
+    private fun weakestRow(stateDescription: String, masteryDescription: String) =
+        SemanticsMatcher("weakest row: $stateDescription") { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == TEST_TAG_WEAKEST_ROW &&
+                node.config.getOrNull(SemanticsProperties.StateDescription) == stateDescription &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription) ==
+                    listOf(masteryDescription)
+        }
+
     private fun hostWithStubDestinations() {
         compose.setContent {
             val nav = rememberNavController()
@@ -147,12 +163,14 @@ class HistoryActionUiTest {
         hostWithStubDestinations()
         waitForTag(TEST_TAG_WEAKEST_ROW)
 
-        // The action label is spoken via onClickLabel; the merged parent's
-        // contentDescription is the mastery percentage itself.
-        compose.onNodeWithContentDescription(
-            app.getString(R.string.r2_res_mastery_progress, "0%")
-        ).assertIsDisplayed()
-        compose.onNodeWithTag(TEST_TAG_WEAKEST_ROW).performClick()
+        // The action label is spoken via onClickLabel; the merged row's
+        // contentDescription is the mastery percentage itself. Match this
+        // test's row too, so a leftover row with the same percentage cannot
+        // make the description check or the tap ambiguous.
+        val masterySpoken = app.getString(R.string.r2_res_mastery_progress, "0%")
+        val seededRow = weakestRow(CATEGORY, masterySpoken)
+        compose.onNode(seededRow).assertIsDisplayed()
+        compose.onNode(seededRow).performClick()
 
         waitFor("STUDY_DEST")
         compose.onNodeWithText(
@@ -210,12 +228,10 @@ class HistoryActionUiTest {
         hostWithStubDestinations()
         waitForTag(TEST_TAG_WEAKEST_ROW)
 
-        val unavailableRow = SemanticsMatcher("unresolvable weakest row") { node ->
-            node.config[SemanticsProperties.StateDescription] ==
-                app.getString(R.string.r2_res_weakest_unavailable) &&
-                node.config[SemanticsProperties.ContentDescription] ==
-                listOf(app.getString(R.string.r2_res_mastery_progress, "0%"))
-        }
+        val unavailableRow = weakestRow(
+            app.getString(R.string.r2_res_weakest_unavailable),
+            app.getString(R.string.r2_res_mastery_progress, "0%")
+        )
         compose.onAllNodes(unavailableRow).assertCountEquals(1)
     }
 

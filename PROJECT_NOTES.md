@@ -324,12 +324,17 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.79` is the
-  published release. Nothing user-visible changed: it ships display-preserving
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.80` is the
+  published release (theme import now accepts one JSON file with per-mode
+  light/dark accents and a single-palette file with a derived other mode, plus
+  dependency-free Base16/Base24 scheme YAML from the tinted-theming corpus;
+  `themes/proof.json` ships the upstream Proof palette as a ready-to-import
+  single file with MIT attribution in `LICENSES/PROOF-MIT.txt`; existing themes
+  and backups keep their exact behaviour). `0.0.79` shipped display-preserving
   performance work — conditional MathJax, width-aware measured-height cache,
   decoded data-URI image cache, Browse window parsing/publication off Main,
-  isolated Test countdown, and batched import/restore work. Questions render
-  exactly as in Study/Test and as stored. `0.0.78` shipped the import/restore
+  isolated Test countdown, and batched import/restore work; nothing user-visible
+  changed. `0.0.78` shipped the import/restore
   completion summary fitting on a small screen: a bounded scrollable report
   with the follow-up actions and OK always reachable, a clickable scrim
   restoring outside-tap dismissal for restore, and small-screen instrumentation

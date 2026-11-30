@@ -2413,9 +2413,9 @@ immediately); the setting travels in backups.
 - Menu: **15 built-in themes first**, then imported custom themes (stored order).
 - Each item: name + summary, swatch strip, check when selected.
 - Below field: one line = selected theme's summary, or `Imported` for custom.
-- **`Import theme…`** (tag `theme-import`) → `OpenDocument` (JSON/text/octet-stream).
+- **`Import theme…`** (tag `theme-import`) → `OpenDocument` (JSON/YAML/text/octet-stream).
 - **`Remove this theme`** (conditional: only when selected theme is custom) → confirm dialog `Remove this theme` / theme name / `Delete` / `Cancel`. On delete, falls back to `material`.
-- Helper: `Pick a theme .json file. Imported themes are added to the list and kept in backups.`
+- Helper: `Pick a theme .json file. Imported themes are added to the list and kept in backups.` (unchanged copy; the picker also accepts Base16/Base24 `.yaml`/`.yml`).
 
 **Built-in themes (exact names & summaries):**
 
@@ -2437,19 +2437,29 @@ immediately); the setting travels in backups.
 | `Kanagawa` | `Japanese-inspired` |
 | `GitHub` | `Clean, familiar` |
 
-**Import rules:** max 64 KB file, max 20 stored themes, same-name (case-insensitive) replaces, successful import selects the theme, no success toast, failure dialogs with exact messages (not a theme file, name 1–40 chars, control chars, 20 max, too large, could not open, hex colour format). JSON shape: `name`, `primary`, `secondary`, `tertiary`, `error`, `light{background,surface,surfaceVariant,onBackground}`, `dark{same}`.
+**Import rules:** max 64 KB file, max 20 stored themes, same-name (case-insensitive) replaces, successful import selects the theme, no success toast, failure dialogs with exact messages (not a theme file, name 1–40 chars, control chars, 20 max, too large, could not open, hex colour format). JSON shape: `name`, optional shared accents `primary`/`secondary`/`tertiary`/`error`, and `light`/`dark` objects with `background`, `surface`, `surfaceVariant`, `onBackground` plus optional per-mode accents. Accents may be given only in a mode, and a file with only one mode is valid — the app derives the other. Older files with shared accents and both modes still import unchanged. Base16/Base24 scheme YAML is also accepted; see below.
 
-**Ready-to-import Proof themes:** `themes/proof-light.json` and
-`themes/proof-dark.json` are a warm, green-accented light/dark palette
-converted into the app's 12-colour import format. Import either file with
-Settings → Appearance → **Import theme…**; after import it behaves like any
-other custom theme (kept in backups, removable from the picker). These are not
-built-in themes. See `themes/README.md` for the file list and attribution.
+**Ready-to-import Proof theme:** `themes/proof.json` is a warm, green-accented
+palette with exact light and dark colours in one file. Import it with
+Settings → Appearance → **Import theme…**; the Light/Dark/System appearance
+choice then selects the matching half. After import it behaves like any other
+custom theme (kept in backups, removable from the picker). It is not a built-in
+theme. See `themes/README.md` for the file and attribution.
 
-Credit: adapted from [Proof Theme](https://github.com/eugenebokhan/proof-theme)
-by Eugene Bokhan, MIT licensed. The upstream licence text is in
-`LICENSES/PROOF-MIT.txt`. Only the palette colours were adapted; the app's own
-derivation supplies the remaining Material roles and enforces contrast.
+**Community palettes:** the same picker accepts **Base16 / Base24 scheme YAML**
+from the [tinted-theming collection](https://github.com/tinted-theming/schemes)
+and similar sources. One YAML file holds one `variant` (light or dark); the app
+uses that mode's colours exactly and derives the other. A same-name import
+**replaces** an existing custom theme, so import the two variants under
+different names if you want to keep both (each will still have one derived
+mode). The `author` field names the palette's creator — credit them when
+sharing the theme.
+
+Credit for the bundled Proof palette: adapted from
+[Proof Theme](https://github.com/eugenebokhan/proof-theme) by Eugene Bokhan,
+MIT licensed. The upstream licence text is in `LICENSES/PROOF-MIT.txt`. Only
+the palette colours were adapted; the app's own derivation supplies the
+remaining Material roles and enforces contrast.
 
 #### 1.4 Text Size (Radio Group)
 **Key:** `font_scale` | **Default:** `1.0` (`Default`) | **Snap:** `FontScale.coerce()` to nearest option.
@@ -2756,10 +2766,14 @@ One Dark Pro, Monokai, Solarized, Everforest, Rosé Pine, Ayu, Night Owl,
 Kanagawa, GitHub. Each has light & dark palettes (4 accents + background/
 surface/surfaceVariant/onBackground).
 
-**Custom themes:** Import `.json` (Settings → Appearance → `Import theme…`).
-Max 64 KB, max 20 stored. Same-name import replaces. Successful import selects
-the theme. Appears in picker with `Imported` subtitle. Removable via `Remove
-this theme` (only when selected). Kept in backups (`settings.json`).
+**Custom themes:** Import `.json` or a Base16/Base24 `.yaml` scheme (Settings →
+Appearance → `Import theme…`). Max 64 KB, max 20 stored. Same-name import
+replaces. Successful import selects the theme. Appears in picker with `Imported`
+subtitle. Removable via `Remove this theme` (only when selected). Kept in
+backups (`settings.json`). JSON accents may be shared at the top level or
+defined per mode inside `light`/`dark`; a file with only one mode is valid and
+the app derives the other. Base16 YAML uses one variant per file with the
+other mode derived.
 
 **Theme JSON shape:**
 ```json

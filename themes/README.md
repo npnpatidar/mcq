@@ -6,13 +6,15 @@ themes stay in that install's backups and can be removed from the theme picker.
 
 | File | Theme | Palette |
 |------|-------|---------|
-| `proof-light.json` | Proof Light | warm off-white with a green accent |
-| `proof-dark.json` | Proof Dark | warm near-black with a soft green accent |
+| `proof.json` | Proof | warm off-white in light mode, warm near-black in dark mode |
 
-Both files are in the app's theme-import format, which needs `name`, four
-accent colours and `light`/`dark` surface colours. Each file carries both
-surface palettes, so it still derives a readable scheme whichever appearance
-mode the phone uses.
+Proof is one file with both palettes and a green accent family per mode. Light:
+background `#F5F3ED`, surface `#FAF9F5`, panels `#EFEDE6`, text `#2F312D`;
+primary `#3D755D`, secondary `#5B65B9`, tertiary `#87691F`, error `#A44B42`.
+Dark: background `#1E211E`, surface `#282C27`, panels `#2C302A`, text
+`#DEDED5`; primary `#99BC9C`, secondary `#B0AFE0`, tertiary `#D3B45B`, error
+`#DC9488`. After import, the light/dark toggle follows the selected appearance
+mode and each colour comes from that mode's own palette.
 
 ## Credit
 

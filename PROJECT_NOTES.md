@@ -331,11 +331,11 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   resume card on Library; all three Anki export paths — Library, Browse
   selection and Bookmarks — carry real FSRS schedules; passage resets keep
   suspended/buried flags with honest disclosure; bookmarks as a normal Study
-  scope; token-bound Browse Undo; the reusable audit is tracked at the repo
-  root; and Browse's search stays pinned while chips/category fold behind a
-  toggle and the Library Mistakes shortcut moves after Edit. Questions render
-  exactly as stored). QA-04/05/06 and scheduling in JSON/ZIP/DOCX paper exports
-  are explicitly deferred to the next release. `0.0.80` shipped theme import
+  scope; token-bound Browse Undo; and Browse's search stays pinned while
+  chips/category fold behind a toggle. The Library Mistakes shortcut also moves
+  after Edit. Questions render exactly as stored). QA-04/05/06 and scheduling in
+  JSON/ZIP/DOCX paper exports were considered and declined by the owner; the
+  current behaviour is kept. `0.0.80` shipped theme import
   accepting one JSON file with per-mode light/dark accents and a single-palette
   file with a derived other mode, plus dependency-free Base16/Base24 scheme
   YAML from the tinted-theming corpus; `themes/proof.json` ships the upstream

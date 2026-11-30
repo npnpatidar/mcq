@@ -23,6 +23,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,6 +61,9 @@ class StatsActionUiTest {
 
     private val app get() = ApplicationProvider.getApplicationContext() as McqApplication
     private val repository get() = app.repository
+
+    /** Held by the test so navigation transitions can be awaited, not guessed. */
+    private lateinit var navController: NavController
 
     private val paperId = "uitest-stats-action-paper"
     private val paperTitle = "Stats Action Paper"
@@ -110,7 +116,7 @@ class StatsActionUiTest {
     private fun host() {
         compose.setContent {
             MaterialTheme {
-                val nav = rememberNavController()
+                val nav = rememberNavController().also { navController = it }
                 NavHost(nav, startDestination = "stats") {
                     composable("stats") {
                         StatsScreen(repository = repository, navController = nav)
@@ -234,8 +240,43 @@ class StatsActionUiTest {
         waitForTag("stats-retention-trend")
     }
 
+    /**
+     * A destination's composable is on screen before its navigation transition
+     * finishes: the entry is held at STARTED until `markTransitionComplete`.
+     * Popping an entry that is still INITIALIZED leaves it unable to accept the
+     * ON_DESTROY that Activity teardown delivers, which LifecycleRegistry 2.11
+     * rejects. Read the state on the UI thread — it is a plain field there.
+     */
+    private fun waitForCurrentEntryResumed() {
+        compose.waitUntil(30_000) {
+            var resumed = false
+            compose.runOnUiThread {
+                resumed = navController.currentBackStackEntry
+                    ?.lifecycle?.currentState == Lifecycle.State.RESUMED
+            }
+            resumed
+        }
+    }
+
+    /** The popped entry must be gone before the test's Activity is destroyed. */
+    private fun waitForEntryDestroyed(entry: NavBackStackEntry) {
+        compose.waitUntil(30_000) {
+            var destroyed = false
+            compose.runOnUiThread {
+                destroyed = entry.lifecycle.currentState == Lifecycle.State.DESTROYED
+            }
+            destroyed
+        }
+    }
+
     private fun goBackToStats() {
+        // The category bar navigates from a coroutine after an IO lookup, so its
+        // stub can first compose while the entry is still mid-transition. Wait
+        // for that transition to finish before popping it.
+        waitForCurrentEntryResumed()
+        val popped = navController.currentBackStackEntry
         compose.onNodeWithText("STUB_BACK").performClick()
+        if (popped != null) waitForEntryDestroyed(popped)
         waitForText(app.getString(R.string.tab_retention))
         assertTrue(
             "Back must return to Statistics",

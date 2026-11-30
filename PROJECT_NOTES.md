@@ -324,13 +324,24 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.80` is the
-  published release (theme import now accepts one JSON file with per-mode
-  light/dark accents and a single-palette file with a derived other mode, plus
-  dependency-free Base16/Base24 scheme YAML from the tinted-theming corpus;
-  `themes/proof.json` ships the upstream Proof palette as a ready-to-import
-  single file with MIT attribution in `LICENSES/PROOF-MIT.txt`; existing themes
-  and backups keep their exact behaviour). `0.0.79` shipped display-preserving
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.81` is the
+  published release (actionable findings on Statistics and History — one-tap
+  paper/category/tag Study and Retest with a usable test length, and an
+  unresolvable weakest row that says why; save-and-exit of a live test with a
+  resume card on Library; all three Anki export paths — Library, Browse
+  selection and Bookmarks — carry real FSRS schedules; passage resets keep
+  suspended/buried flags with honest disclosure; bookmarks as a normal Study
+  scope; token-bound Browse Undo; the reusable audit is tracked at the repo
+  root; and Browse's search stays pinned while chips/category fold behind a
+  toggle and the Library Mistakes shortcut moves after Edit. Questions render
+  exactly as stored). QA-04/05/06 and scheduling in JSON/ZIP/DOCX paper exports
+  are explicitly deferred to the next release. `0.0.80` shipped theme import
+  accepting one JSON file with per-mode light/dark accents and a single-palette
+  file with a derived other mode, plus dependency-free Base16/Base24 scheme
+  YAML from the tinted-theming corpus; `themes/proof.json` ships the upstream
+  Proof palette as a ready-to-import single file with MIT attribution in
+  `LICENSES/PROOF-MIT.txt`; existing themes and backups keep their exact
+  behaviour. `0.0.79` shipped display-preserving
   performance work — conditional MathJax, width-aware measured-height cache,
   decoded data-URI image cache, Browse window parsing/publication off Main,
   isolated Test countdown, and batched import/restore work; nothing user-visible

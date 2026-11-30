@@ -529,6 +529,10 @@ fun BrowseScreen(
         // Whether the field holds the user's focus: the sync-back below must
         // not touch it while they are typing.
         var searchFocused by remember { mutableStateOf(false) }
+        // The chips + category panel start collapsed on every visit to Browse.
+        // Plain remember, NOT saveable: neither a rotation nor process death
+        // may restore an expanded panel from an earlier visit.
+        var filtersExpanded by remember { mutableStateOf(false) }
         LaunchedEffect(searchInput) {
             if (searchInput != filterState.query) {
                 delay(300)
@@ -721,103 +725,133 @@ fun BrowseScreen(
                         .testTag("browse-controls-header")
                         .onSizeChanged { controlsHeaderHeightPx = it.height }
                 ) {
-                    androidx.compose.material3.OutlinedTextField(
-                        // The field shows what was typed; the list follows 300 ms
-                        // later, so the filter does not run on every keystroke.
-                        value = searchInput,
-                        onValueChange = { searchInput = it },
-                        label = { Text(stringResource(R.string.search_text_tags_options)) },
-                        singleLine = true,
-                        trailingIcon = {
-                            if (searchInput.isNotEmpty()) {
-                                IconButton(onClick = { searchInput = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // Tagged so an instrumentation test can reach the
-                            // field after the list has been scrolled to the end.
-                            .testTag("browse-search")
-                            .onFocusChanged { searchFocused = it.isFocused }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
+                    // Search stays visible and sticky at item 0; only the
+                    // chips + category panel below it collapses. The toggle is
+                    // its own button to the right of the field, not a trailing
+                    // icon — the clear-text X already owns that slot.
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf(
-                            stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
-                            stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
-                            stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
-                            null to BrowseListFilter.UNCATEGORIZED
-                        ).forEach { (label, kind) ->
-                            FilterChip(
-                                selected = filterState.filter == kind,
-                                onClick = { viewModel.updateFilter(kind) },
-                                label = {
-                                    // The one resource label is resolved inside the
-                                    // Text that renders it; the rest stay literals.
-                                    Text(
-                                        label ?: stringResource(R.string.uncategorized),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
+                        androidx.compose.material3.OutlinedTextField(
+                            // The field shows what was typed; the list follows 300 ms
+                            // later, so the filter does not run on every keystroke.
+                            value = searchInput,
+                            onValueChange = { searchInput = it },
+                            label = { Text(stringResource(R.string.search_text_tags_options)) },
+                            singleLine = true,
+                            trailingIcon = {
+                                if (searchInput.isNotEmpty()) {
+                                    IconButton(onClick = { searchInput = "" }) {
+                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                                    }
                                 }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                // Tagged so an instrumentation test can reach the
+                                // field after the list has been scrolled to the end.
+                                .testTag("browse-search")
+                                .onFocusChanged { searchFocused = it.isFocused }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = { filtersExpanded = !filtersExpanded },
+                            modifier = Modifier.testTag("browse-filter-toggle")
+                        ) {
+                            Icon(
+                                if (filtersExpanded) Icons.Default.KeyboardArrowUp
+                                else Icons.Default.KeyboardArrowDown,
+                                contentDescription = stringResource(
+                                    if (filtersExpanded) R.string.r2_browse_hide_filters
+                                    else R.string.r2_browse_show_filters
+                                )
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    // One category at a time: a paper with dozens of categories
-                    // otherwise needs endless scrolling to reach a single one.
-                    ExposedDropdownMenuBox(
-                        expanded = categoryMenuOpen,
-                        onExpandedChange = { categoryMenuOpen = it }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedCategoryLabel,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.category)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // Tagged: the field shows a category title, and a
-                                // scoped list renders that same title as a row
-                                // label, so text alone is not unique.
-                                .testTag("browse-category-filter")
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryMenuOpen,
-                            onDismissRequest = { categoryMenuOpen = false }
+                    // Composed only while expanded: a collapsed visit keeps the
+                    // chips and category dropdown out of semantics entirely.
+                    if (filtersExpanded) {
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.all_categories)) },
-                                onClick = {
-                                    viewModel.updateCategoryFilter(null)
-                                    categoryMenuOpen = false
-                                }
-                            )
-                            flatCategories.forEach { (node, depth) ->
-                                DropdownMenuItem(
-                                    text = {
+                            listOf(
+                                stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
+                                stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
+                                stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
+                                null to BrowseListFilter.UNCATEGORIZED
+                            ).forEach { (label, kind) ->
+                                FilterChip(
+                                    selected = filterState.filter == kind,
+                                    onClick = { viewModel.updateFilter(kind) },
+                                    label = {
+                                        // The one resource label is resolved inside the
+                                        // Text that renders it; the rest stay literals.
                                         Text(
-                                            stringResource(R.string.label).repeat(depth) + node.title,
+                                            label ?: stringResource(R.string.uncategorized),
                                             style = MaterialTheme.typography.labelSmall
                                         )
-                                    },
-                                    onClick = {
-                                        viewModel.updateCategoryFilter(node.id)
-                                        categoryMenuOpen = false
                                     }
                                 )
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        // One category at a time: a paper with dozens of categories
+                        // otherwise needs endless scrolling to reach a single one.
+                        ExposedDropdownMenuBox(
+                            expanded = categoryMenuOpen,
+                            onExpandedChange = { categoryMenuOpen = it }
+                        ) {
+                            OutlinedTextField(
+                                value = selectedCategoryLabel,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.category)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    // Tagged: the field shows a category title, and a
+                                    // scoped list renders that same title as a row
+                                    // label, so text alone is not unique.
+                                    .testTag("browse-category-filter")
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = categoryMenuOpen,
+                                onDismissRequest = { categoryMenuOpen = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.all_categories)) },
+                                    onClick = {
+                                        viewModel.updateCategoryFilter(null)
+                                        categoryMenuOpen = false
+                                    }
+                                )
+                                flatCategories.forEach { (node, depth) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(R.string.label).repeat(depth) + node.title,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        onClick = {
+                                            viewModel.updateCategoryFilter(node.id)
+                                            categoryMenuOpen = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
+                    // The empty state is not part of the collapsible panel: a
+                    // filter that matches nothing must explain itself even
+                    // while the chips + category are hidden.
                     if (!refreshing && items.itemCount == 0) {
                         val unfiltered = filterState.filter == BrowseListFilter.ALL &&
                             filterState.query.isBlank() && categoryFilterIds.isEmpty()

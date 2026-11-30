@@ -27,7 +27,8 @@ import org.junit.runner.RunWith
  * only way back was a fling to the top. They are now a sticky header, which
  * keeps them reachable while leaving the header at index 0 — the deep-link
  * `scrollToItem(index + 1)` and BrowseWindow's `lazyIndex - 1` mapping still
- * describe the same rows.
+ * describe the same rows. The chips + category panel are now collapsed behind
+ * a small toggle beside the search field; tests that use them expand first.
  *
  * CI emulator only: the real repository opens SQLite. The paper is longer than
  * a viewport so scrolling to [DEEP_INDEX] really does leave item 0 behind.
@@ -91,17 +92,37 @@ class BrowseStickyControlsUiTest {
         compose.waitForIdle()
     }
 
+    /** The chips only compose while the panel is expanded. */
+    private fun expandFilters() {
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(app.getString(R.string.r2_browse_filter_no_answer))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
     fun searchChipsAndCategoryFilterRemainVisibleAtADeepScrollOffset() {
         open()
         awaitRow("Item 1")
+
+        // The panel starts collapsed on every visit: only the search field and
+        // its toggle are composed, not the chips or the category dropdown.
+        compose.onNodeWithTag("browse-search").assertIsDisplayed()
+        compose.onNodeWithTag("browse-filter-toggle").assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.r2_browse_filter_no_answer))
+            .assertDoesNotExist()
+        compose.onNodeWithTag("browse-category-filter").assertDoesNotExist()
+
+        expandFilters()
         scrollDeep()
 
         // The deep row is on screen, so item 0 really has scrolled away.
         compose.onNodeWithText("Item $DEEP_INDEX", substring = true).assertIsDisplayed()
 
-        // All three controls are still reachable without a fling back to the top.
+        // All controls are still reachable without a fling back to the top.
         compose.onNodeWithTag("browse-search").assertIsDisplayed()
+        compose.onNodeWithTag("browse-filter-toggle").assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.r2_browse_filter_no_answer))
             .assertIsDisplayed()
         compose.onNodeWithTag("browse-category-filter").assertIsDisplayed()
@@ -113,6 +134,7 @@ class BrowseStickyControlsUiTest {
         awaitRow("Item 1")
         scrollDeep()
         compose.onNodeWithTag("browse-search").assertIsDisplayed()
+        expandFilters()
 
         compose.onNodeWithTag("browse-search").performTextInput(UNIQUE)
         // The query is debounced by 300 ms and the pager is rebuilt, so wait for
@@ -132,6 +154,7 @@ class BrowseStickyControlsUiTest {
         awaitRow("Item 1")
         scrollDeep()
         compose.onNodeWithTag("browse-search").assertIsDisplayed()
+        expandFilters()
 
         // Every seeded question has an answer key, so this chip must empty the
         // list and reveal the filter's empty-state message inside the header.
@@ -143,6 +166,56 @@ class BrowseStickyControlsUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText(empty, substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyStateIsShownWhileTheFilterPanelIsCollapsed() {
+        open()
+        awaitRow("Item 1")
+
+        // Never expand: on entry the chips and dropdown are absent, so the
+        // always-visible search field is the way to produce an empty result.
+        val chip = app.getString(R.string.r2_browse_filter_no_answer)
+        compose.onNodeWithText(chip).assertDoesNotExist()
+        compose.onNodeWithTag("browse-category-filter").assertDoesNotExist()
+
+        compose.onNodeWithTag("browse-search").performTextInput("ZZZNOMATCH")
+        val empty = app.getString(R.string.no_questions_match_this_filter)
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(empty, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(empty, substring = true).assertIsDisplayed()
+        // The explanation is in the header, not behind the panel toggle.
+        compose.onNodeWithText(chip).assertDoesNotExist()
+        compose.onNodeWithTag("browse-category-filter").assertDoesNotExist()
+    }
+
+    @Test
+    fun filterToggleHidesAndShowsTheChips() {
+        open()
+        awaitRow("Item 1")
+        val chip = app.getString(R.string.r2_browse_filter_no_answer)
+
+        // Collapsed on first visit: neither the chip nor the dropdown is in
+        // semantics, while the search field and its toggle stay visible.
+        compose.onNodeWithText(chip).assertDoesNotExist()
+        compose.onNodeWithTag("browse-category-filter").assertDoesNotExist()
+        compose.onNodeWithTag("browse-search").assertIsDisplayed()
+        compose.onNodeWithTag("browse-filter-toggle").assertIsDisplayed()
+
+        expandFilters()
+        compose.onNodeWithText(chip).assertIsDisplayed()
+        compose.onNodeWithTag("browse-category-filter").assertIsDisplayed()
+
+        // Toggling back removes them again; the search field is unaffected.
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(chip).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText(chip).assertDoesNotExist()
+        compose.onNodeWithTag("browse-category-filter").assertDoesNotExist()
+        compose.onNodeWithTag("browse-search").assertIsDisplayed()
     }
 
     private companion object {

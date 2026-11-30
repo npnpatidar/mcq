@@ -18,6 +18,10 @@
          the chip names the shape it is really about and excludes cards. -->
     <string name="r2_browse_filter_no_answer">No answer key (multiple choice)</string>
     <string name="r2_browse_filter_no_explanation">No explanation</string>
+    <!-- Content description for the icon button that expands/collapses the
+         chips + category panel. It flips with the panel's state. -->
+    <string name="r2_browse_show_filters">Show filters</string>
+    <string name="r2_browse_hide_filters">Hide filters</string>
 
     <!-- Search -->
     <string name="r2_browse_blank_text">(blank text)</string>

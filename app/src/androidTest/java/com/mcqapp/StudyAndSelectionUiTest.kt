@@ -1499,6 +1499,11 @@ class StudyAndSelectionUiTest {
         compose.onNodeWithTag("card-cat-$second").performScrollTo().performClick()
         compose.onNodeWithTag("paper-browse-ui-cbrowse").performScrollTo().performClick()
 
+        // The chips + category panel start collapsed; open it before reading
+        // or changing the pre-applied category filter.
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
+        compose.onNodeWithTag("browse-category-filter").assertIsDisplayed()
+
         // Pre-filtered, and the field names the applied category. The field is
         // addressed by tag: a scoped list also renders that title as a row
         // label, so the text would match two nodes.

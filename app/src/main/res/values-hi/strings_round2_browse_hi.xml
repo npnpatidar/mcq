@@ -15,6 +15,10 @@
     <!-- "उत्तर कुंजी" (answer key) and the shape the chip filters for. -->
     <string name="r2_browse_filter_no_answer">उत्तर कुंजी नहीं (बहुविकल्पीय)</string>
     <string name="r2_browse_filter_no_explanation">कोई स्पष्टीकरण नहीं</string>
+    <!-- फ़िल्टर पैनल खोलने/बंद करने वाले आइकन बटन का सामग्री विवरण; पैनल की
+         स्थिति बदलने पर यह बदलता है। -->
+    <string name="r2_browse_show_filters">फ़िल्टर दिखाएँ</string>
+    <string name="r2_browse_hide_filters">फ़िल्टर छिपाएँ</string>
 
     <!-- Search -->
     <string name="r2_browse_blank_text">(खाली पाठ)</string>

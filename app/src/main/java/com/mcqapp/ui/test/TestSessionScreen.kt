@@ -188,6 +188,9 @@ fun TestSessionScreen(
     LaunchedEffect(state.saveError) {
         state.saveError?.let { announcer.announce(it) }
     }
+    LaunchedEffect(state.saveExitError) {
+        state.saveExitError?.let { announcer.announce(it) }
+    }
     // The countdown itself is deliberately NOT spoken each tick — live regions
     // must not read a ticking timer. Speak each threshold warning once, when it
     // first appears; `warnedThresholds` in the ViewModel keeps it from re-firing
@@ -223,7 +226,16 @@ fun TestSessionScreen(
     // rolls back), so navigation is a no-op until the attempt is durable. After
     // the save lands the very same call pops normally.
     val popBack: () -> Unit = {
-        if (!state.saving) navController.popBackStack()
+        if (!state.saving && !state.exiting) navController.popBackStack()
+    }
+
+    // Save & exit always lands on Library, even when the Test was opened from
+    // Results as a retake: popping to the library destination drops every
+    // screen above it so the unfinished-test card is the next thing seen.
+    val exitTest: () -> Unit = {
+        viewModel.saveAndExit {
+            navController.popBackStack("library", inclusive = false)
+        }
     }
 
     // Saveable, not remember: a rotation mid-exam must not resurrect dealt-with
@@ -352,6 +364,7 @@ fun TestSessionScreen(
             !showSubmitDialog &&
             !state.reviewOpen &&
             resumeOffer == null &&
+            !state.exiting &&
             !ungradedBlocking
     LaunchedEffect(questionVisible) {
         viewModel.setQuestionVisible(questionVisible)
@@ -364,9 +377,12 @@ fun TestSessionScreen(
     // confirm — but Back must still be *consumed*, or it falls through to the
     // NavController, which would pop the destination and cancel the write.
     val backConfirmsSubmit =
-        questionVisible && !state.submitted && !state.saving
-    BackHandler(enabled = state.saving || backConfirmsSubmit) {
-        if (!state.saving && backConfirmsSubmit) {
+        questionVisible && !state.submitted && !state.saving && !state.exiting
+    BackHandler(enabled = state.saving || state.exiting || backConfirmsSubmit) {
+        // Mid-attempt-save and mid-exit-save Back is consumed but does nothing:
+        // falling through to the NavController would clear the screen-scoped
+        // ViewModel and cancel the write in flight.
+        if (!state.saving && !state.exiting && backConfirmsSubmit) {
             showSubmitDialog = true
         }
     }
@@ -382,7 +398,7 @@ fun TestSessionScreen(
     val keyboardBlocked = state.loading || state.loadError != null ||
         resumeOffer != null || ungradedBlocking || showSubmitDialog ||
         state.reviewOpen || showPalette || state.saving || state.submitted ||
-        state.currentQuestion == null
+        state.exiting || state.currentQuestion == null
     LaunchedEffect(keyboardBlocked) {
         if (!keyboardBlocked) keyFocus.requestFocus()
     }
@@ -461,6 +477,22 @@ fun TestSessionScreen(
                     }
                 },
                 actions = {
+                    if (!state.loading && state.loadError == null &&
+                        state.resumeOffer == null && !state.submitted
+                    ) {
+                        // The non-destructive way out of a live test: keep the
+                        // resume snapshot, drop nothing, submit nothing. The
+                        // ViewModel calls back only after the snapshot landed,
+                        // so the pop cannot cancel an in-flight DataStore edit.
+                        val saveExitLabel = stringResource(R.string.test_ux_save_and_exit)
+                        TextButton(
+                            onClick = exitTest,
+                            enabled = !state.saving && !state.exiting,
+                            modifier = Modifier
+                                .testTag("test-save-and-exit")
+                                .semantics { contentDescription = saveExitLabel }
+                        ) { Text(saveExitLabel) }
+                    }
                     if (state.totalSeconds > 0) {
                         // Own composable, reading the countdown's own flow: the
                         // tick invalidates this readout alone, not the shared
@@ -484,7 +516,7 @@ fun TestSessionScreen(
                                     haptics.toggle(checked)
                                     viewModel.toggleFlag()
                                 },
-                                enabled = !(state.saving || state.submitted),
+                                enabled = !(state.saving || state.submitted || state.exiting),
                                 modifier = Modifier.semantics { stateDescription = flagState }
                             ) {
                                 Icon(
@@ -506,6 +538,7 @@ fun TestSessionScreen(
                                 haptics.toggle(checked)
                                 viewModel.toggleBookmarkCurrent()
                             },
+                            enabled = !(state.saving || state.submitted || state.exiting),
                             modifier = Modifier.semantics { stateDescription = bookmarkState }
                         ) {
                             Icon(
@@ -671,6 +704,39 @@ fun TestSessionScreen(
                         ) {
                             Text(if (state.saving) stringResource(R.string.saving) else stringResource(R.string.retry))
                         }
+                    }
+                }
+            }
+
+            state.saveExitError?.let { error ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("test-save-exit-error"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        // Retrying re-runs the same snapshot write; nothing has
+                        // been submitted and the clocks are running again.
+                        TextButton(
+                            onClick = {
+                                viewModel.dismissSaveExitError()
+                                exitTest()
+                            }
+                        ) { Text(stringResource(R.string.retry)) }
                     }
                 }
             }
@@ -923,9 +989,9 @@ fun TestSessionScreen(
                         revealed = revealed,
                         isCorrectOption = isCorrectOption,
                         multi = question.isMultiCorrect,
-                        // Saving the scored attempt: no more edits, visual as
-                        // well as logical (the view model refuses them too).
-                        enabled = !(state.saving || state.submitted),
+                        // Saving the scored attempt or exiting: no more edits,
+                        // visual as well as logical (the VM refuses them too).
+                        enabled = !(state.saving || state.submitted || state.exiting),
                         onClick = { viewModel.toggleOption(option.id) }
                     )
                     Spacer(Modifier.height(8.dp))
@@ -949,7 +1015,7 @@ fun TestSessionScreen(
                         haptics.tick()
                         viewModel.previous()
                     },
-                    enabled = !(state.saving || state.submitted) && state.currentIndex > 0
+                    enabled = !(state.saving || state.submitted || state.exiting) && state.currentIndex > 0
                 ) {
                     Text(stringResource(R.string.previous))
                 }
@@ -988,14 +1054,15 @@ fun TestSessionScreen(
                             haptics.tick()
                             viewModel.next()
                         },
-                        enabled = !(state.saving || state.submitted)
+                        enabled = !(state.saving || state.submitted || state.exiting)
                     ) { Text(stringResource(R.string.next)) }
                 } else {
                     Button(
                         onClick = {
                             haptics.tick()
                             showSubmitDialog = true
-                        }
+                        },
+                        enabled = !(state.saving || state.submitted || state.exiting)
                     ) { Text(stringResource(R.string.submit)) }
                 }
             }
@@ -1023,7 +1090,8 @@ fun TestSessionScreen(
                                 }
                             }
                         },
-                        enabled = question.id !in state.revealed,
+                        enabled = question.id !in state.revealed &&
+                            !(state.saving || state.submitted || state.exiting),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(stringResource(R.string.show_answer))
@@ -1034,6 +1102,7 @@ fun TestSessionScreen(
                         haptics.tick()
                         showSubmitDialog = true
                     },
+                    enabled = !(state.saving || state.submitted || state.exiting),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(R.string.submit_test_2))

@@ -23,6 +23,8 @@ import com.mcqapp.data.local.getSessionRefsByIdsChunked
 import com.mcqapp.data.local.getTagsByIdsChunked
 import com.mcqapp.data.local.bookmarkedIdsInScopeChunked
 import com.mcqapp.data.local.bookmarkedCountInScopeChunked
+import com.mcqapp.data.local.studyBookmarkedIdsInScopeChunked
+import com.mcqapp.data.local.studyBookmarkedCountInScopeChunked
 import com.mcqapp.data.local.questionCountForTagChunked
 import com.mcqapp.data.local.dwellSamplesInScopeChunked
 import com.mcqapp.data.local.questionIdsForTagChunked
@@ -1192,6 +1194,29 @@ class McqRepository internal constructor(
     )
 
     /**
+     * The Study bookmarks scope's ids, most recently bookmarked first. Unlike
+     * [bookmarkedIdsInScope] (the Bookmarked practice test's pool), this keeps
+     * bookmarked flashcards: they are ordinary study cards. Feeds the existing
+     * id-based study queue, so a grade writes the card's real schedule.
+     */
+    suspend fun bookmarkedIdsForStudyScope(
+        paperId: String,
+        categoryIds: List<String>
+    ): List<String> = db.questionTagDao().studyBookmarkedIdsInScopeChunked(
+        paperId = paperId,
+        categoryIds = categoryIds
+    )
+
+    /** Card-inclusive twin of [bookmarkedCountInScope], for the scope chip. */
+    suspend fun bookmarkedCountForStudyScope(
+        paperId: String,
+        categoryIds: List<String>
+    ): Int = db.questionTagDao().studyBookmarkedCountInScopeChunked(
+        paperId = paperId,
+        categoryIds = categoryIds
+    )
+
+    /**
      * The scope's **raw** bookmarked count, flashcards included. Copy only:
      * the setup sheet uses it to say "flashcards are study-only" when a
      * Bookmarked pool holds cards but no testable question.
@@ -1913,8 +1938,8 @@ class McqRepository internal constructor(
         studyStore.getStudyQueue(paperId, now, leechesOnly, categoryIds)
 
     /**
-     * A bounded pool for a tag/mistake-scoped Study sitting. Only the given
-     * ids are read, so the cost is the pool's size rather than the paper's.
+     * A bounded pool for a tag/mistake/bookmark-scoped Study sitting. Only the
+     * given ids are read, so the cost is the pool's size rather than the paper's.
      * The input's iteration order is preserved for the new cards, so the tag
      * scope keeps its authored `(sortOrder, rowid)` order.
      */

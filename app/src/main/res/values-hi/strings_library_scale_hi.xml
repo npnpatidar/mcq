@@ -16,6 +16,7 @@
     <string name="bookmark_provenance">%1$s में</string>
     <string name="bookmarks_filter_paper" tools:ignore="UnusedResources">पेपर अनुसार फ़िल्टर</string>
     <string name="bookmarks_all_papers">सभी पेपर</string>
+    <string name="bookmarks_study">बुकमार्क पढ़ें</string>
     <string name="bookmarks_select">चुनें</string>
     <string name="bookmarks_selected_count" tools:ignore="PluralsCandidate">%1$d चुने गए</string>
     <string name="bookmarks_remove_selected">चुने गए हटाएँ</string>
@@ -42,7 +43,7 @@
     <string name="browse_cancel_export">रद्द करें</string>
 
     <!-- एक ही खुलासा जिसमें प्रभावित कार्ड के नाम हों। -->
-    <string name="browse_passage_reset_disclosure">पैसेज सदस्यता जोड़ने या हटाने से इन कार्डों का पढ़ाई शेड्यूल फिर से शुरू होता है: %1$s</string>
+    <string name="browse_passage_reset_disclosure">पैसेज सदस्यता जोड़ने या हटाने से इन कार्डों का पढ़ाई शेड्यूल फिर से शुरू होता है: %1$s। आपके द्वारा निलंबित या दबाए गए कार्डों की स्थिति बनी रहती है।</string>
     <string name="browse_passage_no_reset">इनमें से किसी कार्ड का अभी पढ़ाई शेड्यूल नहीं है।</string>
     <string name="passage_unassign_member">पैसेज से हटाएँ</string>
 

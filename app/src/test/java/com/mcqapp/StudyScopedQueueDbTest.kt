@@ -73,6 +73,43 @@ class StudyScopedQueueDbTest {
         assertEquals(ids, queue.map { it.questionId })
     }
 
+    /**
+     * The Bookmarked practice test must stay unchanged (it drops flashcards),
+     * but a bookmarked card converted from a one-option question is an ordinary
+     * study card. The Study-only query keeps it; the test pool does not.
+     */
+    @Test
+    fun studyBookmarksIncludeConvertedCardsThatThePracticeTestPoolExcludes() = runBlocking {
+        val mcq = question("q-mcq")
+        val card = Question(
+            id = "q-card",
+            categoryId = "c1",
+            text = "Saved card?",
+            options = emptyList(),
+            correctOptionIds = emptySet(),
+            explanation = "Back"
+        )
+        repository.saveQuestion(mcq)
+        repository.saveQuestion(card)
+        repository.toggleBookmark("q-mcq")
+        repository.toggleBookmark("q-card")
+
+        // Both saved cards are study-eligible; createdAt ties are not the point.
+        assertEquals(
+            setOf("q-card", "q-mcq"),
+            repository.bookmarkedIdsForStudyScope(paperId, emptyList()).toSet()
+        )
+        assertEquals(2, repository.bookmarkedCountForStudyScope(paperId, emptyList()))
+        assertEquals(listOf("q-mcq"), repository.bookmarkedIdsInScope(paperId, emptyList()))
+
+        val ids = repository.bookmarkedIdsForStudyScope(paperId, emptyList())
+        assertEquals(
+            setOf("q-mcq", "q-card"),
+            repository.getStudyQueueForQuestions(paperId, ids, now = now)
+                .map { it.questionId }.toSet()
+        )
+    }
+
     @Test
     fun aScopedQueueKeepsTheCallersOrderEvenForAnOrderedSet() = runBlocking {
         listOf("q-a", "q-b", "q-c").forEach { repository.saveQuestion(question(it)) }

@@ -1,5 +1,6 @@
 package com.mcqapp.ui.history
 
+import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,17 @@ import java.util.Date
 import java.util.Locale
 import com.mcqapp.R
 
+/** G02: stable tags for the two newly actionable top-list rows. */
+internal const val TEST_TAG_WEAKEST_ROW = "history-weakest-row"
+internal const val TEST_TAG_HARDEST_ROW = "history-hardest-row"
+
+/** G02: a rapid second tap on either new row must not stack a destination. */
+internal const val ACTION_NAV_GUARD_MS = 500L
+
+/** Pure form of the timestamp guard, unit-tested without a clock or a nav host. */
+internal fun shouldNavigateFromAction(nowElapsedMs: Long, lastNavElapsedMs: Long): Boolean =
+    nowElapsedMs - lastNavElapsedMs >= ACTION_NAV_GUARD_MS
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
@@ -80,6 +92,22 @@ fun HistoryScreen(
     val weakest by viewModel.weakest.collectAsStateWithLifecycle()
     val statsState by viewModel.statsState.collectAsStateWithLifecycle()
     val unfinishedTest by viewModel.unfinishedTest.collectAsStateWithLifecycle()
+    // G02: scope lookups for the two actionable top-lists. They are resolved
+    // alongside the lists themselves, so a row is clickable only when its
+    // paper/category still exists.
+    val weakestScopes by viewModel.weakestScopes.collectAsStateWithLifecycle()
+    val hardestScopes by viewModel.hardestScopes.collectAsStateWithLifecycle()
+
+    // G02: a short timestamp guard shared by the two new actions. A second
+    // tap inside the window is ignored instead of pushing a duplicate entry;
+    // the state resets when this screen leaves composition (Back re-enters it).
+    var lastActionNavElapsedMs by remember { mutableStateOf(0L) }
+    fun navigateFromAction(route: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (!shouldNavigateFromAction(now, lastActionNavElapsedMs)) return
+        lastActionNavElapsedMs = now
+        navController.navigate(route)
+    }
 
     // R10: resolve the ticked category ids of scoped trends to their titles so
     // the user never sees opaque database ids in a trend label.
@@ -198,7 +226,56 @@ fun HistoryScreen(
                         Text(stringResource(R.string.weakest_categories), style = MaterialTheme.typography.titleSmall)
                     }
                     items(weakest, key = { "weak-${it.paperId}-${it.categoryTitle}" }, contentType = { "weakest" }) { mastery ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        // G02: a scoped Study sitting for this paper/category.
+                        // The card keeps its exact layout; only the tap target,
+                        // TalkBack label and test tag are added.
+                        val scope = weakestScopes[weakestRowKey(mastery)]
+                        // R5/G02: the semantics lambda is not @Composable, so
+                        // resolve the reason here and assign the local directly
+                        // to stateDescription (no runtime concatenation).
+                        val unavailableLabel = stringResource(R.string.r2_res_weakest_unavailable)
+                        val masteryProgressLabel = stringResource(
+                            R.string.r2_res_mastery_progress,
+                            formatPercent(mastery.rate * 100)
+                        )
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(TEST_TAG_WEAKEST_ROW)
+                                .then(
+                                    if (scope != null) {
+                                        Modifier
+                                            .clickable(
+                                                onClickLabel = stringResource(
+                                                    R.string.r2_res_study_weakest_category
+                                                ),
+                                                role = Role.Button
+                                            ) {
+                                                navigateFromAction(
+                                                    com.mcqapp.ui.navigation.studyRoute(
+                                                        scope.paperId, scope.categoryIds
+                                                    )
+                                                )
+                                            }
+                                            // clickable merges descendants, so the
+                                            // progress bar's own label is dropped:
+                                            // speak the percentage from the parent;
+                                            // the action stays in onClickLabel.
+                                            .semantics {
+                                                contentDescription = masteryProgressLabel
+                                                stateDescription = mastery.categoryTitle
+                                            }
+                                    } else {
+                                        // Renamed/deleted category: there is no empty
+                                        // scope to open, so say why instead of a silent
+                                        // no-op tap. Same merge keeps the row's context.
+                                        Modifier.semantics(mergeDescendants = true) {
+                                            contentDescription = masteryProgressLabel
+                                            stateDescription = unavailableLabel
+                                        }
+                                    }
+                                )
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -218,14 +295,6 @@ fun HistoryScreen(
                                     style = MaterialTheme.typography.labelSmall
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                // R5: resolve the spoken label in composable
-                                // scope — the semantics lambda is not
-                                // @Composable, so stringResource cannot be
-                                // called inside it.
-                                val masteryProgressLabel = stringResource(
-                                    R.string.r2_res_mastery_progress,
-                                    formatPercent(mastery.rate * 100)
-                                )
                                 LinearProgressIndicator(
                                     progress = { mastery.rate.toFloat().coerceIn(0f, 1f) },
                                     modifier = Modifier
@@ -243,7 +312,37 @@ fun HistoryScreen(
                         Text(stringResource(R.string.hardest_questions), style = MaterialTheme.typography.titleSmall)
                     }
                     items(hardest, key = { "hard-${it.questionId}" }, contentType = { "hardest" }) { stat ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        // G02: a Mistakes retest for this question's paper and
+                        // category, through the existing test route (no new
+                        // route carries a single question id into a Test).
+                        val scope = hardestScopes[stat.questionId]
+                        val retestLabel = stringResource(R.string.r2_res_retest_hardest_question)
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(TEST_TAG_HARDEST_ROW)
+                                .then(
+                                    if (scope != null) {
+                                        Modifier
+                                            .clickable(
+                                                onClickLabel = retestLabel,
+                                                role = Role.Button
+                                            ) {
+                                                navigateFromAction(
+                                                    com.mcqapp.ui.navigation.testRoute(
+                                                        paperId = scope.paperId,
+                                                        categoryIds = scope.categoryIds,
+                                                        mistakes = scope.mistakes
+                                                    )
+                                                )
+                                            }
+                                            .semantics {
+                                                contentDescription = retestLabel
+                                                stateDescription = stat.text
+                                            }
+                                    } else Modifier
+                                )
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.mcqapp.ui.stats
 
+import android.os.SystemClock
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.mcqapp.R
 import com.mcqapp.data.repository.McqRepository
+import com.mcqapp.domain.stats.CardReference
 import com.mcqapp.domain.stats.StatsAggregator
 import com.mcqapp.ui.common.StatsRangeChips
 import com.mcqapp.ui.stats.sections.CardsSection
@@ -49,8 +53,17 @@ import com.mcqapp.ui.stats.sections.OverviewSection
 import com.mcqapp.ui.stats.sections.ProgressSection
 import com.mcqapp.ui.stats.sections.RetentionSection
 import com.mcqapp.ui.stats.sections.SessionsSection
+import com.mcqapp.ui.stats.sections.StatsAction
+import com.mcqapp.ui.stats.sections.StatsActionScope
 import com.mcqapp.ui.stats.sections.TestsSection
 import com.mcqapp.ui.stats.sections.WorkloadSection
+import com.mcqapp.util.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A tapped finding may not push another destination inside this window. */
+private const val ACTION_GUARD_MS = 600L
 
 /**
  * The statistics page: scope and range selectors on top, nine tabs of graphs
@@ -66,6 +79,46 @@ fun StatsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cardDetail by viewModel.cardDetail.collectAsStateWithLifecycle()
     val dailyGoal by viewModel.dailyGoal.collectAsStateWithLifecycle()
+
+    val actionScope = rememberCoroutineScope()
+    val lastActionAt = remember { mutableStateOf(0L) }
+    fun go(scope: StatsActionScope, action: StatsAction) {
+        // Two quick taps on neighbouring bars must not push two destinations:
+        // both the direct and the resolved-category path land here.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastActionAt.value < ACTION_GUARD_MS) return
+        lastActionAt.value = now
+        // Close the drill-down first: without this, Back would land on
+        // Statistics with the same sheet open again instead of on the page.
+        viewModel.dismissCard()
+        navController.navigate(
+            if (action == StatsAction.STUDY) scope.studyRoute() else scope.testRoute()
+        )
+    }
+
+    /**
+     * A category bar knows a title, not an id, and the routes take ids. Resolve
+     * the id from a card inside that bar; if the card has moved on or the read
+     * fails, fall back to the paper rather than leaving the tap with no step.
+     */
+    fun goCategory(ref: CardReference, action: StatsAction) {
+        actionScope.launch {
+            val categoryId = try {
+                withContext(Dispatchers.IO) {
+                    repository.db().questionDao().getCategoryIdById(ref.questionId)
+                }
+            } catch (e: Exception) {
+                Logger.e("STATS", "Could not resolve the category for a stats action", e)
+                null
+            }
+            val scope = if (categoryId.isNullOrBlank()) {
+                StatsActionScope.fromPaper(ref.paperId)
+            } else {
+                StatsActionScope.fromCategory(ref.paperId, categoryId)
+            }
+            go(scope, action)
+        }
+    }
 
     // Reviews logged elsewhere (a study session) must show up when coming back.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -184,9 +237,14 @@ fun StatsScreen(
                             StatsViewModel.Tab.RETENTION -> state.retention?.let { retention ->
                                 RetentionSection(
                                     bundle = retention,
+                                    scopePaperId = state.scopePaperId,
                                     onOpenCard = { ref ->
                                         openCard(ref.paperId, ref.questionId)
-                                    }
+                                    },
+                                    onStudy = { go(it, StatsAction.STUDY) },
+                                    onRetest = { go(it, StatsAction.RETEST) },
+                                    onStudyCategory = { goCategory(it, StatsAction.STUDY) },
+                                    onRetestCategory = { goCategory(it, StatsAction.RETEST) }
                                 )
                             }
                             StatsViewModel.Tab.WORKLOAD -> state.workload?.let { data ->
@@ -238,10 +296,13 @@ fun StatsScreen(
     }
 
     cardDetail?.let { detail ->
+        val detailScope = StatsActionScope.fromCard(CardReference(detail.paperId, detail.questionId))
         CardInfoSheet(
             detail = detail,
             onDismiss = viewModel::dismissCard,
-            onRetry = viewModel::retryCard
+            onRetry = viewModel::retryCard,
+            onStudy = { go(detailScope, StatsAction.STUDY) },
+            onRetest = { go(detailScope, StatsAction.RETEST) }
         )
     }
 }

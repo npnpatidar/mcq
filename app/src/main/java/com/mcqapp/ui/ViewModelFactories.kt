@@ -73,10 +73,13 @@ class StudyViewModelFactory(
     private val categoryIds: List<String> = emptyList(),
     private val leechesOnly: Boolean = false,
     private val tag: String = "",
-    private val mistakes: Boolean = false
+    private val mistakes: Boolean = false,
+    private val bookmarks: Boolean = false
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return StudyViewModel(application, paperId, categoryIds, leechesOnly, tag, mistakes) as T
+        return StudyViewModel(
+            application, paperId, categoryIds, leechesOnly, tag, mistakes, bookmarks
+        ) as T
     }
 }

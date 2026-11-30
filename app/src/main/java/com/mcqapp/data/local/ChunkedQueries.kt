@@ -526,6 +526,19 @@ internal suspend fun QuestionTagDao.bookmarkedIdsInScopeChunked(
         categoryIds.chunks().flatMap { bookmarkedIdsInScope(paperId, scopeAll = 0, categoryIds = it) }
     }
 
+/** Study's card-inclusive twin of [bookmarkedIdsInScopeChunked]. */
+internal suspend fun QuestionTagDao.studyBookmarkedIdsInScopeChunked(
+    paperId: String,
+    categoryIds: List<String>
+): List<String> =
+    if (categoryIds.isEmpty()) {
+        studyBookmarkedIdsInScope(paperId, scopeAll = 1, categoryIds = emptyList())
+    } else {
+        categoryIds.chunks().flatMap {
+            studyBookmarkedIdsInScope(paperId, scopeAll = 0, categoryIds = it)
+        }
+    }
+
 /**
  * The scope's raw bookmarked count (flashcards included), summed over disjoint
  * chunks. Copy only: it separates an empty pool from an all-flashcard one.
@@ -538,6 +551,19 @@ internal suspend fun QuestionTagDao.bookmarkedCountInScopeChunked(
         bookmarkedCountInScope(paperId, scopeAll = 1, categoryIds = emptyList())
     } else {
         categoryIds.chunks().sumOf { bookmarkedCountInScope(paperId, scopeAll = 0, categoryIds = it) }
+    }
+
+/** Study's card-inclusive twin of [bookmarkedCountInScopeChunked]. */
+internal suspend fun QuestionTagDao.studyBookmarkedCountInScopeChunked(
+    paperId: String,
+    categoryIds: List<String>
+): Int =
+    if (categoryIds.isEmpty()) {
+        studyBookmarkedCountInScope(paperId, scopeAll = 1, categoryIds = emptyList())
+    } else {
+        categoryIds.chunks().sumOf {
+            studyBookmarkedCountInScope(paperId, scopeAll = 0, categoryIds = it)
+        }
     }
 
 /**

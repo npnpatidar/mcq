@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hindi parity for the Statistics follow-up actions. -->
+<resources>
+    <string name="stats_action_study">पेपर की पढ़ाई</string>
+    <string name="stats_action_retest">पेपर का फिर से टेस्ट</string>
+    <string name="stats_action_study_a11y">इस कार्ड के पेपर का अभ्यास करें</string>
+    <string name="stats_action_retest_a11y">इस कार्ड के पेपर का फिर से टेस्ट दें</string>
+
+    <string name="stats_action_study_these">इनका अभ्यास करें</string>
+    <string name="stats_action_study_these_a11y">इनका अभ्यास करें: %1$s</string>
+    <string name="stats_action_retest_these_a11y">इनका फिर से टेस्ट दें: %1$s</string>
+</resources>

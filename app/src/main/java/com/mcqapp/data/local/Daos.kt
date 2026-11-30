@@ -2778,6 +2778,27 @@ interface QuestionTagDao {
     ): List<String>
 
     /**
+     * Card-inclusive twin of [bookmarkedIdsInScope] — the Study bookmarks
+     * scope's pool. The `EXISTS(options)` filter above is Test-only: a bookmarked
+     * flashcard is a normal study card, and dropping it would make "save to
+     * study later" silently fail for exactly the cards most likely to be saved.
+     * The Bookmarked practice test keeps using the filtered query.
+     */
+    @Query(
+        "SELECT q.id FROM bookmarks b " +
+            "INNER JOIN questions q ON q.id = b.questionId " +
+            "INNER JOIN categories c ON c.id = q.categoryId " +
+            "WHERE c.paperId = :paperId " +
+            "AND (:scopeAll = 1 OR q.categoryId IN (:categoryIds)) " +
+            "ORDER BY b.createdAt DESC, q.rowid"
+    )
+    suspend fun studyBookmarkedIdsInScope(
+        paperId: String,
+        scopeAll: Int,
+        categoryIds: List<String>
+    ): List<String>
+
+    /**
      * How many bookmarks the scope still resolves to, flashcards **included** —
      * the raw size of the Bookmarked pool before [bookmarkedIdsInScope] drops
      * the study-only ones. Copy only: the setup sheet uses it to tell an empty
@@ -2792,6 +2813,24 @@ interface QuestionTagDao {
             "AND (:scopeAll = 1 OR q.categoryId IN (:categoryIds))"
     )
     suspend fun bookmarkedCountInScope(
+        paperId: String,
+        scopeAll: Int,
+        categoryIds: List<String>
+    ): Int
+
+    /**
+     * The Study bookmarks scope's raw count, flashcards included. Same predicate
+     * as [studyBookmarkedIdsInScope], so the chip's number and the pool always
+     * describe the same set. Copy only.
+     */
+    @Query(
+        "SELECT COUNT(*) FROM bookmarks b " +
+            "INNER JOIN questions q ON q.id = b.questionId " +
+            "INNER JOIN categories c ON c.id = q.categoryId " +
+            "WHERE c.paperId = :paperId " +
+            "AND (:scopeAll = 1 OR q.categoryId IN (:categoryIds))"
+    )
+    suspend fun studyBookmarkedCountInScope(
         paperId: String,
         scopeAll: Int,
         categoryIds: List<String>

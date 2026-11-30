@@ -93,12 +93,19 @@ class BookmarksUiTest {
         compose.onNodeWithText(app.getString(R.string.share_share)).assertIsDisplayed()
     }
 
-    /** Idempotent delete: removing the last row must reveal the empty state. */
+    /**
+     * Removing the last bookmark must reveal the empty state, not crash.
+     * The count Flow can still report a row while the pager is already empty,
+     * so the top bar must not index the paged list in that window and must
+     * withhold the Study action when there is no paper left to study.
+     */
     @Test
     fun deletingTheLastBookmarkShowsTheEmptyState() {
         openScreen()
         waitFor("UIBOOK focused question?")
         waitForAction(app.getString(R.string.remove_bookmark))
+        // The action exists while the row is present (it names that row's paper).
+        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).assertIsDisplayed()
 
         compose.onNodeWithContentDescription(app.getString(R.string.remove_bookmark)).performClick()
 
@@ -107,6 +114,13 @@ class BookmarksUiTest {
         assertTrue(
             "the removed row must be gone",
             compose.onAllNodesWithText("UIBOOK focused question?", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        // No paged item means no paper to study: the action must be gone, and
+        // the screen must have survived the empty-list recomposition.
+        assertTrue(
+            "no Study action when the bookmark list is empty",
+            compose.onAllNodesWithText(app.getString(R.string.bookmarks_study))
                 .fetchSemanticsNodes().isEmpty()
         )
     }
@@ -151,6 +165,61 @@ class BookmarksUiTest {
 
         waitFor("BROWSE_DEST")
         compose.onNodeWithText("BROWSE_DEST $PAPER focus=uibook-q1").assertIsDisplayed()
+    }
+
+    /**
+     * G09: a saved question can be studied, not just opened in Browse. The
+     * route must carry the bookmarks flag and the paper, so the Study screen
+     * resolves the saved pool against that paper's schedules.
+     */
+    @Test
+    fun studyBookmarksStartsAScopedStudyRoute() {
+        compose.setContent {
+            val nav = rememberNavController()
+            NavHost(navController = nav, startDestination = "bookmarks") {
+                composable("bookmarks") {
+                    BookmarksScreen(repository = repository, navController = nav)
+                }
+                composable(
+                    route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("paperId") {
+                            type = androidx.navigation.NavType.StringType
+                        },
+                        androidx.navigation.navArgument("categories") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = ""
+                        },
+                        androidx.navigation.navArgument("leechesOnly") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        },
+                        androidx.navigation.navArgument("tag") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = ""
+                        },
+                        androidx.navigation.navArgument("mistakes") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        },
+                        androidx.navigation.navArgument("bookmarks") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        }
+                    )
+                ) { entry ->
+                    Text(
+                        "STUDY_DEST ${entry.arguments?.getString("paperId")} " +
+                            "bookmarks=${entry.arguments?.getBoolean("bookmarks")}"
+                    )
+                }
+            }
+        }
+        waitFor("UIBOOK focused question?")
+        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).performClick()
+
+        waitFor("STUDY_DEST")
+        compose.onNodeWithText("STUDY_DEST $PAPER bookmarks=true").assertIsDisplayed()
     }
 
     /**

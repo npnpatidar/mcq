@@ -374,22 +374,6 @@ internal fun PaperCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_test))
                 }
-                if (mistakeCount > 0) {
-                    // The old Mistakes button started a legacy session; it is
-                    // now a shortcut into the same setup sheet with Mistakes
-                    // preselected (§7.1). It keeps the ticked scope.
-                    IconButton(
-                        onClick = { onPracticeMistakes(ticked) },
-                        modifier = Modifier.testTag("paper-mistakes-${paper.id}")
-                    ) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = stringResource(
-                                R.string.paper_mistakes_button, mistakeCount
-                            )
-                        )
-                    }
-                }
                 if (leechCount > 0) {
                     // Used to run the identical handler as "Study", so the
                     // label promised the tricky questions and delivered the
@@ -437,6 +421,23 @@ internal fun PaperCard(
                         Icons.Default.Edit,
                         contentDescription = stringResource(R.string.edit_paper)
                     )
+                }
+                if (mistakeCount > 0) {
+                    // The old Mistakes button started a legacy session; it is
+                    // now a shortcut into the same setup sheet with Mistakes
+                    // preselected (§7.1). It keeps the ticked scope and sits
+                    // directly after Edit, before the overflow menu.
+                    IconButton(
+                        onClick = { onPracticeMistakes(ticked) },
+                        modifier = Modifier.testTag("paper-mistakes-${paper.id}")
+                    ) {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = stringResource(
+                                R.string.paper_mistakes_button, mistakeCount
+                            )
+                        )
+                    }
                 }
                 // Destructive and reorder actions are uncommon and easy to
                 // mis-tap, so they sit behind one overflow. The menu items keep

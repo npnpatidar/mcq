@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Follow-up actions for Statistics findings. Isolated so the shared strings.xml
+  and the existing Stats copy files stay untouched; names are additive.
+-->
+<resources>
+    <!-- Card drill-down: these cover the card's whole paper, not one card. -->
+    <string name="stats_action_study">Study paper</string>
+    <string name="stats_action_retest">Retest paper</string>
+    <string name="stats_action_study_a11y">Study this card’s paper</string>
+    <string name="stats_action_retest_a11y">Retest this card’s paper</string>
+
+    <!-- Ranked retention bars: the action covers the bar's category or tag. -->
+    <string name="stats_action_study_these">Study these</string>
+    <string name="stats_action_study_these_a11y">Study these: %1$s</string>
+    <string name="stats_action_retest_these_a11y">Retest these: %1$s</string>
+</resources>

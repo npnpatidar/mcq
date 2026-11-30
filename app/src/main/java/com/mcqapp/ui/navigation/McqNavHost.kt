@@ -355,13 +355,14 @@ fun McqNavHost(repository: McqRepository) {
             )
         }
         composable(
-            route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}",
+            route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}",
             arguments = listOf(
                 navArgument("paperId") { type = NavType.StringType },
                 navArgument("categories") { type = NavType.StringType; defaultValue = "" },
                 navArgument("leechesOnly") { type = NavType.BoolType; defaultValue = false },
                 navArgument("tag") { type = NavType.StringType; defaultValue = "" },
-                navArgument("mistakes") { type = NavType.BoolType; defaultValue = false }
+                navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
+                navArgument("bookmarks") { type = NavType.BoolType; defaultValue = false }
             )
         ) { entry ->
             val paperId = entry.arguments?.getString("paperId").orEmpty()
@@ -371,10 +372,11 @@ fun McqNavHost(repository: McqRepository) {
             val leechesOnly = entry.arguments?.getBoolean("leechesOnly") ?: false
             val tag = entry.arguments?.getString("tag").orEmpty()
             val mistakes = entry.arguments?.getBoolean("mistakes") ?: false
+            val bookmarks = entry.arguments?.getBoolean("bookmarks") ?: false
             Logger.i(
                 "NAV",
                 "study screen: paperId=$paperId, categories=$categories, leechesOnly=$leechesOnly, " +
-                    "tag='$tag', mistakes=$mistakes"
+                    "tag='$tag', mistakes=$mistakes, bookmarks=$bookmarks"
             )
             StudyScreen(
                 repository = repository,
@@ -383,6 +385,7 @@ fun McqNavHost(repository: McqRepository) {
                 leechesOnly = leechesOnly,
                 tag = tag,
                 mistakes = mistakes,
+                bookmarks = bookmarks,
                 navController = navController
             )
         }

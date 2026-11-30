@@ -31,6 +31,16 @@ class StudyScopeRouteTest {
     }
 
     @Test
+    fun bookmarksFlagIsAppendedLastAndLegacyRoutesKeepTheirShape() {
+        assertEquals("study/p1", studyRoute("p1"))
+        val bookmarks = studyRoute("p1", categoryIds = listOf("c1"), bookmarks = true)
+        assertTrue(bookmarks, bookmarks.endsWith("bookmarks=true"))
+        assertTrue(bookmarks, bookmarks.contains("categories="))
+        // The flag is opt-in: every caller that does not ask for it is unchanged.
+        assertFalse(studyRoute("p1", mistakes = true).contains("bookmarks"))
+    }
+
+    @Test
     fun scopeArgumentsRoundTripWithCategories() {
         val route = studyRoute("p1", categoryIds = listOf("c1", "c2"), tag = "Physics")
         val categories = decodeCategoryList(

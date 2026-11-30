@@ -825,8 +825,15 @@ internal class StreamingImportSession(
 
     /** The passage-body version of [resetScheduleFor], for a whole member group. */
     private suspend fun resetSchedulesForQuestions(questionIds: List<String>): Int {
-        val withSchedule = db.cardStateDao().getForQuestionsChunked(questionIds).size
+        val states = db.cardStateDao().getForQuestionsChunked(questionIds)
+        val withSchedule = states.size
         db.cardStateDao().deleteByQuestionsChunked(questionIds)
+        // A passage-body edit does not change a member's own content hash, so
+        // a hidden card keeps its stored hash on the flag-only row — the same
+        // rule PassageStore applies to its group resets (G07).
+        states.filter { it.suspended || it.buriedUntil != null }.forEach { state ->
+            db.cardStateDao().upsert(state.resetForNewContent(state.contentHash))
+        }
         return withSchedule
     }
 

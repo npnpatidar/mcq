@@ -36,11 +36,12 @@
     </plurals>
     <string name="of_show_less">कम दिखाएँ</string>
 
-    <!-- Tag / mistake scoped Study -->
+    <!-- Tag / mistake / bookmark scoped Study -->
     <string name="of_study_scope">पढ़ाई का दायरा</string>
     <string name="of_scope_whole">पूरा पेपर</string>
     <string name="of_scope_tag">टैग अनुसार</string>
     <string name="of_scope_mistakes">गलत उत्तर</string>
+    <string name="of_scope_bookmarks">बुकमार्क किए गए</string>
     <string name="of_scope_pick_tag">टैग चुनें</string>
     <string name="of_scope_no_tags">इस पेपर में अभी कोई टैग नहीं है</string>
     <string name="of_scope_start">पढ़ाई शुरू करें</string>

@@ -158,9 +158,7 @@ internal class PassageStore(
                 // The passage is part of the card's content hash, so the state
                 // needs the new hash — but the learner's suspend/bury flags
                 // must survive a context change, exactly like any other edit.
-                val newHashes = moved.associateWith { id ->
-                    db.questionDao().getById(id)?.let { mapper.contentHashOf(mapper.toDomain(it)) }
-                }
+                val newHashes = freshMemberHashes(moved)
                 resetMemberSchedules(moved) { newHashes[it] }
             }
             // Category first, placement second: placeWithGroup anchors within
@@ -189,7 +187,14 @@ internal class PassageStore(
             questionIds.forEach { db.passageDao().assignToMember(it, null) }
             questionIds.forEach { refreshContentHash(it) }
             val moved = before.filter { it.passageId != null }.map { it.id }
-            if (moved.isNotEmpty()) db.cardStateDao().deleteByQuestionsChunked(moved)
+            if (moved.isNotEmpty()) {
+                // Leaving the passage changes the card's content hash too, so
+                // this is the same content reset as an assign — with the same
+                // promise that a suspend or a bury is the learner's decision
+                // and survives it (G07).
+                val newHashes = freshMemberHashes(moved)
+                resetMemberSchedules(moved) { newHashes[it] }
+            }
         }
         Logger.i("REPO", "unassignQuestions(${questionIds.size} ids)")
     }
@@ -206,6 +211,17 @@ internal class PassageStore(
         val domain = mapper.toDomain(entity)
         db.questionDao().updateContentHash(questionId, mapper.contentHashOf(domain))
     }
+
+    /**
+     * Content hash every moved member now carries, read from the rows whose
+     * [refreshContentHash] already updated them after the passageId change.
+     * One snapshot for the whole group, so assign and unassign hand the exact
+     * same hashes to the flag-preserving reset.
+     */
+    private suspend fun freshMemberHashes(memberIds: Collection<String>): Map<String, String?> =
+        memberIds.associateWith { id ->
+            db.questionDao().getById(id)?.let { mapper.contentHashOf(mapper.toDomain(it)) }
+        }
 
     /**
      * Resets the schedule of cards whose prompt changed. The row is dropped —

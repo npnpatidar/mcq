@@ -16,6 +16,7 @@
     <string name="bookmark_provenance">In %1$s</string>
     <string name="bookmarks_filter_paper" tools:ignore="UnusedResources">Filter by paper</string>
     <string name="bookmarks_all_papers">All papers</string>
+    <string name="bookmarks_study">Study bookmarks</string>
     <string name="bookmarks_select">Select</string>
     <string name="bookmarks_selected_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="bookmarks_remove_selected">Remove selected</string>
@@ -42,7 +43,7 @@
     <string name="browse_cancel_export">Cancel</string>
 
     <!-- Single reset disclosure that names the affected cards. -->
-    <string name="browse_passage_reset_disclosure">Assigning or removing passage membership restarts the study schedule of these cards: %1$s</string>
+    <string name="browse_passage_reset_disclosure">Assigning or removing passage membership restarts the study schedule of these cards: %1$s. Cards you suspended or buried keep that state.</string>
     <string name="browse_passage_no_reset">None of these cards have a study schedule yet.</string>
     <string name="passage_unassign_member">Remove from passage</string>
 

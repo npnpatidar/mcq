@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +20,7 @@ import com.mcqapp.ui.browse.BrowseScreen
 import com.mcqapp.ui.browse.BrowseViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -169,6 +171,35 @@ class BrowseDeepLinkUiTest {
     }
 
     /**
+     * G10 regression: the controls are now a sticky header. A plain
+     * `scrollToItem(index + 1)` parks the focused card's top at the viewport
+     * top, underneath the pinned header, hiding its index and stem. The
+     * deep-link scroll offsets by the measured header height; pin that the
+     * card actually starts below the header, not behind it.
+     */
+    @Test
+    fun aDeepLinkedQuestionStartsBelowThePinnedControls() {
+        openFocused(SMALL_PAPER, "$SMALL_PAPER-q$NEAR")
+        waitForRow("S$NEAR")
+        compose.waitForIdle()
+
+        // Compare first: an occlusion failure from assertIsDisplayed would
+        // otherwise mask the exact regression this test is about.
+        val headerBottom = compose.onNodeWithTag(CONTROLS_HEADER_TAG)
+            .fetchSemanticsNode().boundsInRoot.bottom
+        val questionTop = compose.onNodeWithText("$NEAR.")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue(
+            "Deep-linked question $NEAR starts at y=$questionTop, above the pinned " +
+                "controls header's bottom at y=$headerBottom (its top is hidden under it)",
+            questionTop >= headerBottom - BOUNDS_TOLERANCE_PX
+        )
+
+        compose.onNodeWithText("S$NEAR", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("$NEAR.").assertIsDisplayed()
+    }
+
+    /**
      * A jump well past both the initial window and the jump threshold.
      *
      * Pins the jump path end to end: with `jumpThreshold` set, Paging requires
@@ -195,6 +226,12 @@ class BrowseDeepLinkUiTest {
 
         /** The list's stable tag, used only to describe a timed-out wait. */
         const val BROWSE_LIST_TAG = "browse-list"
+
+        /** The pinned controls header, measured by the deep-link scroll. */
+        const val CONTROLS_HEADER_TAG = "browse-controls-header"
+
+        /** Sub-pixel/rounding slack; far smaller than the header's height. */
+        const val BOUNDS_TOLERANCE_PX = 2f
 
         /** A rendered row label: "151", "151.", or a question's "Q151". */
         val ROW_LABEL = Regex("^(?:[A-Z]+)?\\d+\\.?$")

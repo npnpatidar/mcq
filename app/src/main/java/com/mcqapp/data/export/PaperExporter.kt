@@ -52,7 +52,13 @@ class PaperExporter(private val db: AppDatabase) {
         return render(stream, stream.title, format, sink, ::loadScheduling, twoColumnPdf)
     }
 
-    /** Any assembled DTO (e.g. bookmarks) through the same format writers. */
+    /**
+     * Any assembled DTO (e.g. Browse's selection) through the same format
+     * writers. Anki loads the real card schedules just like [exportPaper] does:
+     * the DTO carries questions, not progress, so omitting the loader would
+     * turn every studied card into a new one on export. Only the Anki writer
+     * consults the loader; JSON and ZIP stay byte-faithful copies of the DTO.
+     */
     suspend fun exportDto(
         dto: PaperDto,
         title: String,
@@ -61,23 +67,38 @@ class PaperExporter(private val db: AppDatabase) {
         twoColumnPdf: Boolean = false
     ): ExportFile {
         Logger.i("EXPORT", "Exporting '$title' as ${format.name}")
-        return render(PaperStream.of(dto), title, format, sink, twoColumnPdf = twoColumnPdf)
+        return render(
+            PaperStream.of(dto), title, format, sink, ::loadScheduling,
+            twoColumnPdf = twoColumnPdf
+        )
     }
 
     /**
      * Any database-backed walk (e.g. the bookmarks export) through the same
      * format writers, without an in-memory DTO: the stream reads its questions
      * a page at a time while the writer is on them.
+     *
+     * Scheduling is on by default, like every sibling entry point: a database
+     * walk has the same `card_state` rows as a paper walk, so leaving progress
+     * out of a bookmark deck would be the G06 bug all over again. The boolean
+     * stays so a caller can deliberately ask for a clean deck of new cards.
+     * Only the Anki writer consults the loader, so every other format (JSON
+     * above all) stays a byte-faithful copy of the walk either way.
      */
     suspend fun exportStream(
         stream: PaperStream,
         title: String,
         format: ExportFormat,
         sink: OutputStream,
-        twoColumnPdf: Boolean = false
+        twoColumnPdf: Boolean = false,
+        includeScheduling: Boolean = true
     ): ExportFile {
         Logger.i("EXPORT", "Exporting '$title' as ${format.name}")
-        return render(stream, title, format, sink, twoColumnPdf = twoColumnPdf)
+        return if (includeScheduling) {
+            render(stream, title, format, sink, ::loadScheduling, twoColumnPdf)
+        } else {
+            render(stream, title, format, sink, twoColumnPdf = twoColumnPdf)
+        }
     }
 
     /**

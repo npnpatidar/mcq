@@ -1,10 +1,12 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mcqapp.data.local.TagCount
@@ -109,5 +111,40 @@ class StudyScopeDialogUiTest {
         compose.waitForIdle()
         assertEquals("algebra", picked)
         assertTrue("a tag pick must not start the whole paper", wholeCalls == 1)
+    }
+
+    /**
+     * The fourth chip starts a bookmarks-scoped sitting and shows the live,
+     * card-inclusive count. Whole/Mistakes/Tag must stay untouched.
+     */
+    @Test
+    fun bookmarksChipShowsItsCountAndStartsTheBookmarksScope() {
+        var bookmarkCalls = 0
+        var wholeCalls = 0
+        compose.setContent {
+            StudyScopeDialog(
+                paperId = "p",
+                categoryIds = emptyList(),
+                currentTag = "",
+                currentMistakes = false,
+                loadTags = { _, _ -> tags },
+                loadBookmarkCount = { _, _ -> 3 },
+                onPickWhole = { wholeCalls++ },
+                onPickTag = {},
+                onPickMistakes = {},
+                onPickBookmarks = { bookmarkCalls++ },
+                onDismiss = {}
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Bookmarked · 3").assertIsDisplayed()
+        compose.onNodeWithTag("study-scope-bookmarks").performClick()
+        compose.onNodeWithTag("study-scope-start").assertIsEnabled()
+        compose.onNodeWithTag("study-scope-start").performClick()
+        compose.waitForIdle()
+
+        assertEquals("Bookmarks scope must start", 1, bookmarkCalls)
+        assertTrue("a bookmarks pick must not start the whole paper", wholeCalls == 0)
     }
 }

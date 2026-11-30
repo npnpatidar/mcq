@@ -91,13 +91,20 @@ fun studyRoute(
     /** Folded tag identity; a tag-scoped sitting draws only those questions. */
     tag: String = "",
     /** A mistake-scoped sitting draws the paper's currently-wrong questions. */
-    mistakes: Boolean = false
+    mistakes: Boolean = false,
+    /**
+     * A bookmark-scoped sitting draws the paper's bookmarked questions through
+     * the same id-based queue tag/mistakes use. Appended last, like the other
+     * optional flags, so every pre-bookmark caller keeps its exact URL shape.
+     */
+    bookmarks: Boolean = false
 ): String {
     val query = buildList {
         if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryList(categoryIds)}")
         if (leechesOnly) add("leechesOnly=true")
         if (tag.isNotBlank()) add("tag=${encode(tag)}")
         if (mistakes) add("mistakes=true")
+        if (bookmarks) add("bookmarks=true")
     }
     return "study/${encode(paperId)}" + if (query.isEmpty()) "" else "?" + query.joinToString("&")
 }

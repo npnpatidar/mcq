@@ -9,10 +9,14 @@ import com.mcqapp.data.io.LegacyParser
 import com.mcqapp.data.io.McqFileDto
 import com.mcqapp.data.io.StreamingImporter
 import com.mcqapp.data.local.AppDatabase
+import com.mcqapp.data.repository.SuspendStore
+import com.mcqapp.domain.CardStateKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -168,6 +172,69 @@ class StreamingImporterEquivalenceTest {
         wholeFileImport(wholeFileDb, json)
         streamingImport(streamingDb, json, batchSize = 1)
         assertSameState()
+    }
+
+    @Test
+    fun changedPassageReimportKeepsFlagsInBothImporters() = runBlocking {
+        // Both importers reset a changed passage's member schedules. The
+        // learner's suspend/bury decisions must outlive that reset (G07), and
+        // the two paths must still agree row for row afterwards.
+        fun bank(body: String, withSchedules: Boolean): String {
+            val schedules = listOf("q1", "q2", "q3").joinToString(",") { id ->
+                "\"$id\": {\"ease\":2.6,\"intervalDays\":5,\"dueAt\":123,\"reps\":7," +
+                    "\"lastReviewedAt\":1000,\"difficulty\":4.2,\"stability\":5.0," +
+                    "\"cardState\":\"REVIEW\",\"reviewCount\":7}"
+            }
+            return """
+            {
+              "version": 2,
+              "papers": [
+                {"id":"p1","title":"P","categories":[
+                  {"id":"c1","title":"C","questions":[
+                    {"id":"q1","text":"One","options":["a","b"],"correctOptionIds":["a"],"passageId":"ps1"},
+                    {"id":"q2","text":"Two","options":["a","b"],"correctOptionIds":["a"],"passageId":"ps1"},
+                    {"id":"q3","text":"Three","options":["a","b"],"correctOptionIds":["a"],"passageId":"ps1"}
+                  ]}
+                ]}
+              ],
+              "passages": [{"id":"ps1","title":"Passage","text":"$body"}]
+              ${if (withSchedules) ",\"scheduling\": {$schedules}" else ""}
+            }
+            """.trimIndent()
+        }
+
+        val first = bank("Old body", withSchedules = true)
+        wholeFileImport(wholeFileDb, first)
+        streamingImport(streamingDb, first, captureSchedules = true)
+        listOf(wholeFileDb, streamingDb).forEach { db ->
+            assertEquals(CardStateKind.REVIEW, db.cardStateDao().get("p1", "q1")!!.cardState)
+            assertTrue(db.cardStateDao().get("p1", "q1")!!.reps > 0)
+        }
+        listOf(wholeFileDb, streamingDb).forEach { db ->
+            val hidden = SuspendStore(db)
+            hidden.suspend("p1", "q1")
+            hidden.bury("p1", "q2", 9_999L)
+        }
+
+        val changed = bank("New body", withSchedules = false)
+        wholeFileImport(wholeFileDb, changed)
+        streamingImport(streamingDb, changed)
+        assertSameState()
+        listOf(wholeFileDb, streamingDb).forEach { db ->
+            val q1 = db.cardStateDao().get("p1", "q1")
+            val q2 = db.cardStateDao().get("p1", "q2")
+            assertNotNull("suspend survives a passage re-import", q1)
+            assertNotNull("bury survives a passage re-import", q2)
+            assertTrue(q1!!.suspended)
+            assertEquals(9_999L, q2!!.buriedUntil)
+            for (state in listOf(q1, q2)) {
+                assertEquals(CardStateKind.NEW, state.cardState)
+                assertEquals(0, state.reps)
+                assertEquals(0L, state.dueAt)
+            }
+            // The normal member's whole row is still dropped.
+            assertEquals(null, db.cardStateDao().get("p1", "q3"))
+        }
     }
 
     @Test

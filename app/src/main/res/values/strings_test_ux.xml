@@ -26,6 +26,9 @@
     <string name="test_ux_replace_notice">Starting this test replaces your saved unfinished test.</string>
     <string name="test_ux_replace_dismiss">Got it</string>
     <string name="test_ux_replace_keep">Keep the saved test</string>
+    <!-- The non-submitting way out of a live test: progress stays resumable. -->
+    <string name="test_ux_save_and_exit">Save &amp; exit</string>
+    <string name="test_ux_save_exit_failed">Couldn\'t save your progress. You can try again.</string>
 
     <!-- Finding 4: numbered, feedback-free navigation in strict mode. -->
     <string name="test_ux_jump_grid">Jump to question</string>

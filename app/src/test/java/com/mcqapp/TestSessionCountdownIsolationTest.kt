@@ -106,12 +106,16 @@ class TestSessionCountdownIsolationTest {
         stateCount: Int,
         targetCountdownCount: Int,
         quietRounds: Int = 8,
-        attempts: Int = 400
+        timeoutMillis: Long = 15_000L
     ) {
+        // Wall-clock deadline instead of a fixed poll count: on a loaded runner
+        // the IO collectors need more real time to catch up than 400 * 5ms
+        // allows. The loop still exits as soon as both lists have settled.
+        val deadlineNanos = System.nanoTime() + Duration.ofMillis(timeoutMillis).toNanos()
         var lastState = -1
         var lastCountdown = -1
         var quiet = 0
-        repeat(attempts) {
+        while (System.nanoTime() < deadlineNanos) {
             shadowOf(Looper.getMainLooper()).idle()
             val stateSize = stateEmissions.size
             val countdownSize = countdownEmissions.size

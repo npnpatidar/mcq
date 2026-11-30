@@ -42,7 +42,7 @@
     <string name="browse_cancel_export">Cancel</string>
 
     <!-- Single reset disclosure that names the affected cards. -->
-    <string name="browse_passage_reset_disclosure">Assigning or removing passage membership restarts the study schedule of these cards: %1$s</string>
+    <string name="browse_passage_reset_disclosure">Assigning or removing passage membership restarts the study schedule of these cards: %1$s. Cards you suspended or buried stay hidden.</string>
     <string name="browse_passage_no_reset">None of these cards have a study schedule yet.</string>
     <string name="passage_unassign_member">Remove from passage</string>
 

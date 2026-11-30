@@ -238,6 +238,46 @@ class PassageRepositoryTest {
     }
 
     @Test
+    fun unassigningMembersKeepsHideFlagsButDropsTheirSchedules() = runBlocking {
+        val pid = repository.savePassage(
+            Passage(id = "", categoryId = "c1", title = "P")
+        )
+        repository.assignQuestionsToPassage(listOf("q1", "q2", "q3"), pid)
+        listOf("q1", "q2", "q3").forEach {
+            repository.recordStudyReview("p1", it, ReviewGrade.GOOD, now = 1000L)
+        }
+        val hashAtP = db.questionDao().getHashById("q1")
+        val hidden = com.mcqapp.data.repository.SuspendStore(db)
+        hidden.suspend("p1", "q1")
+        hidden.bury("p1", "q2", 9_999L)
+        assertTrue(db.cardStateDao().get("p1", "q1")!!.reps > 0)
+
+        repository.unassignQuestionsFromPassage(listOf("q1", "q2", "q3"))
+
+        val q1 = db.cardStateDao().get("p1", "q1")
+        val q2 = db.cardStateDao().get("p1", "q2")
+        assertNotNull("suspend survives unassign", q1)
+        assertNotNull("bury survives unassign", q2)
+        assertTrue(q1!!.suspended)
+        assertEquals(9_999L, q2!!.buriedUntil)
+        for (state in listOf(q1, q2)) {
+            assertEquals(com.mcqapp.domain.CardStateKind.NEW, state.cardState)
+            assertEquals(0, state.reps)
+            assertEquals(0L, state.dueAt)
+            assertEquals(0.0, state.stability, 0.0)
+            assertEquals(
+                "the flag-only row carries the standalone hash",
+                db.questionDao().getHashById(state.questionId),
+                state.contentHash
+            )
+        }
+        // The reset still happens: a member with no hide flag loses its whole
+        // row, and the hash of a member that left the passage changes.
+        assertEquals(null, db.cardStateDao().get("p1", "q3"))
+        assertTrue("unassign changed the content hash", db.questionDao().getHashById("q1") != hashAtP)
+    }
+
+    @Test
     fun editingAPassageBodyResetsEveryMemberCard() = runBlocking {
         val pid = repository.savePassage(
             Passage(

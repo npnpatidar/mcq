@@ -140,7 +140,14 @@ class BrowseWindowMappingDispatcherTest {
             // moves when refreshRowMoves actually starts a rebuild.
             val beforeFirst = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q1))
-            settle()
+            // The loads are async: a fixed pump could sample the initial,
+            // empty state and make the identity check below compare against a
+            // stale baseline. Wait for the published content and contexts,
+            // then let the trailing row-move continuation land as well.
+            pumpUntil {
+                viewModel.state.value.contentById.containsKey("q1") &&
+                    viewModel.state.value.categoryContexts.containsKey("c1")
+            }
             assertEquals(1, contextLoads)
             val firstState = viewModel.state.value
             val firstBookmarks = viewModel.bookmarkedIds.value
@@ -183,6 +190,27 @@ class BrowseWindowMappingDispatcherTest {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(5)
         }
+    }
+
+    /**
+     * Pump until [condition] actually holds instead of guessing how long the
+     * IO readers and their Main continuations take. Once it holds, a few more
+     * idles let any trailing refresh publication land before the caller
+     * samples the state.
+     */
+    private fun pumpUntil(condition: () -> Boolean) {
+        repeat(200) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) {
+                repeat(5) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    Thread.sleep(5)
+                }
+                return
+            }
+            Thread.sleep(5)
+        }
+        check(condition()) { "timed out waiting for the window loads to publish" }
     }
 
     /**

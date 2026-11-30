@@ -1,0 +1,284 @@
+package com.mcqapp
+
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mcqapp.domain.Question
+import com.mcqapp.domain.QuestionOption
+import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.ui.stats.StatsScreen
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * G01: a Statistics finding leads somewhere. The stub Study/Test destinations
+ * print the exact route arguments; a tap that drops the paper, category or tag
+ * fails here. Each case also pops Back and checks that Statistics is waiting.
+ *
+ * CI-only: the real repository opens SQLite (x86_64 emulator).
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class StatsActionUiTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val app get() = ApplicationProvider.getApplicationContext() as McqApplication
+    private val repository get() = app.repository
+
+    private val paperId = "uitest-stats-action-paper"
+    private val paperTitle = "Stats Action Paper"
+    private val categoryId = "uitest-stats-action-cat"
+    private val categoryTitle = "Stats Action Cat"
+    // A second paper makes the scope selector visible, so a test can choose
+    // an explicit paper before tapping a cross-paper retention bar.
+    private val otherPaperId = "uitest-stats-action-other"
+    private val otherPaperTitle = "Stats Action Other"
+    private val otherCategoryId = "uitest-stats-action-other-cat"
+    private val tag = "action-tag"
+    private val questionText = "Stats action question?"
+
+    @Before
+    fun seed() = runBlocking {
+        repository.ensurePaperAndCategory(paperId, paperTitle, categoryId, categoryTitle)
+        repository.ensurePaperAndCategory(
+            otherPaperId, otherPaperTitle, otherCategoryId, "Other Cat"
+        )
+        val question = Question(
+            id = "uitest-stats-action-q1",
+            categoryId = categoryId,
+            text = questionText,
+            options = listOf(
+                QuestionOption("uitest-stats-action-q1-a", "Alpha"),
+                QuestionOption("uitest-stats-action-q1-b", "Beta")
+            ),
+            correctOptionIds = setOf("uitest-stats-action-q1-a"),
+            tags = listOf(tag)
+        )
+        repository.saveQuestion(question)
+        // Three reviews with one failure put the card on the weakest list and
+        // give both retention bars a drilled card.
+        repository.recordStudyReview(paperId, question.id, ReviewGrade.AGAIN, 30L)
+        repository.recordStudyReview(paperId, question.id, ReviewGrade.GOOD, 30L)
+        repository.recordStudyReview(paperId, question.id, ReviewGrade.GOOD, 30L)
+        repository.clearTestProgress()
+    }
+
+    @After
+    fun cleanup() = runBlocking {
+        repository.deletePaper(paperId)
+        repository.deletePaper(otherPaperId)
+    }
+
+    private fun host() {
+        compose.setContent {
+            MaterialTheme {
+                val nav = rememberNavController()
+                NavHost(nav, startDestination = "stats") {
+                    composable("stats") {
+                        StatsScreen(repository = repository, navController = nav)
+                    }
+                    composable(
+                        route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}",
+                        arguments = listOf(
+                            navArgument("paperId") { type = NavType.StringType },
+                            navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("leechesOnly") { type = NavType.BoolType; defaultValue = false },
+                            navArgument("tag") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("mistakes") { type = NavType.BoolType; defaultValue = false }
+                        )
+                    ) { entry ->
+                        Text(
+                            "STUDY_DEST paper=${entry.arguments?.getString("paperId")}" +
+                                " cats=${entry.arguments?.getString("categories")}" +
+                                " tag='${entry.arguments?.getString("tag")}'"
+                        )
+                        Button(onClick = { nav.popBackStack() }) { Text("STUB_BACK") }
+                    }
+                    composable(
+                        route = "test?paperId={paperId}&categories={categories}&mistakes={mistakes}&drillCount={drillCount}&drillMinutes={drillMinutes}&minutes={minutes}&type={type}&count={count}&exclusion={exclusion}&breadth={breadth}&variant={variant}",
+                        arguments = listOf(
+                            navArgument("paperId") { type = NavType.StringType },
+                            navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
+                            navArgument("drillCount") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("drillMinutes") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("minutes") { type = NavType.IntType; defaultValue = -1 },
+                            navArgument("type") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("count") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("exclusion") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("breadth") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("variant") { type = NavType.StringType; defaultValue = "" }
+                        )
+                    ) { entry ->
+                        Text(
+                            "TEST_DEST paper=${entry.arguments?.getString("paperId")}" +
+                                " cats=${entry.arguments?.getString("categories")}" +
+                                " count=${entry.arguments?.getInt("count")}" +
+                                " type='${entry.arguments?.getString("type")}'" +
+                                " variant='${entry.arguments?.getString("variant")}'"
+                        )
+                        Button(onClick = { nav.popBackStack() }) { Text("STUB_BACK") }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(60_000) {
+            compose.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
+                .fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun waitForText(text: String) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun noSpinner() = compose.waitUntil(60_000) {
+        compose.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
+            .fetchSemanticsNodes().isEmpty()
+    }
+
+    private fun selectPaper() {
+        compose.onAllNodesWithText(paperTitle, substring = false)[0]
+            .performScrollTo().performClick()
+        noSpinner()
+    }
+
+    private fun openRetentionTab() {
+        compose.onAllNodesWithText(app.getString(R.string.tab_retention), substring = false)[0]
+            .performScrollTo().performClick()
+        noSpinner()
+    }
+
+    private fun goBackToStats() {
+        compose.onNodeWithText("STUB_BACK").performClick()
+        waitForText(app.getString(R.string.tab_retention))
+        assertTrue(
+            "Back must return to Statistics",
+            compose.onAllNodesWithText("STUDY_DEST", substring = true)
+                .fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithText("TEST_DEST", substring = true)
+                    .fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Back must not reopen the drill-down sheet",
+            compose.onAllNodesWithTag("stats-card-study").fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    fun aRankedCardStudyActionOpensItsPaperAndBackReturns() {
+        host()
+        compose.onAllNodesWithText(questionText, substring = false)[0]
+            .performScrollTo().performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("stats-card-study").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("stats-card-study").performClick()
+
+        waitForText("STUDY_DEST")
+        assertTrue(
+            "the card action must scope Study to the card's paper",
+            compose.onAllNodesWithText(
+                "STUDY_DEST paper=$paperId cats= tag=''", substring = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+        goBackToStats()
+    }
+
+    @Test
+    fun aTagBarRetestOpensATagScopedTestWithALengthAndBackReturns() {
+        host()
+        selectPaper()
+        openRetentionTab()
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.stats_action_retest_these_a11y, tag)
+        ).performScrollTo().performClick()
+
+        waitForText("TEST_DEST")
+        assertTrue(
+            "the tag bar must scope the test to that tag with a startable length",
+            compose.onAllNodesWithText(
+                "TEST_DEST paper=$paperId cats= count=20 type='TAG' variant='$tag'",
+                substring = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+        goBackToStats()
+    }
+
+    @Test
+    fun aCategoryBarStudyOpensThatCategoryAndBackReturns() {
+        host()
+        selectPaper()
+        openRetentionTab()
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.stats_action_study_these_a11y, categoryTitle)
+        ).performScrollTo().performClick()
+
+        waitForText("STUDY_DEST")
+        // Navigation decodes once; the route builder encodes the id once for
+        // the comma-separated list, so a plain id arrives unchanged here.
+        assertTrue(
+            "the category bar must scope Study to that category id",
+            compose.onAllNodesWithText(
+                "STUDY_DEST paper=$paperId cats=$categoryId", substring = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+        goBackToStats()
+    }
+
+    @Test
+    fun allPapersRetentionBarsOfferNoCrossPaperAction() {
+        host()
+        openRetentionTab()
+        // No paper chip was selected: the tag/category slices and the interval
+        // bands only have first-writer-wins cards, so they must stay read-only.
+        assertTrue(
+            "tag bar must not offer a cross-paper Study",
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.stats_action_study_these_a11y, tag), substring = true
+            ).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "category bar must not offer a cross-paper Retest",
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.stats_action_retest_these_a11y, categoryTitle),
+                substring = true
+            ).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "interval bars must not offer a cross-paper action",
+            compose.onAllNodes(
+                hasTestTag("stats-bar-study") and hasAnyAncestor(hasTestTag("stats-interval-retention"))
+            ).fetchSemanticsNodes().isEmpty()
+        )
+    }
+}

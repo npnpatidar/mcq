@@ -1,5 +1,6 @@
 package com.mcqapp.ui.stats
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +12,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
@@ -40,13 +45,17 @@ import java.util.Locale
 internal fun CardInfoSheet(
     detail: StatsViewModel.CardDetail,
     onDismiss: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onStudy: () -> Unit,
+    onRetest: () -> Unit
 ) {
     // The selected in-app locale drives month names, not the device default or
     // a hard-coded English (ST2). LocalConfiguration is configuration-aware, so
     // a language change re-reads it.
     val dateLocale = LocalConfiguration.current.locales[0]
     val dateTimeFormat = DateTimeFormatter.ofPattern("d MMM yy, HH:mm", dateLocale)
+    val studySpoken = stringResource(R.string.stats_action_study_a11y)
+    val retestSpoken = stringResource(R.string.stats_action_retest_a11y)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -147,6 +156,33 @@ internal fun CardInfoSheet(
                     detail.history.reversed().forEach { entry ->
                         HistoryRow(entry, dateTimeFormat)
                     }
+                }
+            }
+            // The finding is only useful if the learner can act on it. Both
+            // actions stay available on a failed load: the history query has
+            // nothing to do with the paper the sheet is scoped to.
+            Spacer(Modifier.padding(top = 16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onStudy,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("stats-card-study")
+                        .semantics { contentDescription = studySpoken }
+                ) {
+                    Text(stringResource(R.string.stats_action_study))
+                }
+                OutlinedButton(
+                    onClick = onRetest,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("stats-card-retest")
+                        .semantics { contentDescription = retestSpoken }
+                ) {
+                    Text(stringResource(R.string.stats_action_retest))
                 }
             }
         }

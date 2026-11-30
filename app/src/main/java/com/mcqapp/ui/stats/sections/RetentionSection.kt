@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.stats.Calibration
@@ -54,7 +56,13 @@ import kotlin.math.roundToInt
 @Composable
 internal fun RetentionSection(
     bundle: RetentionData,
-    onOpenCard: (CardReference) -> Unit = {}
+    scopePaperId: String? = null,
+    onOpenCard: (CardReference) -> Unit = {},
+    onStudy: (StatsActionScope) -> Unit = {},
+    onRetest: (StatsActionScope) -> Unit = {},
+    /** Category bars carry titles, not ids; the caller resolves one from the card. */
+    onStudyCategory: (CardReference) -> Unit = {},
+    onRetestCategory: (CardReference) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -82,14 +90,22 @@ internal fun RetentionSection(
             }
         }
         if (bundle.groupRetention.isNotEmpty()) {
-            item(contentType = "group-retention") { GroupRetentionCard(bundle, onOpenCard) }
+            item(contentType = "group-retention") {
+                GroupRetentionCard(
+                    bundle, scopePaperId, onOpenCard,
+                    onStudy, onRetest, onStudyCategory, onRetestCategory
+                )
+            }
         }
-        item(contentType = "interval") { IntervalCard(bundle, onOpenCard) }
+        item(contentType = "interval") {
+            IntervalCard(bundle, scopePaperId, onOpenCard, onStudy, onRetest)
+        }
         if (bundle.tagRetention.isNotEmpty()) {
             item(contentType = "tag-retention") {
                 SliceCard(
                     bundle.tagRetention, R.string.stats_by_tag, R.string.stats_by_tag_help,
-                    "stats-tag-retention", onOpenCard
+                    "stats-tag-retention", scopePaperId, onOpenCard,
+                    SliceKind.TAG, onStudy, onRetest, onStudyCategory, onRetestCategory
                 )
             }
         }
@@ -97,7 +113,9 @@ internal fun RetentionSection(
             item(contentType = "category-retention") {
                 SliceCard(
                     bundle.categoryRetention, R.string.stats_by_category_all,
-                    R.string.stats_by_category_all_help, "stats-category-retention", onOpenCard
+                    R.string.stats_by_category_all_help, "stats-category-retention",
+                    scopePaperId, onOpenCard,
+                    SliceKind.CATEGORY, onStudy, onRetest, onStudyCategory, onRetestCategory
                 )
             }
         }
@@ -557,10 +575,42 @@ internal fun formatEvidenceDate(
 
 private fun Double.roundTo3(): String = String.format(Locale.ENGLISH, "%.3f", this)
 
+/**
+ * Which axis a weakest-first slice is keyed by: a tag bar carries its value in
+ * the label, while a category bar needs an id looked up from a card in the bar.
+ */
+private enum class SliceKind { TAG, CATEGORY }
+
+/** The two follow-up buttons a bar offers when it has enough scope to name one. */
+private data class BarActions(val study: () -> Unit, val retest: () -> Unit)
+
+private fun paperBarActions(
+    paperId: String,
+    onStudy: (StatsActionScope) -> Unit,
+    onRetest: (StatsActionScope) -> Unit
+): BarActions {
+    val scope = StatsActionScope.fromPaper(paperId)
+    return BarActions(study = { onStudy(scope) }, retest = { onRetest(scope) })
+}
+
+private fun categoryBarActions(
+    ref: CardReference,
+    onStudyCategory: (CardReference) -> Unit,
+    onRetestCategory: (CardReference) -> Unit
+): BarActions = BarActions(
+    study = { onStudyCategory(ref) },
+    retest = { onRetestCategory(ref) }
+)
+
 @Composable
 private fun GroupRetentionCard(
     bundle: RetentionData,
-    onOpenCard: (CardReference) -> Unit
+    scopePaperId: String?,
+    onOpenCard: (CardReference) -> Unit,
+    onStudy: (StatsActionScope) -> Unit,
+    onRetest: (StatsActionScope) -> Unit,
+    onStudyCategory: (CardReference) -> Unit,
+    onRetestCategory: (CardReference) -> Unit
 ) {
     ChartCard(
         testTag = "stats-group-retention",
@@ -573,11 +623,27 @@ private fun GroupRetentionCard(
     ) {
         DrillHint()
         bundle.groupRetention.forEach { group ->
+            val ref = group.drill
+            // A paper-title bar can name its paper outright; a category bar
+            // carries only titles, so its id is resolved from a card inside it.
+            val actions = when {
+                // A paper-title bar owns its paper even in the all-papers view.
+                bundle.groupIsPaper -> (ref?.paperId ?: scopePaperId)?.let { pid ->
+                    paperBarActions(pid, onStudy, onRetest)
+                }
+                // A category bar spans papers when no paper is selected; its
+                // drill card's paper is first-writer-wins, so offering a
+                // "this category" action there would study the wrong paper.
+                scopePaperId != null && ref != null ->
+                    categoryBarActions(ref, onStudyCategory, onRetestCategory)
+                else -> null
+            }
             RetentionBar(
                 label = group.label,
                 reviews = group.reviews,
                 retention = group.retention,
-                onClick = group.drill?.let { ref -> { onOpenCard(ref) } }
+                onClick = ref?.let { { onOpenCard(it) } },
+                actions = actions
             )
         }
     }
@@ -586,7 +652,10 @@ private fun GroupRetentionCard(
 @Composable
 private fun IntervalCard(
     bundle: RetentionData,
-    onOpenCard: (CardReference) -> Unit
+    scopePaperId: String?,
+    onOpenCard: (CardReference) -> Unit,
+    onStudy: (StatsActionScope) -> Unit,
+    onRetest: (StatsActionScope) -> Unit
 ) {
     ChartCard(
         testTag = "stats-interval-retention",
@@ -595,11 +664,17 @@ private fun IntervalCard(
     ) {
         DrillHint()
         bundle.intervalRetention.forEach { band ->
+            val ref = band.drill
+            // An interval band spans papers in the all-papers view, and its
+            // drill card's paper is arbitrary. Only offer an action when the
+            // learner has chosen a paper explicitly.
+            val actions = scopePaperId?.let { paperBarActions(it, onStudy, onRetest) }
             RetentionBar(
                 label = intervalLabel(band.band),
                 reviews = band.reviews,
                 retention = band.retention,
-                onClick = band.drill?.let { ref -> { onOpenCard(ref) } }
+                onClick = ref?.let { { onOpenCard(it) } },
+                actions = actions
             )
         }
     }
@@ -633,7 +708,13 @@ private fun SliceCard(
     @StringRes titleRes: Int,
     @StringRes helpRes: Int,
     testTag: String,
-    onOpenCard: (CardReference) -> Unit
+    scopePaperId: String?,
+    onOpenCard: (CardReference) -> Unit,
+    kind: SliceKind,
+    onStudy: (StatsActionScope) -> Unit,
+    onRetest: (StatsActionScope) -> Unit,
+    onStudyCategory: (CardReference) -> Unit,
+    onRetestCategory: (CardReference) -> Unit
 ) {
     ChartCard(
         testTag = testTag,
@@ -642,11 +723,29 @@ private fun SliceCard(
     ) {
         DrillHint()
         rows.forEach { row ->
+            val ref = row.drill
+            // Both slices span papers: their drill cards only name one paper
+            // by first-writer-wins. Without an explicit paper scope there is
+            // no honest destination for these actions, so leave the bars
+            // read-only instead of studying a paper the learner did not pick.
+            val actions = when {
+                scopePaperId == null -> null
+                kind == SliceKind.TAG -> {
+                    val scope = StatsActionScope.fromTag(row, scopePaperId)
+                    BarActions(
+                        study = { onStudy(scope) },
+                        retest = { onRetest(scope) }
+                    )
+                }
+                ref != null -> categoryBarActions(ref, onStudyCategory, onRetestCategory)
+                else -> null
+            }
             RetentionBar(
                 label = row.label,
                 reviews = row.reviews,
                 retention = row.retention,
-                onClick = row.drill?.let { ref -> { onOpenCard(ref) } }
+                onClick = ref?.let { { onOpenCard(it) } },
+                actions = actions
             )
         }
     }
@@ -695,8 +794,11 @@ private fun RetentionBar(
     label: String,
     reviews: Int,
     retention: Double?,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    actions: BarActions? = null
 ) {
+    val studySpoken = stringResource(R.string.stats_action_study_these_a11y, label)
+    val retestSpoken = stringResource(R.string.stats_action_retest_these_a11y, label)
     Column(
         Modifier
             .fillMaxWidth()
@@ -721,6 +823,29 @@ private fun RetentionBar(
             fraction = retention ?: 0.0,
             color = MaterialTheme.colorScheme.primary
         )
+        if (actions != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(
+                    onClick = actions.study,
+                    modifier = Modifier
+                        .testTag("stats-bar-study")
+                        .semantics { contentDescription = studySpoken }
+                ) {
+                    Text(stringResource(R.string.stats_action_study_these))
+                }
+                TextButton(
+                    onClick = actions.retest,
+                    modifier = Modifier
+                        .testTag("stats-bar-retest")
+                        .semantics { contentDescription = retestSpoken }
+                ) {
+                    Text(stringResource(R.string.stats_action_retest))
+                }
+            }
+        }
     }
 }
 

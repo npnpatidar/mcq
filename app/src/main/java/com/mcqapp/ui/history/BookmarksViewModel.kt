@@ -413,7 +413,8 @@ class BookmarksViewModel(application: Application) : AndroidViewModel(applicatio
                                     com.mcqapp.data.io.BookmarkExport.PAPER_TITLE,
                                     format,
                                     sink,
-                                    twoColumnPdf = repository.pdfTwoColumn().first()
+                                    twoColumnPdf = repository.pdfTwoColumn().first(),
+                                    includeScheduling = true
                                 )
                         }
                     )
@@ -466,7 +467,8 @@ class BookmarksViewModel(application: Application) : AndroidViewModel(applicatio
                             com.mcqapp.data.io.BookmarkExport.PAPER_TITLE,
                             format,
                             sink,
-                            twoColumnPdf = repository.pdfTwoColumn().first()
+                            twoColumnPdf = repository.pdfTwoColumn().first(),
+                            includeScheduling = true
                         )
                 }
                 Logger.i("BOOKVM", "Shared ${exported.fileName} (${file.length()} bytes)")

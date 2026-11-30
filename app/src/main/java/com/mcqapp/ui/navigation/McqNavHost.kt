@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -62,6 +64,20 @@ import com.mcqapp.util.SharedImport
 @Composable
 fun McqNavHost(repository: McqRepository) {
     val navController = rememberNavController()
+    DisposableEffect(Unit) {
+        Logger.i("DIAG", "McqNavHost composed")
+        onDispose { }
+    }
+    DisposableEffect(navController) {
+        var fromRoute: String? = null
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            val toRoute = destination.route
+            Logger.i("DIAG", "nav: from=$fromRoute to=$toRoute")
+            fromRoute = toRoute
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     // One activity-scoped library VM: the picker and a shared file route into
     // the same classify pipeline, and the import report and error dialogs
     // the pipeline raises stay visible when the library is reached.

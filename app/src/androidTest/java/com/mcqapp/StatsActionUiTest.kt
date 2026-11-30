@@ -75,6 +75,13 @@ class StatsActionUiTest {
      */
     private val stepNavigations = mutableListOf<String>()
 
+    /**
+     * The exact entry pushed for the step destination. `currentBackStackEntry`
+     * can still name the outgoing Stats entry while the new composable is on
+     * screen, so the lifecycle waits must use this entry, not the current one.
+     */
+    private var stepEntry: NavBackStackEntry? = null
+
     private fun isStep(route: String?) =
         route?.startsWith("study/") == true || route?.startsWith("test?") == true
 
@@ -136,6 +143,8 @@ class StatsActionUiTest {
     }
 
     private fun host() {
+        stepEntry = null
+        stepNavigations.clear()
         compose.setContent {
             MaterialTheme {
                 val nav = rememberNavController().also { navController = it }
@@ -193,9 +202,14 @@ class StatsActionUiTest {
                 .fetchSemanticsNodes().isEmpty()
         }
         compose.runOnUiThread {
-            navController.addOnDestinationChangedListener { _, destination, _ ->
+            navController.addOnDestinationChangedListener { controller, destination, _ ->
                 destination.route?.let { route ->
-                    if (isStep(route)) stepNavigations += route
+                    if (isStep(route)) {
+                        stepNavigations += route
+                        // The listener fires on the pushed destination, even
+                        // while currentBackStackEntry still names Stats.
+                        stepEntry = controller.getBackStackEntry(destination.id)
+                    }
                 }
             }
         }
@@ -274,14 +288,14 @@ class StatsActionUiTest {
      * finishes: the entry is held at STARTED until `markTransitionComplete`.
      * Popping an entry that is still INITIALIZED leaves it unable to accept the
      * ON_DESTROY that Activity teardown delivers, which LifecycleRegistry 2.11
-     * rejects. Read the state on the UI thread — it is a plain field there.
+     * rejects. The pushed entry, not `currentBackStackEntry`, is the one whose
+     * state must be RESUMED; read it on the UI thread — it is a plain field.
      */
-    private fun waitForCurrentEntryResumed() {
+    private fun waitForStepEntryResumed(entry: NavBackStackEntry) {
         compose.waitUntil(30_000) {
             var resumed = false
             compose.runOnUiThread {
-                resumed = navController.currentBackStackEntry
-                    ?.lifecycle?.currentState == Lifecycle.State.RESUMED
+                resumed = entry.lifecycle.currentState == Lifecycle.State.RESUMED
             }
             resumed
         }
@@ -302,15 +316,17 @@ class StatsActionUiTest {
         // The category bar navigates from a coroutine after an IO lookup, so its
         // stub can first compose while the entry is still mid-transition. Wait
         // for that transition to finish before popping it.
-        waitForCurrentEntryResumed()
+        val step = checkNotNull(stepEntry) {
+            "expected a pushed step entry after $stepNavigations"
+        }
         val pushed = stepNavigations.size
         assertTrue(
             "a finding must push exactly one destination, got $pushed pushes: $stepNavigations",
             pushed == 1
         )
-        val popped = navController.currentBackStackEntry
+        waitForStepEntryResumed(step)
         compose.onNodeWithText("STUB_BACK").performClick()
-        if (popped != null) waitForEntryDestroyed(popped)
+        waitForEntryDestroyed(step)
         // A late push from the coroutine would leave a Study/Test destination
         // current even after the first entry was popped and destroyed.
         compose.waitUntil(30_000) { !isStep(currentRoute()) }

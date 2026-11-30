@@ -1,5 +1,7 @@
 package com.mcqapp
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -148,7 +150,17 @@ class StatsActionUiTest {
         compose.setContent {
             MaterialTheme {
                 val nav = rememberNavController().also { navController = it }
-                NavHost(nav, startDestination = "stats") {
+                NavHost(
+                    nav,
+                    startDestination = "stats",
+                    // The stub has no visuals to animate. None keeps the
+                    // destination lifecycle from lingering below CREATED while
+                    // a transition is still playing at Activity teardown.
+                    enterTransition = { EnterTransition.None },
+                    exitTransition = { ExitTransition.None },
+                    popEnterTransition = { EnterTransition.None },
+                    popExitTransition = { ExitTransition.None }
+                ) {
                     composable("stats") {
                         StatsScreen(repository = repository, navController = nav)
                     }
@@ -348,6 +360,11 @@ class StatsActionUiTest {
         )
         assertTrue(
             "no second destination push allowed, got ${stepNavigations.size}: $stepNavigations",
+            stepNavigations.size == 1
+        )
+        compose.waitForIdle()
+        assertTrue(
+            "no second destination push after idle, got ${stepNavigations.size}: $stepNavigations",
             stepNavigations.size == 1
         )
     }

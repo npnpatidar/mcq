@@ -1047,7 +1047,10 @@ fun BrowseScreen(
                 text = { Text(stringResource(R.string.browse_delete_with_undo, deleteCount)) },
                 confirmButton = {
                     TextButton(onClick = {
-                        viewModel.deleteQuestions(pendingDelete.orEmpty()) { deleted ->
+                        // The token comes back with this deletion, so the
+                        // Undo below restores this one — not whichever delete
+                        // happened to be latest when the snackbar was tapped.
+                        viewModel.deleteQuestionsWithUndo(pendingDelete.orEmpty()) { deleted, token ->
                             if (deleted > 0) {
                                 sendMessage(
                                     UiMessage(
@@ -1057,7 +1060,21 @@ fun BrowseScreen(
                                         ),
                                         tone = UiMessageTone.Info,
                                         actionLabel = undoLabel,
-                                        onAction = { viewModel.undoDelete() }
+                                        onAction = {
+                                            viewModel.undoDelete(token) { restored ->
+                                                if (restored > 0) {
+                                                    sendMessage(
+                                                        UiMessage(
+                                                            text = platformResources.getQuantityString(
+                                                                R.plurals.browse_bulk_restored,
+                                                                restored, restored
+                                                            ),
+                                                            tone = UiMessageTone.Success
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        }
                                     )
                                 )
                             }

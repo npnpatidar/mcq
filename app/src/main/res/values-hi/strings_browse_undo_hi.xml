@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Undo स्नैकबार से हटाए गए प्रश्न वापस लाने की पुष्टि। -->
+    <plurals name="browse_bulk_restored">
+        <item quantity="one">%1$d प्रश्न वापस लाया गया</item>
+        <item quantity="other">%1$d प्रश्न वापस लाए गए</item>
+    </plurals>
+</resources>

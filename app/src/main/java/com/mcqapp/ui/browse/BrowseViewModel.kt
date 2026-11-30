@@ -222,8 +222,23 @@ class BrowseViewModel(
     private val _bookmarkedIds = MutableStateFlow<Set<String>>(emptySet())
     val bookmarkedIds: StateFlow<Set<String>> = _bookmarkedIds.asStateFlow()
 
-    /** The last destructive write, held until its Undo snackbar expires. */
-    private var lastDeleted: DeletedQuestionSnapshot? = null
+    /**
+     * One restorable snapshot per destructive write, each under its own token.
+     * The Undo snackbar captures that token when it is shown; restoring consumes
+     * only that token. An older message can therefore no longer undo a newer
+     * deletion, and tapping the same Undo twice is refused.
+     */
+    private val pendingUndos = mutableMapOf<Long, DeletedQuestionSnapshot>()
+    private var nextUndoToken = 1L
+
+    private fun registerUndo(snapshot: DeletedQuestionSnapshot): Long {
+        val token = nextUndoToken++
+        pendingUndos[token] = snapshot
+        // Snackbars are transient: only a bounded tail needs to stay live, so
+        // a long session does not hold every deletion's rows in memory.
+        while (pendingUndos.size > 16) pendingUndos.remove(pendingUndos.keys.first())
+        return token
+    }
 
     /** Export/share progress and cancellation, shared by the save and share paths. */
     private val _exportProgress = MutableStateFlow<String?>(null)
@@ -795,7 +810,7 @@ class BrowseViewModel(
                     repository.db().snapshotQuestions(listOf(questionId))
                 }
                 repository.deleteQuestion(questionId)
-                lastDeleted = snapshot
+                registerUndo(snapshot)
                 invalidateContexts()
                 Logger.i("BROWSEVM", "Deleted question $questionId")
                 onDeleted(snapshot.size)
@@ -819,32 +834,48 @@ class BrowseViewModel(
         }
     }
 
+    /** Count-only callback for callers that do not offer Undo. */
     fun deleteQuestions(questionIds: Set<String>, onDeleted: (Int) -> Unit = {}) {
+        deleteQuestionsWithUndo(questionIds) { count, _ -> onDeleted(count) }
+    }
+
+    /**
+     * Deletes [questionIds] and hands the caller the row count together with
+     * the token its Undo snackbar must capture. The token is registered before
+     * the callback runs, so the message built from this callback binds to this
+     * deletion and not to a later one.
+     */
+    fun deleteQuestionsWithUndo(questionIds: Set<String>, onDeleted: (Int, Long) -> Unit) {
         viewModelScope.launch {
             try {
                 val snapshot = withContext(Dispatchers.IO) {
                     repository.db().snapshotQuestions(questionIds)
                 }
                 repository.deleteQuestions(questionIds)
-                lastDeleted = snapshot
+                val token = registerUndo(snapshot)
                 invalidateContexts()
                 Logger.i("BROWSEVM", "Deleted ${questionIds.size} questions")
-                onDeleted(snapshot.size)
+                onDeleted(snapshot.size, token)
             } catch (e: Exception) {
                 reportActionFailure(R.string.browse_delete_questions_failed, e)
-                onDeleted(0)
+                onDeleted(0, -1L)
             }
         }
     }
 
     /**
-     * Restores the last destructive write. A later write that re-created any
-     * of these ids wins: [restoreQuestions] guards every row with a presence
-     * check, so a stale Undo can never clobber newer data.
+     * Restores the deletion identified by [token] — the one captured by the
+     * snackbar that showed Undo. The token is consumed on the first tap; a
+     * token that is no longer live was already restored (or never registered)
+     * and is refused with zero. A later write that re-created any of these ids
+     * still wins: [restoreQuestions] guards every row with a presence check.
      */
-    fun undoDelete(onResult: (Int) -> Unit = {}) {
-        val snapshot = lastDeleted ?: run { onResult(0); return }
-        lastDeleted = null
+    fun undoDelete(token: Long, onResult: (Int) -> Unit = {}) {
+        val snapshot = pendingUndos.remove(token) ?: run {
+            Logger.d("BROWSEVM", "Refused stale undo token $token")
+            onResult(0)
+            return
+        }
         viewModelScope.launch {
             try {
                 val restored = withContext(Dispatchers.IO) {

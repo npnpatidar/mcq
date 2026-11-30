@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Feedback after an Undo snackbar restores a deletion. -->
+    <plurals name="browse_bulk_restored">
+        <item quantity="one">Restored %1$d question</item>
+        <item quantity="other">Restored %1$d questions</item>
+    </plurals>
+</resources>

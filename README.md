@@ -2439,6 +2439,18 @@ immediately); the setting travels in backups.
 
 **Import rules:** max 64 KB file, max 20 stored themes, same-name (case-insensitive) replaces, successful import selects the theme, no success toast, failure dialogs with exact messages (not a theme file, name 1–40 chars, control chars, 20 max, too large, could not open, hex colour format). JSON shape: `name`, `primary`, `secondary`, `tertiary`, `error`, `light{background,surface,surfaceVariant,onBackground}`, `dark{same}`.
 
+**Ready-to-import Proof themes:** `themes/proof-light.json` and
+`themes/proof-dark.json` are a warm, green-accented light/dark palette
+converted into the app's 12-colour import format. Import either file with
+Settings → Appearance → **Import theme…**; after import it behaves like any
+other custom theme (kept in backups, removable from the picker). These are not
+built-in themes. See `themes/README.md` for the file list and attribution.
+
+Credit: adapted from [Proof Theme](https://github.com/eugenebokhan/proof-theme)
+by Eugene Bokhan, MIT licensed. The upstream licence text is in
+`LICENSES/PROOF-MIT.txt`. Only the palette colours were adapted; the app's own
+derivation supplies the remaining Material roles and enforces contrast.
+
 #### 1.4 Text Size (Radio Group)
 **Key:** `font_scale` | **Default:** `1.0` (`Default`) | **Snap:** `FontScale.coerce()` to nearest option.
 

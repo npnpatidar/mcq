@@ -1,0 +1,19 @@
+{
+  "name": "Proof Light",
+  "primary": "#3D755D",
+  "secondary": "#5B65B9",
+  "tertiary": "#87691F",
+  "error": "#A44B42",
+  "light": {
+    "background": "#F5F3ED",
+    "surface": "#FAF9F5",
+    "surfaceVariant": "#EFEDE6",
+    "onBackground": "#2F312D"
+  },
+  "dark": {
+    "background": "#1E211E",
+    "surface": "#282C27",
+    "surfaceVariant": "#2C302A",
+    "onBackground": "#DEDED5"
+  }
+}

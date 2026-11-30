@@ -23,6 +23,13 @@
     <string name="r2_res_format_selected">चुना गया</string>
     <string name="r2_res_format_not_selected">नहीं चुना गया</string>
 
+    <!-- G02: spoken action labels for the two actionable History top-list rows. -->
+    <string name="r2_res_study_weakest_category">इस श्रेणी का अध्ययन करें</string>
+    <!-- G02: the destination is a Mistakes pool, not the single tapped question. -->
+    <string name="r2_res_retest_hardest_question">इसी तरह के प्रश्न दोबारा हल करें</string>
+    <!-- G02: spoken on a weakest row whose category id can no longer be resolved. -->
+    <string name="r2_res_weakest_unavailable">उपलब्ध नहीं — श्रेणी अब मौजूद नहीं है</string>
+
     <!-- R5: spoken alternatives for history row and trend semantics. -->
     <string name="r2_res_open_attempt">प्रयास खोलें</string>
     <string name="r2_res_delta_improved" tools:ignore="UnusedResources">%1$s अंक सुधार</string>

@@ -23,6 +23,13 @@
     <string name="r2_res_format_selected">Selected</string>
     <string name="r2_res_format_not_selected">Not selected</string>
 
+    <!-- G02: spoken action labels for the two actionable History top-list rows. -->
+    <string name="r2_res_study_weakest_category">Study this category</string>
+    <!-- The destination is a Mistakes pool, not the single tapped question. -->
+    <string name="r2_res_retest_hardest_question">Retest questions like this</string>
+    <!-- Spoken on a weakest row whose category id can no longer be resolved. -->
+    <string name="r2_res_weakest_unavailable">Unavailable — category no longer exists</string>
+
     <!-- R5: spoken alternatives for history row and trend semantics. -->
     <string name="r2_res_open_attempt">Open attempt</string>
     <string name="r2_res_delta_improved" tools:ignore="UnusedResources">Improved by %1$s points</string>

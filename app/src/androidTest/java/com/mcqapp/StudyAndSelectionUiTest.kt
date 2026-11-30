@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
@@ -1485,6 +1486,69 @@ class StudyAndSelectionUiTest {
         compose.onNodeWithTag("paper-mistakes-ui-cmist").performScrollTo().performClick()
         waitFor("Start a test")
         compose.onNodeWithText("Mistakes", substring = false).assertIsSelected()
+    }
+
+    @Test
+    fun mistakesIconSitsImmediatelyAfterEditInTheCardActionRow() {
+        // A saved wrong answer makes the card show the Mistakes warning icon.
+        // It used to sit between Test and Export; it must now be the last icon
+        // before the overflow, directly after the Edit pencil.
+        val paperId = "ui-cmist-order"
+        seedTwoRoots(paperId, "UICMistakesOrder Paper")
+        runBlocking {
+            repository.saveAttempt(
+                paperId = paperId,
+                paperTitle = "UICMistakesOrder Paper",
+                questions = listOf(single("$paperId-q1", "$paperId-c1")),
+                selections = mapOf("$paperId-q1" to setOf("$paperId-q1-b")),
+                negativeMarking = 0.0,
+                durationSeconds = 10,
+                finishedAt = System.currentTimeMillis()
+            )
+        }
+        compose.setContent { McqNavHost(repository = repository) }
+
+        waitForTag("paper-mistakes-$paperId")
+        waitForTag("paper-edit-$paperId")
+        waitForTag("paper-overflow-$paperId")
+        compose.waitForIdle()
+
+        // Reading order across the FlowRow's wrapped rows: top first, then
+        // left. Items sharing a row are top-aligned, so only a real row change
+        // decides the order; a sub-pixel tolerance keeps rounding out of it.
+        fun isBefore(a: Rect, b: Rect) =
+            a.top < b.top - 1f || (abs(a.top - b.top) <= 1f && a.left < b.left)
+
+        fun boundsOf(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+        val test = boundsOf("paper-test-$paperId")
+        val export = boundsOf("paper-export-$paperId")
+        val browse = boundsOf("paper-browse-$paperId")
+        val addCategory = boundsOf("paper-add-category-$paperId")
+        val edit = boundsOf("paper-edit-$paperId")
+        val mistakes = boundsOf("paper-mistakes-$paperId")
+        val overflow = boundsOf("paper-overflow-$paperId")
+
+        assertTrue(
+            "Mistakes must come after Edit in the action row: " +
+                "edit=$edit, mistakes=$mistakes",
+            isBefore(edit, mistakes)
+        )
+        assertTrue(
+            "Mistakes must come before the overflow menu: " +
+                "mistakes=$mistakes, overflow=$overflow",
+            isBefore(mistakes, overflow)
+        )
+        // "Immediately after" also means nothing else landed in the gap: the
+        // other tagged actions keep their old place ahead of Edit (Leech has
+        // no tag and is untouched).
+        listOf(test, export, browse, addCategory).forEachIndexed { index, bounds ->
+            assertTrue(
+                "action $index must stay before Edit in the action row: " +
+                    "$bounds / $edit",
+                isBefore(bounds, edit)
+            )
+        }
     }
 
     @Test

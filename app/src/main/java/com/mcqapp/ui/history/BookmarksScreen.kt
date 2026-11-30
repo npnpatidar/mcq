@@ -327,7 +327,15 @@ fun BookmarksScreen(
                             // names it; the all-papers view falls back to the
                             // first visible bookmark's paper and the header
                             // then names the paper being studied.
-                            val studyPaperId = state.filterPaperId ?: items[0]?.paperId
+                            // The repository count can still be positive while
+                            // the pager is empty (a refresh in flight, or the
+                            // frame right after the last row is removed), so
+                            // never index the paged list unless it has a row.
+                            // With no paper to study only the Study action is
+                            // withheld; Select and Share stay available.
+                            val firstPagedPaperId =
+                                if (items.itemCount > 0) items[0]?.paperId else null
+                            val studyPaperId = state.filterPaperId ?: firstPagedPaperId
                             if (studyPaperId != null) {
                                 TextButton(
                                     onClick = {

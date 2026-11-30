@@ -93,12 +93,19 @@ class BookmarksUiTest {
         compose.onNodeWithText(app.getString(R.string.share_share)).assertIsDisplayed()
     }
 
-    /** Idempotent delete: removing the last row must reveal the empty state. */
+    /**
+     * Removing the last bookmark must reveal the empty state, not crash.
+     * The count Flow can still report a row while the pager is already empty,
+     * so the top bar must not index the paged list in that window and must
+     * withhold the Study action when there is no paper left to study.
+     */
     @Test
     fun deletingTheLastBookmarkShowsTheEmptyState() {
         openScreen()
         waitFor("UIBOOK focused question?")
         waitForAction(app.getString(R.string.remove_bookmark))
+        // The action exists while the row is present (it names that row's paper).
+        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).assertIsDisplayed()
 
         compose.onNodeWithContentDescription(app.getString(R.string.remove_bookmark)).performClick()
 
@@ -107,6 +114,13 @@ class BookmarksUiTest {
         assertTrue(
             "the removed row must be gone",
             compose.onAllNodesWithText("UIBOOK focused question?", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+        // No paged item means no paper to study: the action must be gone, and
+        // the screen must have survived the empty-list recomposition.
+        assertTrue(
+            "no Study action when the bookmark list is empty",
+            compose.onAllNodesWithText(app.getString(R.string.bookmarks_study))
                 .fetchSemanticsNodes().isEmpty()
         )
     }

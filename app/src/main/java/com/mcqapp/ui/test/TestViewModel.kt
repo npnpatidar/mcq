@@ -86,10 +86,19 @@ data class TestUiState(
     val totalSeconds: Int = 0,
     val submitted: Boolean = false,
     val saving: Boolean = false,
+    /**
+     * Save & exit has frozen the sitting and is waiting for the resume snapshot
+     * to land. Every mutating entry point refuses from here on, and navigation
+     * off the screen is held until the write completes, so no DataStore write
+     * is cancelled and nothing is written after the screen is gone.
+     */
+    val exiting: Boolean = false,
     /** Result rows written so far while a large paper is being saved. */
     val saveDone: Int = 0,
     val saveTotal: Int = 0,
     val saveError: String? = null,
+    /** A failed Save & exit write: the learner stays on Test and can retry. */
+    val saveExitError: String? = null,
     val attemptId: Long? = null,
     val practiceMode: Boolean = false,
     val strictMode: Boolean = false,
@@ -257,6 +266,14 @@ class TestViewModel(
 
     private var timerJob: Job? = null
     private var dwellJob: Job? = null
+    /**
+     * Tail of the resume-snapshot writes. Each new write joins the previous one
+     * rather than cancelling it: DataStore's process-wide write actor must never
+     * be cancelled mid-flight, and Save & exit may only pop once every earlier
+     * write has landed (otherwise the last header could be overwritten by a
+     * write that was still in the air when the screen went away).
+     */
+    private var lastProgressWrite: Job? = null
     /** Wall-clock anchor of [startTimer]: the remaining seconds and the moment. */
     private var timerAnchorRemaining: Int = 0
     private var timerAnchorElapsed: Long = 0
@@ -315,6 +332,23 @@ class TestViewModel(
          */
         @VisibleForTesting
         var failSaveForTest: (() -> Boolean)? = null
+
+        /**
+         * Test-only gate awaited just before each resume-snapshot write. A test
+         * holds it open to prove Save & exit waits for an in-flight progress
+         * write (and never cancels it) instead of popping and killing it.
+         * Production never sets this; a null gate is a no-op.
+         */
+        @VisibleForTesting
+        var beforeProgressSaveForTest: (suspend () -> Unit)? = null
+
+        /**
+         * Test-only seam: when it returns true the next progress write throws,
+         * driving the failed Save & exit retry path without breaking storage.
+         * Production never sets it; a null hook is a no-op.
+         */
+        @VisibleForTesting
+        var failProgressSaveForTest: (() -> Boolean)? = null
     }
     // Monotonic anchors (consolidated_bugs.md D10): the countdown already
     // ran on elapsedRealtime; dwell and the untimed duration join it, so an
@@ -857,6 +891,11 @@ class TestViewModel(
         _state.update { it.copy(saveError = null) }
     }
 
+    /** Clears the failed-exit message before the learner retries the exit. */
+    fun dismissSaveExitError() {
+        _state.update { it.copy(saveExitError = null) }
+    }
+
     /**
      * Ticks the per-question dwell clock.
      *
@@ -963,6 +1002,7 @@ class TestViewModel(
 
     /** Backgrounding pauses dwell but never turns a deliberate pause off. */
     fun onAppBackgrounded() {
+        if (_state.value.exiting) return
         setDwellActive(false)
         // Banking the dwell alone does not reach disk: without this write a
         // kill after the last answer restored the older remainingSeconds and
@@ -972,11 +1012,13 @@ class TestViewModel(
 
     /** The gate decides: a covered card or a deliberate pause stays paused. */
     fun onAppForegrounded() {
+        if (_state.value.exiting) return
         setDwellActive(true)
     }
 
     /** Called when a dialog or question palette covers the question body. */
     fun setQuestionVisible(visible: Boolean) {
+        if (_state.value.exiting) return
         val wasVisible = questionInView
         questionInView = visible
         setDwellActive(visible)
@@ -993,6 +1035,7 @@ class TestViewModel(
 
     /** The tap-to-pause control on the question clock. */
     fun toggleDwellPause() {
+        if (_state.value.exiting) return
         val paused = !_state.value.dwellPausedByUser
         _state.update { it.copy(dwellPausedByUser = paused) }
         setDwellActive(!paused)
@@ -1009,7 +1052,7 @@ class TestViewModel(
         // `submitted` — so what the user last saw would silently disagree
         // with the result.
         val currentAttempt = _state.value
-        if (currentAttempt.submitted || currentAttempt.saving) return
+        if (currentAttempt.submitted || currentAttempt.saving || currentAttempt.exiting) return
         val question = currentAttempt.currentQuestion ?: return
         if (question.id in currentAttempt.revealed) return
         Logger.d("TESTVM", "toggleOption question=${question.id} option=$optionId " +
@@ -1039,6 +1082,7 @@ class TestViewModel(
     }
 
     fun revealCurrent() {
+        if (_state.value.exiting) return
         val question = _state.value.currentQuestion ?: return
         Logger.d("TESTVM", "revealCurrent question=${question.id}")
         _state.update {
@@ -1052,7 +1096,7 @@ class TestViewModel(
         // so a flag flipped after the save started is screen-only and is
         // scored as if never set.
         val currentAttempt = _state.value
-        if (currentAttempt.submitted || currentAttempt.saving) return
+        if (currentAttempt.submitted || currentAttempt.saving || currentAttempt.exiting) return
         val question = currentAttempt.currentQuestion ?: return
         _state.update {
             val flagged = it.flagged.toMutableSet()
@@ -1063,6 +1107,7 @@ class TestViewModel(
     }
 
     fun toggleBookmarkCurrent() {
+        if (_state.value.exiting) return
         val question = _state.value.currentQuestion ?: return
         viewModelScope.launch {
             try {
@@ -1078,7 +1123,7 @@ class TestViewModel(
         // would not even rewrite the header/dwell it flushes — refuse it: the
         // result view owns the screen once the save started.
         val currentAttempt = _state.value
-        if (currentAttempt.submitted || currentAttempt.saving) return
+        if (currentAttempt.submitted || currentAttempt.saving || currentAttempt.exiting) return
         if (index in 0 until currentAttempt.order.size) {
             // The question being left is the one whose answer changed: its dwell
             // is banked by the flush below and written with the new header.
@@ -1185,7 +1230,7 @@ class TestViewModel(
      * holds every row.
      */
     fun openAnswerReview() {
-        if (_state.value.reviewOpen) return
+        if (_state.value.reviewOpen || _state.value.exiting) return
         val state = _state.value
         reviewPaging.value = Pager(
             PagingConfig(pageSize = REVIEW_PAGE, initialLoadSize = REVIEW_PAGE, enablePlaceholders = false)
@@ -1206,7 +1251,7 @@ class TestViewModel(
 
     fun submit() {
         val snapshot = _state.value
-        if (snapshot.submitted || snapshot.saving || snapshot.questionCount == 0) return
+        if (snapshot.submitted || snapshot.saving || snapshot.exiting || snapshot.questionCount == 0) return
         // Monotonic moment this attempt's write began. If that write fails, the
         // window until it unwinds was not exam time and must be taken back out
         // of every clock before the learner is allowed to retry (see below).
@@ -1297,6 +1342,38 @@ class TestViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * The non-submitting way out of a live test: persist exactly the resume
+     * snapshot an ordinary change writes, then let the screen pop.
+     *
+     * No attempt is written and the snapshot is deliberately *kept*, so the
+     * Library's unfinished-test card can offer it back. The clocks are frozen
+     * and dwell banked first, so the saved remaining time and per-question time
+     * are the ones on screen. [onExited] runs from the write coroutine itself,
+     * after the header has landed successfully, which is why the screen may
+     * then pop without cancelling a DataStore write or leaving one to land
+     * after it is gone. A failed write leaves the screen in place for retry.
+     */
+    fun saveAndExit(onExited: () -> Unit) {
+        val current = _state.value
+        // A saving/submitted attempt owns the screen-scoped ViewModel: popping
+        // it would cancel the attempt write, and a second exit tap must not
+        // queue a second snapshot. A pending Resume dialog still owns the one
+        // snapshot slot: leaving now would overwrite the saved sitting the
+        // learner has not chosen about with this empty fresh one.
+        if (current.loading || current.loadError != null ||
+            current.resumeOffer != null ||
+            current.submitted || current.saving || current.exiting ||
+            current.questionCount == 0
+        ) return
+        _state.update { it.copy(exiting = true, saveExitError = null) }
+        timerJob?.cancel()
+        dwellJob?.cancel()
+        setDwellActive(false)
+        flushDwell()
+        persistProgress(onDone = onExited)
     }
 
     /**
@@ -1406,7 +1483,7 @@ class TestViewModel(
         // submitted, submit() is clearing the very rows this snapshot came
         // from, so resuming here would rebuild the screen mid-save.
         val current = _state.value
-        if (current.submitted || current.saving) return
+        if (current.submitted || current.saving || current.exiting) return
         val saved = current.resumeOffer ?: return
         val ordered = resumeOrder
         if (ordered.isEmpty) {
@@ -1515,6 +1592,7 @@ class TestViewModel(
     }
 
     fun discardResume() {
+        if (_state.value.exiting) return
         Logger.i("TESTVM", "Discarding saved progress, starting fresh")
         viewModelScope.launch { repository.clearTestProgress() }
         resumeOrder = SessionOrder.empty()
@@ -1535,10 +1613,20 @@ class TestViewModel(
      * [questionId] names it when the change is about a question just left, the
      * one on screen otherwise. Serialising every answer so far, which is what
      * this used to do, made each tap cost the whole sitting.
+     *
+     * [onDone] is invoked only after the write succeeds, from the write
+     * coroutine itself. Save & exit uses it as the signal that the screen may
+     * pop; a failure keeps the learner on Test with a retryable message.
+     * An ordinary change leaves it null.
      */
-    private fun persistProgress(questionId: String? = null) {
+    private fun persistProgress(questionId: String? = null, onDone: (() -> Unit)? = null) {
         val current = _state.value
-        if (current.loading || current.questionCount == 0 || current.submitted) return
+        // A stale autosave (background/pause/answer) must not write after the
+        // exit has left the screen. The explicit exit write carries onDone and
+        // is the one allowed to run while `exiting` is set.
+        if (onDone == null && (current.exiting || current.loading ||
+                current.questionCount == 0 || current.submitted)
+        ) return
         val snapshot = TestSnapshot(
             paperId = paperId,
             categoryIds = categoryIds,
@@ -1616,13 +1704,24 @@ class TestViewModel(
                 )
             )
         }
-        viewModelScope.launch {
+        val previous = lastProgressWrite
+        val job = viewModelScope.launch {
+            // Join, never cancel: a DataStore write holds the process-wide write
+            // actor, and an interrupted edit poisons every later preference
+            // write. The final header must also be the last one written.
+            previous?.join()
+            beforeProgressSaveForTest?.invoke()
+            var saved = false
             try {
+                if (failProgressSaveForTest?.invoke() == true) {
+                    throw java.io.IOException("simulated progress save failure")
+                }
                 repository.saveTestProgress(snapshot, changed, takeOver)
                 // Clear only after the save landed: a failed save keeps the
                 // takeover pending, so the next autosave still replaces the
                 // stale rows instead of appending beside them.
                 if (takeOver) dropStaleAnswersOnSave = false
+                saved = true
             } catch (e: Exception) {
                 // A failed takeover may have deleted the rows before it
                 // failed; keep the flag armed so the next save replaces the
@@ -1631,6 +1730,25 @@ class TestViewModel(
                 if (takeOver) dropStaleAnswersOnSave = true
                 Logger.w("TESTVM", "persistProgress failed: ${e.message}")
             }
+            when {
+                saved -> onDone?.invoke()
+                onDone != null -> {
+                    // The exit write failed. Never pop on an unsaved snapshot:
+                    // the learner stays on the live Test, every entry point is
+                    // unlocked again, and the clocks Save & exit froze resume
+                    // exactly as they were. The inline message offers a retry.
+                    _state.update {
+                        it.copy(
+                            exiting = false,
+                            saveExitError = friendly(R.string.test_ux_save_exit_failed)
+                        )
+                    }
+                    startDwellTicker()
+                    setDwellActive(true)
+                    if (_state.value.totalSeconds > 0 && _remainingSeconds.value > 0) startTimer()
+                }
+            }
         }
+        lastProgressWrite = job
     }
 }

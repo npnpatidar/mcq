@@ -26,6 +26,9 @@
     <string name="test_ux_replace_notice">यह टेस्ट शुरू करने पर आपका सहेजा हुआ अधूरा टेस्ट हट जाएगा।</string>
     <string name="test_ux_replace_dismiss">समझ गया</string>
     <string name="test_ux_replace_keep">सहेजा हुआ टेस्ट रखें</string>
+    <!-- The non-submitting way out of a live test: progress stays resumable. -->
+    <string name="test_ux_save_and_exit">सहेजें और बाहर जाएँ</string>
+    <string name="test_ux_save_exit_failed">आपकी प्रगति सहेजी नहीं जा सकी। आप दोबारा प्रयास कर सकते हैं।</string>
 
     <!-- Finding 4: numbered, feedback-free navigation in strict mode. -->
     <string name="test_ux_jump_grid">प्रश्न पर जाएँ</string>

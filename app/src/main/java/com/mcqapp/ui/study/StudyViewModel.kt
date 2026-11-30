@@ -542,7 +542,11 @@ class StudyViewModel(
         // follow changes made here, in a test, or on the bookmarks screen.
         viewModelScope.launch {
             repository.observeBookmarks().collect { ids ->
-                _state.update { it.copy(bookmarked = ids.toSet()) }
+                // The field stays global for the header icon; the drill's live
+                // filter reads the same ids through [liveBookmarkIds].
+                val global = ids.toSet()
+                liveBookmarkIds = global
+                _state.update { it.copy(bookmarked = global) }
             }
         }
     }
@@ -576,6 +580,23 @@ class StudyViewModel(
      * "saved cards, none eligible right now" without a second query.
      */
     private var scopedAllowedIds: List<String> = emptyList()
+
+    /**
+     * Live bookmark membership for the Bookmarks drill's filter and empty check.
+     *
+     * [StudyUiState.bookmarked] is deliberately global (the header icon reads
+     * it), so the scoped pool resolution must never narrow it. This separate
+     * set is what [nextCard]'s filter and [finishEmpty]'s check read: the bookmark
+     * observer is authoritative, but it can lag Room's first emission, so the
+     * pool resolved at load seeds it — a card in the snapshot stays eligible
+     * until the observer says otherwise. A bookmark removed mid-sitting is
+     * dropped by the observer and skipped before it is served; re-saving one
+     * still needs "Study again" because the snapshot is unchanged. Written from
+     * the observer on Main and from a scoped re-resolution that can run on the
+     * session scope, so it is @Volatile like the other cross-thread field.
+     */
+    @Volatile
+    private var liveBookmarkIds: Set<String> = emptySet()
 
     /**
      * The tricky drill serves a fixed list of the paper's leeches; the main
@@ -721,9 +742,10 @@ class StudyViewModel(
     private suspend fun resolveScopedDrillCards(): List<StudyCard> {
         scopedAllowedIds = resolveScopedAllowedIds()
         if (studyScope.kind == com.mcqapp.domain.StudyScopeKind.BOOKMARKS) {
-            // Seed from the resolved pool so the live membership filter cannot
-            // empty a valid sitting before Room's first bookmark emission lands.
-            _state.update { it.copy(bookmarked = scopedAllowedIds.toSet()) }
+            // Seed the drill's live membership from the resolved pool so the
+            // filter cannot empty a valid sitting before Room's first bookmark
+            // emission lands. The global state field is left to the observer.
+            liveBookmarkIds = scopedAllowedIds.toSet()
         }
         return repository.getStudyQueueForQuestions(paperId, scopedAllowedIds)
     }
@@ -788,11 +810,12 @@ class StudyViewModel(
         )
         // Bookmarks are the one pool the learner can change while the sitting is
         // open (from the Bookmarks screen or another session). The drill is a
-        // snapshot of cards; membership is read live from the observer at :188,
-        // so an unsaved card is skipped instead of being served. Re-saving a
-        // bookmark mid-sitting still needs "Study again", like tag/mistakes.
+        // snapshot of cards; membership is read live from [liveBookmarkIds], fed
+        // by the observer, so an unsaved card is skipped instead of being served.
+        // Re-saving a bookmark mid-sitting still needs "Study again", like
+        // tag/mistakes.
         if (studyScope.kind == com.mcqapp.domain.StudyScopeKind.BOOKMARKS && !leechesOnly) {
-            val live = _state.value.bookmarked
+            val live = liveBookmarkIds
             while (drillIndex < list.size) {
                 val candidate = list[drillIndex++]
                 if (candidate.questionId in live) return candidate
@@ -969,7 +992,7 @@ class StudyViewModel(
         // scope. A bookmarks pool emptied mid-sitting is the dedicated "no saved
         // cards" case, not a generic "nothing due".
         val scoped = scopeIds.isNotEmpty() || studyScope.isRestricted
-        val liveBookmarks = _state.value.bookmarked
+        val liveBookmarks = liveBookmarkIds
         val bookmarksPoolEmpty = studyScope.kind == com.mcqapp.domain.StudyScopeKind.BOOKMARKS &&
             scopedAllowedIds.none { it in liveBookmarks }
         // The sitting is over even though nobody pressed anything: freeze both

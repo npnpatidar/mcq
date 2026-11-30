@@ -55,9 +55,9 @@ class BookmarksStudySessionTest {
         return condition()
     }
 
-    private fun question(id: String) = Question(
+    private fun question(id: String, categoryId: String = "c1") = Question(
         id = id,
-        categoryId = "c1",
+        categoryId = categoryId,
         text = "Bookmark study question $id?",
         options = listOf(QuestionOption("$id-a", "A"), QuestionOption("$id-b", "B")),
         correctOptionIds = setOf("$id-a")
@@ -151,5 +151,83 @@ class BookmarksStudySessionTest {
             viewModel.state.value.finished && viewModel.state.value.current == null
         })
         assertEquals(EmptyReason.NoBookmarksInScope, viewModel.state.value.emptyReason)
+    }
+
+    @Test
+    fun scopedPoolResolutionCannotNarrowTheGlobalBookmarksField() = runBlocking {
+        // q1/q2 are bookmarked in paper A, q3 in paper B. The header icon reads
+        // [StudyUiState.bookmarked], which must stay global even though this
+        // sitting's drill is only the paper-A pool.
+        repository.ensurePaperAndCategory("p1", "Paper", "c1", "Cat")
+        repository.ensurePaperAndCategory("p2", "Other", "c2", "Cat")
+        repository.saveQuestion(question("q1"))
+        repository.saveQuestion(question("q2"))
+        repository.saveQuestion(question("q3", categoryId = "c2"))
+        repository.toggleBookmark("q1")
+        repository.toggleBookmark("q2")
+        repository.toggleBookmark("q3")
+
+        val viewModel = StudyViewModel(app, "p1", bookmarks = true)
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.current != null
+        })
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.bookmarked == setOf("q1", "q2", "q3")
+        })
+
+        // Land one grade so the restart below has a real state to transition
+        // from: `reviewed` drops 1 -> 0 only once that restart has actually run
+        // (restart is async on the IO session scope).
+        val first = viewModel.state.value.current!!.questionId
+        viewModel.toggleOption("$first-a")
+        viewModel.check()
+        viewModel.next()
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.reviewed == 1
+        })
+
+        // "Study again" re-resolves the scoped pool. The old code wrote that
+        // pool back into [StudyUiState.bookmarked], dropping q3; the field must
+        // survive a fresh resolution. Wait for the 1 -> 0 reset before reading
+        // the field, so the assertion is synchronised with the IO restart.
+        viewModel.restart()
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.reviewed == 0 && viewModel.state.value.current != null
+        })
+        assertEquals(setOf("q1", "q2", "q3"), viewModel.state.value.bookmarked)
+
+        // A bookmark removed mid-sitting is still skipped by the live filter.
+        val served = viewModel.state.value.current!!.questionId
+        val removed = if (served == "q1") "q2" else "q1"
+        repository.toggleBookmark(removed)
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            removed !in viewModel.state.value.bookmarked
+        })
+        viewModel.toggleOption("$served-a")
+        viewModel.check()
+        viewModel.next()
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.finished && viewModel.state.value.current == null
+        })
+        assertEquals(1, viewModel.state.value.reviewed)
+
+        // Emptying the in-scope pool keeps the bookmarks empty reason, while the
+        // field still holds the paper-B id instead of the paper-scoped pool.
+        // `reviewed` is 1 here, so waiting for it to reset AND the empty reason
+        // to appear is a genuine post-restart transition; the stale state left
+        // by the grade above already has finished/current in the expected shape.
+        repository.toggleBookmark(served)
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.bookmarked == setOf("q3")
+        })
+        viewModel.restart()
+        assertTrue("state=${viewModel.state.value}", awaitCondition {
+            viewModel.state.value.reviewed == 0 &&
+                viewModel.state.value.finished &&
+                viewModel.state.value.current == null &&
+                viewModel.state.value.emptyReason == EmptyReason.NoBookmarksInScope
+        })
+        assertEquals(EmptyReason.NoBookmarksInScope, viewModel.state.value.emptyReason)
+        assertEquals(setOf("q3"), viewModel.state.value.bookmarked)
     }
 }

@@ -28,10 +28,15 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestinationBuilder
+import androidx.navigation.NavOptions
 import androidx.navigation.NavType
+import androidx.navigation.Navigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.createGraph
 import androidx.navigation.navArgument
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,16 +46,23 @@ import com.mcqapp.domain.ReviewGrade
 import com.mcqapp.ui.stats.StatsScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** Shared by the recording navigator and its fake destination. */
+private const val STATS_RECORDER_NAME = "stats-action-recorder"
+
 /**
  * G01: a Statistics finding leads somewhere. The stub Study/Test destinations
  * print the exact route arguments; a tap that drops the paper, category or tag
- * fails here. Each case also pops Back and checks that Statistics is waiting.
+ * fails here. Two cases also pop Back and check that Statistics is waiting;
+ * the category case records the exact route on a bare NavController instead
+ * (see [aCategoryBarStudyOpensThatCategory]).
  *
  * CI-only: the real repository opens SQLite (x86_64 emulator).
  */
@@ -280,6 +292,109 @@ class StatsActionUiTest {
             .fetchSemanticsNodes().isEmpty()
     }
 
+    /**
+     * The scope a study push carried, decoded from the arguments Navigation
+     * itself attached to the entry. [exactRoute] rebuilds the route string so
+     * the test still checks the whole thing, including the absence of extra
+     * scope flags.
+     */
+    private data class RecordedStudyRoute(
+        val paperId: String?,
+        val categories: String?,
+        val leechesOnly: Boolean,
+        val tag: String?,
+        val mistakes: Boolean,
+        val bookmarks: Boolean
+    ) {
+        fun exactRoute(): String = buildString {
+            append("study/").append(paperId)
+            val query = buildList {
+                if (!categories.isNullOrEmpty()) add("categories=$categories")
+                if (leechesOnly) add("leechesOnly=true")
+                if (!tag.isNullOrEmpty()) add("tag=$tag")
+                if (mistakes) add("mistakes=true")
+                if (bookmarks) add("bookmarks=true")
+            }
+            if (query.isNotEmpty()) append("?").append(query.joinToString("&"))
+        }
+    }
+
+    /**
+     * navigation-runtime 2.10.2 makes every `navigate(String)` overload final
+     * and routes it through a private NavControllerImpl, so a test
+     * NavController cannot override `navigate` to record a route. A Navigator
+     * *is* a public extension point: it receives every new NavBackStackEntry
+     * and may decline to push it into its NavigatorState. This one records the
+     * study push and pushes nothing, so no entry lifecycle exists for Activity
+     * teardown to move from INITIALIZED straight to DESTROYED (the clash between
+     * LifecycleRegistry 2.11.1 and navigation-compose 2.10.2).
+     */
+    @Navigator.Name(STATS_RECORDER_NAME)
+    private class RecordingNavigator(
+        private val onStudyNavigate: (RecordedStudyRoute) -> Unit
+    ) : Navigator<NavDestination>() {
+
+        override fun createDestination(): NavDestination = NavDestination(STATS_RECORDER_NAME)
+
+        override fun navigate(
+            entries: List<NavBackStackEntry>,
+            navOptions: NavOptions?,
+            navigatorExtras: Navigator.Extras?
+        ) {
+            entries.forEach { entry ->
+                if (entry.destination.route?.startsWith("study/") == true) {
+                    val args = entry.arguments
+                    onStudyNavigate(
+                        RecordedStudyRoute(
+                            paperId = args?.getString("paperId"),
+                            categories = args?.getString("categories"),
+                            leechesOnly = args?.getBoolean("leechesOnly") == true,
+                            tag = args?.getString("tag"),
+                            mistakes = args?.getBoolean("mistakes") == true,
+                            bookmarks = args?.getBoolean("bookmarks") == true
+                        )
+                    )
+                }
+            }
+            // No state.push(entry): the recorded entry never joins a host
+            // back stack, which is exactly what avoids the teardown crash.
+        }
+    }
+
+    private val recordedStudyRoutes = mutableListOf<RecordedStudyRoute>()
+
+    /**
+     * Hosts StatsScreen directly on a bare NavController built with the
+     * Application context (so there is no Activity lifecycle owner to attach
+     * entry lifecycles to). The other two tests keep the NavHost/Back proof.
+     */
+    private fun hostWithRecordingNav() {
+        recordedStudyRoutes.clear()
+        val nav = NavController(app)
+        val recorder = RecordingNavigator { recordedStudyRoutes += it }
+        nav.navigatorProvider.addNavigator(recorder)
+        // Mirror the study destination's real route, so the arguments decoded
+        // by Navigation are the ones StatsScreen actually sent.
+        val studyPattern =
+            "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}"
+        val graph = nav.createGraph(startDestination = "stats") {
+            destination(NavDestinationBuilder<NavDestination>(recorder, "stats"))
+            destination(NavDestinationBuilder<NavDestination>(recorder, studyPattern).apply {
+                argument("paperId") { type = NavType.StringType }
+                argument("categories") { type = NavType.StringType; defaultValue = "" }
+                argument("leechesOnly") { type = NavType.BoolType; defaultValue = false }
+                argument("tag") { type = NavType.StringType; defaultValue = "" }
+                argument("mistakes") { type = NavType.BoolType; defaultValue = false }
+                argument("bookmarks") { type = NavType.BoolType; defaultValue = false }
+            })
+        }
+        nav.setGraph(graph, null)
+        compose.setContent {
+            MaterialTheme { StatsScreen(repository = repository, navController = nav) }
+        }
+        noSpinner()
+    }
+
     private fun selectPaper() {
         compose.onAllNodesWithText(paperTitle, substring = false)[0]
             .performScrollTo().performClick()
@@ -416,8 +531,13 @@ class StatsActionUiTest {
     }
 
     @Test
-    fun aCategoryBarStudyOpensThatCategoryAndBackReturns() {
-        host()
+    fun aCategoryBarStudyOpensThatCategory() {
+        // Hosted without NavHost: a study NavBackStackEntry in the stub NavHost
+        // intermittently reached Activity teardown at INITIALIZED and Lifecycle
+        // 2.11.1 rejected the DESTROYED transition. [hostWithRecordingNav]
+        // records the exact study route instead, with no entry lifecycle to
+        // tear down. Back is proved by the two NavHost tests in this class.
+        hostWithRecordingNav()
         selectPaper()
         openRetentionTab()
         val studyCategory = app.getString(R.string.stats_action_study_these_a11y, categoryTitle)
@@ -426,16 +546,27 @@ class StatsActionUiTest {
             studyCategory, substring = true, useUnmergedTree = true
         ).performScrollTo().performClick()
 
-        waitForText("STUDY_DEST")
+        compose.waitUntil(20_000) { recordedStudyRoutes.isNotEmpty() }
+        val recorded = checkNotNull(recordedStudyRoutes.singleOrNull()) {
+            "a category bar must push exactly one Study destination, got $recordedStudyRoutes"
+        }
         // Navigation decodes once; the route builder encodes the id once for
         // the comma-separated list, so a plain id arrives unchanged here.
-        assertTrue(
+        assertEquals(
             "the category bar must scope Study to that category id",
-            compose.onAllNodesWithText(
-                "STUDY_DEST paper=$paperId cats=$categoryId", substring = true
-            ).fetchSemanticsNodes().isNotEmpty()
+            "study/$paperId?categories=$categoryId",
+            recorded.exactRoute()
         )
-        goBackToStats()
+        assertFalse("a category bar must not set leechesOnly", recorded.leechesOnly)
+        assertEquals("a category bar must not set a tag", "", recorded.tag)
+        assertFalse("a category bar must not set mistakes", recorded.mistakes)
+        assertFalse("a category bar must not set bookmarks", recorded.bookmarks)
+        // No NavHost here, so a real Back pop cannot be shown; the sibling
+        // tests own that proof. What this host still checks is that the tap
+        // leaves Statistics composed and pushes no second destination.
+        waitForText(app.getString(R.string.tab_retention))
+        compose.waitForIdle()
+        assertEquals("no second destination push allowed", 1, recordedStudyRoutes.size)
     }
 
     @Test

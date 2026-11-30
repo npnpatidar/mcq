@@ -174,7 +174,12 @@ class ImportHiddenFlagTest {
     fun changedPassageImportKeepsFlagsButResetsMemberSchedules() = runBlocking {
         val schedules = mapOf("q1" to studied(), "q2" to studied(), "q3" to studied())
         Importer(db).import(passageFile("Old body"), schedules)
-        val hashBefore = db.questionDao().getHashById("q1")
+        // Members differ by text ("Q q1", "Q q2", "Q q3"), so each has its own
+        // content hash. Capturing only q1's hash would compare it against a
+        // sibling's flag row and fail for the wrong reason.
+        val hashesBefore = listOf("q1", "q2", "q3").associateWith { id ->
+            db.questionDao().getHashById(id)
+        }
         val hidden = SuspendStore(db)
         hidden.suspend("p1", "q1")
         hidden.bury("p1", "q2", 9_999L)
@@ -191,16 +196,27 @@ class ImportHiddenFlagTest {
         assertNotNull("bury survives a passage re-import", q2)
         assertTrue(q1!!.suspended)
         assertEquals(9_999L, q2!!.buriedUntil)
-        for (state in listOf(q1, q2)) {
+        for ((questionId, state) in listOf("q1" to q1, "q2" to q2)) {
             assertEquals(CardStateKind.NEW, state.cardState)
             assertEquals(0, state.reps)
             assertEquals(0L, state.dueAt)
             assertEquals(0.0, state.stability, 0.0)
-            // A passage-body edit does not change a member's own hash.
-            assertEquals(hashBefore, state.contentHash)
+            // A passage-body edit does not change a member's own hash, so each
+            // flag-only row must carry that member's current hash — not the
+            // passage body's, and not a sibling member's.
+            assertEquals(
+                "$questionId's flag-only row carries its current content hash",
+                db.questionDao().getHashById(questionId),
+                state.contentHash
+            )
         }
         assertEquals("an unhidden member's schedule is still dropped",
             null, db.cardStateDao().get("p1", "q3"))
-        assertEquals(hashBefore, db.questionDao().getHashById("q1"))
+        assertTrue("sibling members have distinct hashes",
+            hashesBefore["q1"] != hashesBefore["q2"])
+        for ((id, hashBefore) in hashesBefore) {
+            assertEquals("a passage-body edit leaves $id's hash unchanged",
+                hashBefore, db.questionDao().getHashById(id))
+        }
     }
 }

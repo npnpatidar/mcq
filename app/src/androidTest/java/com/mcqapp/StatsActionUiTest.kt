@@ -3,6 +3,7 @@ package com.mcqapp
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -168,14 +169,17 @@ class StatsActionUiTest {
     /**
      * The section's LazyColumn composes only the cards near the viewport. A
      * plain wait on an off-screen card times out forever — its node does not
-     * exist yet — so match the one vertical scroller and step down its items
-     * until the wanted node is really composed. A gesture fling could skip the
-     * very card we are waiting for; scroll-to-index composes every item it
-     * lands on. The stub destinations have no such scroller, so a wait there
-     * simply polls instead of throwing.
+     * exist yet — so match a lazy list (vertical scroll *and* the ScrollToIndex
+     * action; a plain verticalScroll container does not expose it) and step
+     * through its items until the wanted node is really composed. A gesture
+     * fling could skip the very card we are waiting for; scroll-to-index lands
+     * on each item in turn. The stub destinations have no such list, so a wait
+     * there simply polls instead of throwing.
      */
-    private val verticalList = SemanticsMatcher("Stats vertical list") { node ->
-        node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+    private val verticalList = SemanticsMatcher("Stats lazy list") { node ->
+        node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+            node.config.getOrNull(SemanticsActions.ScrollToIndex) != null &&
+            node.config.getOrNull(SemanticsProperties.CollectionInfo) != null
     }
 
     private fun waitForNode(matcher: SemanticsMatcher, timeoutMs: Long = 30_000) {
@@ -187,13 +191,15 @@ class StatsActionUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
             if (!found) {
                 compose.onAllNodes(verticalList).fetchSemanticsNodes().firstOrNull()?.let { list ->
-                    // ScrollToIndex rejects an out-of-bounds index; the lazy
-                    // list publishes its item count as a collection.
+                    // ScrollToIndex rejects an out-of-bounds index. The list
+                    // publishes its own item count as a collection, so the walk
+                    // advances one item per poll and stops at the last item —
+                    // it cannot spin on item 0 or run past the list.
                     val info = list.config.getOrNull(SemanticsProperties.CollectionInfo)
-                    val count = info?.let { maxOf(it.rowCount, it.columnCount) } ?: 9
-                    val target = index.coerceAtMost((count - 1).coerceAtLeast(0))
-                    compose.onNode(verticalList).performScrollToIndex(target)
-                    if (index < target) index++
+                        ?: return@let
+                    val last = (maxOf(info.rowCount, info.columnCount) - 1).coerceAtLeast(0)
+                    compose.onNode(verticalList).performScrollToIndex(index.coerceAtMost(last))
+                    index = minOf(index + 1, last)
                 }
             }
             found

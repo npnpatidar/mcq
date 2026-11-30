@@ -34,12 +34,12 @@ class BrowseUndoTokenTest {
         get() = ApplicationProvider.getApplicationContext<McqApplication>()
 
     @Before
-    fun startClean() = runBlocking {
+    fun startClean(): Unit = runBlocking {
         runCatching { app.repository.deletePaper("p1") }
     }
 
     @After
-    fun cleanup() = runBlocking {
+    fun cleanup(): Unit = runBlocking {
         runCatching { app.repository.deletePaper("p1") }
     }
 

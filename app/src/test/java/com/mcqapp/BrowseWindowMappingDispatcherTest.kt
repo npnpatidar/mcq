@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Regression: a window's Room queries suspended, but their continuations
@@ -71,12 +72,10 @@ class BrowseWindowMappingDispatcherTest {
             )
 
             viewModel.onVisibleRows(listOf(QuestionRef(id = "q1", categoryId = "c1")))
-            repeat(200) {
-                shadowOf(Looper.getMainLooper()).idle()
-                if (mappedOn != null && viewModel.state.value.contentById.containsKey("q1")) {
-                    return@repeat
-                }
-                Thread.sleep(5)
+            // Wall-clock bounded, not a fixed pump: on a loaded CI runner the
+            // read and its Main publication can take much longer than ~1s.
+            awaitPublished {
+                mappedOn != null && viewModel.state.value.contentById.containsKey("q1")
             }
 
             assertSame("the content read must run on the given dispatcher", worker, mappedOn)
@@ -156,7 +155,10 @@ class BrowseWindowMappingDispatcherTest {
 
             val beforeIdentical = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q1))
-            settle()
+            // The eager refresh increments the counter synchronously; wait for
+            // it, then drain so a (buggy) republish lands before the identity
+            // assertions sample the state.
+            settle { viewModel.rowMovesRefreshCalls - beforeIdentical >= 1L }
             assertSame(
                 "an identical window must not publish a new state",
                 firstState, viewModel.state.value
@@ -173,7 +175,9 @@ class BrowseWindowMappingDispatcherTest {
 
             val beforeChanged = viewModel.rowMovesRefreshCalls
             viewModel.onVisibleRows(listOf(q2))
-            settle()
+            // c2 is a new category: wait for its context load (and the
+            // post-context refresh it triggers) before sampling the counters.
+            settle { contextLoads >= 2 }
             assertEquals(2, contextLoads)
             assertEquals(
                 "unchanged contexts must not start a post-context rebuild",
@@ -184,33 +188,58 @@ class BrowseWindowMappingDispatcherTest {
         }
     }
 
-    /** Let the fake IO readers and their Main continuations finish. */
-    private fun settle() {
-        repeat(30) {
+    private companion object {
+        /** Wall-clock cap: a fixed pump sampled stale/empty state on loaded CI. */
+        const val AWAIT_TIMEOUT_MS = 12_000L
+        /** Bounded trailing drain for continuations queued behind a publication. */
+        const val DRAIN_MS = 1_000L
+        const val POLL_INTERVAL_MS = 5L
+    }
+
+    /**
+     * Wait until [condition] actually holds, bounded by wall clock rather than
+     * an iteration count. A loaded CI runner can need many seconds to publish
+     * the async window loads, so this keeps idling the main looper and yielding
+     * to the IO executor until the state is there (or [AWAIT_TIMEOUT_MS]
+     * elapses), exiting as soon as it is.
+     */
+    private fun awaitPublished(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AWAIT_TIMEOUT_MS)
+        do {
             shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
+            if (condition()) return
+            Thread.yield()
+            Thread.sleep(POLL_INTERVAL_MS)
+        } while (System.nanoTime() < deadline)
+        check(condition()) {
+            "timed out after ${AWAIT_TIMEOUT_MS}ms waiting for the window loads to publish"
         }
     }
 
     /**
-     * Pump until [condition] actually holds instead of guessing how long the
-     * IO readers and their Main continuations take. Once it holds, a few more
-     * idles let any trailing refresh publication land before the caller
-     * samples the state.
+     * Give the Main continuations queued behind a publication (the post-context
+     * row-move rebuild, the bookmark write) a bounded chance to land before the
+     * caller samples state instances and counters.
      */
-    private fun pumpUntil(condition: () -> Boolean) {
-        repeat(200) {
+    private fun drainTrailingWork() {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(DRAIN_MS)
+        do {
             shadowOf(Looper.getMainLooper()).idle()
-            if (condition()) {
-                repeat(5) {
-                    shadowOf(Looper.getMainLooper()).idle()
-                    Thread.sleep(5)
-                }
-                return
-            }
-            Thread.sleep(5)
-        }
-        check(condition()) { "timed out waiting for the window loads to publish" }
+            Thread.yield()
+            Thread.sleep(POLL_INTERVAL_MS)
+        } while (System.nanoTime() < deadline)
+    }
+
+    /** Pump until [condition] actually holds, then drain trailing continuations. */
+    private fun pumpUntil(condition: () -> Boolean) {
+        awaitPublished(condition)
+        drainTrailingWork()
+    }
+
+    /** Let the fake IO readers and their Main continuations finish. */
+    private fun settle(condition: () -> Boolean) {
+        awaitPublished(condition)
+        drainTrailingWork()
     }
 
     /**

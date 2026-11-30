@@ -322,6 +322,26 @@ fun BookmarksScreen(
                         // bookmarks in this scope there is nothing to select or
                         // share, even if other papers hold bookmarks.
                         if (state.count > 0) {
+                            // A Study sitting lives in one paper (its grades
+                            // write that paper's card state). A scoped list
+                            // names it; the all-papers view falls back to the
+                            // first visible bookmark's paper and the header
+                            // then names the paper being studied.
+                            val studyPaperId = state.filterPaperId ?: items[0]?.paperId
+                            if (studyPaperId != null) {
+                                TextButton(
+                                    onClick = {
+                                        navController.navigate(
+                                            com.mcqapp.ui.navigation.studyRoute(
+                                                paperId = studyPaperId,
+                                                categoryIds = state.categoryFilterIds.toList(),
+                                                bookmarks = true
+                                            )
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("bookmarks-study")
+                                ) { Text(stringResource(R.string.bookmarks_study)) }
+                            }
                             TextButton(onClick = {
                                 selectionMode = true
                                 selectedIds = emptySet()

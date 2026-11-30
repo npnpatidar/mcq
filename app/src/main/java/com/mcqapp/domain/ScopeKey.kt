@@ -65,7 +65,7 @@ object ScopeKey {
 }
 
 /** The kind of study pool a sitting draws from. */
-enum class StudyScopeKind { WHOLE, CATEGORY, TAG, MISTAKES }
+enum class StudyScopeKind { WHOLE, CATEGORY, TAG, MISTAKES, BOOKMARKS }
 
 /**
  * The scope of a Study sitting, carried by the route and resolved once at load.
@@ -82,7 +82,10 @@ data class StudyScope(
     /** The folded tag identity, when [kind] is [StudyScopeKind.TAG]. */
     val tag: String = ""
 ) {
-    val isRestricted: Boolean get() = kind == StudyScopeKind.TAG || kind == StudyScopeKind.MISTAKES
+    val isRestricted: Boolean
+        get() = kind == StudyScopeKind.TAG ||
+            kind == StudyScopeKind.MISTAKES ||
+            kind == StudyScopeKind.BOOKMARKS
 
     companion object {
         fun wholePaper(): StudyScope = StudyScope(StudyScopeKind.WHOLE)
@@ -95,13 +98,24 @@ data class StudyScope(
         fun mistakes(categoryIds: List<String> = emptyList()): StudyScope =
             StudyScope(StudyScopeKind.MISTAKES, categoryIds)
 
+        /**
+         * A bookmarked-card pool. Like tag and mistakes, it is an id-restricted
+         * sitting inside one paper: the ids are resolved from the bookmarks
+         * table and handed to the scheduler's own scoped queue, so a grade
+         * writes the same card state it would in a whole-paper sitting.
+         */
+        fun bookmarks(categoryIds: List<String> = emptyList()): StudyScope =
+            StudyScope(StudyScopeKind.BOOKMARKS, categoryIds)
+
         /** Reconstructs the scope from the route's flat arguments. */
         fun fromRoute(
             categoryIds: List<String>,
             tag: String,
-            mistakes: Boolean
+            mistakes: Boolean,
+            bookmarks: Boolean = false
         ): StudyScope = when {
             mistakes -> mistakes(categoryIds)
+            bookmarks -> bookmarks(categoryIds)
             tag.isNotBlank() -> tag(tag, categoryIds)
             categoryIds.isNotEmpty() -> categories(categoryIds)
             else -> wholePaper()
@@ -119,15 +133,16 @@ data class StudyScope(
     }
 }
 
-/** The three mutually exclusive choices in Study's scope menu. */
-enum class StudyScopeMenuChoice { WHOLE, TAG, MISTAKES }
+/** The mutually exclusive choices in Study's scope menu. */
+enum class StudyScopeMenuChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
 
 /** Fresh route arguments for a scope-menu choice; no Uri encoding. */
 data class StudyScopeMenuSelection(
     val categoryIds: List<String> = emptyList(),
     val leechesOnly: Boolean = false,
     val tag: String = "",
-    val mistakes: Boolean = false
+    val mistakes: Boolean = false,
+    val bookmarks: Boolean = false
 )
 
 /**
@@ -151,6 +166,10 @@ fun studyScopeMenuSelection(
     StudyScopeMenuChoice.MISTAKES -> StudyScopeMenuSelection(
         categoryIds = currentCategoryIds,
         mistakes = true
+    )
+    StudyScopeMenuChoice.BOOKMARKS -> StudyScopeMenuSelection(
+        categoryIds = currentCategoryIds,
+        bookmarks = true
     )
 }
 

@@ -154,6 +154,61 @@ class BookmarksUiTest {
     }
 
     /**
+     * G09: a saved question can be studied, not just opened in Browse. The
+     * route must carry the bookmarks flag and the paper, so the Study screen
+     * resolves the saved pool against that paper's schedules.
+     */
+    @Test
+    fun studyBookmarksStartsAScopedStudyRoute() {
+        compose.setContent {
+            val nav = rememberNavController()
+            NavHost(navController = nav, startDestination = "bookmarks") {
+                composable("bookmarks") {
+                    BookmarksScreen(repository = repository, navController = nav)
+                }
+                composable(
+                    route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("paperId") {
+                            type = androidx.navigation.NavType.StringType
+                        },
+                        androidx.navigation.navArgument("categories") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = ""
+                        },
+                        androidx.navigation.navArgument("leechesOnly") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        },
+                        androidx.navigation.navArgument("tag") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = ""
+                        },
+                        androidx.navigation.navArgument("mistakes") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        },
+                        androidx.navigation.navArgument("bookmarks") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        }
+                    )
+                ) { entry ->
+                    Text(
+                        "STUDY_DEST ${entry.arguments?.getString("paperId")} " +
+                            "bookmarks=${entry.arguments?.getBoolean("bookmarks")}"
+                    )
+                }
+            }
+        }
+        waitFor("UIBOOK focused question?")
+        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).performClick()
+
+        waitFor("STUDY_DEST")
+        compose.onNodeWithText("STUDY_DEST $PAPER bookmarks=true").assertIsDisplayed()
+    }
+
+    /**
      * Both paged screens share this error row, which carries the retry action.
      * A screen-level forced DB failure needs a repository seam the app does not
      * expose; this pins the retry wiring the Bookmarks refresh path relies on.

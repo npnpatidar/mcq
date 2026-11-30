@@ -134,7 +134,8 @@ fun StudyScreen(
     categoryIds: List<String> = emptyList(),
     leechesOnly: Boolean = false,
     tag: String = "",
-    mistakes: Boolean = false
+    mistakes: Boolean = false,
+    bookmarks: Boolean = false
 ) {
     val context = LocalContext.current
     // LocalResources (not LocalContext.current.resources) keeps the spoken
@@ -142,14 +143,15 @@ fun StudyScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val viewModel: StudyViewModel = viewModel(
-        key = "study-$paperId-${categoryIds.joinToString(",")}-$leechesOnly-$tag-$mistakes",
+        key = "study-$paperId-${categoryIds.joinToString(",")}-$leechesOnly-$tag-$mistakes-$bookmarks",
         factory = StudyViewModelFactory(
             context.applicationContext as Application,
             paperId,
             categoryIds,
             leechesOnly,
             tag,
-            mistakes
+            mistakes,
+            bookmarks
         )
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -239,8 +241,8 @@ fun StudyScreen(
     val showStudyHeader =
         !state.loading && state.loadError == null && !state.finished
 
-    // Tag/mistake scope is entered from the header and applied by navigating to
-    // a new route. Remembered so rotation cannot strand an open picker.
+    // Tag/mistake/bookmark scope is entered from the header and applied by
+    // navigating to a new route. Remembered so rotation cannot strand an open picker.
     var showScopeDialog by rememberSaveable { mutableStateOf(false) }
     fun scopeRoute(choice: StudyScopeMenuChoice, foldedTag: String = ""): String {
         val selection = studyScopeMenuSelection(categoryIds, choice, foldedTag)
@@ -249,7 +251,8 @@ fun StudyScreen(
             selection.categoryIds,
             leechesOnly = selection.leechesOnly,
             tag = selection.tag,
-            mistakes = selection.mistakes
+            mistakes = selection.mistakes,
+            bookmarks = selection.bookmarks
         )
     }
 
@@ -397,7 +400,9 @@ fun StudyScreen(
                     categoryIds = categoryIds,
                     currentTag = tag,
                     currentMistakes = mistakes,
+                    currentBookmarks = bookmarks,
                     loadTags = { pid, cats -> repository.tagCountsForStudyScope(pid, cats) },
+                    loadBookmarkCount = { pid, cats -> repository.bookmarkedCountForStudyScope(pid, cats) },
                     // Switching scope pushes a new study route, so the old
                     // screen's ViewModel stays alive in the back stack. End the
                     // sitting first, exactly as Back and "Done for now" do:
@@ -418,6 +423,11 @@ fun StudyScreen(
                         showScopeDialog = false
                         viewModel.stop()
                         navController.navigate(scopeRoute(StudyScopeMenuChoice.MISTAKES))
+                    },
+                    onPickBookmarks = {
+                        showScopeDialog = false
+                        viewModel.stop()
+                        navController.navigate(scopeRoute(StudyScopeMenuChoice.BOOKMARKS))
                     },
                     onSaveMistakes = {
                         scope.launch {
@@ -1778,6 +1788,7 @@ private fun StudySummary(
         EmptyReason.NothingDueInScope -> stringResource(R.string.nothing_due_in_scope)
         EmptyReason.NothingTricky -> stringResource(R.string.nothing_tricky)
         EmptyReason.NothingTrickyInScope -> stringResource(R.string.nothing_tricky_in_scope)
+        EmptyReason.NoBookmarksInScope -> stringResource(R.string.no_bookmarks_in_scope)
     }
     Column(
         modifier = Modifier

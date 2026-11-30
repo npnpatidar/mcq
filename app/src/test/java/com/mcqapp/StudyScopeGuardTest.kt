@@ -21,6 +21,8 @@ class StudyScopeGuardTest {
         assertFalse(canStartScope(ScopeChoice.TAG, "   "))
         assertTrue(canStartScope(ScopeChoice.WHOLE, ""))
         assertTrue(canStartScope(ScopeChoice.MISTAKES, ""))
+        // A bookmarks pool needs no second pick; the chip itself is the choice.
+        assertTrue(canStartScope(ScopeChoice.BOOKMARKS, ""))
     }
 
     @Test

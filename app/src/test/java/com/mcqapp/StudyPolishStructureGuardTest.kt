@@ -198,11 +198,11 @@ class StudyPolishStructureGuardTest {
         val handlers = screen.substring(start, screen.indexOf("onSaveMistakes", start))
         val stops = Regex("""viewModel\.stop\(\)""").findAll(handlers).count()
         val navigations = Regex("""navController\.navigate\(scopeRoute\(""").findAll(handlers).count()
-        assertEquals("all three scope picks must stop the sitting", 3, stops)
-        assertEquals("all three scope picks must navigate", 3, navigations)
+        assertEquals("all four scope picks must stop the sitting", 4, stops)
+        assertEquals("all four scope picks must navigate", 4, navigations)
         assertEquals(
             "each scope pick must stop before it navigates",
-            3,
+            4,
             Regex("""viewModel\.stop\(\)\s*\n\s*navController\.navigate\(scopeRoute\(""")
                 .findAll(handlers).count()
         )

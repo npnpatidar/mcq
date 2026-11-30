@@ -43,6 +43,34 @@ class StudyScopeTest {
     }
 
     @Test
+    fun bookmarksAreDecodedFromTheRouteFlagWithoutChangingTheOtherScopes() {
+        val scope = StudyScope.fromRoute(listOf("c1"), "", false, true)
+        assertEquals(StudyScopeKind.BOOKMARKS, scope.kind)
+        assertTrue(scope.isRestricted)
+        assertEquals(listOf("c1"), scope.categoryIds)
+        // Existing scopes keep their exact meaning: the new flag is additive.
+        assertEquals(StudyScopeKind.WHOLE, StudyScope.fromRoute(emptyList(), "", false, false).kind)
+        assertEquals(StudyScopeKind.TAG, StudyScope.fromRoute(emptyList(), "Physics", false).kind)
+        assertEquals(StudyScopeKind.MISTAKES, StudyScope.fromRoute(emptyList(), "", true).kind)
+    }
+
+    @Test
+    fun theBookmarksMenuChoiceStartsAFreshScopeInsideTheCurrentCategories() {
+        assertEquals(
+            StudyScopeMenuSelection(categoryIds = listOf("c1"), bookmarks = true),
+            studyScopeMenuSelection(listOf("c1"), StudyScopeMenuChoice.BOOKMARKS)
+        )
+        // A carried drill/tag must never leak into the pool the learner picked.
+        assertFalse(
+            studyScopeMenuSelection(listOf("c1"), StudyScopeMenuChoice.BOOKMARKS).leechesOnly
+        )
+        assertEquals(
+            "",
+            studyScopeMenuSelection(listOf("c1"), StudyScopeMenuChoice.BOOKMARKS).tag
+        )
+    }
+
+    @Test
     fun filterQueueKeepsOnlyAllowedQuestionsInOrder() {
         val queue = listOf(card("a"), card("b"), card("c"))
         assertEquals(

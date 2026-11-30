@@ -36,11 +36,12 @@
     </plurals>
     <string name="of_show_less">Show less</string>
 
-    <!-- Tag / mistake scoped Study -->
+    <!-- Tag / mistake / bookmark scoped Study -->
     <string name="of_study_scope">Study scope</string>
     <string name="of_scope_whole">Whole paper</string>
     <string name="of_scope_tag">By tag</string>
     <string name="of_scope_mistakes">Wrong answers</string>
+    <string name="of_scope_bookmarks">Bookmarked</string>
     <string name="of_scope_pick_tag">Pick a tag</string>
     <string name="of_scope_no_tags">No tags in this paper yet</string>
     <string name="of_scope_start">Start studying</string>

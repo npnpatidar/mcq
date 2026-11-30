@@ -273,7 +273,14 @@ internal enum class AppTheme(
     }
 }
 
-/** The seed colours a theme is built from; see [AppTheme]. */
+/**
+ * The seed colours a theme is built from; see [AppTheme].
+ *
+ * The four accents may be overridden per mode by an imported file that defines
+ * a separate light and dark palette. A null override means "use the shared
+ * accent", which is what every built-in theme does, so their behaviour is
+ * unchanged.
+ */
 internal data class ThemeSpec(
     val primary: Color,
     val secondary: Color,
@@ -286,7 +293,15 @@ internal data class ThemeSpec(
     val lightBackground: Color,
     val lightSurface: Color,
     val lightSurfaceVariant: Color,
-    val lightOnBackground: Color
+    val lightOnBackground: Color,
+    val lightPrimary: Color? = null,
+    val lightSecondary: Color? = null,
+    val lightTertiary: Color? = null,
+    val lightError: Color? = null,
+    val darkPrimary: Color? = null,
+    val darkSecondary: Color? = null,
+    val darkTertiary: Color? = null,
+    val darkError: Color? = null
 )
 
 /**
@@ -304,12 +319,21 @@ internal fun buildScheme(spec: ThemeSpec, dark: Boolean): ColorScheme {
     val surfaceVariant = if (dark) spec.darkSurfaceVariant else spec.lightSurfaceVariant
     val seedForeground = if (dark) spec.darkOnBackground else spec.lightOnBackground
 
+    // A file may pin a different accent per mode; a null override keeps the
+    // shared seed, so the built-in palettes derive exactly as before.
+    val primarySeed = if (dark) spec.darkPrimary ?: spec.primary else spec.lightPrimary ?: spec.primary
+    val secondarySeed =
+        if (dark) spec.darkSecondary ?: spec.secondary else spec.lightSecondary ?: spec.secondary
+    val tertiarySeed =
+        if (dark) spec.darkTertiary ?: spec.tertiary else spec.lightTertiary ?: spec.tertiary
+    val errorSeed = if (dark) spec.darkError ?: spec.error else spec.lightError ?: spec.error
+
     val onBackground = readableOn(seedForeground, background)
     val onSurface = readableOn(seedForeground, surface)
-    val primary = readableOn(spec.primary, surface)
-    val secondary = readableOn(spec.secondary, surface)
-    val tertiary = readableOn(spec.tertiary, surface)
-    val error = readableOn(spec.error, surface)
+    val primary = readableOn(primarySeed, surface)
+    val secondary = readableOn(secondarySeed, surface)
+    val tertiary = readableOn(tertiarySeed, surface)
+    val error = readableOn(errorSeed, surface)
 
     val primaryContainer = tonalContainer(primary, background, dark)
     val secondaryContainer = tonalContainer(secondary, background, dark)

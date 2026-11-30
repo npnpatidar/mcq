@@ -194,8 +194,9 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let {
-            // JSON is the advertised type; text/plain and octet-stream are
-            // there for pickers that do not label .json files.
+            // Theme files are JSON (the app's own format) or Base16/Base24
+            // YAML from tinted-theming. text/plain and octet-stream cover
+            // pickers that do not label either kind by its real MIME type.
             viewModel.importTheme(
                 it,
                 onError = { error -> viewModel.reportOperationError(R.string.theme_import_failed, error) }
@@ -249,6 +250,9 @@ fun SettingsScreen(
                     themeImportLauncher.launch(
                         arrayOf(
                             "application/json",
+                            "application/yaml",
+                            "text/yaml",
+                            "application/x-yaml",
                             "text/plain",
                             "application/octet-stream"
                         )

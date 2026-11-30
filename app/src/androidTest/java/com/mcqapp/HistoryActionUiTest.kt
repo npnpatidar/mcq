@@ -51,7 +51,7 @@ class HistoryActionUiTest {
     private val repository get() = app.repository
 
     @Before
-    fun seed() = runBlocking {
+    fun seed(): Unit = runBlocking {
         repository.ensurePaperAndCategory(PAPER, TITLE, CAT, CATEGORY)
         repository.saveQuestion(question("uia-q1", "UIA hard question?"))
         // A wrong answer puts the question in the hardest list and the
@@ -68,7 +68,7 @@ class HistoryActionUiTest {
     }
 
     @After
-    fun cleanup() = runBlocking { repository.deletePaper(PAPER) }
+    fun cleanup(): Unit = runBlocking { repository.deletePaper(PAPER) }
 
     private fun question(id: String, text: String) = Question(
         id = id,
@@ -195,7 +195,7 @@ class HistoryActionUiTest {
      * row, but must say why instead of silently ignoring the tap.
      */
     @Test
-    fun unresolvableWeakestRowSpeaksWhyInsteadOfTappingSilently() = runBlocking {
+    fun unresolvableWeakestRowSpeaksWhyInsteadOfTappingSilently(): Unit = runBlocking {
         repository.saveAttempt(
             paperId = PAPER,
             paperTitle = TITLE,

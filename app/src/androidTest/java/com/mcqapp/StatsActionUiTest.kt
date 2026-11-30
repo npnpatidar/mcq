@@ -161,6 +161,22 @@ class StatsActionUiTest {
         }
     }
 
+    /** The bar's parent row is clickable, so its buttons live in the unmerged tree. */
+    private fun waitForBarAction(description: String) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithContentDescription(
+                description, substring = true, useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForTag(tag: String) {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun noSpinner() = compose.waitUntil(60_000) {
         compose.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
             .fetchSemanticsNodes().isEmpty()
@@ -176,6 +192,9 @@ class StatsActionUiTest {
         compose.onAllNodesWithText(app.getString(R.string.tab_retention), substring = false)[0]
             .performScrollTo().performClick()
         noSpinner()
+        // The spinner leaves before the follow-up reads land; wait for a chart
+        // on this tab so a scope switch cannot be mistaken for a loaded slice.
+        waitForTag("stats-retention-trend")
     }
 
     private fun goBackToStats() {
@@ -197,7 +216,11 @@ class StatsActionUiTest {
     @Test
     fun aRankedCardStudyActionOpensItsPaperAndBackReturns() {
         host()
-        compose.onAllNodesWithText(questionText, substring = false)[0]
+        // WeakCardRow is clickable, which merges its stem and summary into one
+        // semantics node; an exact text match never fires and the text arrives
+        // after the spinner leaves.
+        waitForText(questionText)
+        compose.onAllNodesWithText(questionText, substring = true)[0]
             .performScrollTo().performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("stats-card-study").fetchSemanticsNodes().isNotEmpty()
@@ -219,8 +242,10 @@ class StatsActionUiTest {
         host()
         selectPaper()
         openRetentionTab()
+        val retestTag = app.getString(R.string.stats_action_retest_these_a11y, tag)
+        waitForBarAction(retestTag)
         compose.onNodeWithContentDescription(
-            app.getString(R.string.stats_action_retest_these_a11y, tag)
+            retestTag, substring = true, useUnmergedTree = true
         ).performScrollTo().performClick()
 
         waitForText("TEST_DEST")
@@ -239,8 +264,10 @@ class StatsActionUiTest {
         host()
         selectPaper()
         openRetentionTab()
+        val studyCategory = app.getString(R.string.stats_action_study_these_a11y, categoryTitle)
+        waitForBarAction(studyCategory)
         compose.onNodeWithContentDescription(
-            app.getString(R.string.stats_action_study_these_a11y, categoryTitle)
+            studyCategory, substring = true, useUnmergedTree = true
         ).performScrollTo().performClick()
 
         waitForText("STUDY_DEST")
@@ -259,25 +286,30 @@ class StatsActionUiTest {
     fun allPapersRetentionBarsOfferNoCrossPaperAction() {
         host()
         openRetentionTab()
-        // No paper chip was selected: the tag/category slices and the interval
-        // bands only have first-writer-wins cards, so they must stay read-only.
+        // Wait for the bars themselves: an absence check before they render
+        // would pass vacuously. No paper chip was selected, so the tag/category
+        // slices and the interval bands must stay read-only.
+        waitForTag("stats-tag-retention")
+        waitForTag("stats-interval-retention")
         assertTrue(
             "tag bar must not offer a cross-paper Study",
             compose.onAllNodesWithContentDescription(
-                app.getString(R.string.stats_action_study_these_a11y, tag), substring = true
+                app.getString(R.string.stats_action_study_these_a11y, tag),
+                substring = true, useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
             "category bar must not offer a cross-paper Retest",
             compose.onAllNodesWithContentDescription(
                 app.getString(R.string.stats_action_retest_these_a11y, categoryTitle),
-                substring = true
+                substring = true, useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
             "interval bars must not offer a cross-paper action",
             compose.onAllNodes(
-                hasTestTag("stats-bar-study") and hasAnyAncestor(hasTestTag("stats-interval-retention"))
+                hasTestTag("stats-bar-study") and hasAnyAncestor(hasTestTag("stats-interval-retention")),
+                useUnmergedTree = true
             ).fetchSemanticsNodes().isEmpty()
         )
     }

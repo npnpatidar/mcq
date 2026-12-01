@@ -324,8 +324,16 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.81` is the
-  published release (actionable findings on Statistics and History — one-tap
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.82` is the
+  published release (the Study hidden-cards dialog — the list under the paper
+  name now says "hidden" because it holds suspended and buried cards, scrolls
+  inside a height-bounded popup, shows each card with a status mark and two
+  icon actions, restores instead of "Unsuspend", and deletes a question after
+  a confirmation that names the card and states the schedule, review history,
+  statistics and bookmark go with it; a failed delete is reported inside the
+  popup; the row's icons sit on even 16 dp gaps in deliberate 40 dp boxes; a
+  successful Retry on the Study load-error screen now clears the error).
+  `0.0.81` shipped actionable findings on Statistics and History — one-tap
   paper/category/tag Study and Retest with a usable test length, and an
   unresolvable weakest row that says why; save-and-exit of a live test with a
   resume card on Library; all three Anki export paths — Library, Browse

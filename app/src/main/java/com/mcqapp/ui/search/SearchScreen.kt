@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -278,7 +279,13 @@ fun SearchScreen(
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Tagged so a test can scroll a specific result into view
+                    // before asserting on its row: a LazyColumn only composes
+                    // what the viewport holds, so an off-screen result has no
+                    // semantics at all.
+                    .testTag("search-list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(

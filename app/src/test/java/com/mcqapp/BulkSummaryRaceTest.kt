@@ -2,6 +2,7 @@ package com.mcqapp
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import com.mcqapp.data.repository.BulkBookmarkSummary
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
@@ -10,6 +11,7 @@ import com.mcqapp.ui.browse.BrowseFilterState
 import com.mcqapp.ui.browse.BrowseViewModel
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.SearchViewModel
+import android.os.Looper
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,7 +78,7 @@ class BulkSummaryRaceTest {
         viewModel.updateQuery("ALPHATOKEN")
         // Wait for the committed request to resolve the summary at all.
         runBlocking {
-            kotlinx.coroutines.delay(700)
+            waitForSummary()
         }
         val settled = viewModel.bulkSummary.value
         assertEquals("the committed request resolved the real total", ROWS, settled.total)
@@ -110,7 +112,7 @@ class BulkSummaryRaceTest {
     fun aStaleFilterCannotRelabelTheBrowseSummary() = runBlocking {
         val viewModel = BrowseViewModel(app, PAPER)
         viewModel.updateQuery("ALPHATOKEN")
-        runBlocking { kotlinx.coroutines.delay(700) }
+        waitForSummary()
         val settled = viewModel.bulkSummary.value
         assertEquals(ROWS, settled.total)
 
@@ -130,7 +132,7 @@ class BulkSummaryRaceTest {
     fun theLiveFilterStillUpdatesTheBrowseSummary() = runBlocking {
         val viewModel = BrowseViewModel(app, PAPER)
         viewModel.updateQuery("ALPHATOKEN")
-        runBlocking { kotlinx.coroutines.delay(700) }
+        waitForSummary()
         val settled = viewModel.bulkSummary.value
 
         viewModel.publishBulkSummary(
@@ -145,15 +147,30 @@ class BulkSummaryRaceTest {
     fun theBlankRequestEmptiesTheSummaryRatherThanKeepingTheLastSet() = runBlocking {
         val viewModel = SearchViewModel(app)
         viewModel.updateQuery("ALPHATOKEN")
-        runBlocking { kotlinx.coroutines.delay(700) }
+        waitForSummary()
         assertEquals(ROWS, viewModel.bulkSummary.value.total)
 
         viewModel.updateQuery("")
-        runBlocking { kotlinx.coroutines.delay(700) }
+        waitForSummary()
         assertTrue(
             "a blank query has no result set to act on",
             viewModel.bulkSummary.value == BulkBookmarkSummary()
         )
+    }
+
+    /**
+     * Lets the ViewModel's 300 ms debounce and its collectors actually run.
+     *
+     * `viewModelScope` is Dispatchers.Main.immediate and Robolectric's looper is
+     * paused, so a `runBlocking { delay(...) }` on the test thread blocks the one
+     * thread the looper would need and nothing commits — the summary stays at its
+     * initial 0. `idleFor` advances the looper including its delayed tasks, which
+     * is the project's existing pattern for exactly this
+     * (see TestSessionCountdownIsolationTest).
+     */
+    private fun waitForSummary() {
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private companion object {

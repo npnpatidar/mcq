@@ -3,6 +3,7 @@ package com.mcqapp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -115,12 +116,18 @@ class SearchBulkBookmarkUiTest {
 
     /**
      * Types [word] into the search field, REPLACING whatever is already there.
-     * `performTextInput` inserts at the cursor, so without the clear first a
-     * second query became "BULKTOKENSMALLTOKEN" and matched nothing.
+     * `performTextInput` inserts at the cursor, so without a clear first a second
+     * query became "BULKTOKENSMALLTOKEN" and matched nothing.
+     *
+     * The clear button is only composed while the field is non-empty, so it is
+     * tapped only when there is something to clear — tapping it unconditionally
+     * fails on the first query of every test.
      */
     private fun typeWord(word: String = "BULKTOKEN") {
-        compose.onNodeWithContentDescription(app.getString(R.string.clear_search))
-            .performClick()
+        compose.onAllNodesWithContentDescription(app.getString(R.string.clear_search))
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.let { compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick() }
         compose.onNode(hasSetTextAction()).performTextInput(word)
     }
 

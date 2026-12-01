@@ -731,6 +731,36 @@ fun BrowseScreen(
                 .distinctUntilChanged()
                 .collect { rows -> if (rows.isNotEmpty()) viewModel.onVisibleRows(rows) }
         }
+        // Where the term is allowed to come from. A NON-STICKY block above the
+        // list, not a row inside the sticky header: the header must keep its
+        // original height or a tall chip row pushes the search field off screen
+        // once the list narrows (BrowseStickyControlsUiTest), and a
+        // horizontally-scrolling chip row would put a SECOND ScrollBy inside
+        // the list and break the window mapping (BrowseWindowUiTest). Wrapping
+        // here keeps the list the only scrollable and the block itself is never
+        // scrolled, so it stays reachable at every depth.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            com.mcqapp.ui.common.MatchInFilterChips(
+                selected = filterState.matchFields,
+                onToggle = viewModel::toggleMatchField,
+                onSelectAll = viewModel::selectAllMatchFields
+            )
+            // The bulk action covers the WHOLE current result set, so its count
+            // is the scope's own total — not the loaded page. Hidden entirely
+            // when there is nothing to act on.
+            MatchInBulkBookmarkActions(
+                total = bulkSummary.total,
+                allBookmarked = bulkSummary.allBookmarked,
+                busy = bulkRunning,
+                onBookmarkAll = {
+                    viewModel.bookmarkAll { changed -> onBulkDone(changed, false) }
+                },
+                onClearAll = {
+                    viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -812,28 +842,6 @@ fun BrowseScreen(
                             )
                         }
                     }
-                    // Where the term is allowed to come from, right under the
-                    // search box and OUTSIDE the collapsible panel: it narrows
-                    // the results themselves, so it must stay reachable while
-                    // the card-level chips are collapsed away.
-                    com.mcqapp.ui.common.MatchInFilterChips(
-                        selected = filterState.matchFields,
-                        onToggle = viewModel::toggleMatchField,
-                        onSelectAll = viewModel::selectAllMatchFields
-                    )
-                    // The bulk action covers the WHOLE current result set, so
-                    // its count is the scope's own total — not the loaded page.
-                    MatchInBulkBookmarkActions(
-                        total = bulkSummary.total,
-                        allBookmarked = bulkSummary.allBookmarked,
-                        busy = bulkRunning,
-                        onBookmarkAll = {
-                            viewModel.bookmarkAll { changed -> onBulkDone(changed, false) }
-                        },
-                        onClearAll = {
-                            viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
-                        }
-                    )
                     // Composed only while expanded: a collapsed visit keeps the
                     // chips and category dropdown out of semantics entirely.
                     if (filtersExpanded) {

@@ -147,7 +147,25 @@ class SearchMatchKindDbTest {
         )
     }
 
+    /**
+     * The match kinds through the ALL-scope prefilter.
+     *
+     * This MUST be `searchIncludingOptions`, not `search`: `search` is the
+     * QUESTIONS scope, whose predicate deliberately never tests option texts
+     * (see its KDoc), so a row whose only occurrence of the term is in an option
+     * is not a candidate there at all — the query returns no row for it and the
+     * assertion fails on a missing key rather than a wrong label.
+     */
     private suspend fun kinds(flags: MatchFieldFlags = allFlags): Map<String, Int> =
+        db.questionDao()
+            .searchIncludingOptions(
+                "tejaji", "tejaji", 50, 0, flags.questionText, flags.options,
+                flags.correctOption, flags.back, flags.tags, flags.passage
+            )
+            .associate { it.question.id to it.matchKind }
+
+    /** The same rows through the QUESTIONS-scope prefilter: no options at all. */
+    private suspend fun kindsWithoutOptions(flags: MatchFieldFlags = allFlags): Map<String, Int> =
         db.questionDao()
             .search("tejaji", "tejaji", 50, 0, flags.questionText, flags.options,
                 flags.correctOption, flags.back, flags.tags, flags.passage)
@@ -176,8 +194,10 @@ class SearchMatchKindDbTest {
     @Test
     fun theWrongAnswerOptionIsLabelledAnOptionNotTheStem() = runBlocking {
         val row = db.questionDao()
-            .search("tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
-                allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage)
+            .searchIncludingOptions(
+                "tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
+                allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage
+            )
             .single { it.question.id == "q-wrong-option" }
 
         assertEquals(MatchField.OPTIONS.code, row.matchKind)
@@ -202,6 +222,27 @@ class SearchMatchKindDbTest {
         assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
         assertTrue("the option-only hit is gone", !found.containsKey("q-wrong-option"))
         assertTrue("the correct-option hit is gone", !found.containsKey("q-right-option"))
+    }
+
+    /**
+     * The prefilter contract the scope chips are built on: the QUESTIONS-scope
+     * statement never tests option texts, so an option-only row is absent from it
+     * no matter which fields are ticked. Pinned so the scope derivation cannot
+     * quietly widen the QUESTIONS prefilter back into an ALL one.
+     */
+    @Test
+    fun theQuestionsScopePrefilterNeverTestsOptionTexts() = runBlocking {
+        val found = kindsWithoutOptions()
+
+        assertTrue("the stem hit survives", found.containsKey("q-text"))
+        assertTrue(
+            "an option-only row is not a QUESTIONS-scope candidate",
+            !found.containsKey("q-wrong-option")
+        )
+        assertTrue(
+            "nor is a correct-option-only row",
+            !found.containsKey("q-right-option")
+        )
     }
 
     @Test
@@ -252,7 +293,8 @@ class SearchMatchKindDbTest {
     @Test
     fun theRowStillCarriesTheFieldsTheListRenders() = runBlocking {
         val rows: List<QuestionSearchRow> = db.questionDao()
-            .search("tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
+            .searchIncludingOptions(
+                "tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
                 allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage)
 
         assertTrue(rows.isNotEmpty())

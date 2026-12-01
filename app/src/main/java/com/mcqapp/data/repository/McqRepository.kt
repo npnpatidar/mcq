@@ -857,7 +857,7 @@ class McqRepository internal constructor(
         // nothing at all is honest, and the row still appears because the
         // authority (the in-memory filter) accepted it.
         val hits = attachProvenance(questions).map { hit ->
-            MatchField.of(kindById[hit.question.id] ?: 0)
+            MatchField.of(kindById[hit.question.id] ?: MatchField.NO_MATCH)
                 ?.let { hit.copy(matchKind = it) } ?: hit
         }
         return GlobalSearchPage(hits, next)

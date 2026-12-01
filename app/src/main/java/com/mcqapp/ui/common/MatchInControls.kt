@@ -1,15 +1,14 @@
 package com.mcqapp.ui.common
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -60,18 +59,19 @@ internal fun matchFieldLabelRes(field: MatchField): Int =
  * The row of ticks. [selected] holds the fields the learner allowed; an empty
  * set is a real choice (it matches nothing), never "all".
  *
- * ONE horizontally scrolling line, not a wrapping FlowRow: six chips plus the
- * caption wrap to three rows on a 320 dp screen, and on Browse that row sits in
- * the sticky header — three rows of chips made the header taller than the
- * viewport, so after a query narrowed the list LazyColumn clamped the scroll and
- * the search field itself scrolled out of sight (BrowseStickyControlsUiTest).
- * A sideways-scrolling row is one line at every width, and the app already uses
- * that pattern for the review calendar.
+ * A plain WRAPPING row, deliberately NOT a horizontally-scrolling one. A scroll
+ * row put a second `ScrollBy` node inside Browse's list, which broke the window
+ * mapping (two scrollables, so "scroll away and back" read the wrong one), and
+ * it did not solve the height problem it was meant to solve either. Wrapping at
+ * least keeps the list the only scrollable; on Browse the row is also placed
+ * OUTSIDE the sticky header so the header keeps its original height and the
+ * search field stays reachable after a deep scroll.
  *
  * Each chip carries the field's name and its ticked state as its content
  * description, so TalkBack says which field it is and whether it is on — a bare
  * FilterChip announces only the selected state otherwise.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatchInFilterChips(
     selected: Set<MatchField>,
@@ -79,17 +79,16 @@ fun MatchInFilterChips(
     onSelectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             stringResource(R.string.search_match_in),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp)
+            modifier = Modifier.padding(end = 4.dp, top = 8.dp)
         )
         // One tap back to every field on. Without it, a learner who unticked all
         // six has to tick each one back to undo the experiment.

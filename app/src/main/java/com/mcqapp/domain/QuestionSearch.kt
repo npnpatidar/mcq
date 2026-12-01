@@ -245,8 +245,21 @@ enum class MatchField(val code: Int) {
     companion object {
         val All: Set<MatchField> = entries.toSet()
 
-        /** The field whose [code] the query computed; null for "nothing". */
-        fun of(code: Int): MatchField? = entries.firstOrNull { it.code == code }
+        /**
+         * The value the SQL writes when nothing matched: a blank query, a row
+         * that is not a search result at all, or a row the prefilter kept only
+         * through its fragment arm where the whole-query `LIKE` the CASE tests
+         * found nothing to name. Named so a call site reads
+         * [NO_MATCH] rather than a bare `0`.
+         */
+        const val NO_MATCH = 0
+
+        /**
+         * The field whose [code] the query computed; null for [NO_MATCH], which
+         * is the caller's signal to render no pill rather than to guess one.
+         */
+        fun of(code: Int): MatchField? =
+            if (code == NO_MATCH) null else entries.firstOrNull { it.code == code }
     }
 }
 

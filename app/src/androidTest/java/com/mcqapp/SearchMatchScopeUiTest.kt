@@ -1,12 +1,15 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -65,6 +68,7 @@ class SearchMatchScopeUiTest {
     private val stemOfBackHit = "BACKSTEMED Which deed is remembered?"
     private val stemOfTagHit = "TAGSTEMED Which deed is remembered?"
     private val stemOfCard = "WHORODE Who rode to Bhati?"
+    private val stemOfCorrectHit = "CORRECTSTEMED Which deed is remembered?"
 
     @Before
     fun seed() = runBlocking {
@@ -99,6 +103,13 @@ class SearchMatchScopeUiTest {
             options = listOf("Riding", "Singing"),
             correct = listOf(0),
             tags = listOf("Tejaji")
+        )
+        // The word only in the CORRECT option — told apart from the distractor.
+        question(
+            id = "$PAPER-correct",
+            stem = stemOfCorrectHit,
+            options = listOf("Tejaji", "Chambal"),
+            correct = listOf(0)
         )
         // A flashcard: zero options, so its back is its answer.
         question(
@@ -154,6 +165,30 @@ class SearchMatchScopeUiTest {
         compose.onNode(hasSetTextAction()).performTextInput(WORD)
     }
 
+    /**
+     * Scrolls the result carrying [stem] into view and returns whether its row
+     * is composed.
+     *
+     * A LazyColumn composes only what the viewport holds, so a result below the
+     * fold has no semantics at all — asserting on it without scrolling reads as
+     * "the label is missing" when it is merely off screen. With five results on
+     * a 320 x 640 emulator the last one or two are always below the fold.
+     */
+    private fun scrollToRow(stem: String) {
+        compose.onNodeWithTag("search-list")
+            .performScrollToNode(hasText(stem, substring = true))
+    }
+
+    /** Asserts the pill on the row carrying [stem]. */
+    private fun assertRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
+        scrollToRow(stem)
+        compose.onAllNodesWithText(text(pillRes), substring = true)
+            .fetchSemanticsNodes()
+            .let { nodes ->
+                assertTrue("row '$stem' must show its match location", nodes.isNotEmpty())
+            }
+    }
+
     private fun waitForText(text: String) {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -181,16 +216,14 @@ class SearchMatchScopeUiTest {
         typeWord()
 
         // Every place the word sits is still found with all six chips on: the
-        // option-only distractor, the stem, the back, the tag.
-        waitForText(text(R.string.match_in_option))
-        waitForText(text(R.string.match_in_question_text))
-        waitForText(text(R.string.match_in_explanation))
-        waitForText(text(R.string.match_in_tag))
-        assertTrue(
-            "the question about another topic must still be found",
-            compose.onAllNodesWithText(stemOfOptionOnly, substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        )
+        // option-only distractor, the stem, the back, the tag, the card's back.
+        // Each row is scrolled to before its pill is read — a LazyColumn composes
+        // only the viewport, so an off-screen row has no semantics to assert on.
+        assertRowPill(stemOfOptionOnly, R.string.match_in_option)
+        assertRowPill(stemOfStemHit, R.string.match_in_question_text)
+        assertRowPill(stemOfBackHit, R.string.match_in_explanation)
+        assertRowPill(stemOfTagHit, R.string.match_in_tag)
+        assertRowPill(stemOfCard, R.string.match_in_answer)
     }
 
     // --- each result says where it matched ----------------------------------
@@ -201,12 +234,14 @@ class SearchMatchScopeUiTest {
         typeWord()
 
         // The option-only distractor reads as an option hit, not as a question
-        // about the word.
-        waitForText(text(R.string.match_in_option))
+        // about the word — the owner's whole point.
+        assertRowPill(stemOfOptionOnly, R.string.match_in_option)
         // The stem row reads as a question-text hit.
-        waitForText(text(R.string.match_in_question_text))
+        assertRowPill(stemOfStemHit, R.string.match_in_question_text)
         // The tag-only row reads as a tag hit.
-        waitForText(text(R.string.match_in_tag))
+        assertRowPill(stemOfTagHit, R.string.match_in_tag)
+        // The correct option is told apart from the other options.
+        assertRowPill(stemOfCorrectHit, R.string.match_in_correct_option)
     }
 
     @Test
@@ -217,8 +252,8 @@ class SearchMatchScopeUiTest {
         // The card found through its back is labelled with the answer (its back
         // IS its answer), while the MCQ found through its back is labelled with
         // the explanation.
-        waitForText(text(R.string.match_in_answer))
-        waitForText(text(R.string.match_in_explanation))
+        assertRowPill(stemOfCard, R.string.match_in_answer)
+        assertRowPill(stemOfBackHit, R.string.match_in_explanation)
     }
 
     // --- unticking one field narrows, it does not reorder -------------------
@@ -234,10 +269,12 @@ class SearchMatchScopeUiTest {
         // The option-only distractor disappears entirely…
         waitForGone(stemOfOptionOnly)
         // …and the question about the word survives, still labelled.
-        waitForText(text(R.string.match_in_question_text))
-        compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
-            .fetchSemanticsNodes()
-            .let { assertTrue("the stem hit is still labelled", it.isNotEmpty()) }
+        scrollToRow(stemOfStemHit)
+        assertTrue(
+            "the stem hit is still labelled",
+            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
     }
 
     @Test
@@ -277,9 +314,16 @@ class SearchMatchScopeUiTest {
         ).forEach { res ->
             compose.onNodeWithText(text(res)).assertIsDisplayed()
         }
-        // And the same labels on the rows.
-        waitForText(text(R.string.match_in_option))
-        waitForText(text(R.string.match_in_question_text))
+        // And the same labels on the rows, read through the browse list's own
+        // tag so the assertion is not chasing a collapsed row.
+        compose.onNodeWithTag("browse-list").performScrollToNode(
+            hasText(stemOfStemHit, substring = true)
+        )
+        assertTrue(
+            "Browse's rows carry the same match labels",
+            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
     }
 
     @Test
@@ -291,7 +335,14 @@ class SearchMatchScopeUiTest {
         untickChip(R.string.search_match_options)
 
         waitForGone(stemOfOptionOnly)
-        waitForText(text(R.string.match_in_question_text))
+        compose.onNodeWithTag("browse-list").performScrollToNode(
+            hasText(stemOfStemHit, substring = true)
+        )
+        assertTrue(
+            "the stem hit survives on Browse too",
+            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
     }
 
     // --- accessibility ------------------------------------------------------

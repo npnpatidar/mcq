@@ -1388,7 +1388,10 @@ class StudyAndSelectionUiTest {
         // rather than hiding the casing by seeding an all-lowercase tag.
         seedPaper(
             "ui-tagscope", "UITagScope Paper", "ui-tagscope-c",
-            single("ui-tagscope-q1", "ui-tagscope-c").copy(tags = listOf("Polity"))
+            single("ui-tagscope-q1", "ui-tagscope-c").copy(tags = listOf("Polity")),
+            // Untagged, and served LAST in the paper's order: a tag-scoped
+            // sitting must not reach it, so its absence is the scope check.
+            single("ui-tagscope-q2", "ui-tagscope-c")
         )
         compose.setContent { McqNavHost(repository = repository) }
 
@@ -1408,8 +1411,9 @@ class StudyAndSelectionUiTest {
 
         // A literal, not the resource: resolving the expectation from the very
         // string the fix changed would let this pass on the old behaviour too.
-        // This class already pins English copy on this node (the category
-        // scope's `hasText("Parent")` above).
+        // This class already pins English copy that way on its drawer rows
+        // (`hasText("Test (1 categories)")`, `hasText("Study (1 categories)")`,
+        // `hasText("Study selection (2 new)")`).
         waitForTag("study-scope-label")
         compose.onNodeWithTag("study-scope-label")
             .assert(hasText("By tag: polity"))
@@ -1417,6 +1421,14 @@ class StudyAndSelectionUiTest {
             "the sitting is really scoped to the tagged question",
             compose.onAllNodesWithText("UITest ui-tagscope-q1?", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
+        )
+        // The decoy carries no tag, so it is outside the pool: the header names
+        // the tag AND the pool excludes the untagged question, which a copy-only
+        // assertion could not tell apart.
+        assertTrue(
+            "an untagged question must not be served by a tag-scoped sitting",
+            compose.onAllNodesWithText("UITest ui-tagscope-q2?", substring = true)
+                .fetchSemanticsNodes().isEmpty()
         )
     }
 

@@ -255,11 +255,13 @@ class UpdateAnswersOnDuplicateTest {
     }
 
     /**
-     * The stored CSV is normalised on every write, so the comparison has to
-     * normalise the incoming list too: joining the DTO's raw tags reported a
-     * file carrying case variants ("Java", "java") as a non-hashed change on
-     * EVERY re-import — the duplicate was re-written and reported as updated
-     * forever, even though nothing about it changed.
+     * On main both sides of the tag comparison were raw, so they matched and
+     * this could not bite; it pins the pair of changes this fix makes. The
+     * stored CSV is now normalised on every write, so the comparison must
+     * normalise the incoming list the same way: join it raw and a file
+     * carrying case variants ("Java", "java") reads as a CSV change on EVERY
+     * re-import — no update, but it never reads as a duplicate either, and the
+     * two write paths drift the moment one of them moves without the other.
      */
     @Test
     fun aFileWithCaseVariantsIsADuplicateOnEveryReimport() = kotlinx.coroutines.runBlocking {

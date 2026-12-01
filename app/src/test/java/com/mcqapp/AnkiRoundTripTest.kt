@@ -480,13 +480,14 @@ class AnkiRoundTripTest {
     }
 
     /**
-     * The identity the merge uses ignores whitespace AND hyphens, so it must
-     * not collapse a tag whose hyphen is part of its name: "well-known" is
-     * exported unchanged (nothing to hyphenate) and comes back as one tag
-     * under its own spelling, exactly as it did before the multi-word merge.
+     * The merge keys on the writer's own transform — whitespace runs become
+     * one hyphen — and on nothing else, so two stored tags that differ only by
+     * a hyphen stay two tags. An identity that stripped hyphens as well would
+     * merge "well-known" and "wellknown" into one and lose a tag a plain
+     * `.distinct()` never lost.
      */
     @Test
-    fun aLegitimatelyHyphenatedTagStaysOneTag() {
+    fun hyphenatedAndUnhyphenatedTagsStayDistinct() {
         val paper = PaperDto(
             id = "p1",
             title = "Words",
@@ -501,20 +502,23 @@ class AnkiRoundTripTest {
                             options = listOf(OptionDto("a", "Yes"), OptionDto("b", "No")),
                             correctOptionIds = listOf("a"),
                             explanation = "A famous one.",
-                            tags = listOf("well-known")
+                            // Two tags that differ only by a hyphen.
+                            tags = listOf("well-known", "wellknown")
                         )
                     )
                 )
             )
         )
 
-        // The note field keeps the hyphen, so both lists carry one spelling.
+        // The writer's transform touches only whitespace, so both spellings
+        // reach the note field unchanged.
         val noteTagColumn = collectionNoteTags(apkgOf(paper)).single()
-        assertTrue("the note publishes the hyphen: $noteTagColumn", noteTagColumn.contains("well-known"))
+        assertTrue("the note publishes both: $noteTagColumn", noteTagColumn.contains("well-known"))
+        assertTrue("the note publishes both: $noteTagColumn", noteTagColumn.contains("wellknown"))
 
         val q = AnkiPackageReader.read(apkgOf(paper))
             .file.papers.single().categories.single().questions.single()
-        assertEquals(listOf("well-known"), q.tags)
+        assertEquals(listOf("well-known", "wellknown"), q.tags)
     }
 
     /** The `tags` column of every note in the written package. */

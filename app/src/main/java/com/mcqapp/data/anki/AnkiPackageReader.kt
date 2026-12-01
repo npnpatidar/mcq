@@ -1028,9 +1028,10 @@ object AnkiPackageReader {
                 // AND "machine-learning" for one stored tag, and the folded
                 // identity `TagNormalizer.fold` uses cannot equate them either
                 // (it only trims and lowercases — that identity is what the
-                // index and the search fold are pinned to). Merge on an
-                // identity that ignores both separators; the payload is first
-                // in the list, so the spelling the export wrote wins.
+                // index and the search fold are pinned to). Merge on the
+                // writer's own hyphenation, so only that one pair collapses;
+                // the payload is first in the list, so the spelling the export
+                // wrote wins.
                 tags = ankiTags(payload.tags, note.tags),
                 passageId = payload.passageId
             ),
@@ -1477,19 +1478,22 @@ object AnkiPackageReader {
 
     /**
      * Anki's tag field cannot hold a space (it is the separator), so our own
-     * export hyphenates whitespace in it while the hidden payload keeps the
-     * tag exactly as authored. Merging the two lists for one note has to
-     * collapse those spellings onto each other: an identity that ignores
-     * whitespace and hyphens, grouped with the payload's spelling first.
+     * export hyphenates whitespace in it — [AnkiPackageWriter.formatTags]
+     * replaces each whitespace run with one hyphen — while the hidden payload
+     * keeps the tag exactly as authored. Merging the two lists for one note
+     * has to collapse exactly those spellings onto each other, and nothing
+     * more, so the key is the writer's own transform: trim, then whitespace
+     * runs become a hyphen.
      *
-     * A legitimately hyphenated tag ("well-known") is its own group in both
-     * lists and stays a single tag under its own spelling, and a single-word
-     * tag is untouched — only a payload spelling and its hyphenated twin
-     * collapse.
+     * That is deliberately narrower than "strip whitespace and hyphens":
+     * "well-known" and "wellknown" are two stored tags, and an identity that
+     * ignored hyphens as well would merge them and lose one — a loss a plain
+     * `.distinct()` never had. The payload is first in the list, so the
+     * spelling the export wrote wins.
      */
     private fun ankiTags(payloadTags: List<String>, noteTags: List<String>): List<String> =
         (payloadTags + noteTags)
-            .groupBy { it.trim().lowercase().replace(ANKI_TAG_SEPARATORS, "") }
+            .groupBy { it.trim().replace(ANKI_TAG_FIELD_HYPHENATION, "-") }
             .values
             .map { it.first() }
 
@@ -1549,13 +1553,14 @@ private val CLOZE_PATTERN =
     Regex("\\{\\{c(\\d+)::(.*?)(?:::.*?)?\\}\\}", RegexOption.DOT_MATCHES_ALL)
 
 /**
- * The separators a stored tag cannot carry: a space (Anki's tag separator, so
- * the writer hyphenates it) and the hyphen that replaces it. An identity built
- * by stripping both is what lets a payload tag and the note's hyphenated twin
- * be recognised as the one tag they are — unlike [com.mcqapp.domain.TagNormalizer.fold],
- * whose trim-and-lowercase identity the index and the search fold are pinned to.
+ * The whitespace runs [AnkiPackageWriter.formatTags] turns into single hyphens
+ * in the note's tag field. Mirroring that transform — and only it — is what
+ * lets a payload spelling ("machine learning") and the note's hyphenated twin
+ * ("machine-learning") be recognised as the one tag they are, while two stored
+ * tags that differ by a hyphen without whitespace ("well-known", "wellknown")
+ * stay distinct.
  */
-private val ANKI_TAG_SEPARATORS = Regex("[\\s-]+")
+private val ANKI_TAG_FIELD_HYPHENATION = Regex("\\s+")
 
 /** What Anki renders in place of the cloze a card is asking for. */
 private const val CLOZE_BLANK = "[...]"

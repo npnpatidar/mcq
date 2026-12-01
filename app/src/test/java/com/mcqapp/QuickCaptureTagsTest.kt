@@ -17,12 +17,17 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Quick capture's tag field is the same CSV the editor, the CSV reader and
+ * Quick capture's tag field is the same CSV the editor, the CSV readers and
  * every tag query parse back into a list. `listOf(tag.trim())` treated the
  * whole field as one label, so "a, b" was stored as a single tag — its
  * identity the literal string "a, b" — while the CSV reader split it back
  * into two and the index held one row. The write must go through the shared
  * parser.
+ *
+ * Of the three cases below, only the comma-separated one fails on the old
+ * behaviour (CSV "a, b" with one index row); the blank-field and single-tag
+ * cases guard what the shared parser must NOT do — invent a blank tag, or
+ * change a field that was already one tag.
  *
  * Robolectric opens a real SQLite database, so this runs on x86_64 CI only.
  */

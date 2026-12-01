@@ -284,7 +284,7 @@ class StreamingImporterEquivalenceTest {
     /**
      * A re-import that changes ONLY a tag takes the duplicate-refresh path in
      * both importers, and that path used to rewrite the CSV pair and return —
-     * leaving the old `question_tags` row behind in the streaming importer.
+     * leaving the old `question_tags` row behind in BOTH importers.
      * `question_tags` is in the dump now, so a one-sided reintroduction of
      * that divergence shows up here instead of passing silently.
      */

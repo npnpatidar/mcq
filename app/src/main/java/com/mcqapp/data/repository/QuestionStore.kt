@@ -399,6 +399,11 @@ internal class QuestionStore(
                 (db.questionDao().getMaxSortOrder(q.categoryId) ?: -1) + 1
             }
             nextSortOrder[q.categoryId] = sortOrder + 1
+            // The clone's index rows are built from TagNormalizer.fromList
+            // below, so its CSV comes from the same normalised list: a row a
+            // pre-fix build left desynced ("Java,java" in the CSV, one index
+            // row) is repaired in the copy, not carried forward.
+            val tagsCsv = TagNormalizer.toCsv(q.tags)
             QuestionEntity(
                 id = q.id,
                 categoryId = q.categoryId,
@@ -413,12 +418,8 @@ internal class QuestionStore(
                 backTextFolded = q.explanationElements.searchableText.lowercase(),
                 difficulty = q.difficulty.label,
                 marks = q.marks,
-                // The clone's index rows are built from TagNormalizer.fromList
-                // below, so its CSV comes from the same normalised list: a row
-                // a pre-fix build left desynced ("Java,java" in the CSV, one
-                // index row) is repaired in the copy, not carried forward.
-                tags = TagNormalizer.toCsv(q.tags),
-                tagsFolded = TagNormalizer.toCsv(q.tags).lowercase(),
+                tags = tagsCsv,
+                tagsFolded = tagsCsv.lowercase(),
                 sortOrder = sortOrder,
                 contentHash = mapper.contentHashOf(q)
             )

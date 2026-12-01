@@ -4,14 +4,17 @@
     <string name="suspend_card_actions">कार्ड के विकल्प</string>
     <string name="suspend_action_bury">कल तक दबाएँ</string>
     <string name="suspend_action_suspend">निलंबित करें</string>
-    <string name="suspend_action_open_list">निलंबित कार्ड</string>
+    <string name="suspend_action_open_list">छिपे हुए कार्ड</string>
     <string name="suspend_action_failed">यह कार्ड अपडेट नहीं हो सका। कृपया फिर से कोशिश करें।</string>
 
-    <string name="suspend_indicator_count" tools:ignore="PluralsCandidate">%1$d निलंबित</string>
-    <string name="suspend_indicator">निलंबित</string>
-    <string name="suspend_indicator_buried">कल तक दबाया गया</string>
+    <string name="suspend_indicator_count" tools:ignore="PluralsCandidate">छिपे कार्ड: %1$d</string>
 
-    <string name="suspend_dialog_title">निलंबित कार्ड</string>
-    <string name="suspend_dialog_empty">इस पेपर में कोई निलंबित कार्ड नहीं है।</string>
-    <string name="suspend_dialog_unsuspend">फिर से शामिल करें</string>
+    <string name="suspend_dialog_title">छिपे हुए कार्ड</string>
+    <string name="suspend_dialog_empty">इस पेपर में कोई छिपा हुआ कार्ड नहीं है।</string>
+    <string name="suspend_dialog_unsuspend">“%1$s” को फिर से शामिल करें</string>
+    <string name="suspend_row_delete">“%1$s” हटाएँ</string>
+    <string name="suspend_status_suspended">“%1$s” निलंबित है</string>
+    <string name="suspend_status_buried">“%1$s” अगले अध्ययन दिन तक छिपा हुआ है</string>
+
+    <string name="suspend_action_delete_failed">यह प्रश्न हटाया नहीं जा सका। कृपया फिर से कोशिश करें।</string>
 </resources>

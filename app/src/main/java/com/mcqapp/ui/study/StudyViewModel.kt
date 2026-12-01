@@ -620,6 +620,10 @@ class StudyViewModel(
     private var loadJob: kotlinx.coroutines.Job? = null
 
     private fun load() {
+        // The error screen's Retry is [retry] -> [load]; without this a
+        // successful retry re-rendered the same loadError (TestViewModel
+        // already clears both here).
+        _state.update { it.copy(loading = true, loadError = null) }
         stopped.set(false)
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -1884,7 +1888,14 @@ class StudyViewModel(
             try {
                 val rows = suspendStore.suspendedCards(paperId, System.currentTimeMillis())
                 _state.update {
-                    it.copy(showSuspendedDialog = true, suspendedCards = rows, suspendedCount = rows.size)
+                    // The dialog opens clean: an earlier suspend/bury failure
+                    // belongs to the screen behind it, not inside the modal.
+                    it.copy(
+                        showSuspendedDialog = true,
+                        suspendedCards = rows,
+                        suspendedCount = rows.size,
+                        cardActionError = null
+                    )
                 }
             } catch (e: Exception) {
                 Logger.e("STUDY", "openSuspendedDialog failed", e)
@@ -1894,7 +1905,9 @@ class StudyViewModel(
     }
 
     fun closeSuspendedDialog() {
-        _state.update { it.copy(showSuspendedDialog = false) }
+        // The dialog's re-read can fail; that message must not outlive the
+        // dialog it was shown in and reappear on the card behind it.
+        _state.update { it.copy(showSuspendedDialog = false, cardActionError = null) }
     }
 
     /**
@@ -1902,6 +1915,11 @@ class StudyViewModel(
      * the dialog never shows a card that is already back in Study.
      */
     fun unsuspend(questionId: String) {
+        // A stale failure from an earlier action must not outlive this one; a
+        // later failure (this one or another row's) sets it again. The success
+        // path deliberately leaves the field alone: two row actions can
+        // overlap, and clearing here could wipe the other one's newer error.
+        _state.update { it.copy(cardActionError = null) }
         viewModelScope.launch {
             try {
                 suspendStore.unsuspend(paperId, questionId)
@@ -1912,6 +1930,58 @@ class StudyViewModel(
             } catch (e: Exception) {
                 Logger.e("STUDY", "unsuspend($questionId) failed", e)
                 _state.update { it.copy(cardActionError = friendly(R.string.suspend_action_failed)) }
+            }
+        }
+    }
+
+    /**
+     * Deletes one hidden card from the paper. The question, its schedule and
+     * its review history go with it, so the list is re-read in the same call
+     * — the dialog never keeps a card that is already gone from the bank.
+     */
+    fun deleteSuspendedQuestion(questionId: String) {
+        // The delete's own outcome replaces an earlier action's failure.
+        _state.update { it.copy(cardActionError = null) }
+        viewModelScope.launch {
+            try {
+                repository.deleteQuestion(questionId)
+                val rows = suspendStore.suspendedCards(paperId, System.currentTimeMillis())
+                _state.update {
+                    it.copy(suspendedCards = rows, suspendedCount = rows.size)
+                }
+                // A suspend/bury write can land while the pull after it fails,
+                // leaving `current` pointing at the card just deleted. Drop it
+                // before anything can render a question that no longer exists,
+                // then pull the next one.
+                if (_state.value.current?.questionId == questionId) {
+                    _state.update { it.copy(current = null, question = null, passage = null) }
+                    try {
+                        pullCard()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        throw e
+                    } catch (e: Exception) {
+                        // The delete succeeded but the replacement card did
+                        // not arrive: say so through the session's own load
+                        // error instead of leaving a blank, header-only body.
+                        Logger.e(
+                            "STUDY",
+                            "pullCard after deleteSuspendedQuestion($questionId) failed",
+                            e
+                        )
+                        _state.update {
+                            it.copy(loadError = friendly(R.string.study_next_card_failed))
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // A cancelled scope is not a failed delete: never report one.
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            } catch (e: Exception) {
+                Logger.e("STUDY", "deleteSuspendedQuestion($questionId) failed", e)
+                _state.update {
+                    it.copy(cardActionError = friendly(R.string.suspend_action_delete_failed))
+                }
             }
         }
     }

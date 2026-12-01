@@ -76,8 +76,11 @@ class SearchUiTest {
     /**
      * During the debounce the committed results are hidden behind the loading
      * cue; once the first page lands the cue is replaced by the result count.
-     * (The current ViewModel compares only the query in `debouncing`, so a
-     * scope-only change does NOT show this cue — see the report.)
+     *
+     * The ViewModel compares the **whole request** in `isSearchPending`, so a
+     * change to only the match-in ticks — or only the paper/category filter —
+     * shows this cue too, exactly as a keystroke does. That is pinned in
+     * `FollowupSearchDebounceTest.aMatchInChangeIsStillPending`.
      */
     @Test
     fun typingShowsTheSearchingCueUntilTheFirstPageLoads() {

@@ -98,10 +98,14 @@ import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.clampMoveTarget
 import com.mcqapp.data.repository.reachableMoveRange
 import com.mcqapp.domain.CategorySelection
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.isFlashcard
 import com.mcqapp.ui.BrowseViewModelFactory
 import com.mcqapp.ui.common.LocalUiMessageSender
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
+import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.UiMessage
 import com.mcqapp.ui.common.UiMessageTone
 import com.mcqapp.util.ContentElements
@@ -211,6 +215,8 @@ fun BrowseScreen(
     val duplicatesLoading by viewModel.duplicatesLoading.collectAsStateWithLifecycle()
     val duplicatePreviews by viewModel.duplicatePreviews.collectAsStateWithLifecycle()
     val allPassages by viewModel.allPassages.collectAsStateWithLifecycle()
+    val bulkRunning by viewModel.bulkBookmarkRunning.collectAsStateWithLifecycle()
+    val bulkSummary by viewModel.bulkSummary.collectAsStateWithLifecycle()
 
     // Range selection: the first tap in range mode sets the anchor, the next
     // selects everything between them (a file-manager gesture, no modifier key
@@ -227,6 +233,32 @@ fun BrowseScreen(
 
     // Shared by the export dialog's own finish and the one-shot share-result
     // collector, so closing on success is always done in one place (B3).
+    // The app's one feedback channel (snackbar + announcement). The plurals are
+    // resolved through the configuration-aware Resources so this callback stays
+    // a plain function, exactly as the bulk-delete message above does.
+    fun onBulkDone(changed: Int, cleared: Boolean) {
+        if (changed <= 0) return
+        val text = platformResources.getQuantityString(
+            if (cleared) R.plurals.bookmarks_removed_count
+            else R.plurals.search_bookmarked_count,
+            changed, changed
+        )
+        if (!cleared) {
+            sendMessage(UiMessage(text, UiMessageTone.Success))
+        } else {
+            // The removal half of the pair keeps an Undo, the same affordance
+            // Browse's row delete and the Bookmarks screen's bulk removal use.
+            sendMessage(
+                UiMessage(
+                    text,
+                    UiMessageTone.Info,
+                    actionLabel = undoLabel,
+                    onAction = { viewModel.undoClearAllBookmarks() }
+                )
+            )
+        }
+    }
+
     fun finishSelectionExport() {
         showExportDialog = false
         selectionMode = false
@@ -247,9 +279,20 @@ fun BrowseScreen(
         if (plan.categoryFilterIds != null) {
             viewModel.updateCategoryFilters(plan.categoryFilterIds)
         }
+        // The match-in ticks are restored as a whole: the snapshot holds exactly
+        // what was saved, and applying only one of the six would leave a set the
+        // learner never chose.
+        plan.matchFields?.let { fields ->
+            viewModel.selectMatchFields(fields)
+        }
         filtersRestored = true
     }
-    LaunchedEffect(filterState.query, filterState.filter, filterState.categoryFilterIds) {
+    LaunchedEffect(
+        filterState.query,
+        filterState.filter,
+        filterState.categoryFilterIds,
+        filterState.matchFields
+    ) {
         if (filtersRestored) savedFilters = BrowseFilterSnapshot.of(filterState)
     }
 
@@ -769,6 +812,27 @@ fun BrowseScreen(
                             )
                         }
                     }
+                    // Where the term is allowed to come from, right under the
+                    // search box and OUTSIDE the collapsible panel: it narrows
+                    // the results themselves, so it must stay reachable while
+                    // the card-level chips are collapsed away.
+                    com.mcqapp.ui.common.MatchInFilterChips(
+                        selected = filterState.matchFields,
+                        onToggle = viewModel::toggleMatchField
+                    )
+                    // The bulk action covers the WHOLE current result set, so
+                    // its count is the scope's own total — not the loaded page.
+                    MatchInBulkBookmarkActions(
+                        total = bulkSummary.total,
+                        allBookmarked = bulkSummary.allBookmarked,
+                        busy = bulkRunning,
+                        onBookmarkAll = {
+                            viewModel.bookmarkAll { changed -> onBulkDone(changed, false) }
+                        },
+                        onClearAll = {
+                            viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
+                        }
+                    )
                     // Composed only while expanded: a collapsed visit keeps the
                     // chips and category dropdown out of semantics entirely.
                     if (filtersExpanded) {
@@ -956,6 +1020,11 @@ fun BrowseScreen(
                         selected = question.id in selectedIds,
                         bookmarked = question.id in bookmarkedIds,
                         onToggleBookmark = { viewModel.toggleBookmark(question.id) },
+                        // Where the term matched, stamped by the SQL itself so
+                        // a row found only through a wrong answer option, a tag
+                        // or its passage says so instead of looking like a
+                        // question about the word.
+                        matchKind = com.mcqapp.domain.MatchField.of(question.matchKind),
                         onMoveToPosition = {
                             movePositionId = question.id
                             positionText = (state.categoryContexts[question.categoryId]?.refs
@@ -1759,6 +1828,8 @@ private fun SkeletonBar(modifier: Modifier) {
 private fun BrowseQuestionCard(
     index: Int,
     question: com.mcqapp.domain.Question,
+    /** Where the search term matched this row; null when it is not a hit. */
+    matchKind: com.mcqapp.domain.MatchField? = null,
     selectionMode: Boolean = false,
     selected: Boolean = false,
     bookmarked: Boolean = false,
@@ -1794,6 +1865,13 @@ private fun BrowseQuestionCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (matchKind != null) {
+                    MatchKindPill(
+                        kind = matchKind,
+                        isFlashcard = question.isFlashcard,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
                 if (categoryTitle != null) {
                     Text(
                         categoryTitle,
@@ -2058,11 +2136,13 @@ internal object BrowseDeleteConfirmation {
 internal data class BrowseFilterSnapshot(
     val query: String,
     val filter: BrowseListFilter,
-    val categoryFilterIds: Set<String>
+    val categoryFilterIds: Set<String>,
+    /** The "match in" ticks, so a process death does not silently widen them. */
+    val matchFields: Set<MatchField>
 ) : java.io.Serializable {
     companion object {
         fun of(state: BrowseFilterState): BrowseFilterSnapshot = BrowseFilterSnapshot(
-            state.query, state.filter, state.categoryFilterIds
+            state.query, state.filter, state.categoryFilterIds, state.matchFields
         )
     }
 }
@@ -2075,7 +2155,12 @@ internal fun restoreBrowseFilters(
     saved: BrowseFilterSnapshot?,
     initial: BrowseFilterState
 ): BrowseFilterState = saved?.let {
-    BrowseFilterState(query = it.query, filter = it.filter, categoryFilterIds = it.categoryFilterIds)
+    BrowseFilterState(
+        query = it.query,
+        filter = it.filter,
+        categoryFilterIds = it.categoryFilterIds,
+        matchFields = it.matchFields
+    )
 } ?: initial
 
 /**
@@ -2087,9 +2172,11 @@ internal fun restoreBrowseFilters(
 internal data class BrowseFilterRestore(
     val query: String? = null,
     val filter: BrowseListFilter? = null,
-    val categoryFilterIds: Set<String>? = null
+    val categoryFilterIds: Set<String>? = null,
+    val matchFields: Set<MatchField>? = null
 ) {
-    val hasChanges: Boolean get() = query != null || filter != null || categoryFilterIds != null
+    val hasChanges: Boolean
+        get() = query != null || filter != null || categoryFilterIds != null || matchFields != null
 }
 
 internal fun planBrowseFilterRestore(
@@ -2101,6 +2188,7 @@ internal fun planBrowseFilterRestore(
     return BrowseFilterRestore(
         query = restored.query.takeIf { it != current.query },
         filter = restored.filter.takeIf { it != current.filter },
-        categoryFilterIds = restored.categoryFilterIds.takeIf { it != current.categoryFilterIds }
+        categoryFilterIds = restored.categoryFilterIds.takeIf { it != current.categoryFilterIds },
+        matchFields = restored.matchFields.takeIf { it != current.matchFields }
     )
 }

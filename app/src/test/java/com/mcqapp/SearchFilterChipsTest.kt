@@ -4,6 +4,7 @@ import com.mcqapp.data.repository.matches
 import com.mcqapp.domain.CategoryNode
 import com.mcqapp.domain.Paper
 import com.mcqapp.domain.Question
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.QuestionSearch
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.SearchUiState
@@ -56,7 +57,7 @@ class SearchFilterChipsTest {
         paperTitle = "Paper"
     )
 
-    private fun SearchUiState.request() = SearchRequest(query, scope, paperFilterIds, categoryFilterIds)
+    private fun SearchUiState.request() = SearchRequest(query, matchFields, paperFilterIds, categoryFilterIds)
 
     @Test
     fun choosingAPaperKeepsItsCategoriesWhenTheSamePaperIsChosenAgain() {
@@ -122,7 +123,7 @@ class SearchFilterChipsTest {
     fun clearingCategoriesKeepsThePaperQueryAndScope() {
         val state = SearchUiState(
             query = "bio",
-            scope = QuestionSearch.Scope.OPTIONS,
+            matchFields = setOf(MatchField.OPTIONS),
             paperFilterIds = setOf("p1"),
             categoryFilterIds = setOf("c1", "c2")
         )
@@ -132,14 +133,14 @@ class SearchFilterChipsTest {
         assertEquals(setOf("p1"), next.paperFilterIds)
         assertTrue(next.categoryFilterIds.isEmpty())
         assertEquals("bio", next.query)
-        assertEquals(QuestionSearch.Scope.OPTIONS, next.scope)
+        assertEquals(setOf(MatchField.OPTIONS), next.matchFields)
     }
 
     @Test
     fun allPapersClearsBothPaperAndCategories() {
         val state = SearchUiState(
             query = "bio",
-            scope = QuestionSearch.Scope.OPTIONS,
+            matchFields = setOf(MatchField.OPTIONS),
             paperFilterIds = setOf("p1"),
             categoryFilterIds = setOf("c1", "c2")
         )
@@ -150,7 +151,7 @@ class SearchFilterChipsTest {
         assertTrue(next.categoryFilterIds.isEmpty())
         assertTrue(next.request().filter.isAll)
         assertEquals("bio", next.query)
-        assertEquals(QuestionSearch.Scope.OPTIONS, next.scope)
+        assertEquals(setOf(MatchField.OPTIONS), next.matchFields)
     }
 
     @Test
@@ -275,7 +276,7 @@ class SearchFilterChipsTest {
     fun pruningADeletedPaperClearsBothSetsButNotTheQuery() {
         val state = SearchUiState(
             query = "bio",
-            scope = QuestionSearch.Scope.OPTIONS,
+            matchFields = setOf(MatchField.OPTIONS),
             paperFilterIds = setOf("gone"),
             categoryFilterIds = setOf("a1", "b")
         )
@@ -286,7 +287,7 @@ class SearchFilterChipsTest {
         assertTrue(next.paperFilterIds.isEmpty())
         assertTrue(next.categoryFilterIds.isEmpty())
         assertEquals("bio", next.query)
-        assertEquals(QuestionSearch.Scope.OPTIONS, next.scope)
+        assertEquals(setOf(MatchField.OPTIONS), next.matchFields)
     }
 
     @Test

@@ -122,3 +122,23 @@ internal class PaperFilteredBookmarkSource(
         state: androidx.paging.PagingState<BookmarkPageKey, BookmarkedQuestion>
     ): BookmarkPageKey? = delegate.getRefreshKey(state)
 }
+
+/**
+ * The two numbers both search surfaces' bulk action needs, over the whole
+ * result set: how many questions it holds, and how many of them are already
+ * bookmarked. [allBookmarked] is what offers the "Clear all bookmarks" mirror
+ * instead of "Bookmark all" — a half-bookmarked set keeps the add action,
+ * because a learner who clears there would lose the bookmarks already made.
+ */
+data class BulkBookmarkSummary(
+    val total: Int = 0,
+    val bookmarked: Int = 0
+) {
+    val allBookmarked: Boolean get() = total > 0 && bookmarked == total
+}
+
+/** How many of [questionIds] are bookmarked, in one chunked read. */
+internal suspend fun McqRepository.bookmarkedCountOf(questionIds: Collection<String>): Int {
+    if (questionIds.isEmpty()) return 0
+    return db().bookmarkDao().getForQuestionsChunked(questionIds).size
+}

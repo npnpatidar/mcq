@@ -1,6 +1,6 @@
 package com.mcqapp
 
-import com.mcqapp.domain.QuestionSearch
+import com.mcqapp.domain.MatchField
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.isSearchPending
 import com.mcqapp.ui.search.searchShowsTypeHint
@@ -15,13 +15,15 @@ import org.junit.Test
  */
 class FollowupSearchDebounceTest {
 
-    private fun request(query: String, scope: QuestionSearch.Scope = QuestionSearch.Scope.ALL) =
-        SearchRequest(query, scope)
+    private fun request(
+        query: String,
+        matchFields: Set<MatchField> = MatchField.All
+    ) = SearchRequest(query, matchFields)
 
     @Test
-    fun aScopeOnlyChangeIsStillPending() {
-        val current = request("biology", QuestionSearch.Scope.QUESTION)
-        val committed = request("biology", QuestionSearch.Scope.ALL)
+    fun aMatchInChangeIsStillPending() {
+        val current = request("biology", MatchField.All - MatchField.OPTIONS)
+        val committed = request("biology", MatchField.All)
         assertTrue(isSearchPending(current, committed))
     }
 

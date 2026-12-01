@@ -497,9 +497,13 @@ class FlashcardRowsCopyTest {
             "the 5 browse prefilters plus both search scopes must read the folded back: " +
                 "$backBranches",
             // 1 per browse statement (5) + whole-query and fragment arm of each
-            // search statement (2 × 2). The OPTIONS prefilter deliberately has
+            // search statement (2 × 2) + the match-in guard on each browse
+            // statement's term arm (:matchBack = 1 AND questions.backTextFolded
+            // LIKE …), which is why a ticked field — and only a ticked field —
+            // can still find a card by its back.
+            // The OPTIONS prefilter deliberately has
             // none: an answer is not an option.
-            9,
+            11,
             backBranches
         )
         val noAnswerArms = daos.lines().count {

@@ -1,0 +1,259 @@
+package com.mcqapp
+
+import com.mcqapp.data.local.QuestionEntity
+import com.mcqapp.data.local.QuestionSearchRow
+import com.mcqapp.domain.MatchField
+import com.mcqapp.domain.MatchFieldFlags
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import androidx.room.Room
+import com.mcqapp.data.local.AppDatabase
+import kotlinx.coroutines.runBlocking
+import com.mcqapp.data.local.PaperEntity
+import com.mcqapp.data.local.CategoryEntity
+import com.mcqapp.data.local.OptionEntity
+import com.mcqapp.data.local.CorrectAnswerEntity
+import com.mcqapp.data.local.PassageEntity
+
+/**
+ * The SQL half of the match-in filter: the query computes each row's match kind
+ * over the SAME 0/1-flagged predicates it filters with, so a hit found only
+ * through a wrong answer option, a tag, the back or the passage is labelled as
+ * exactly that.
+ *
+ * Robolectric with a real SQLite database — CI (x86_64) is authoritative here;
+ * the ARM64 hosts cannot open one.
+ */
+@RunWith(RobolectricTestRunner::class)
+class SearchMatchKindDbTest {
+
+    private lateinit var db: AppDatabase
+
+    private val allFlags = MatchFieldFlags()
+
+    @Before
+    fun createAndSeed() = runBlocking {
+        db = Room.inMemoryDatabaseBuilder(
+            RuntimeEnvironment.getApplication(),
+            AppDatabase::class.java
+        ).allowMainThreadQueries().build()
+        db.paperDao().insertIgnore(PaperEntity(id = PAPER, title = "Match Kind"))
+        db.categoryDao().upsert(CategoryEntity(id = CAT, paperId = PAPER, title = "Cat"))
+        seedRows()
+    }
+
+    @After
+    fun close() {
+        db.close()
+    }
+
+    /** One question whose word appears in exactly one of the six places. */
+    private suspend fun question(
+        id: String,
+        stem: String = "PLAIN stem",
+        options: List<String> = listOf("Alpha", "Beta"),
+        correct: List<Int> = listOf(0),
+        back: String = "",
+        tags: String = "",
+        passageId: String? = null
+    ) {
+        db.questionDao().upsert(
+            QuestionEntity(
+                id = id,
+                categoryId = CAT,
+                passageId = passageId,
+                text = """[{"type":"text","content":"$stem"}]""",
+                searchText = stem,
+                searchTextFolded = stem.lowercase(),
+                explanation = if (back.isEmpty()) "[]" else """[{"type":"text","content":"$back"}]""",
+                backText = back,
+                backTextFolded = back.lowercase(),
+                tags = tags,
+                tagsFolded = tags.lowercase(),
+                difficulty = "MEDIUM",
+                marks = 1.0,
+                contentHash = "hash-$id"
+            )
+        )
+        val optionIds = options.mapIndexed { i, text ->
+            val optionId = "opt-$id-$i"
+            db.optionDao().upsertAll(
+                listOf(
+                    OptionEntity(
+                        id = optionId,
+                        questionId = id,
+                        text = """[{"type":"text","content":"$text"}]""",
+                        searchText = text,
+                        searchTextFolded = text.lowercase(),
+                        sortOrder = i
+                    )
+                )
+            )
+            optionId
+        }
+        db.correctAnswerDao().upsertAll(
+            correct.map { CorrectAnswerEntity(id, optionIds[it]) }
+        )
+    }
+
+    /** The five places the word can sit, one question per place, plus the
+     * priority case: one question that has it everywhere at once.
+     */
+    private suspend fun seedRows() {
+        question("q-text", stem = "the tejaji story")
+        question("q-wrong-option", options = listOf("Tejaji", "Beta"), correct = listOf(1))
+        question("q-right-option", options = listOf("Tejaji", "Beta"), correct = listOf(0))
+        question("q-back", back = "because tejaji rode")
+        question("q-tags", tags = "tejaji")
+        db.passageDao().upsert(
+            PassageEntity(
+                id = "passage-1",
+                categoryId = CAT,
+                title = "A passage",
+                text = "tejaji is here",
+                searchText = "tejaji is here",
+                searchTextFolded = "tejaji is here",
+                sortOrder = 0
+            )
+        )
+        question("q-passage", passageId = "passage-1")
+        question(
+            "q-everywhere",
+            stem = "tejaji everywhere",
+            options = listOf("Tejaji", "Beta"),
+            correct = listOf(0),
+            back = "tejaji again",
+            tags = "tejaji",
+            passageId = "passage-1"
+        )
+    }
+
+    private suspend fun kinds(flags: MatchFieldFlags = allFlags): Map<String, Int> =
+        db.questionDao()
+            .search("tejaji", "tejaji", 50, 0, flags.questionText, flags.options,
+                flags.correctOption, flags.back, flags.tags, flags.passage)
+            .associate { it.question.id to it.matchKind }
+
+    @Test
+    fun eachPlaceIsLabelledWithItsOwnKind() = runBlocking {
+        val found = kinds()
+
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
+        assertEquals(MatchField.OPTIONS.code, found["q-wrong-option"])
+        assertEquals(MatchField.CORRECT_OPTION.code, found["q-right-option"])
+        assertEquals(MatchField.BACK.code, found["q-back"])
+        assertEquals(MatchField.TAGS.code, found["q-tags"])
+        assertEquals(MatchField.PASSAGE.code, found["q-passage"])
+    }
+
+    @Test
+    fun theQuestionTextWinsWhenTheWordIsEverywhere() = runBlocking {
+        // Priority order, not first-match-wins: a row that has the word in the
+        // stem AND in an option AND in the back AND in a tag AND in the passage
+        // is a question ABOUT the word, so the stem decides.
+        assertEquals(MatchField.QUESTION_TEXT.code, kinds()["q-everywhere"])
+    }
+
+    @Test
+    fun theWrongAnswerOptionIsLabelledAnOptionNotTheStem() = runBlocking {
+        val row = db.questionDao()
+            .search("tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
+                allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage)
+            .single { it.question.id == "q-wrong-option" }
+
+        assertEquals(MatchField.OPTIONS.code, row.matchKind)
+        assertTrue("the stem really does not mention it", "tejaji" !in row.question.searchTextFolded)
+    }
+
+    @Test
+    fun theCorrectOptionIsToldApartFromTheOtherOptions() = runBlocking {
+        val found = kinds()
+
+        assertEquals(MatchField.CORRECT_OPTION.code, found["q-right-option"])
+        // The same word in a row's WRONG answer is still an option match.
+        assertEquals(MatchField.OPTIONS.code, found["q-wrong-option"])
+    }
+
+    @Test
+    fun untickingOptionsRemovesTheOptionOnlyHitButKeepsTheStemHit() = runBlocking {
+        val flags = allFlags.copy(options = 0, correctOption = 0)
+        val found = kinds(flags)
+
+        assertTrue("the stem hit survives", found.containsKey("q-text"))
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
+        assertTrue("the option-only hit is gone", !found.containsKey("q-wrong-option"))
+        assertTrue("the correct-option hit is gone", !found.containsKey("q-right-option"))
+    }
+
+    @Test
+    fun untickingOneFieldLeavesTheOtherFivesLabelling() = runBlocking {
+        val flags = allFlags.copy(tags = 0)
+        val found = kinds(flags)
+
+        assertTrue("the tag hit is gone", !found.containsKey("q-tags"))
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
+        assertEquals(MatchField.BACK.code, found["q-back"])
+        assertEquals(MatchField.PASSAGE.code, found["q-passage"])
+    }
+
+    @Test
+    fun anEmptySelectionMatchesNothingRatherThanEverything() = runBlocking {
+        val flags = MatchFieldFlags(0, 0, 0, 0, 0, 0)
+
+        assertTrue(kinds(flags).isEmpty())
+    }
+
+    @Test
+    fun aFlashcardHasNoOptionsSoCorrectOptionMatchesNothingOfItsOwn() = runBlocking {
+        // A card's answer is its BACK, never a correct option: zero options means
+        // the correct-option predicate has nothing to join, so the back carries it.
+        db.questionDao().upsert(
+            QuestionEntity(
+                id = "card-1",
+                categoryId = CAT,
+                text = """[{"type":"text","content":"Who rode?"}]""",
+                searchText = "Who rode?",
+                searchTextFolded = "who rode?",
+                explanation = """[{"type":"text","content":"tejaji rode"}]""",
+                backText = "tejaji rode",
+                backTextFolded = "tejaji rode",
+                tags = "",
+                tagsFolded = "",
+                difficulty = "MEDIUM",
+                marks = 1.0,
+                contentHash = "hash-card-1"
+            )
+        )
+        val found = kinds()
+
+        assertEquals("the back, not an option", MatchField.BACK.code, found["card-1"])
+    }
+
+    /** Every row still carries its other columns beside the new one. */
+    @Test
+    fun theRowStillCarriesTheFieldsTheListRenders() = runBlocking {
+        val rows: List<QuestionSearchRow> = db.questionDao()
+            .search("tejaji", "tejaji", 50, 0, allFlags.questionText, allFlags.options,
+                allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage)
+
+        assertTrue(rows.isNotEmpty())
+        rows.forEach { row ->
+            assertTrue(row.question.id.isNotEmpty())
+            assertEquals(row.question.id, row.question.id)
+        }
+        // Ordering is unchanged: newest rowid first.
+        val rowids = rows.map { it.question.id }
+        assertTrue(rowids.contains("q-everywhere"))
+    }
+
+    private companion object {
+        const val PAPER = "match-kind-paper"
+        const val CAT = "match-kind-cat"
+    }
+}

@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import com.mcqapp.data.repository.BrowseListFilter
+import com.mcqapp.domain.MatchField
 import com.mcqapp.ui.browse.BrowseFilterSnapshot
 import com.mcqapp.ui.browse.BrowseFilterState
 import com.mcqapp.ui.browse.planBrowseFilterRestore
@@ -29,7 +30,8 @@ class Round2BrowsePersistenceTest {
         val saved = BrowseFilterSnapshot(
             query = "biology",
             filter = BrowseListFilter.NO_ANSWER,
-            categoryFilterIds = setOf("saved-a", "saved-b")
+            categoryFilterIds = setOf("saved-a", "saved-b"),
+            matchFields = MatchField.All
         )
         val restored = restoreBrowseFilters(saved, routeSeeded)
         assertEquals("biology", restored.query)
@@ -47,7 +49,7 @@ class Round2BrowsePersistenceTest {
     fun anExplicitlyClearedSnapshotWinsOverTheSeed() {
         // The user really did clear the chips: saved-empty is a real state and
         // must not be mistaken for "nothing saved" and re-seeded from the route.
-        val saved = BrowseFilterSnapshot("", BrowseListFilter.ALL, emptySet())
+        val saved = BrowseFilterSnapshot("", BrowseListFilter.ALL, emptySet(), MatchField.All)
         val restored = restoreBrowseFilters(saved, routeSeeded)
         assertEquals(emptySet<String>(), restored.categoryFilterIds)
         assertEquals("", restored.query)
@@ -59,8 +61,34 @@ class Round2BrowsePersistenceTest {
         assertEquals(state, restoreBrowseFilters(BrowseFilterSnapshot.of(state), routeSeeded))
     }
 
+    @Test
+    fun theMatchInTicksSurviveProcessDeathToo() {
+        val state = BrowseFilterState(
+            query = "q",
+            filter = BrowseListFilter.NO_EXPLANATION,
+            categoryFilterIds = setOf("c"),
+            matchFields = setOf(MatchField.OPTIONS)
+        )
+        val restored = restoreBrowseFilters(BrowseFilterSnapshot.of(state), routeSeeded)
+
+        assertEquals(setOf(MatchField.OPTIONS), restored.matchFields)
+    }
+
+    @Test
+    fun theMatchInTicksArePartOfTheRestorePlan() {
+        val saved = BrowseFilterSnapshot.of(
+            BrowseFilterState(matchFields = setOf(MatchField.TAGS))
+        )
+        val fresh = BrowseFilterState() // the default: all six on
+
+        val plan = planBrowseFilterRestore(saved, fresh)
+
+        assertEquals(setOf(MatchField.TAGS), plan.matchFields)
+        assertTrue("a changed tick is a planned change", plan.hasChanges)
+    }
+
     private val savedChips = BrowseFilterSnapshot(
-        "biology", BrowseListFilter.NO_ANSWER, setOf("saved-a")
+        "biology", BrowseListFilter.NO_ANSWER, setOf("saved-a"), MatchField.All
     )
 
     @Test

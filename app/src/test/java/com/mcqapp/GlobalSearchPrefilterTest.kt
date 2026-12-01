@@ -115,7 +115,7 @@ class GlobalSearchPrefilterTest {
             tags = "", tagsFolded = ""
         ).let { db.questionDao().upsertAll(listOf(it)) }
 
-        val found = db.questionDao().search("café", "café", 10, 0).map { it.id }
+        val found = db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id }
         assertTrue(
             "the folded column must be read: got $found",
             "q-folded" in found

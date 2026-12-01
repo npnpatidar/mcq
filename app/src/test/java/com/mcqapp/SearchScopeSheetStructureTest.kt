@@ -34,7 +34,10 @@ class SearchScopeSheetStructureTest {
         assertTrue("the wrapping paper chip row is gone", "FlowRow" !in screen)
         assertTrue("the old paper toggle is gone", "togglePaper" !in screen)
         assertTrue("the old cross-paper chip list is gone", "viewModel.chips" !in screen)
-        assertTrue("the All/Questions/Options chips remain", "state.scope == scope" in screen)
+        assertTrue(
+            "the All/Questions/Options row is replaced by the six match-in ticks",
+            "MatchInFilterChips(" in screen && "state.scope == scope" !in screen
+        )
     }
 
     @Test

@@ -8,15 +8,25 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.mcqapp.McqApplication
+import com.mcqapp.R
 import com.mcqapp.data.local.getForQuestionsChunked
 import com.mcqapp.data.repository.FilteredSearchPagingSource
+import com.mcqapp.data.repository.BulkBookmarkSummary
 import com.mcqapp.data.repository.McqRepository
+import com.mcqapp.data.repository.RemovedBookmarks
 import com.mcqapp.data.repository.SearchCount
 import com.mcqapp.data.repository.SearchScopeFilter
 import com.mcqapp.data.repository.searchCount
 import com.mcqapp.data.repository.searchCountBounded
+import com.mcqapp.data.repository.bookmarkedCountOf
+import com.mcqapp.data.repository.searchIds
+import com.mcqapp.data.repository.removeBookmarksBulk
+import com.mcqapp.data.repository.restoreBookmarksBulk
+import com.mcqapp.data.repository.setBookmarked
 import com.mcqapp.domain.CategoryNode
 import com.mcqapp.domain.CategorySelection
+import com.mcqapp.domain.scopeFor
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Paper
 import com.mcqapp.domain.QuestionSearch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,11 +47,18 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
+import com.mcqapp.util.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class SearchUiState(
     val query: String = "",
-    val scope: QuestionSearch.Scope = QuestionSearch.Scope.ALL,
+    /**
+     * Where the term is allowed to come from: the six "match in" ticks. All six
+     * by default, which is the behaviour before the choice existed. An empty
+     * set is a real choice — it matches nothing — never "all".
+     */
+    val matchFields: Set<MatchField> = MatchField.All,
     /** Empty = All papers; otherwise exactly one paper id. */
     val paperFilterIds: Set<String> = emptySet(),
     /**
@@ -54,12 +71,20 @@ data class SearchUiState(
 
 internal data class SearchRequest(
     val query: String,
-    val scope: QuestionSearch.Scope,
+    val matchFields: Set<MatchField>,
     val paperFilterIds: Set<String> = emptySet(),
     val categoryFilterIds: Set<String> = emptySet()
 ) {
     val filter: SearchScopeFilter get() = SearchScopeFilter(paperFilterIds, categoryFilterIds)
     val hasScopeFilter: Boolean get() = paperFilterIds.isNotEmpty() || categoryFilterIds.isNotEmpty()
+
+    /**
+     * The [QuestionSearch.Scope] the ticked fields sit inside — the scope the
+     * old All / Questions / Options chips spelled out, now derived from the one
+     * control that replaces them. Derived rather than stored so the two can
+     * never disagree.
+     */
+    val scope: QuestionSearch.Scope get() = scopeFor(matchFields)
 }
 
 /**
@@ -207,13 +232,16 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 emit(SearchCount(0, true))
             } else {
                 val bounded = repository.searchCountBounded(
-                    request.query, request.scope, request.filter
+                    request.query, request.scope, request.filter, request.matchFields
                 )
                 emit(bounded)
                 if (!bounded.exact) {
                     emit(
                         SearchCount(
-                            repository.searchCount(request.query, request.scope, request.filter),
+                            repository.searchCount(
+                                request.query, request.scope, request.filter,
+                                request.matchFields
+                            ),
                             true
                         )
                     )
@@ -243,7 +271,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 ) {
                     FilteredSearchPagingSource(
-                        fetch = { offset, limit -> repository.searchPage(request.query, request.scope, offset, limit) },
+                        fetch = { offset, limit -> repository.searchPage(
+                            request.query, request.scope, offset, limit,
+                            request.matchFields
+                        ) },
                         filter = request.filter
                     ).also { invalidationRelay.liveSource = it }
                 }.flow
@@ -255,6 +286,28 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     val papers: StateFlow<List<Paper>> = repository.observePapers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /**
+     * How many questions the committed result set holds, and how many of them
+     * are already bookmarked — both over the WHOLE set, resolved from the same
+     * committed request the list is showing. The bulk action's count is
+     * therefore the header's number, and the "Clear all bookmarks" mirror is
+     * offered only when the whole set really is bookmarked (never because the
+     * loaded page happened to be).
+     *
+     * One source of truth, refreshed on every committed request and again after
+     * every bulk write, so a just-bookmarked set shows its mirror at once.
+     */
+    private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
+    val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
+
+    private suspend fun summaryOf(request: SearchRequest): BulkBookmarkSummary {
+        if (request.query.isBlank()) return BulkBookmarkSummary()
+        val ids = repository.searchIds(
+            request.query, request.scope, request.filter, request.matchFields
+        )
+        return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+    }
+
     init {
         viewModelScope.launch {
             repository.observeBrowseInvalidation().collect { invalidationRelay.invalidate() }
@@ -262,14 +315,34 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             papers.collect { list -> _state.update { pruneSearchScope(it, list) } }
         }
+        viewModelScope.launch {
+            committed.collect { request -> _bulkSummary.value = summaryOf(request) }
+        }
     }
 
     fun updateQuery(query: String) {
         _state.update { it.copy(query = query) }
     }
 
-    fun updateScope(scope: QuestionSearch.Scope) {
-        _state.update { it.copy(scope = scope) }
+    /**
+     * Toggle one "match in" field. The whole request is debounced (see
+     * [committed]), so a tick restarts the same window a keystroke does and
+     * the results change once, not twice.
+     */
+    fun toggleMatchField(field: MatchField) {
+        _state.update { state ->
+            val next = if (field in state.matchFields) {
+                state.matchFields - field
+            } else {
+                state.matchFields + field
+            }
+            state.copy(matchFields = next)
+        }
+    }
+
+    /** Every field on — the default, and the way back to it. */
+    fun selectAllMatchFields() {
+        _state.update { it.copy(matchFields = MatchField.All) }
     }
 
     /** Choose one paper; re-choosing it keeps its category selection. */
@@ -296,6 +369,91 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** Bookmark state for the rows currently on screen. */
     val bookmarkedIds: StateFlow<Set<String>> = _bookmarkedIds.asStateFlow()
 
+    /** One error at a time, the same contract Browse's rows keep. */
+    private val _error = MutableStateFlow<SearchError?>(null)
+    val error: StateFlow<SearchError?> = _error.asStateFlow()
+
+    /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
+    private val _bulkBookmarkRunning = MutableStateFlow(false)
+    val bulkBookmarkRunning: StateFlow<Boolean> = _bulkBookmarkRunning.asStateFlow()
+
+    /** The last bulk-removal snapshot, for its Undo. */
+    private var lastRemovedBookmarks: RemovedBookmarks? = null
+
+    /**
+     * Bookmark the WHOLE current result set, not only the loaded page: the ids
+     * are resolved from the same committed request the list is showing
+     * (query + the match-in ticks + the paper/category filter), so the action
+     * can never bookmark fewer — or more — than the header counts.
+     */
+    fun bookmarkAll(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) { ids ->
+            repository.setBookmarked(ids, true)
+        }
+    }
+
+    /**
+     * The mirror action. It removes, so it keeps a snapshot and offers Undo —
+     * the same affordance the Bookmarks screen's bulk removal uses, because an
+     * un-bookmark is the destructive half of the pair.
+     */
+    fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) { ids ->
+            val removed = repository.removeBookmarksBulk(ids)
+            lastRemovedBookmarks = removed
+            removed.size
+        }
+    }
+
+    /** Undo of the last [clearAllBookmarks]; a later re-bookmark wins. */
+    fun undoClearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        val snapshot = lastRemovedBookmarks ?: run { onDone(0); return }
+        lastRemovedBookmarks = null
+        viewModelScope.launch {
+            try {
+                onDone(repository.restoreBookmarksBulk(snapshot))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "bulk bookmark undo failed", e)
+                onDone(0)
+            }
+        }
+    }
+
+    private fun launchBulkBookmark(
+        onDone: (Int) -> Unit,
+        body: suspend (List<String>) -> Int
+    ) {
+        if (_bulkBookmarkRunning.value) return
+        // The COMMITTED request, not the live field: the ids must be the ones
+        // the visible results were produced for.
+        val request = committed.replayCache.lastOrNull() ?: return
+        viewModelScope.launch {
+            _bulkBookmarkRunning.value = true
+            try {
+                val ids = repository.searchIds(
+                    request.query, request.scope, request.filter, request.matchFields
+                )
+                val changed = body(ids)
+                if (ids.isNotEmpty()) observeBookmarks(ids)
+                if (changed > 0) {
+                    _bulkSummary.value = BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+                }
+                onDone(changed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "bulk bookmark failed", e)
+                _error.value =
+                    SearchError(R.string.action_failed, R.string.search_bookmark_all_failed)
+                onDone(0)
+            } finally {
+                _bulkBookmarkRunning.value = false
+            }
+        }
+    }
+
     /** Loads bookmark flags for the visible hits in one (chunked) query. */
     fun observeBookmarks(ids: List<String>) {
         if (ids.isEmpty()) return
@@ -310,18 +468,36 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Bookmark toggle reused from the Bookmarks screen's own action. */
+    /**
+     * Bookmark toggle reused from the Bookmarks screen's own action.
+     *
+     * The write is reported on failure, exactly as Browse's identical action
+     * is: without the guard a failed flip silently left the icon showing the
+     * state the learner had just asked for. The existing failure copy is
+     * reused rather than a new string minted.
+     */
     fun toggleBookmark(questionId: String) {
         viewModelScope.launch {
-            repository.toggleBookmark(questionId)
-            _bookmarkedIds.update { current ->
-                if (questionId in current) current - questionId else current + questionId
+            try {
+                repository.toggleBookmark(questionId)
+                _bookmarkedIds.update { current ->
+                    if (questionId in current) current - questionId else current + questionId
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "toggleBookmark($questionId) failed", e)
+                _error.value = SearchError(R.string.action_failed, R.string.browse_bookmark_failed)
             }
         }
     }
 
+    fun dismissError() {
+        _error.value = null
+    }
+
     private fun SearchUiState.request(): SearchRequest = SearchRequest(
-        query.trim(), scope, paperFilterIds, categoryFilterIds
+        query.trim(), matchFields, paperFilterIds, categoryFilterIds
     )
 
     companion object {
@@ -329,6 +505,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         private const val SEARCH_PAGE = 30
     }
 }
+
+/** One error at a time on the search surface: a title and a message. */
+data class SearchError(val titleRes: Int, val messageRes: Int)
 
 /**
  * B4 — holds the one live paging source so writes can invalidate it in place.

@@ -143,7 +143,7 @@ class FlashcardBackSearchSqlTest {
                 )
             )
         )
-        val found = db.questionDao().search("café", "café", 10, 0).map { it.id }
+        val found = db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id }
         assertTrue("the folded back column must be read: $found", "card-folded" in found)
         assertFalse("this is the mutant's tell: $found", "card-raw" in found)
     }

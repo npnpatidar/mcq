@@ -15,6 +15,7 @@ import com.mcqapp.data.local.getForQuestionsChunked
 import com.mcqapp.data.repository.BrowseListFilter
 import com.mcqapp.data.repository.DeletedQuestionSnapshot
 import com.mcqapp.data.repository.DuplicateGroup
+import com.mcqapp.data.repository.BulkBookmarkSummary
 import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.ResetCard
 import com.mcqapp.data.repository.cardsWithSchedule
@@ -24,8 +25,13 @@ import com.mcqapp.data.repository.resolveMoveToPosition
 import com.mcqapp.data.repository.orderedSelectionIds
 import com.mcqapp.data.repository.restoreQuestions
 import com.mcqapp.data.repository.setBookmarked
+import com.mcqapp.data.repository.bookmarkedCountOf
+import com.mcqapp.data.repository.removeBookmarksBulk
+import com.mcqapp.data.repository.restoreBookmarksBulk
+import com.mcqapp.data.repository.RemovedBookmarks
 import com.mcqapp.data.repository.snapshotQuestions
 import com.mcqapp.domain.CategoryNode
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Difficulty
 import com.mcqapp.domain.Paper
 import com.mcqapp.domain.Question
@@ -35,6 +41,7 @@ import com.mcqapp.util.Logger
 import com.mcqapp.util.parseNonNegativeDecimal
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,7 +125,14 @@ data class BrowseFilterState(
      * The category filter as chosen: the root ids, not their expanded subtrees
      * (one id from the dropdown, several from a ticked card). Empty = all.
      */
-    val categoryFilterIds: Set<String> = emptySet()
+    val categoryFilterIds: Set<String> = emptySet(),
+    /**
+     * Where the term is allowed to come from: the six "match in" ticks, the same
+     * six and the same copy the global Search screen shows. All six by default,
+     * which is the behaviour before the choice existed; an empty set matches
+     * nothing and is never a synonym for "all".
+     */
+    val matchFields: Set<MatchField> = MatchField.All
 )
 
 private data class BrowseFilterRequest(
@@ -359,7 +373,8 @@ class BrowseViewModel(
             paperId = paperId,
             query = state.query,
             filter = state.filter,
-            categoryFilterIds = subtreeIds(state.categoryFilterIds)
+            categoryFilterIds = subtreeIds(state.categoryFilterIds),
+            matchFields = state.matchFields
         )
 
     private fun currentScope(): McqRepository.BrowseScope = scopeFor(filters.value.state)
@@ -416,6 +431,123 @@ class BrowseViewModel(
 
     fun updateFilter(filter: BrowseListFilter) {
         filters.update { it.copy(state = it.state.copy(filter = filter)) }
+    }
+
+    /**
+     * Toggle one "match in" field. The filter request (not the query alone) is
+     * what rebinds the paging source, so a tick re-runs the search exactly as a
+     * keystroke does.
+     */
+    fun toggleMatchField(field: MatchField) {
+        filters.update { request ->
+            val next = if (field in request.state.matchFields) {
+                request.state.matchFields - field
+            } else {
+                request.state.matchFields + field
+            }
+            request.copy(state = request.state.copy(matchFields = next))
+        }
+    }
+
+    /** Every field on — the default, and the way back to it. */
+    fun selectAllMatchFields() {
+        filters.update { it.copy(state = it.state.copy(matchFields = MatchField.All)) }
+    }
+
+    /** A whole set at once: the process-death restore's only way to apply them. */
+    fun selectMatchFields(fields: Set<MatchField>) {
+        filters.update { it.copy(state = it.state.copy(matchFields = fields)) }
+    }
+
+    /**
+     * How many questions the current filtered view holds, and how many of them
+     * are already bookmarked — both over the WHOLE result set (the scope's own
+     * SQL, not the loaded window), so the bulk action's count is real and the
+     * "Clear all bookmarks" mirror is offered only when the whole set is
+     * bookmarked.
+     */
+    private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
+    val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
+
+    /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
+    private val _bulkBookmarkRunning = MutableStateFlow(false)
+    val bulkBookmarkRunning: StateFlow<Boolean> = _bulkBookmarkRunning.asStateFlow()
+
+    /** The last bulk-removal snapshot, for its Undo. */
+    private var lastRemovedBookmarks: RemovedBookmarks? = null
+
+    init {
+        viewModelScope.launch {
+            filters.collect { request -> _bulkSummary.value = summaryOf(request.state) }
+        }
+    }
+
+    private suspend fun summaryOf(state: BrowseFilterState): BulkBookmarkSummary {
+        if (state.query.isBlank()) return BulkBookmarkSummary()
+        val ids = repository.browseFilteredIds(scopeFor(state))
+        return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+    }
+
+    /**
+     * Bookmark the WHOLE current result set, not only the loaded page: the ids
+     * come from the scope's own SQL, so the action can never bookmark fewer —
+     * or more — than the list holds.
+     */
+    fun bookmarkAll(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) { repository.setBookmarked(it, true) }
+    }
+
+    /**
+     * The mirror action. It removes, so it keeps a snapshot and offers Undo —
+     * the same affordance the Bookmarks screen's bulk removal uses, because an
+     * un-bookmark is the destructive half of the pair.
+     */
+    fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) {
+            val removed = repository.removeBookmarksBulk(it)
+            lastRemovedBookmarks = removed
+            removed.size
+        }
+    }
+
+    /** Undo of the last [clearAllBookmarks]; a later re-bookmark wins. */
+    fun undoClearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        val snapshot = lastRemovedBookmarks ?: run { onDone(0); return }
+        lastRemovedBookmarks = null
+        viewModelScope.launch {
+            try {
+                onDone(repository.restoreBookmarksBulk(snapshot))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("BROWSEVM", "bulk bookmark undo failed", e)
+                onDone(0)
+            }
+        }
+    }
+
+    private fun launchBulkBookmark(onDone: (Int) -> Unit, body: suspend (List<String>) -> Int) {
+        if (_bulkBookmarkRunning.value) return
+        val state = filters.value.state
+        if (state.query.isBlank()) return
+        viewModelScope.launch {
+            _bulkBookmarkRunning.value = true
+            try {
+                val ids = repository.browseFilteredIds(scopeFor(state))
+                val changed = body(ids)
+                if (ids.isNotEmpty()) observeBookmarks(ids)
+                _bulkSummary.value = summaryOf(state)
+                onDone(changed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("BROWSEVM", "bulk bookmark failed", e)
+                reportError(R.string.action_failed, friendly(R.string.search_bookmark_all_failed))
+                onDone(0)
+            } finally {
+                _bulkBookmarkRunning.value = false
+            }
+        }
     }
 
     /** The dropdown's one-at-a-time choice; null clears the filter. */

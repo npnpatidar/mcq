@@ -467,7 +467,8 @@ interface QuestionDao {
             "questions.contentHash, questions.searchText AS text, questions.explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind " +
             "FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE questions.categoryId IN (:categoryIds) " +
@@ -825,7 +826,8 @@ interface QuestionDao {
             "questions.contentHash, questions.searchText AS text, questions.explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind " +
             "FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE questions.categoryId IN (:categoryIds) " +
@@ -884,17 +886,52 @@ interface QuestionDao {
             "questions.contentHash, questions.searchText AS text, questions.explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            // Where the term matched, computed by SQL over the SAME ticked
+            // predicates in priority order: question text, any option, a
+            // correct option, the back, a tag, the passage. Every arm is
+            // guarded by its own flag, so an unticked field can neither match
+            // nor win the label; `ELSE 0` is the defensive "nothing matched",
+            // which a non-blank query cannot reach.
+            "CASE " +
+            "WHEN (:matchQuestionText = 1 " +
+            "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
+            "WHEN (:matchBack = 1 " +
+            "AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 4 " +
+            "WHEN (:matchTags = 1 " +
+            "AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 5 " +
+            "WHEN (:matchPassage = 1 AND questions.passageId IN " +
+            "(SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 6 " +
+            "ELSE 0 END AS matchKind " +
             "FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE categories.paperId = :paperId " +
-            "AND (:query = '' OR questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
-            "OR questions.passageId IN (SELECT id FROM passages " +
-            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            // One 0/1 flag per searchable field, bound as separate
+            // parameters, so one statement serves every ticked combination and
+            // all six on reproduces the old un-parameterised predicate exactly.
+            // Each OR arm only ever tests a ticked field; `:query = ''` still
+            // disables every term clause, so a blank query is unchanged.
+            "AND (:query = '' " +
+            "OR (:matchQuestionText = 1 AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
             "AND (:noAnswer = 0 OR (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
@@ -915,7 +952,13 @@ interface QuestionDao {
         noExplanation: Int,
         uncategorized: Int,
         categoryFilter: Int,
-        categoryFilterRowIdCsv: String
+        categoryFilterRowIdCsv: String,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
     ): PagingSource<Int, QuestionRef>
 
     /**
@@ -934,7 +977,7 @@ interface QuestionDao {
      */
     @Query(
         "SELECT id, categoryId, passageId, '' AS contentHash, '' AS text, " +
-            "'' AS explanation, 0 AS answerKeyCount, 0 AS optionCount FROM questions " +
+            "'' AS explanation, 0 AS answerKeyCount, 0 AS optionCount, 0 AS matchKind FROM questions " +
             "WHERE categoryId = :categoryId ORDER BY sortOrder, rowid"
     )
     suspend fun getRefsByCategoryOrdered(categoryId: String): List<QuestionRef>
@@ -991,7 +1034,8 @@ interface QuestionDao {
             "questions.contentHash, questions.searchText AS text, questions.explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind " +
             "FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE questions.passageId = :passageId " +
@@ -1009,7 +1053,8 @@ interface QuestionDao {
             "questions.contentHash, questions.searchText AS text, questions.explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind " +
             "FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE questions.passageId = :passageId " +
@@ -1036,13 +1081,24 @@ interface QuestionDao {
         "SELECT COUNT(*) FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE categories.paperId = :paperId " +
-            "AND (:query = '' OR questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
-            "OR questions.passageId IN (SELECT id FROM passages " +
-            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            // One 0/1 flag per searchable field, bound as separate
+            // parameters, so one statement serves every ticked combination and
+            // all six on reproduces the old un-parameterised predicate exactly.
+            // Each OR arm only ever tests a ticked field; `:query = ''` still
+            // disables every term clause, so a blank query is unchanged.
+            "AND (:query = '' " +
+            "OR (:matchQuestionText = 1 AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
             "AND (:noAnswer = 0 OR (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
@@ -1061,7 +1117,13 @@ interface QuestionDao {
         noExplanation: Int,
         uncategorized: Int,
         categoryFilter: Int,
-        categoryFilterRowIdCsv: String
+        categoryFilterRowIdCsv: String,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
     ): Int
 
     /**
@@ -1074,13 +1136,24 @@ interface QuestionDao {
         "SELECT questions.id FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE categories.paperId = :paperId " +
-            "AND (:query = '' OR questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
-            "OR questions.passageId IN (SELECT id FROM passages " +
-            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            // One 0/1 flag per searchable field, bound as separate
+            // parameters, so one statement serves every ticked combination and
+            // all six on reproduces the old un-parameterised predicate exactly.
+            // Each OR arm only ever tests a ticked field; `:query = ''` still
+            // disables every term clause, so a blank query is unchanged.
+            "AND (:query = '' " +
+            "OR (:matchQuestionText = 1 AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
             "AND (:noAnswer = 0 OR (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
@@ -1102,7 +1175,13 @@ interface QuestionDao {
         noExplanation: Int,
         uncategorized: Int,
         categoryFilter: Int,
-        categoryFilterRowIdCsv: String
+        categoryFilterRowIdCsv: String,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
     ): String?
 
     /**
@@ -1116,13 +1195,24 @@ interface QuestionDao {
         "SELECT questions.id FROM questions " +
             "INNER JOIN categories ON questions.categoryId = categories.id " +
             "WHERE categories.paperId = :paperId " +
-            "AND (:query = '' OR questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
-            "OR questions.passageId IN (SELECT id FROM passages " +
-            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            // One 0/1 flag per searchable field, bound as separate
+            // parameters, so one statement serves every ticked combination and
+            // all six on reproduces the old un-parameterised predicate exactly.
+            // Each OR arm only ever tests a ticked field; `:query = ''` still
+            // disables every term clause, so a blank query is unchanged.
+            "AND (:query = '' " +
+            "OR (:matchQuestionText = 1 AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
             "AND (:noAnswer = 0 OR (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
@@ -1143,7 +1233,13 @@ interface QuestionDao {
         noExplanation: Int,
         uncategorized: Int,
         categoryFilter: Int,
-        categoryFilterRowIdCsv: String
+        categoryFilterRowIdCsv: String,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
     ): List<String>
 
     /**
@@ -1157,13 +1253,24 @@ interface QuestionDao {
             "INNER JOIN questions anchor ON anchor.id = :anchorId " +
             "INNER JOIN categories anchorCategory ON anchorCategory.id = anchor.categoryId " +
             "WHERE categories.paperId = :paperId " +
-            "AND (:query = '' OR questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
-            "OR questions.passageId IN (SELECT id FROM passages " +
-            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            // One 0/1 flag per searchable field, bound as separate
+            // parameters, so one statement serves every ticked combination and
+            // all six on reproduces the old un-parameterised predicate exactly.
+            // Each OR arm only ever tests a ticked field; `:query = ''` still
+            // disables every term clause, so a blank query is unchanged.
+            "AND (:query = '' " +
+            "OR (:matchQuestionText = 1 AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
+            "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
             "AND (:noAnswer = 0 OR (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
@@ -1185,15 +1292,21 @@ interface QuestionDao {
         noExplanation: Int,
         uncategorized: Int,
         categoryFilter: Int,
-        categoryFilterRowIdCsv: String
+        categoryFilterRowIdCsv: String,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
     ): Int
 
     @Query(
         "SELECT id, categoryId, passageId, contentHash, searchText AS text, explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
-            "FROM questions WHERE id IN (:ids)"
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind FROM questions WHERE id IN (:ids)"
     )
     suspend fun getRefsByIds(ids: List<String>): List<QuestionRef>
 
@@ -1201,8 +1314,8 @@ interface QuestionDao {
         "SELECT id, categoryId, passageId, contentHash, searchText AS text, explanation, " +
             "(SELECT COUNT(*) FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AS answerKeyCount, " +
-            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount " +
-            "FROM questions WHERE id = :id"
+            "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
+            "0 AS matchKind FROM questions WHERE id = :id"
     )
     suspend fun getRefById(id: String): QuestionRef?
 
@@ -1593,14 +1706,34 @@ interface QuestionDao {
      * accepts, and must not feed OPTIONS candidates the filter would reject.
      */
     @Query(
-        "SELECT q.* FROM (SELECT DISTINCT questions.*, questions.rowid AS qrowid FROM questions " +
-            "WHERE questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "UNION SELECT questions.*, questions.rowid FROM questions WHERE passageId IN " +
+        "SELECT q.*, " +
+ "CASE " +
+            "WHEN (:matchQuestionText = 1 " +
+            "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
+            "WHEN (:matchBack = 1 " +
+            "AND q.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 4 " +
+            "WHEN (:matchTags = 1 " +
+            "AND q.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 5 " +
+            "WHEN (:matchPassage = 1 AND q.passageId IN " +
+            "(SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 6 " +
+            "ELSE 0 END AS matchKind " +
+            "FROM (SELECT DISTINCT questions.*, questions.rowid AS qrowid FROM questions " +
+            "WHERE (:matchQuestionText = 1 AND (questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchTags = 1 AND (questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.tagsFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND (questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.backTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "UNION SELECT questions.*, questions.rowid FROM questions " +
+            "WHERE :matchPassage = 1 AND passageId IN " +
             "(SELECT id FROM passages WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) q " +
             "ORDER BY q.qrowid DESC LIMIT :limit OFFSET :offset"
@@ -1609,18 +1742,51 @@ interface QuestionDao {
         query: String,
         fragment: String,
         limit: Int,
-        offset: Int
-    ): List<QuestionEntity>
+        offset: Int,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
+    ): List<QuestionSearchRow>
 
     @Query(
-        "SELECT q.* FROM (SELECT DISTINCT questions.*, questions.rowid AS qrowid FROM questions LEFT JOIN options " +
-            "ON options.questionId = questions.id WHERE questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' OR options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR questions.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "OR questions.tagsFolded LIKE '%' || :fragment || '%' ESCAPE '\\' OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "OR questions.backTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
-            "UNION SELECT questions.*, questions.rowid FROM questions WHERE passageId IN " +
+        "SELECT q.*, " +
+ "CASE " +
+            "WHEN (:matchQuestionText = 1 " +
+            "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
+            "WHEN (:matchBack = 1 " +
+            "AND q.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 4 " +
+            "WHEN (:matchTags = 1 " +
+            "AND q.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 5 " +
+            "WHEN (:matchPassage = 1 AND q.passageId IN " +
+            "(SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 6 " +
+            "ELSE 0 END AS matchKind " +
+            "FROM (SELECT DISTINCT questions.*, questions.rowid AS qrowid FROM questions LEFT JOIN options " +
+            "ON options.questionId = questions.id " +
+            "WHERE (:matchQuestionText = 1 AND (questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchTags = 1 AND (questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.tagsFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchOptions = 1 AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 " +
+            "AND EXISTS (SELECT 1 FROM correct_answers ca WHERE ca.optionId = options.id) " +
+            "AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchBack = 1 AND (questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR questions.backTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "UNION SELECT questions.*, questions.rowid FROM questions " +
+            "WHERE :matchPassage = 1 AND passageId IN " +
             "(SELECT id FROM passages WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) q " +
             "ORDER BY q.qrowid DESC LIMIT :limit OFFSET :offset"
@@ -1629,8 +1795,14 @@ interface QuestionDao {
         query: String,
         fragment: String,
         limit: Int,
-        offset: Int
-    ): List<QuestionEntity>
+        offset: Int,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
+    ): List<QuestionSearchRow>
 
     /**
      * The OPTIONS scope's prefilter: option texts only. The union query above
@@ -1645,18 +1817,47 @@ interface QuestionDao {
      * the exact widening B2 removed.
      */
     @Query(
-        "SELECT DISTINCT questions.*, questions.rowid AS qrowid FROM questions " +
+        "SELECT DISTINCT questions.*, questions.rowid AS qrowid, " +
+ "CASE " +
+            "WHEN (:matchQuestionText = 1 " +
+            "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
+            "WHEN (:matchBack = 1 " +
+            "AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 4 " +
+            "WHEN (:matchTags = 1 " +
+            "AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 5 " +
+            "WHEN (:matchPassage = 1 AND questions.passageId IN " +
+            "(SELECT id FROM passages " +
+            "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 6 " +
+            "ELSE 0 END AS matchKind " +
+            "FROM questions " +
             "LEFT JOIN options ON options.questionId = questions.id " +
-            "WHERE options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
-            "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\' " +
+            "WHERE (:matchOptions = 1 AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
+            "OR (:matchCorrectOption = 1 " +
+            "AND EXISTS (SELECT 1 FROM correct_answers ca WHERE ca.optionId = options.id) " +
+            "AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
             "ORDER BY qrowid DESC LIMIT :limit OFFSET :offset"
     )
     suspend fun searchOptionsOnly(
         query: String,
         fragment: String,
         limit: Int,
-        offset: Int
-    ): List<QuestionEntity>
+        offset: Int,
+        matchQuestionText: Int,
+        matchOptions: Int,
+        matchCorrectOption: Int,
+        matchBack: Int,
+        matchTags: Int,
+        matchPassage: Int
+    ): List<QuestionSearchRow>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(question: QuestionEntity)
@@ -3945,7 +4146,33 @@ data class QuestionRef(
      * it (the reorder-only one as the constant 0, since nothing renders it
      * there); Browse gets its label from the full [Question] it loads per row.
      */
-    val optionCount: Int = 0
+    val optionCount: Int = 0,
+    /**
+     * Which of the six searchable fields the term was found in, as the SQL
+     * `CASE`'s value (see [MatchField]); zero
+     * when the row is not a search result at all.
+     *
+     * The value is computed by the query, not inferred from the row's text, so
+     * a hit found only through a wrong answer option or a passage is labelled
+     * as exactly that. Every projection that is not the search path selects the
+     * constant 0 — those rows have no term to match.
+     */
+    val matchKind: Int = 0
+)
+
+/**
+ * One cross-paper search candidate: the full row plus where the term was found
+ * in it, computed by the query's own `CASE` (see
+ * [MatchField]).
+ *
+ * The match kind rides beside the row because the global-search DAO queries
+ * stream `questions.*` — the in-memory filter needs the elements, options and
+ * explanation to have the final say — and a sidecar column is the smallest way
+ * to carry a per-row computed value without changing that stream's shape.
+ */
+data class QuestionSearchRow(
+    @Embedded val question: QuestionEntity,
+    val matchKind: Int
 )
 
 /**

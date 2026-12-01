@@ -54,6 +54,11 @@ code or copy changes.
     Bury deadline is the next study-day boundary (04:00 by default). Cards hidden this way
     must stay recoverable from the Study menu. Backups written by v30 need not open on older
     app builds (owner ruling).
+- **Owner decisions for the hidden-cards dialog, made after 0.0.82 and not yet implemented.**
+  The row's delete action belongs on suspended cards only; a buried row shows restore only,
+  because burying is a short, reversible "not today" and should not carry an irreversible
+  action beside it. The delete path itself stays confirm-only — no Undo, unlike Browse's row
+  delete. Implement both together, in one change, when the dialog is next touched.
 - **Two incompatible shapes are both called 27**, because the two parents of the
   merge that renumbered Room to 28 each used that number. A `main` v27 has
   `ladder_versions` and already has the fast-trace columns; a v27 written by the

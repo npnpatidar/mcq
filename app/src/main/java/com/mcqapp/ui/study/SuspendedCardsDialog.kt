@@ -198,7 +198,7 @@ private fun SuspendedRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 8.dp)
+                .padding(end = 2.dp)
                 .testTag("study-suspended-row-" + card.questionId)
         )
         // The status mark: suspended is an eye with a slash, not a pause
@@ -214,29 +214,37 @@ private fun SuspendedRow(
                 questionName
             ),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .padding(horizontal = 1.dp)
+                .size(18.dp)
         )
         IconButton(
             onClick = { onUnsuspend(card.questionId) },
-            modifier = Modifier.testTag("study-suspended-unsuspend-" + card.questionId)
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("study-suspended-unsuspend-" + card.questionId)
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = stringResource(
                     R.string.suspend_dialog_unsuspend,
                     questionName
-                )
+                ),
+                modifier = Modifier.size(20.dp)
             )
         }
         IconButton(
             onClick = onDelete,
-            modifier = Modifier.testTag("study-suspended-delete-" + card.questionId)
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("study-suspended-delete-" + card.questionId)
         ) {
             // Untinted, like Browse's row delete; only the confirmation's
             // Delete is error-coloured.
             Icon(
                 imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.suspend_row_delete, questionName)
+                contentDescription = stringResource(R.string.suspend_row_delete, questionName),
+                modifier = Modifier.size(20.dp)
             )
         }
     }

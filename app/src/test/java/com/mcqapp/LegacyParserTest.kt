@@ -245,6 +245,40 @@ class LegacyParserTest {
         assertEquals(listOf("b"), question.correctOptionIds)
     }
 
+    /**
+     * A `tags` array kept its entries verbatim while the `tags` string branch
+     * trimmed, so an entry written as "Biology " was stored with its trailing
+     * space: it folds to "biology " yet indexes as "biology", and the CSV, the
+     * folded twin and the index disagreed about one tag. Both spellings now
+     * trim and drop blanks, which is what every other reader assumes.
+     */
+    @Test
+    fun parsesTagArrayEntriesTrimmedAndBlankFree() {
+        val json = """
+        {
+          "papers": [{
+            "title": "Tags",
+            "questions": [{
+              "text": "Pick one",
+              "options": ["Alpha", "Beta"],
+              "answer": "Alpha",
+              "tags": ["Biology ", "", "   ", "Botany"]
+            }]
+          }]
+        }
+        """.trimIndent()
+
+        val file = LegacyParser.parse(json)
+        val question = file.papers[0].categories[0].questions[0]
+        assertEquals(listOf("Biology", "Botany"), question.tags)
+        // The same file as a CSV string must agree exactly.
+        val csvJson = json.replace("[\"Biology \", \"\", \"   \", \"Botany\"]", "\"Biology , , ,Botany\"")
+        assertEquals(
+            listOf("Biology", "Botany"),
+            LegacyParser.parse(csvJson).papers[0].categories[0].questions[0].tags
+        )
+    }
+
     @Test
     fun bareArrayParsesUseUniqueCategoryIdsPerPaper() {
         val json = """

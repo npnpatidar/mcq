@@ -314,6 +314,11 @@ internal class QuestionStore(
             // after answering. searchText stays the stem alone — it is the
             // list row's preview.
             val backText = question.explanationElements.searchableText
+            // The editor's tag field splits and trims but does not dedupe case
+            // variants, so typing "Java, java" used to write the CSV
+            // "Java,java" while the index — normalised — held one row. The CSV
+            // is cut from the same normalised list the index is built from.
+            val tagsCsv = TagNormalizer.toCsv(question.tags)
             db.questionDao().upsert(
                 QuestionEntity(
                     id = question.id,
@@ -329,8 +334,8 @@ internal class QuestionStore(
                     backTextFolded = backText.lowercase(),
                     difficulty = question.difficulty.label,
                     marks = question.marks,
-                    tags = question.tags.joinToString(","),
-                    tagsFolded = question.tags.joinToString(",").lowercase(),
+                    tags = tagsCsv,
+                    tagsFolded = tagsCsv.lowercase(),
                     sortOrder = sortOrder,
                     contentHash = contentHash
                 )
@@ -408,8 +413,12 @@ internal class QuestionStore(
                 backTextFolded = q.explanationElements.searchableText.lowercase(),
                 difficulty = q.difficulty.label,
                 marks = q.marks,
-                tags = q.tags.joinToString(","),
-                tagsFolded = q.tags.joinToString(",").lowercase(),
+                // The clone's index rows are built from TagNormalizer.fromList
+                // below, so its CSV comes from the same normalised list: a row
+                // a pre-fix build left desynced ("Java,java" in the CSV, one
+                // index row) is repaired in the copy, not carried forward.
+                tags = TagNormalizer.toCsv(q.tags),
+                tagsFolded = TagNormalizer.toCsv(q.tags).lowercase(),
                 sortOrder = sortOrder,
                 contentHash = mapper.contentHashOf(q)
             )
@@ -677,14 +686,20 @@ internal class QuestionStore(
         // the folded bind is the same CSV Kotlin-lowercased, so a bulk edit
         // to a differently-cased or non-ASCII tag cannot leave the folded
         // twin stale (see MIGRATION_17_18's contract).
-        val tagsCsv = tags?.joinToString(",")
-        if (tags != null) {
+        // The CSV and the index are both cut from the ONE normalised list:
+        // writing the caller's raw list had stored "Java,java" in the CSV
+        // while the index collapsed it to a single row, so the two disagreed
+        // about how many tags the question has.
+        val labels = tags?.let { TagNormalizer.fromList(it) }
+        // One rule: the canonical CSV of the same normalised list, which is
+        // what the index rows below are built from.
+        val tagsCsv = tags?.let { TagNormalizer.toCsv(it) }
+        if (labels != null) {
             db.questionTagDao().deleteByQuestionsChunked(questionIds)
-            val rows = TagNormalizer.fromList(tags)
-            if (rows.isNotEmpty()) {
+            if (labels.isNotEmpty()) {
                 db.questionTagDao().insertIgnore(
                     questionIds.toList().flatMap { id ->
-                        rows.map { QuestionTagEntity(id, it.tag, it.folded) }
+                        labels.map { QuestionTagEntity(id, it.tag, it.folded) }
                     }
                 )
             }
@@ -714,8 +729,12 @@ internal class QuestionStore(
             // One read for the whole set; the merge is per question because the
             // existing tag lists differ.
             val questions = getQuestionsByIds(wanted)
+            val foldedTag = TagNormalizer.fold(tag)
             for (question in questions) {
-                if (tag in question.tags) continue
+                // Identity is the folded spelling: adding `java` to a row that
+                // already carries `Java` used to pass the exact `in` check and
+                // append it, storing the CSV "Java,java" with one index row.
+                if (question.tags.any { TagNormalizer.fold(it) == foldedTag }) continue
                 writeBulkFields(listOf(question.id), null, null, question.tags + tag)
                 changed++
             }

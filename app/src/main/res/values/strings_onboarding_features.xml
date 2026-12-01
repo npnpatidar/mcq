@@ -39,7 +39,10 @@
     <!-- Tag / mistake / bookmark scoped Study -->
     <string name="of_study_scope">Study scope</string>
     <string name="of_scope_whole">Whole paper</string>
-    <string name="of_scope_tag">By tag</string>
+    <string name="of_scope_tag">By tag: %1$s</string>
+    <!-- The scope sheet's chip names the choice, not the sitting, so it keeps
+         its placeholder-free copy; the Study header's label is of_scope_tag. -->
+    <string name="of_scope_tag_choice">By tag</string>
     <string name="of_scope_mistakes">Wrong answers</string>
     <string name="of_scope_bookmarks">Bookmarked</string>
     <string name="of_scope_pick_tag">Pick a tag</string>

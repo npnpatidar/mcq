@@ -151,6 +151,47 @@ class UpdateAnswersOnDuplicateTest {
                 + db.questionDao().search("alpha", "alpha", 10, 0).map { it.id },
             db.questionDao().search("alpha", "alpha", 10, 0).any { it.id == "q1" }
         )
+        // The exact-tag index has to be rebuilt from the same refreshed list:
+        // it is what the Study/Test tag pickers and per-tag statistics read.
+        // The old row is what this pins — a stale `alpha` kept offering the
+        // picker a tag the question no longer has.
+        assertEquals(
+            "the index must be rewritten with the refreshed tag",
+            listOf("CAFÉ"),
+            db.questionTagDao().tagsForQuestions(listOf("q1")).map { it.tag }
+        )
+    }
+
+    /**
+     * The refresh path rewrites `tags`/`tagsFolded` and returns before
+     * `replaceQuestionTags`, so a re-import that changed only a tag updated
+     * the CSV and left the OLD row in `question_tags`: the tag disappeared
+     * from the Study/Test pickers and from per-tag Statistics, while staying
+     * in export, search and the editor. One operation, both surfaces.
+     */
+    @Test
+    fun aTagOnlyReImportRebuildsTheTagIndex() = kotlinx.coroutines.runBlocking {
+        Importer(db).import(taggedFile("q1", listOf("a"), tags = listOf("polity")))
+        assertEquals(
+            "the first import indexes the tag",
+            listOf("polity"),
+            db.questionTagDao().tagsForQuestions(listOf("q1")).map { it.tag }
+        )
+
+        // Same question id, same key, same text: only the tag moved.
+        val report = Importer(db, updateAnswersOnDuplicate = true)
+            .import(taggedFile("q2", listOf("a"), tags = listOf("economy")))
+        assertEquals("the refresh path must have run", 1, report.answersRefreshed)
+
+        val q1 = db.questionDao().getById("q1")!!
+        assertEquals("economy", q1.tags)
+        assertEquals("economy", q1.tagsFolded)
+        val indexed = db.questionTagDao().tagsForQuestions(listOf("q1")).map { it.tag }
+        assertEquals("the index follows the rewritten CSV", listOf("economy"), indexed)
+        assertFalse(
+            "the dropped tag must not stay in the index; got $indexed",
+            indexed.contains("polity")
+        )
     }
 
     /**
@@ -211,6 +252,31 @@ class UpdateAnswersOnDuplicateTest {
         assertEquals(listOf("a"), db.correctAnswerDao().getCorrectIds("q1"))
         // Refreshed, not duplicated.
         assertEquals(1, db.questionDao().countQuestions())
+    }
+
+    /**
+     * The stored CSV is normalised on every write, so the comparison has to
+     * normalise the incoming list too: joining the DTO's raw tags reported a
+     * file carrying case variants ("Java", "java") as a non-hashed change on
+     * EVERY re-import — the duplicate was re-written and reported as updated
+     * forever, even though nothing about it changed.
+     */
+    @Test
+    fun aFileWithCaseVariantsIsADuplicateOnEveryReimport() = kotlinx.coroutines.runBlocking {
+        val file = taggedFile("q1", listOf("a"), tags = listOf("Java", "java"))
+        val first = Importer(db).import(file)
+        assertEquals(1, first.newQuestions)
+
+        // The same file again: nothing changed, so it must be a duplicate.
+        val again = Importer(db).import(file)
+        assertEquals(1, again.duplicateQuestions)
+        assertEquals("nothing changed, so nothing updated", 0, again.updatedQuestions)
+        // The stored CSV is the normalised one, and the index still agrees.
+        assertEquals("Java", db.questionDao().getById("q1")!!.tags)
+        assertEquals(
+            listOf("Java"),
+            db.questionTagDao().tagsForQuestions(listOf("q1")).map { it.tag }
+        )
     }
 
     @Test

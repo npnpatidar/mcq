@@ -1178,7 +1178,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             options = emptyList(),
                             correctOptionIds = emptySet(),
                             explanation = back.trim(),
-                            tags = if (tag.isBlank()) emptyList() else listOf(tag.trim())
+                            // The field is the one CSV the editor's tag field and the CSV readers
+                            // parse back into a tag list, so a comma-separated
+                            // pair must split here too: `listOf(tag.trim())`
+                            // made "a, b" one tag whose identity was the whole
+                            // string, while the CSV reader split it into two
+                            // and the index — which never splits, it only
+                            // folds — held one. The shared parser also trims
+                            // and drops blanks.
+                            tags = com.mcqapp.domain.TagNormalizer.fromCsv(tag)
+                                .map { it.tag }
                         )
                     )
                     refreshStudyCounts()

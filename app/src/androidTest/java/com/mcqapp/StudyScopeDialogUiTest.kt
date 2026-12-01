@@ -1,9 +1,11 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -68,6 +70,11 @@ class StudyScopeDialogUiTest {
         setDialog(onPickWhole = { wholeCalls++ }, onPickTag = { tagCalls++ })
         compose.waitForIdle()
 
+        // The chip names the CHOICE, so it keeps its placeholder-free copy.
+        // `of_scope_tag` itself now carries the tag name for the Study header's
+        // label; pointing this chip back at it would print the raw "By tag:
+        // %1$s" here, which is what this literal pins.
+        compose.onNodeWithTag("study-scope-tag").assert(hasText("By tag"))
         compose.onNodeWithTag("study-scope-tag").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("study-scope-start").assertIsNotEnabled()

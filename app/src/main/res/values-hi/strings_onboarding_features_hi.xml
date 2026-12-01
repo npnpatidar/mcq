@@ -39,7 +39,10 @@
     <!-- Tag / mistake / bookmark scoped Study -->
     <string name="of_study_scope">पढ़ाई का दायरा</string>
     <string name="of_scope_whole">पूरा पेपर</string>
-    <string name="of_scope_tag">टैग अनुसार</string>
+    <string name="of_scope_tag">टैग: %1$s</string>
+    <!-- स्कोप शीट का चिप विकल्प नाम बताता है, बैठक का नाम नहीं; इसलिए इसमें
+         प्लेसहोल्डर नहीं है। स्टडी हेडर का लेबल of_scope_tag है। -->
+    <string name="of_scope_tag_choice">टैग अनुसार</string>
     <string name="of_scope_mistakes">गलत उत्तर</string>
     <string name="of_scope_bookmarks">बुकमार्क किए गए</string>
     <string name="of_scope_pick_tag">टैग चुनें</string>

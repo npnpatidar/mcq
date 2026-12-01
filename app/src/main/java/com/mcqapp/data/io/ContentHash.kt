@@ -4,6 +4,7 @@ import com.mcqapp.data.local.OptionEntity
 import com.mcqapp.data.local.QuestionEntity
 import com.mcqapp.domain.ContentElement
 import com.mcqapp.domain.Question
+import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.domain.parseContentElements
 import com.mcqapp.domain.textContent
 import java.security.MessageDigest
@@ -275,7 +276,11 @@ object ContentHash {
             // the stored value ("medium"), and Difficulty.fromLabel reads both
             // as one. Casing alone is not a content change.
             !stored.difficulty.equals(dto.difficulty, ignoreCase = true) ||
-            stored.tags != dto.tags.joinToString(",") ||
+            // The stored CSV is normalised on every write, so the incoming list is
+            // compared as it would be stored: a file whose tags differ only by
+            // case from the stored ones is NOT a non-hashed change, and the
+            // re-import stays a duplicate instead of an update forever.
+            stored.tags != TagNormalizer.toCsv(dto.tags) ||
             correctKeyDiffers()
     }
 

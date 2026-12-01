@@ -1503,7 +1503,13 @@ object LegacyParser {
             ?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
             ?.takeIf { it.isFinite() && it >= 0.0 } ?: 1.0
         val tags = when (val t = obj["tags"]) {
+            // Both spell trim and drop blanks: an array entry kept verbatim
+            // stored "Biology " with its trailing space, which folds to
+            // "biology " but indexes as "biology" — the CSV, the folded twin
+            // and the index then disagreed about one tag.
             is JsonArray -> t.mapNotNull { it.jsonPrimitive.contentOrNull }
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
             is JsonPrimitive -> t.contentOrNull?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
             else -> null
         } ?: emptyList()

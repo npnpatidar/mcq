@@ -94,10 +94,14 @@ class StreamingImporterEquivalenceTest {
     /** Every row of every import-relevant table, order-independent. */
     private fun dump(db: AppDatabase): List<String> {
         val sd = db.openHelper.writableDatabase
+        // `question_tags` is here on purpose: a refresh path that rewrites the
+        // CSV pair and forgets the index would otherwise diverge in a table
+        // nobody diffs, and the two importers would stay "equivalent" with
+        // one of them leaving a dead tag row behind.
         val tables = listOf(
             "papers", "categories", "questions", "options", "correct_answers",
             "passages", "bookmarks", "attempts", "question_results", "question_stats",
-            "card_state"
+            "card_state", "question_tags"
         )
         val out = mutableListOf<String>()
         for (table in tables) {
@@ -275,6 +279,38 @@ class StreamingImporterEquivalenceTest {
         )
         assertEquals(0, second.newQuestions)
         assertSameState()
+    }
+
+    /**
+     * A re-import that changes ONLY a tag takes the duplicate-refresh path in
+     * both importers, and that path used to rewrite the CSV pair and return —
+     * leaving the old `question_tags` row behind in the streaming importer.
+     * `question_tags` is in the dump now, so a one-sided reintroduction of
+     * that divergence shows up here instead of passing silently.
+     */
+    @Test
+    fun aChangedTagRefreshesTheIndexIdentically() = runBlocking {
+        // q2 is the bank's tagged question; the content hash ignores tags, so
+        // this file is a duplicate whose non-hashed fields differ.
+        val retagged = richBank.replace(
+            """"tags": ["t1", "t2"]""",
+            """"tags": ["t2", "t3"]"""
+        )
+        wholeFileImport(wholeFileDb, richBank)
+        wholeFileImport(wholeFileDb, retagged, updateAnswers = true)
+        streamingImport(streamingDb, richBank)
+        streamingImport(streamingDb, retagged, updateAnswers = true)
+        assertSameState()
+        // The refreshed row really carries the new list, so an index that
+        // matched only because both sides were stale would fail here.
+        listOf(wholeFileDb, streamingDb).forEach { db ->
+            assertEquals("t2,t3", db.questionDao().getById("q2")!!.tags)
+            assertEquals(
+                "the index must name exactly the refreshed tags",
+                listOf("t2", "t3"),
+                db.questionTagDao().tagsForQuestions(listOf("q2")).map { it.tag }.sorted()
+            )
+        }
     }
 
     @Test

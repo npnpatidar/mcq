@@ -117,7 +117,9 @@ internal fun StudyScopeDialog(
                 FilterChip(
                     selected = choice == ScopeChoice.TAG,
                     onClick = { choice = ScopeChoice.TAG },
-                    label = { Text(stringResource(R.string.of_scope_tag)) },
+                    // Names the choice, not the sitting: of_scope_tag now
+                    // carries the tag name for the Study header's label.
+                    label = { Text(stringResource(R.string.of_scope_tag_choice)) },
                     modifier = Modifier.testTag("study-scope-tag")
                 )
                 if (choice == ScopeChoice.TAG) {

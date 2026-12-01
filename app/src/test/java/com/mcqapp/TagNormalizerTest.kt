@@ -52,4 +52,12 @@ class TagNormalizerTest {
         assertEquals(1, labels.size)
         assertEquals("machine learning", labels[0].folded)
     }
+
+    @Test
+    fun `the canonical csv is cut from the same normalised labels`() {
+        assertEquals("Java,kotlin", TagNormalizer.toCsv(listOf("Java", "java", " kotlin ", "")))
+        // A CSV written this way reads back as exactly the labels it holds.
+        val labels = TagNormalizer.fromCsv("Java,java,kotlin")
+        assertEquals(labels.map { it.tag }, TagNormalizer.fromCsv(TagNormalizer.toCsv(labels.map { it.tag })).map { it.tag })
+    }
 }

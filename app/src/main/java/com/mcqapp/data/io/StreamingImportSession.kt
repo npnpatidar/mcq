@@ -20,6 +20,7 @@ import com.mcqapp.data.local.getMatchesByContentHashesChunked
 import com.mcqapp.data.local.placeWithGroup
 import com.mcqapp.data.local.replaceQuestionTags
 import com.mcqapp.data.repository.resetForNewContent
+import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.util.Logger
 import androidx.room.withTransaction
 import kotlinx.serialization.json.Json
@@ -610,7 +611,7 @@ internal class StreamingImportSession(
                         ContentHash.remapCorrectIdsOntoStored(candidate.options, scaledQuestion)
                             .map { CorrectAnswerEntity(sameContentId, it) }
                     )
-                    val tagsCsv = dto.tags.joinToString(",")
+                    val tagsCsv = TagNormalizer.toCsv(dto.tags)
                     db.questionDao().updateNonHashedFields(
                         id = sameContentId,
                         explanation = scaledQuestion.storedExplanationJson(json),
@@ -628,6 +629,14 @@ internal class StreamingImportSession(
                         image = scaledQuestion.image,
                         explanationImage = scaledQuestion.explanationImage
                     )
+                    // Same as the whole-file importer's refresh: the CSV pair
+                    // above is half the tag write. The exact-tag index is
+                    // rebuilt from the same list the ordinary write path
+                    // below uses, so a re-import that changed only a tag
+                    // cannot leave the previous `question_tags` row behind and
+                    // strand the tag in export/search/editor while it
+                    // disappears from every picker and statistic.
+                    db.questionTagDao().replaceQuestionTags(sameContentId, dto.tags)
                     answersRefreshed++
                     if (scaledQuestion.options.isEmpty()) importedCards++
                     return@forEachIndexed

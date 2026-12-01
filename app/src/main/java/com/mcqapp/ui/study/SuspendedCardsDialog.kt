@@ -16,10 +16,12 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -215,37 +217,43 @@ private fun SuspendedRow(
             ),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .padding(horizontal = 1.dp)
+                .padding(start = 2.dp, end = 8.dp)
                 .size(18.dp)
         )
-        IconButton(
-            onClick = { onUnsuspend(card.questionId) },
-            modifier = Modifier
-                .size(40.dp)
-                .testTag("study-suspended-unsuspend-" + card.questionId)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = stringResource(
-                    R.string.suspend_dialog_unsuspend,
-                    questionName
-                ),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier
-                .size(40.dp)
-                .testTag("study-suspended-delete-" + card.questionId)
-        ) {
-            // Untinted, like Browse's row delete; only the confirmation's
-            // Delete is error-coloured.
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.suspend_row_delete, questionName),
-                modifier = Modifier.size(20.dp)
-            )
+        // These 40 dp boxes are a deliberate owner-requested density trade.
+        // Dropping the 48 dp *layout* reservation is what evens the row's
+        // glyph gaps and gives the question text 8 dp back; the system still
+        // expands the hit region to about 48 dp. Do not "fix" them back.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            IconButton(
+                onClick = { onUnsuspend(card.questionId) },
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("study-suspended-unsuspend-" + card.questionId)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(
+                        R.string.suspend_dialog_unsuspend,
+                        questionName
+                    ),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("study-suspended-delete-" + card.questionId)
+            ) {
+                // Untinted, like Browse's row delete; only the confirmation's
+                // Delete is error-coloured.
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.suspend_row_delete, questionName),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }

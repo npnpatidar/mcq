@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -145,6 +146,19 @@ class SuspendedCardsDialogUiTest {
         compose.waitForIdle()
     }
 
+    /**
+     * One icon's drawn bounds. Read from the unmerged tree because a clickable
+     * node reports its min-touch-expanded bounds — 48 dp however small its
+     * layout box — so the action buttons cannot tell the old row from the new
+     * one. An icon is not clickable, so its bounds are the glyph itself.
+     */
+    private fun iconBounds(contentDescription: String): Rect =
+        compose.onNodeWithContentDescription(contentDescription, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+    private fun dp(px: Float) = with(compose.density) { px.toDp() }
+
     /** Waits for a matcher to leave the tree (a dismissed dialog, a removed row). */
     private fun waitForGone(matcher: SemanticsMatcher) {
         compose.waitUntil(5_000) {
@@ -218,6 +232,46 @@ class SuspendedCardsDialogUiTest {
             "each row's status description must name its own card",
             descriptions.size,
             descriptions.toSet().size
+        )
+    }
+
+    /**
+     * The row's three marks are evenly spaced and both actions draw Material's
+     * 24 dp glyph. The old row drew 20 dp glyphs in buttons that reserved 48 dp
+     * of layout, so the restore↔delete gap was 28 dp, the status↔restore gap
+     * 15 dp, and the delete glyph sat 14 dp from the row's edge. The 20 dp
+     * widths and the 28 dp gap fail the old layout outright; sizes allow ±1 dp
+     * for density rounding, so the 15→16 dp gap guards the new row rather than
+     * proving the old one wrong on its own.
+     */
+    @Test
+    fun theRowIconsAreEvenlySpacedAtTheMaterialGlyphSize() {
+        val cards = seed(suspended = 1)
+        setDialog(cards)
+        val card = cards.first { it.suspended }
+        scrollToRow(card.questionId)
+
+        val name = spokenNameFor(card.text)
+        val status = iconBounds(app.getString(R.string.suspend_status_suspended, name))
+        val restore = iconBounds(app.getString(R.string.suspend_dialog_unsuspend, name))
+        val delete = iconBounds(app.getString(R.string.suspend_row_delete, name))
+
+        // HEAD: 20 dp wide.
+        assertEquals("restore glyph was ${dp(restore.width)}", 24f, dp(restore.width).value, 1f)
+        assertEquals("delete glyph was ${dp(delete.width)}", 24f, dp(delete.width).value, 1f)
+        // HEAD: 28 dp between the restore and delete glyphs.
+        assertEquals(
+            "restore→delete gap was ${dp(delete.left - restore.right)}",
+            16f,
+            dp(delete.left - restore.right).value,
+            1f
+        )
+        // HEAD: 15 dp between the status mark and the restore glyph.
+        assertEquals(
+            "status→restore gap was ${dp(restore.left - status.right)}",
+            16f,
+            dp(restore.left - status.right).value,
+            1f
         )
     }
 

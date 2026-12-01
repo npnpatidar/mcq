@@ -60,16 +60,29 @@ class StudySuspendDeleteTest {
 
     @After
     fun cleanup() {
+        // A failure test closes the process-wide handle, so "is it open?" is
+        // not a usable guard: Room can report the database open while its
+        // connection pool is already shut, and the delete then throws from
+        // teardown. Drop the cached instance and clean through a handle that
+        // was opened for this cleanup; the seeded paper id is shared with
+        // other tests, so its rows must not leak.
         try {
-            // A failure test closes the handle, so only clean up while it is
-            // still usable; the rows left behind die with the test's database.
-            if (repository.db().isOpen) runBlocking { repository.deletePaper("p1") }
+            AppDatabase.restoreInstanceForTests(null)
+            try {
+                val fresh = AppDatabase.get(app)
+                try {
+                    runBlocking { McqRepository(fresh, app).deletePaper("p1") }
+                } finally {
+                    fresh.close()
+                }
+            } catch (e: Exception) {
+                // Reopening can fail if the file is still recovering; teardown
+                // must never fail a test, so a cleanup that cannot run is let
+                // go (the rows die with this test's database directory).
+            }
         } finally {
             try {
-                AppDatabase::class.java
-                    .getDeclaredField("INSTANCE")
-                    .apply { isAccessible = true }
-                    .set(null, null)
+                AppDatabase.restoreInstanceForTests(null)
             } finally {
                 shadowOf(Looper.getMainLooper()).idle()
             }

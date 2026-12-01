@@ -391,7 +391,9 @@ fun StudyScreen(
                 SuspendedCardsDialog(
                     cards = state.suspendedCards,
                     onUnsuspend = { viewModel.unsuspend(it) },
-                    onDismiss = { viewModel.closeSuspendedDialog() }
+                    onDelete = { viewModel.deleteSuspendedQuestion(it) },
+                    onDismiss = { viewModel.closeSuspendedDialog() },
+                    errorMessage = state.cardActionError
                 )
             }
             if (showScopeDialog) {

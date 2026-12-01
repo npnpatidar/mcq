@@ -9,16 +9,22 @@
     <string name="suspend_card_actions">Card actions</string>
     <string name="suspend_action_bury">Bury until tomorrow</string>
     <string name="suspend_action_suspend">Suspend</string>
-    <string name="suspend_action_open_list">Suspended cards</string>
+    <string name="suspend_action_open_list">Hidden cards</string>
     <string name="suspend_action_failed">That card could not be updated. Please try again.</string>
 
-    <!-- Suspended indicator shown under the paper title when cards are hidden. -->
-    <string name="suspend_indicator_count" tools:ignore="PluralsCandidate">%1$d suspended</string>
-    <string name="suspend_indicator">Suspended</string>
-    <string name="suspend_indicator_buried">Buried until tomorrow</string>
+    <!-- Hidden-cards indicator under the paper title when cards are hidden. -->
+    <string name="suspend_indicator_count" tools:ignore="PluralsCandidate">%1$d hidden</string>
 
-    <!-- Unsuspend dialog. -->
-    <string name="suspend_dialog_title">Suspended cards</string>
-    <string name="suspend_dialog_empty">No suspended cards in this paper.</string>
-    <string name="suspend_dialog_unsuspend">Unsuspend</string>
+    <!-- Hidden-cards dialog. The title and empty-state lines are plain copy;
+         the row action and status lines are accessibility descriptions, each
+         naming its card, because TalkBack reads the list row by row and rows
+         that all say "Restore" would be indistinguishable. -->
+    <string name="suspend_dialog_title">Hidden cards</string>
+    <string name="suspend_dialog_empty">No hidden cards in this paper.</string>
+    <string name="suspend_dialog_unsuspend">Restore “%1$s”</string>
+    <string name="suspend_row_delete">Delete “%1$s”</string>
+    <string name="suspend_status_suspended">“%1$s” is suspended</string>
+    <string name="suspend_status_buried">“%1$s” is hidden until the next study day</string>
+
+    <string name="suspend_action_delete_failed">That question could not be deleted. Please try again.</string>
 </resources>

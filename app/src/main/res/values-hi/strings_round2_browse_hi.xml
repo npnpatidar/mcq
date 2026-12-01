@@ -22,9 +22,6 @@
 
     <!-- Search -->
     <string name="r2_browse_blank_text">(खाली पाठ)</string>
-    <string name="r2_browse_scope_all">सभी</string>
-    <string name="r2_browse_scope_questions">प्रश्न</string>
-    <string name="r2_browse_scope_options">विकल्प</string>
     <string name="r2_browse_open_question">प्रश्न खोलें</string>
     <!-- A result that matched only in the back shows a short snippet: an Answer
          for a card, an Explanation for a multiple-choice question. -->

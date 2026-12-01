@@ -1,8 +1,7 @@
 package com.mcqapp
 import android.app.Application
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import com.mcqapp.data.repository.BulkBookmarkSummary
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
@@ -11,11 +10,11 @@ import com.mcqapp.ui.browse.BrowseFilterState
 import com.mcqapp.ui.browse.BrowseViewModel
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.SearchViewModel
-import android.os.Looper
 import kotlinx.coroutines.runBlocking
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -72,86 +71,123 @@ class BulkSummaryRaceTest {
     // --- Search ------------------------------------------------------------
 
     @Test
-    fun aStaleRequestCannotRelabelTheSearchSummary() = runBlocking {
-        val viewModel = SearchViewModel(app)
+    fun aLiveRequestPublishesItsRealTotal() = runBlocking {
+        val viewModel = remember(SearchViewModel(app))
         viewModel.updateQuery("ALPHATOKEN")
-        viewModel.updateQuery("ALPHATOKEN")
-        // Wait for the committed request to resolve the summary at all.
-        runBlocking {
-            waitForSummary()
-        }
-        val settled = viewModel.bulkSummary.value
-        assertEquals("the committed request resolved the real total", ROWS, settled.total)
+        waitForSummary()
 
-        val stale = SearchRequest("ALPHATOKEN", MatchField.All)
-        val live = SearchRequest("NOSUCHQUERY", MatchField.All)
-
-        // A write for the request the run started with, landing after the learner
-        // has moved on to a different query: the numbers must be dropped.
-        viewModel.publishBulkSummary(
-            stale.copy(query = "GONE"),
-            BulkBookmarkSummary(total = 999, bookmarked = 999)
-        )
         assertEquals(
-            "a superseded request cannot relabel the action",
-            settled,
-            viewModel.bulkSummary.value
+            "the committed request must publish the real total",
+            ROWS,
+            viewModel.bulkSummary.value.total
         )
-
-        // And the live request still updates normally.
-        viewModel.publishBulkSummary(
-            live,
-            BulkBookmarkSummary(total = 3, bookmarked = 0)
-        )
-        assertEquals(3, viewModel.bulkSummary.value.total)
     }
 
-    // --- Browse ------------------------------------------------------------
-
     @Test
-    fun aStaleFilterCannotRelabelTheBrowseSummary() = runBlocking {
-        val viewModel = BrowseViewModel(app, PAPER)
+    fun aSupersededRequestCannotRelabelTheSummary() = runBlocking {
+        val viewModel = remember(SearchViewModel(app))
         viewModel.updateQuery("ALPHATOKEN")
         waitForSummary()
         val settled = viewModel.bulkSummary.value
         assertEquals(ROWS, settled.total)
 
-        val staleFilter = BrowseFilterState(query = "ALPHATOKEN")
+        // Two superseded shapes, both different from the live request: a query
+        // the learner left, and a tick selection they left.
         viewModel.publishBulkSummary(
-            staleFilter,
+            SearchRequest("SOMETHINGELSE", MatchField.All),
             BulkBookmarkSummary(total = 999, bookmarked = 999)
         )
         assertEquals(
-            "a superseded filter cannot relabel the action",
+            "a superseded query cannot relabel the action",
+            settled,
+            viewModel.bulkSummary.value
+        )
+        viewModel.publishBulkSummary(
+            SearchRequest("ALPHATOKEN", setOf(MatchField.OPTIONS)),
+            BulkBookmarkSummary(total = 999, bookmarked = 999)
+        )
+        assertEquals(
+            "a superseded match-in selection cannot relabel either",
             settled,
             viewModel.bulkSummary.value
         )
     }
 
     @Test
-    fun theLiveFilterStillUpdatesTheBrowseSummary() = runBlocking {
-        val viewModel = BrowseViewModel(app, PAPER)
+    fun theLiveRequestStillPublishes() = runBlocking {
+        val viewModel = remember(SearchViewModel(app))
+        viewModel.updateQuery("ALPHATOKEN")
+        waitForSummary()
+
+        // Move the live selection to options only, then write for the request
+        // the ViewModel would compute right now — not for an invented one.
+        viewModel.selectMatchFields(setOf(MatchField.OPTIONS))
+        waitForMatchFields(viewModel, setOf(MatchField.OPTIONS))
+
+        viewModel.publishBulkSummary(
+            SearchRequest("ALPHATOKEN", setOf(MatchField.OPTIONS)),
+            BulkBookmarkSummary(total = 7, bookmarked = 7)
+        )
+        assertEquals("the live request still publishes", 7, viewModel.bulkSummary.value.total)
+    }
+
+    private fun waitForMatchFields(viewModel: SearchViewModel, expected: Set<MatchField>) {
+        val deadline = System.nanoTime() + PUMP_BUDGET_MS * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(PUMP_STEP_MS))
+            if (viewModel.state.value.matchFields == expected) return
+        }
+    }
+
+    // --- Browse ------------------------------------------------------------
+
+    @Test
+    fun aLiveFilterPublishesItsRealTotal() = runBlocking {
+        val viewModel = remember(BrowseViewModel(app, PAPER))
+        viewModel.updateQuery("ALPHATOKEN")
+        waitForSummary()
+
+        assertEquals(ROWS, viewModel.bulkSummary.value.total)
+    }
+
+    @Test
+    fun aSupersededFilterCannotRelabelTheBrowseSummary() = runBlocking {
+        val viewModel = remember(BrowseViewModel(app, PAPER))
         viewModel.updateQuery("ALPHATOKEN")
         waitForSummary()
         val settled = viewModel.bulkSummary.value
+        assertEquals(ROWS, settled.total)
 
         viewModel.publishBulkSummary(
-            BrowseFilterState(query = "ALPHATOKEN"),
-            BulkBookmarkSummary(total = 1, bookmarked = 1)
+            BrowseFilterState(query = "SOMETHINGELSE"),
+            BulkBookmarkSummary(total = 999, bookmarked = 999)
         )
-        assertEquals(1, viewModel.bulkSummary.value.total)
-        assertNotEquals(settled, viewModel.bulkSummary.value)
+        assertEquals(
+            "a superseded query cannot relabel the action",
+            settled,
+            viewModel.bulkSummary.value
+        )
+        viewModel.publishBulkSummary(
+            BrowseFilterState(query = "ALPHATOKEN", matchFields = setOf(MatchField.OPTIONS)),
+            BulkBookmarkSummary(total = 999, bookmarked = 999)
+        )
+        assertEquals(
+            "a superseded match-in selection cannot relabel either",
+            settled,
+            viewModel.bulkSummary.value
+        )
     }
 
     @Test
     fun theBlankRequestEmptiesTheSummaryRatherThanKeepingTheLastSet() = runBlocking {
-        val viewModel = SearchViewModel(app)
+        val viewModel = remember(SearchViewModel(app))
         viewModel.updateQuery("ALPHATOKEN")
         waitForSummary()
         assertEquals(ROWS, viewModel.bulkSummary.value.total)
 
         viewModel.updateQuery("")
         waitForSummary()
+
         assertTrue(
             "a blank query has no result set to act on",
             viewModel.bulkSummary.value == BulkBookmarkSummary()
@@ -159,23 +195,49 @@ class BulkSummaryRaceTest {
     }
 
     /**
-     * Lets the ViewModel's 300 ms debounce and its collectors actually run.
+     * Lets the ViewModel's 300 ms debounce and its collectors actually run, and
+     * waits until they have.
      *
      * `viewModelScope` is Dispatchers.Main.immediate and Robolectric's looper is
      * paused, so a `runBlocking { delay(...) }` on the test thread blocks the one
      * thread the looper would need and nothing commits — the summary stays at its
-     * initial 0. `idleFor` advances the looper including its delayed tasks, which
-     * is the project's existing pattern for exactly this
-     * (see TestSessionCountdownIsolationTest).
+     * initial 0, which reads as a guard failure when it is a pump failure.
+     * `idleFor` advances the looper including its delayed tasks; it is looped
+     * because a sharing coroutine that resumes inside the window may need a
+     * further idle to publish what it resumed with.
      */
     private fun waitForSummary() {
-        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+        val deadline = System.nanoTime() + PUMP_BUDGET_MS * 1_000_000L
+        while (bulkTotal() == 0 && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(PUMP_STEP_MS))
+        }
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** The total the ViewModel under test has published, or 0 before it has. */
+    private fun bulkTotal(): Int = when (val vm = lastViewModel) {
+        is SearchViewModel -> vm.bulkSummary.value.total
+        is BrowseViewModel -> vm.bulkSummary.value.total
+        else -> 0
+    }
+
+    private var lastViewModel: Any? = null
+
+    /** Remembers the VM under test so [waitForSummary] can poll it. */
+    private fun <T : Any> remember(vm: T): T {
+        lastViewModel = vm
+        return vm
     }
 
     private companion object {
         const val PAPER = "race-paper"
         const val CAT = "race-cat"
         const val ROWS = 3
+
+        /** How long [waitForSummary] will keep pumping the paused looper. */
+        const val PUMP_BUDGET_MS = 10_000L
+
+        /** One pump step; small enough that the 300 ms debounce is reached. */
+        const val PUMP_STEP_MS = 100L
     }
 }

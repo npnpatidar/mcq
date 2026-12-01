@@ -137,6 +137,22 @@ class SearchBulkBookmarkUiTest {
         }
     }
 
+    /**
+     * Waits until the list tagged [tag] reports rows — the list's own settled
+     * signal, which needs no node to be on screen. Browse's whole result set is
+     * what the bulk action counts, and the count only appears after the pager
+     * has loaded a window, so an assertion on the action's label races the load
+     * without this.
+     */
+    private fun waitForListRows(tag: String) {
+        compose.waitUntil(20_000) {
+            val rows = compose.onNodeWithTag(tag).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.CollectionInfo]
+                ?.rowCount ?: 0
+            rows > 0
+        }
+    }
+
     private fun waitForGone(text: String) {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty()
@@ -287,6 +303,7 @@ class SearchBulkBookmarkUiTest {
     fun theBrowseSurfaceCoversTheSameWholeSet() {
         openBrowse()
         typeWord()
+        waitForListRows("browse-list")
         waitForText(app.getString(R.string.search_bookmark_all, MANY))
 
         compose.onNodeWithTag("match-in-bookmark-all").performClick()
@@ -304,6 +321,7 @@ class SearchBulkBookmarkUiTest {
     fun nRecomputesWhenTheMatchInSelectionChangesOnBrowse() {
         openBrowse()
         typeWord("BULKTOKEN")
+        waitForListRows("browse-list")
         waitForText(app.getString(R.string.search_bookmark_all, MANY))
 
         // Unticking the field that carries every one of these rows empties the

@@ -166,15 +166,24 @@ class SearchMatchScopeUiTest {
     }
 
     /**
-     * Scrolls the result carrying [stem] into view and returns whether its row
-     * is composed.
+     * Waits until the list tagged [tag] reports rows.
      *
-     * A LazyColumn composes only what the viewport holds, so a result below the
-     * fold has no semantics at all — asserting on it without scrolling reads as
-     * "the label is missing" when it is merely off screen. With five results on
-     * a 320 x 640 emulator the last one or two are always below the fold.
+     * A LazyColumn publishes its length as `CollectionInfo`, so this is the
+     * list's own settled signal and needs no node to be on screen. Waiting for
+     * a row's *text* instead is circular here: the row is below the fold until
+     * it is scrolled to, and it cannot be scrolled to until it exists.
      */
+    private fun waitForListRows(tag: String) {
+        compose.waitUntil(20_000) {
+            val rows = compose.onNodeWithTag(tag).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.CollectionInfo]
+                ?.rowCount ?: 0
+            rows > 0
+        }
+    }
+
     private fun scrollToRow(stem: String) {
+        waitForListRows("search-list")
         compose.onNodeWithTag("search-list")
             .performScrollToNode(hasText(stem, substring = true))
     }
@@ -315,7 +324,9 @@ class SearchMatchScopeUiTest {
             compose.onNodeWithText(text(res)).assertIsDisplayed()
         }
         // And the same labels on the rows, read through the browse list's own
-        // tag so the assertion is not chasing a collapsed row.
+        // tag so the assertion is not chasing a collapsed row. The 300 ms
+        // debounce is waited out first, exactly as on Search.
+        waitForListRows("browse-list")
         compose.onNodeWithTag("browse-list").performScrollToNode(
             hasText(stemOfStemHit, substring = true)
         )
@@ -335,6 +346,7 @@ class SearchMatchScopeUiTest {
         untickChip(R.string.search_match_options)
 
         waitForGone(stemOfOptionOnly)
+        waitForListRows("browse-list")
         compose.onNodeWithTag("browse-list").performScrollToNode(
             hasText(stemOfStemHit, substring = true)
         )

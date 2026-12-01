@@ -223,6 +223,42 @@ class MatchFieldScopeTest {
         assertNull("an unknown code is not a field", MatchField.of(99))
     }
 
+    /**
+     * The codes are in PRIORITY order, which is the order the SQL `CASE` writes
+     * its arms in — the first arm that matches wins. A correct option therefore
+     * has a lower number than "some option": a question whose right answer
+     * carries the term *and* whose distractor carries it is an answer-key hit,
+     * and that is the more useful of the two signals to show.
+     */
+    @Test
+    fun theCodesRankTheFieldsByHowInformativeTheyAre() {
+        assertEquals(1, MatchField.QUESTION_TEXT.code)
+        assertTrue(
+            "a correct option outranks the generic option hit",
+            MatchField.CORRECT_OPTION.code < MatchField.OPTIONS.code
+        )
+        assertTrue(
+            "the stem outranks both option kinds",
+            MatchField.QUESTION_TEXT.code < MatchField.CORRECT_OPTION.code
+        )
+        assertTrue(
+            "the back ranks below the options it explains",
+            MatchField.OPTIONS.code < MatchField.BACK.code
+        )
+        assertEquals(6, MatchField.PASSAGE.code)
+    }
+
+    @Test
+    fun aRowThatMatchesInSeveralPlacesIsLabelledByTheLowestNumbered() {
+        // Mirrors the SQL CASE's first-match-wins, so a change to either side
+        // alone is caught here.
+        val kinds = listOf(MatchField.PASSAGE, MatchField.TAGS, MatchField.OPTIONS,
+            MatchField.CORRECT_OPTION, MatchField.QUESTION_TEXT)
+        assertEquals(MatchField.QUESTION_TEXT, kinds.minByOrNull { it.code })
+        assertEquals(MatchField.CORRECT_OPTION, listOf(MatchField.PASSAGE, MatchField.OPTIONS,
+            MatchField.CORRECT_OPTION).minByOrNull { it.code })
+    }
+
     @Test
     fun everyFieldRoundTripsThroughItsCode() {
         MatchField.entries.forEach { assertEquals(it, MatchField.of(it.code)) }
@@ -301,6 +337,34 @@ class MatchFieldScopeTest {
     private fun lightScheme(): ColorScheme = lightColorScheme()
 
     private fun darkScheme(): ColorScheme = darkColorScheme()
+
+    /**
+     * One imported Base16 scheme as the tinted-theming corpus writes it: a
+     * palette of sixteen colours plus a name. It exists so the imported-theme
+     * derivation is exercised here rather than assumed to behave like the
+     * built-ins.
+     */
+    private val IMPORTED_SCHEME = """
+        scheme: Rows Test
+        variant: dark
+        palette:
+          base00: "1c1c1c"
+          base01: "262626"
+          base02: "303030"
+          base03: "3a3a3a"
+          base04: "4e4e4e"
+          base05: "d0d0d0"
+          base06: "e4e4e4"
+          base07: "ffffff"
+          base08: "d75f5f"
+          base09: "ffaf5f"
+          base0A: "ffffaf"
+          base0B: "afd75f"
+          base0C: "5fd7d7"
+          base0D: "5f87d7"
+          base0E: "af87d7"
+          base0F: "875f5f"
+    """.trimIndent()
 
     /** Which scheme role a kind's on-colour comes from; pure, so it is testable. */
     private fun ColorScheme.onColourOf(field: MatchField) = when (field) {

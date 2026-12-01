@@ -894,13 +894,22 @@ interface QuestionDao {
             // nor win the label; `ELSE 0` is the defensive "nothing matched",
             // which a non-blank query cannot reach.
             "CASE " +
+            // A blank query must not label anything: with `:query = ''` the
+            // LIKE becomes `'%%'`, which is true of every non-null string, so
+            // an unguarded first arm would stamp every row of an unfiltered
+            // list as a question-text hit. Guarded here, in the SQL, rather
+            // than at the call site so every reader of the column gets it.
+            "WHEN :query = '' THEN 0 " +
             "WHEN (:matchQuestionText = 1 " +
             "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
-            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            // Correct option BEFORE any option: a question whose correct
+            // option carries the term also matching a distractor is still an
+            // answer-key hit, and that is the more useful signal.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
             "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
             "WHEN (:matchBack = 1 " +
@@ -1708,13 +1717,15 @@ interface QuestionDao {
     @Query(
         "SELECT q.*, " +
  "CASE " +
+            "WHEN :query = '' THEN 0 " +
             "WHEN (:matchQuestionText = 1 " +
             "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
-            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "WHERE o.questionId = q.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
             "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
             "WHERE o.questionId = q.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
             "WHEN (:matchBack = 1 " +
@@ -1754,13 +1765,15 @@ interface QuestionDao {
     @Query(
         "SELECT q.*, " +
  "CASE " +
+            "WHEN :query = '' THEN 0 " +
             "WHEN (:matchQuestionText = 1 " +
             "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
-            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "WHERE o.questionId = q.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
             "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = q.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
             "WHERE o.questionId = q.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
             "WHEN (:matchBack = 1 " +
@@ -1819,13 +1832,15 @@ interface QuestionDao {
     @Query(
         "SELECT DISTINCT questions.*, questions.rowid AS qrowid, " +
  "CASE " +
+            "WHEN :query = '' THEN 0 " +
             "WHEN (:matchQuestionText = 1 " +
             "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
-            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "WHERE o.questionId = questions.id " +
-            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
             "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "WHERE o.questionId = questions.id " +
+            "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
+            "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 3 " +
             "WHEN (:matchBack = 1 " +

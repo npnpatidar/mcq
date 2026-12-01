@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +82,26 @@ fun SearchScreen(
     val bulkRunning by viewModel.bulkBookmarkRunning.collectAsStateWithLifecycle()
     val bulkSummary by viewModel.bulkSummary.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    // The match-in ticks are the search screen's own filter, so they are saved
+    // and restored exactly as Browse saves its chips (B7): a rotation keeps the
+    // ViewModel and needs no restore, but a process death recreates it with all
+    // six fields on, and silently widening a learner's narrow filter is not
+    // what they asked for. Restored once on entry, then kept in sync so a later
+    // process death saves what is actually ticked. Only the ticks travel this
+    // way; the query and the scope sheet are unchanged.
+    var savedTicks by rememberSaveable { mutableStateOf<SearchMatchSnapshot?>(null) }
+    // Plain remember, NOT saveable: a per-composition one-shot guard, as on
+    // Browse — saving it would let a replayed restore skip and then overwrite
+    // the saved ticks with the fresh defaults.
+    var ticksRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (ticksRestored) return@LaunchedEffect
+        savedTicks?.let { snapshot -> viewModel.selectMatchFields(snapshot.fields) }
+        ticksRestored = true
+    }
+    LaunchedEffect(state.matchFields) {
+        if (ticksRestored) savedTicks = SearchMatchSnapshot(state.matchFields)
+    }
     // Resolved in composition: the snackbar lambdas below are not @Composable.
     val undoLabel = stringResource(R.string.undo)
     // The app's one feedback channel (snackbar + announcement), provided at the
@@ -164,7 +185,8 @@ fun SearchScreen(
             // just one more change to the debounced request.
             com.mcqapp.ui.common.MatchInFilterChips(
                 selected = state.matchFields,
-                onToggle = viewModel::toggleMatchField
+                onToggle = viewModel::toggleMatchField,
+                onSelectAll = viewModel::selectAllMatchFields
             )
             Spacer(Modifier.height(2.dp))
             // The bulk action covers the WHOLE result set, and its count is the
@@ -421,6 +443,16 @@ fun SearchScreen(
         )
     }
 }
+
+/**
+ * The saved match-in ticks, as a serialisable snapshot — the same shape and the
+ * same reason as Browse's [com.mcqapp.ui.browse.BrowseFilterSnapshot]: the
+ * state survives a process death, which a `rememberSaveable` of an enum set
+ * would not (an enum set is not directly bundle-safe across a SavedStateHandle).
+ */
+internal data class SearchMatchSnapshot(
+    val fields: Set<MatchField>
+) : java.io.Serializable
 
 /**
  * The label a back-only result row puts in front of its snippet, chosen by the

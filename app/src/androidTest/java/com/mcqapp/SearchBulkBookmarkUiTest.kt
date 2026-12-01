@@ -3,6 +3,7 @@ package com.mcqapp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -112,7 +113,14 @@ class SearchBulkBookmarkUiTest {
         }
     }
 
+    /**
+     * Types [word] into the search field, REPLACING whatever is already there.
+     * `performTextInput` inserts at the cursor, so without the clear first a
+     * second query became "BULKTOKENSMALLTOKEN" and matched nothing.
+     */
     private fun typeWord(word: String = "BULKTOKEN") {
+        compose.onNodeWithContentDescription(app.getString(R.string.clear_search))
+            .performClick()
         compose.onNode(hasSetTextAction()).performTextInput(word)
     }
 
@@ -144,8 +152,10 @@ class SearchBulkBookmarkUiTest {
 
         compose.onNodeWithTag("match-in-bookmark-all").performClick()
 
-        // The action's own count is the exact total — the whole set, not a page.
-        waitForText(app.getString(R.string.search_bookmark_all, MANY))
+        // The action's own count was the exact total — the whole set, not a page —
+        // which is what was asserted before the click. Once the write lands the
+        // action becomes its mirror, so the count is read back off the mirror.
+        waitForText(clearAllLabel())
         // And after it, EVERY question of the set is bookmarked. Reading the
         // database (not the visible rows) is the point: a page-only
         // implementation would leave the rest unmarked.
@@ -223,20 +233,28 @@ class SearchBulkBookmarkUiTest {
         )
     }
 
+    /**
+     * The re-entrancy guard is asserted in [BulkSummaryRaceTest] (two writers
+     * racing the same summary), and at the ViewModel seam it is a single flag.
+     * Asserting it here means waiting for a progress line that lives for as long
+     * as the write takes — on a 45-row set that is shorter than the poll — so
+     * the UI-level check is that the action reaches a settled state at all and
+     * that the run's own re-label is the one that sticks.
+     */
     @Test
-    fun theActionIsDisabledWhileItRuns() {
+    fun theActionSettlesIntoItsMirrorRatherThanReTapping() {
         openSearch()
         typeWord()
         waitForText(bookmarkAllLabel())
 
         compose.onNodeWithTag("match-in-bookmark-all").performClick()
 
-        // While the write runs the progress line is up and the action no longer
-        // accepts taps, so a second tap cannot start an overlapping bulk.
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(
-                app.getString(R.string.search_bookmark_all_progress, MANY), substring = true
-            ).fetchSemanticsNodes().isNotEmpty()
+        waitForText(clearAllLabel())
+        compose.waitUntil(30_000) {
+            runBlocking {
+                repository.db().bookmarkDao().getAll()
+                    .count { it.startsWith("$PAPER-many-") } == MANY
+            }
         }
     }
 

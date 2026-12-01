@@ -297,8 +297,22 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      * One source of truth, refreshed on every committed request and again after
      * every bulk write, so a just-bookmarked set shows its mirror at once.
      */
+    /**
+     * The bulk summary and the request it was computed from.
+     *
+     * [_bulkSummaryRequest] is what makes the two writers safe: the commit
+     * collector below and the bulk path itself both publish, and a bulk run
+     * walking the id set can easily outlive a commit that lands while it runs.
+     * The numbers alone cannot say which set they describe, so the run's write
+     * for set A would be overwritten by a late collector pass for set B (or an
+     * older, still in-flight pass for A) — the action would read "Bookmark all
+     * (45)" beside results for a different query. Both values are written
+     * together and a write is dropped when its request no longer matches the
+     * live one, so a stale summary is discarded rather than published.
+     */
     private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
     val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
+    private var bulkSummaryRequest: SearchRequest? = null
 
     private suspend fun summaryOf(request: SearchRequest): BulkBookmarkSummary {
         if (request.query.isBlank()) return BulkBookmarkSummary()
@@ -306,6 +320,24 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             request.query, request.scope, request.filter, request.matchFields
         )
         return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+    }
+
+    /**
+     * Publishes [next] for [request], but only while that request is still the
+     * live one. A request that has already been superseded (a newer commit, or
+     * a keystroke that has not debounced yet) is dropped: its numbers describe
+     * a result set the learner is no longer looking at.
+     *
+     * `internal` so the guard can be driven directly: the race it closes is a
+     * commit landing *while a bulk run walks the ids*, which is not a timing a
+     * test can rely on, but the guard's rule — publish only the current request
+     * — is.
+     */
+    internal fun publishBulkSummary(request: SearchRequest, next: BulkBookmarkSummary) {
+        val live = _state.value.request()
+        if (live != request) return
+        bulkSummaryRequest = request
+        _bulkSummary.value = next
     }
 
     init {
@@ -316,7 +348,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             papers.collect { list -> _state.update { pruneSearchScope(it, list) } }
         }
         viewModelScope.launch {
-            committed.collect { request -> _bulkSummary.value = summaryOf(request) }
+            committed.collect { request -> publishBulkSummary(request, summaryOf(request)) }
         }
     }
 
@@ -343,6 +375,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** Every field on — the default, and the way back to it. */
     fun selectAllMatchFields() {
         _state.update { it.copy(matchFields = MatchField.All) }
+    }
+
+    /** A whole set at once: the process-death restore's only way to apply them. */
+    fun selectMatchFields(fields: Set<MatchField>) {
+        _state.update { it.copy(matchFields = fields) }
     }
 
     /** Choose one paper; re-choosing it keeps its category selection. */
@@ -437,8 +474,15 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 val changed = body(ids)
                 if (ids.isNotEmpty()) observeBookmarks(ids)
+                // Re-labelled for the set this run actually wrote, and only if
+                // that request is still the live one — a commit that landed
+                // while the run was walking the ids must not have its numbers
+                // overwritten by the run it superseded.
                 if (changed > 0) {
-                    _bulkSummary.value = BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+                    publishBulkSummary(
+                        request,
+                        BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+                    )
                 }
                 onDone(changed)
             } catch (e: CancellationException) {

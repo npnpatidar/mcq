@@ -846,6 +846,16 @@ class McqRepository internal constructor(
         val next = if (raw.size == limit) offset + raw.size else null
         // The SQL-computed match kind rides onto each hit, so a row can say
         // where the term was found rather than leaving the learner to guess.
+        //
+        // A row the in-memory filter kept but whose SQL matchKind came back 0
+        // keeps `matchKind = null` and renders no pill. That is DELIBERATE, not
+        // a gap: the prefilter is a superset that also matches the longest
+        // single word on its own (`:fragment`), so a phrase straddling a table
+        // cell or a tag can be accepted here while the whole-query LIKE — the
+        // only thing the CASE tests — found nothing to name. Showing the
+        // highest-priority *related* field instead would be a guess; saying
+        // nothing at all is honest, and the row still appears because the
+        // authority (the in-memory filter) accepted it.
         val hits = attachProvenance(questions).map { hit ->
             MatchField.of(kindById[hit.question.id] ?: 0)
                 ?.let { hit.copy(matchKind = it) } ?: hit

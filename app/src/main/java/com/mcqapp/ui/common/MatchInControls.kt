@@ -1,14 +1,15 @@
 package com.mcqapp.ui.common
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -20,10 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mcqapp.R
@@ -59,29 +60,51 @@ internal fun matchFieldLabelRes(field: MatchField): Int =
  * The row of ticks. [selected] holds the fields the learner allowed; an empty
  * set is a real choice (it matches nothing), never "all".
  *
+ * ONE horizontally scrolling line, not a wrapping FlowRow: six chips plus the
+ * caption wrap to three rows on a 320 dp screen, and on Browse that row sits in
+ * the sticky header — three rows of chips made the header taller than the
+ * viewport, so after a query narrowed the list LazyColumn clamped the scroll and
+ * the search field itself scrolled out of sight (BrowseStickyControlsUiTest).
+ * A sideways-scrolling row is one line at every width, and the app already uses
+ * that pattern for the review calendar.
+ *
  * Each chip carries the field's name and its ticked state as its content
- * description, so TalkBack says which field it is and whether it is on — a
- * bare FilterChip announces only the selected state otherwise.
+ * description, so TalkBack says which field it is and whether it is on — a bare
+ * FilterChip announces only the selected state otherwise.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatchInFilterChips(
     selected: Set<MatchField>,
     onToggle: (MatchField) -> Unit,
+    onSelectAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             stringResource(R.string.search_match_in),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp, top = 8.dp)
+            modifier = Modifier.padding(end = 8.dp)
         )
-        MatchField.entries.forEach { field ->
+        // One tap back to every field on. Without it, a learner who unticked all
+        // six has to tick each one back to undo the experiment.
+        FilterChip(
+            selected = selected.size == MatchField.entries.size,
+            onClick = onSelectAll,
+            label = {
+                Text(
+                    stringResource(R.string.search_match_all_six),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            },
+            modifier = Modifier.padding(end = 6.dp)
+        )
+        MatchField.entries.forEachIndexed { index, field ->
             val label = stringResource(matchFieldLabelRes(field))
             val isOn = field in selected
             val state = stringResource(
@@ -92,7 +115,9 @@ fun MatchInFilterChips(
                 selected = isOn,
                 onClick = { onToggle(field) },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                modifier = Modifier.semantics { contentDescription = description }
+                modifier = Modifier
+                    .padding(end = if (index == MatchField.entries.lastIndex) 0.dp else 6.dp)
+                    .semantics { contentDescription = description }
             )
         }
     }
@@ -119,16 +144,23 @@ fun MatchKindPill(
         color = palette.container,
         contentColor = palette.onContainer,
         shape = RoundedCornerShape(10.dp),
-        modifier = modifier
-            .height(20.dp)
-            .clearAndSetSemantics { contentDescription = label }
+        modifier = modifier.height(20.dp)
     ) {
+        // The label is the pill's TEXT, not a description bolted onto a coloured
+        // surface: TalkBack reads it, and the semantics tree keeps the string
+        // the learner can see. `clearAndSetSemantics` here would replace that
+        // with an identical description and drop the text, so the label was
+        // invisible to anything reading semantics (and to assertions on it).
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
+            // Hindi labels run longer than the English ones, and a pill that
+            // clips them without an ellipsis reads as a truncated word rather
+            // than a shortened line.
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -162,6 +194,10 @@ fun MatchInBulkBookmarkActions(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Nothing in the result set means nothing to bookmark, so the row is not
+    // composed at all rather than shown disabled with a "(0)" in it — Browse's
+    // sticky header is short enough as it is.
+    if (total <= 0) return
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -170,14 +206,14 @@ fun MatchInBulkBookmarkActions(
         if (allBookmarked) {
             MatchInAction(
                 text = stringResource(R.string.search_clear_bookmarks_all, total),
-                enabled = !busy && total > 0,
+                enabled = !busy,
                 onClick = onClearAll,
                 testTag = "match-in-clear-bookmarks"
             )
         } else {
             MatchInAction(
                 text = stringResource(R.string.search_bookmark_all, total),
-                enabled = !busy && total > 0,
+                enabled = !busy,
                 onClick = onBookmarkAll,
                 testTag = "match-in-bookmark-all"
             )

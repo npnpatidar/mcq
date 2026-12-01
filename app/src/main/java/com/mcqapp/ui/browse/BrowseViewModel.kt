@@ -466,8 +466,22 @@ class BrowseViewModel(
      * "Clear all bookmarks" mirror is offered only when the whole set is
      * bookmarked.
      */
+    /**
+     * The bulk summary and the filter state it was computed from.
+     *
+     * [_bulkSummaryState] is what makes the two writers safe: the collector below
+     * and the bulk path itself both publish, and a bulk run walking the scope's
+     * ids can easily outlive a filter change that lands while it runs. The
+     * numbers alone cannot say which set they describe, so the run's write for
+     * set A would be overwritten by a late collector pass for set B (or an older,
+     * still in-flight pass for A) — the action would read "Bookmark all (45)"
+     * beside a list filtered to something else. Both values are written together
+     * and a write is dropped when its state no longer matches the live one, so a
+     * stale summary is discarded rather than published.
+     */
     private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
     val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
+    private var bulkSummaryState: BrowseFilterState? = null
 
     /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
     private val _bulkBookmarkRunning = MutableStateFlow(false)
@@ -478,7 +492,7 @@ class BrowseViewModel(
 
     init {
         viewModelScope.launch {
-            filters.collect { request -> _bulkSummary.value = summaryOf(request.state) }
+            filters.collect { request -> publishBulkSummary(request.state, summaryOf(request.state)) }
         }
     }
 
@@ -486,6 +500,18 @@ class BrowseViewModel(
         if (state.query.isBlank()) return BulkBookmarkSummary()
         val ids = repository.browseFilteredIds(scopeFor(state))
         return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+    }
+
+    /**
+     * Publishes [next] for [state], but only while that state is still the live
+     * one. A filter that has already been superseded (a newer commit, or a
+     * keystroke that has not debounced yet) is dropped: its numbers describe a
+     * result set the learner is no longer looking at.
+     */
+    internal fun publishBulkSummary(state: BrowseFilterState, next: BulkBookmarkSummary) {
+        if (filters.value.state != state) return
+        bulkSummaryState = state
+        _bulkSummary.value = next
     }
 
     /**
@@ -536,7 +562,11 @@ class BrowseViewModel(
                 val ids = repository.browseFilteredIds(scopeFor(state))
                 val changed = body(ids)
                 if (ids.isNotEmpty()) observeBookmarks(ids)
-                _bulkSummary.value = summaryOf(state)
+                // Re-labelled for the set this run actually wrote, and only if
+                // that filter is still the live one — a filter change that landed
+                // while the run was walking the ids must not have its numbers
+                // overwritten by the run it superseded.
+                if (changed > 0) publishBulkSummary(state, summaryOf(state))
                 onDone(changed)
             } catch (e: CancellationException) {
                 throw e

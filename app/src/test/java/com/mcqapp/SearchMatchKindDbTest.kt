@@ -1,9 +1,11 @@
 package com.mcqapp
 
 import com.mcqapp.data.local.QuestionEntity
+import com.mcqapp.data.local.QuestionRef
 import com.mcqapp.data.local.QuestionSearchRow
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.MatchFieldFlags
+import com.mcqapp.domain.QuestionSearch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -12,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import androidx.room.Room
 import com.mcqapp.data.local.AppDatabase
 import kotlinx.coroutines.runBlocking
@@ -29,8 +32,18 @@ import com.mcqapp.data.local.PassageEntity
  *
  * Robolectric with a real SQLite database — CI (x86_64) is authoritative here;
  * the ARM64 hosts cannot open one.
+ *
+ * `@Config(sdk = [34])` is the suite's convention, not a requirement of this
+ * class: Robolectric 4.14.1 ships SDKs only up to 35, while this module's
+ * targetSdk is 36, and asking for 36 makes `stageRobolectricSdk` fail (it has
+ * no such SDK to download). 34 is one level below the newest the runner knows,
+ * so a future Robolectric that adds 36 can be adopted here first. Nothing in
+ * these queries is API-level dependent, so 34 costs nothing. The application
+ * is the module default (see robolectric.properties) and is named only to match
+ * the rest of the suite.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = TestMcqApplication::class)
 class SearchMatchKindDbTest {
 
     private lateinit var db: AppDatabase
@@ -250,6 +263,113 @@ class SearchMatchKindDbTest {
         // Ordering is unchanged: newest rowid first.
         val rowids = rows.map { it.question.id }
         assertTrue(rowids.contains("q-everywhere"))
+    }
+
+    // --- B1: a blank query must not label anything --------------------------
+
+    /**
+     * The regression guard for the false-label defect: `pagingRefsByCategories`
+     * computed the CASE unconditionally, so with `:query = ''` the LIKE became
+     * `'%%'` — true of every non-null string — and every row of an unfiltered
+     * Browse list was stamped as a question-text hit. Opening a paper, or
+     * clearing the search box, put a "matched here" pill on every card.
+     *
+     * Tested against the browse paging query specifically, because that is the
+     * only path that renders rows with no query typed (the global Search screen
+     * has nothing to show when the field is blank).
+     */
+    @Test
+    fun aBlankQueryLabelsNothingInTheBrowseList() = runBlocking {
+        val rows = browseRows(query = "")
+
+        assertTrue("the seeded rows are all still listed", rows.isNotEmpty())
+        assertTrue(
+            "every row must come back with matchKind 0: got ${rows.associate { it.id to it.matchKind }}",
+            rows.all { it.matchKind == 0 }
+        )
+    }
+
+    @Test
+    fun aBlankQueryStillListsEveryQuestionOfThePaper() = runBlocking {
+        val rows = browseRows(query = "")
+
+        // The list itself is unchanged by the guard: only the label is.
+        assertEquals(
+            setOf(
+                "q-text", "q-wrong-option", "q-right-option", "q-back",
+                "q-tags", "q-passage", "q-everywhere"
+            ),
+            rows.map { it.id }.toSet()
+        )
+    }
+
+    // --- S4: a correct option outranks the other options -------------------
+
+    @Test
+    fun theCorrectOptionWinsWhenBothItAndADistractorCarryTheTerm() = runBlocking {
+        // One question whose correct option AND whose wrong option both carry
+        // the term. The answer-key signal is the more useful of the two, so it
+        // must be the label — the distractor must not swallow it.
+        question(
+            "q-mixed-options",
+            stem = "PLAIN stem",
+            options = listOf("Tejaji", "Tejaji again"),
+            correct = listOf(0)
+        )
+
+        val found = kinds()
+
+        assertEquals(MatchField.CORRECT_OPTION.code, found["q-mixed-options"])
+    }
+
+    @Test
+    fun theWrongOptionIsStillLabelledAnOptionWhenTheCorrectOneIsNot() = runBlocking {
+        // The mirror of the mixed case, so the priority is not simply "correct
+        // always wins": only the row that HAS a correct-option match ranks there.
+        val found = kinds()
+
+        assertEquals(MatchField.OPTIONS.code, found["q-wrong-option"])
+    }
+
+    @Test
+    fun theQuestionTextStillOutranksBothOptionKinds() = runBlocking {
+        // Priority, not field grouping: the stem beats a correct option.
+        question(
+            "q-text-and-correct",
+            stem = "tejaji stem",
+            options = listOf("Tejaji", "Beta"),
+            correct = listOf(0)
+        )
+
+        assertEquals(MatchField.QUESTION_TEXT.code, kinds()["q-text-and-correct"])
+    }
+
+    /**
+     * One refresh page of the browse list, so the projection's `matchKind`
+     * column can be read exactly as the list reads it. The source is loaded
+     * directly rather than through a Pager: these tests want the column, not the
+     * paging behaviour.
+     */
+    private suspend fun browseRows(query: String, flags: MatchFieldFlags = allFlags): List<QuestionRef> {
+        val source = db.questionDao().pagingRefsByCategories(
+            paperId = PAPER,
+            query = QuestionSearch.escapeLike(query.trim().lowercase()),
+            noAnswer = 0,
+            noExplanation = 0,
+            uncategorized = 0,
+            categoryFilter = 0,
+            categoryFilterRowIdCsv = ",",
+            matchQuestionText = flags.questionText,
+            matchOptions = flags.options,
+            matchCorrectOption = flags.correctOption,
+            matchBack = flags.back,
+            matchTags = flags.tags,
+            matchPassage = flags.passage
+        )
+        val result = source.load(
+            androidx.paging.PagingSource.LoadParams.Refresh<Int>(null, 200, false)
+        )
+        return (result as? androidx.paging.PagingSource.LoadResult.Page)?.data.orEmpty()
     }
 
     private companion object {

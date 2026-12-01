@@ -214,19 +214,30 @@ object QuestionSearch {
  * says it was found — the same six on both the "match in" chips and the
  * per-result label.
  *
- * [code] is the value the SQL `CASE` writes into the `matchKind` column
- * (and the priority order of the arms), so a row's label is *computed by
- * the query* rather than guessed from rendered text: a hit whose only
- * occurrence is a wrong answer option is stamped [OPTIONS] even though the
- * stem never mentions the word. Zero is deliberately reserved for "nothing
- * matched", which cannot happen for a non-blank query but keeps the Kotlin
- * default on [com.mcqapp.data.local.QuestionRef.matchKind] honest for the
- * unfiltered paths.
+ * [code] is the value the SQL `CASE` writes into the `matchKind` column, so a
+ * row's label is *computed by the query* rather than guessed from rendered
+ * text: a hit whose only occurrence is a wrong answer option is stamped
+ * [OPTIONS] even though the stem never mentions the word. The codes are in
+ * PRIORITY order, which is the order the `CASE` arms are written in — the
+ * first matching arm wins, so a row that has the term in more than one place
+ * is labelled by the most informative one. A correct option therefore outranks
+ * "some option": a question whose right answer carries the term AND whose
+ * distractor carries it is an answer-key hit, and losing that to the distractor
+ * would hide the one signal worth showing.
+ *
+ * Zero is reserved for "nothing matched" (and for rows that are not a search
+ * result at all), which keeps the Kotlin default on
+ * [com.mcqapp.data.local.QuestionRef.matchKind] honest for the unfiltered
+ * paths.
+ *
+ * The enum's own order is the CHIP order the owner specified (Question text,
+ * All options, Correct option, Explanation, Tags, Passage), which is why the
+ * priority codes are not simply the ordinal + 1.
  */
 enum class MatchField(val code: Int) {
     QUESTION_TEXT(1),
-    OPTIONS(2),
-    CORRECT_OPTION(3),
+    CORRECT_OPTION(2),
+    OPTIONS(3),
     BACK(4),
     TAGS(5),
     PASSAGE(6);

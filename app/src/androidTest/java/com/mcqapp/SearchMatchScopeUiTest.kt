@@ -11,9 +11,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.ui.browse.BrowseScreen
+import com.mcqapp.ui.common.matchKindLabelRes
 import com.mcqapp.ui.search.SearchScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -52,11 +54,17 @@ class SearchMatchScopeUiTest {
     private val app get() = ApplicationProvider.getApplicationContext() as McqApplication
     private val repository get() = app.repository
 
-    /** A question about another topic; the word only appears as a distractor. */
-    private val aboutOtherTopic = "Which river flows through the city?"
-
-    /** A question genuinely about the word. */
-    private val aboutTheWord = "Tejaji is remembered for which deed?"
+    /**
+     * A unique token per seeded row. Each row MUST carry its own stem text: the
+     * point of the tests is that one row disappears and another survives, and
+     * three rows sharing a stem made "the row is gone" unassertable — the shared
+     * text stays on screen no matter which row left.
+     */
+    private val stemOfOptionOnly = "RIVERSTEMED which deed is remembered?"
+    private val stemOfStemHit = "TEJAJISTEM Which deed is remembered?"
+    private val stemOfBackHit = "BACKSTEMED Which deed is remembered?"
+    private val stemOfTagHit = "TAGSTEMED Which deed is remembered?"
+    private val stemOfCard = "WHORODE Who rode to Bhati?"
 
     @Before
     fun seed() = runBlocking {
@@ -65,21 +73,21 @@ class SearchMatchScopeUiTest {
         // question about a river whose distractor happens to be Tejaji.
         question(
             id = "$PAPER-option-only",
-            stem = aboutOtherTopic,
+            stem = stemOfOptionOnly,
             options = listOf("Tejaji", "Chambal"),
             correct = listOf(1)
         )
         // The word in the stem.
         question(
             id = "$PAPER-stem",
-            stem = aboutTheWord,
+            stem = stemOfStemHit,
             options = listOf("Riding", "Singing"),
             correct = listOf(0)
         )
         // The word only in the explanation (an MCQ's back).
         question(
             id = "$PAPER-back",
-            stem = aboutOtherTopic,
+            stem = stemOfBackHit,
             options = listOf("Riding", "Singing"),
             correct = listOf(0),
             explanation = "Because Tejaji rode to Bhati."
@@ -87,7 +95,7 @@ class SearchMatchScopeUiTest {
         // The word only in a tag.
         question(
             id = "$PAPER-tag",
-            stem = aboutOtherTopic,
+            stem = stemOfTagHit,
             options = listOf("Riding", "Singing"),
             correct = listOf(0),
             tags = listOf("Tejaji")
@@ -95,7 +103,7 @@ class SearchMatchScopeUiTest {
         // A flashcard: zero options, so its back is its answer.
         question(
             id = "$PAPER-card",
-            stem = "Who rode to Bhati?",
+            stem = stemOfCard,
             options = emptyList(),
             correct = emptyList(),
             explanation = "Tejaji rode to Bhati."
@@ -180,7 +188,7 @@ class SearchMatchScopeUiTest {
         waitForText(text(R.string.match_in_tag))
         assertTrue(
             "the question about another topic must still be found",
-            compose.onAllNodesWithText(aboutOtherTopic, substring = true)
+            compose.onAllNodesWithText(stemOfOptionOnly, substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         )
     }
@@ -224,7 +232,7 @@ class SearchMatchScopeUiTest {
         untickChip(R.string.search_match_options)
 
         // The option-only distractor disappears entirely…
-        waitForGone(aboutOtherTopic)
+        waitForGone(stemOfOptionOnly)
         // …and the question about the word survives, still labelled.
         waitForText(text(R.string.match_in_question_text))
         compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
@@ -282,11 +290,58 @@ class SearchMatchScopeUiTest {
 
         untickChip(R.string.search_match_options)
 
-        waitForGone(aboutOtherTopic)
+        waitForGone(stemOfOptionOnly)
         waitForText(text(R.string.match_in_question_text))
     }
 
     // --- accessibility ------------------------------------------------------
+
+    /**
+     * B1: the regression guard for the false-label defect. `pagingRefsByCategories`
+     * computed the match-kind CASE unconditionally, so with `:query = ''` the LIKE
+     * became `'%%'` — true of every non-null string — and EVERY row of an
+     * unfiltered Browse list was stamped as a question-text hit. Opening a paper,
+     * or clearing the search box, put a "matched here" pill on every card.
+     *
+     * Tested on Browse because that is the surface that lists rows with no query
+     * typed; the global Search screen has nothing to show when the field is blank.
+     */
+    @Test
+    fun browseWithNoQueryLabelsNoRowAsMatched() {
+        openBrowse()
+        // The paper's own rows are on screen, with the search box empty.
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(stemOfStemHit, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // No row may carry a match label while nothing has been searched for.
+        MatchField.entries.forEach { field ->
+            compose.onAllNodesWithText(
+                app.getString(matchKindLabelRes(field, isFlashcard = false)),
+                substring = true
+            ).fetchSemanticsNodes().let { nodes ->
+                assertTrue(
+                    "an unfiltered list must not label rows as matched (${field.name})",
+                    nodes.isEmpty()
+                )
+            }
+        }
+    }
+
+    @Test
+    fun clearingTheSearchBoxRemovesEveryMatchLabel() {
+        openBrowse()
+        typeWord()
+        waitForText(text(R.string.match_in_question_text))
+
+        compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick()
+
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+    }
 
     @Test
     fun theChipsAnnounceWhichFieldAndWhetherItIsTicked() {

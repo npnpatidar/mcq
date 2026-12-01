@@ -818,7 +818,8 @@ fun BrowseScreen(
                     // the card-level chips are collapsed away.
                     com.mcqapp.ui.common.MatchInFilterChips(
                         selected = filterState.matchFields,
-                        onToggle = viewModel::toggleMatchField
+                        onToggle = viewModel::toggleMatchField,
+                        onSelectAll = viewModel::selectAllMatchFields
                     )
                     // The bulk action covers the WHOLE current result set, so
                     // its count is the scope's own total — not the loaded page.

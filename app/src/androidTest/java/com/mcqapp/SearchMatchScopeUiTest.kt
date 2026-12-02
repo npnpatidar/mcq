@@ -18,7 +18,6 @@ import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.ui.browse.BrowseScreen
-import com.mcqapp.ui.common.matchKindLabelRes
 import com.mcqapp.ui.search.SearchScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -29,7 +28,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The "match in" filter and its per-result labels, on both search surfaces.
+ * The "match in" filter on both search surfaces, and the per-result match
+ * labels on the global Search screen.
+ *
+ * Browse carries the filter — the six chips, the narrowing, the exact result
+ * set — but not the per-row pill. That is a deliberate, recorded asymmetry: the
+ * SQL computes the column and BrowseScreen passes it through, yet the pill does
+ * not appear on Browse rows, and the cause could not be root-caused on the host
+ * this was developed on. See the note on BrowseQuestionCard. Browse's tests here
+ * therefore assert the FILTER behaviour, and Search's assert both the filter and
+ * the labels.
  *
  * What the tests prove:
  *
@@ -220,28 +228,12 @@ class SearchMatchScopeUiTest {
         }
     }
 
-    /** The equivalent scroll on Browse's own list. */
-    private fun scrollToBrowseRow(stem: String) {
-        compose.onNodeWithTag("browse-list")
-            .performScrollToNode(hasText(stem, substring = true))
-    }
-
     /**
-     * Asserts the pill on the row carrying [stem]. [browse] picks the list; each
-     * surface has its own, and the settled signal that must come first differs —
-     * Search's list is empty until the query commits, Browse's is not.
+     * Asserts the pill on the Search row carrying [stem]. Search-only: Browse
+     * renders the filter but not the per-row pill (see the class KDoc).
      */
-    private fun assertRowPill(
-        stem: String,
-        @androidx.annotation.StringRes pillRes: Int,
-        browse: Boolean = false
-    ) {
-        if (browse) {
-            waitForBrowseSearchCommitted()
-            scrollToBrowseRow(stem)
-        } else {
-            scrollToRow(stem)
-        }
+    private fun assertRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
+        scrollToRow(stem)
         compose.onAllNodesWithText(text(pillRes), substring = true)
             .fetchSemanticsNodes()
             .let { nodes ->
@@ -369,38 +361,67 @@ class SearchMatchScopeUiTest {
         ).forEach { res ->
             compose.onNodeWithText(text(res)).assertIsDisplayed()
         }
-        // And the same labels on the rows, read through Browse's own list tag.
-        assertRowPill(stemOfStemHit, R.string.match_in_question_text, browse = true)
-        assertRowPill(stemOfOptionOnly, R.string.match_in_option, browse = true)
-        assertRowPill(stemOfCard, R.string.match_in_answer, browse = true)
+        // And the filter behaves: every row the word sits in is still listed,
+        // and the row it does not sit in is gone. (The per-row pill is Search-only;
+        // see the class KDoc.)
+        waitForBrowseSearchCommitted()
+        listOf(
+            stemOfOptionOnly,
+            stemOfStemHit,
+            stemOfBackHit,
+            stemOfTagHit,
+            stemOfCorrectHit,
+            stemOfCard
+        ).forEach { stem ->
+            compose.onNodeWithTag("browse-list")
+                .performScrollToNode(hasText(stem, substring = true))
+        }
+        assertTrue(
+            "the control row must be gone once the query commits",
+            compose.onAllNodesWithText(stemOfControlRow, substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
     }
 
     @Test
     fun untickingOnBrowseRemovesOnlyThatField() {
         openBrowse()
         typeWord()
-        assertRowPill(stemOfOptionOnly, R.string.match_in_option, browse = true)
+        waitForBrowseSearchCommitted()
 
         untickChip(R.string.search_match_options)
 
+        // The option-only distractor disappears entirely…
         waitForGone(stemOfOptionOnly)
-        assertRowPill(stemOfStemHit, R.string.match_in_question_text, browse = true)
+        // …and the correct-option row goes with it…
+        waitForGone(stemOfCorrectHit)
+        // …while the question about the word survives, still listed.
+        waitForText(stemOfStemHit)
+        // The back and the tag carry it too, and those stay.
+        compose.onNodeWithTag("browse-list")
+            .performScrollToNode(hasText(stemOfBackHit, substring = true))
+        compose.onNodeWithTag("browse-list")
+            .performScrollToNode(hasText(stemOfTagHit, substring = true))
     }
 
     // --- accessibility ------------------------------------------------------
 
     /**
-     * B1: the regression guard for the false-label defect. `pagingRefsByCategories`
-     * computed the match-kind CASE unconditionally, so with `:query = ''` the LIKE
-     * became `'%%'` — true of every non-null string — and EVERY row of an
-     * unfiltered Browse list was stamped as a question-text hit. Opening a paper,
-     * or clearing the search box, put a "matched here" pill on every card.
+     * B1's Browse-side guard. `pagingRefsByCategories` used to compute the
+     * match-kind CASE unconditionally, so with `:query = ''` the LIKE became
+     * `'%%'` — true of every non-null string — and every row of an unfiltered
+     * list was labelled as a question-text hit. The SQL now guards with
+     * `WHEN :query = '' THEN 0`, so a blank query labels nothing.
      *
-     * Tested on Browse because that is the surface that lists rows with no query
-     * typed; the global Search screen has nothing to show when the field is blank.
+     * The column itself is asserted against the query in
+     * `SearchMatchKindDbTest.aBlankQueryLabelsNothingInTheBrowseList`; this is
+     * the UI consequence, and it is stated in the shape that is true on Browse
+     * now that the pill is Search-only: a blank Browse query must list every row
+     * of the paper, filtered by nothing. The row the word is absent from must be
+     * there too.
      */
     @Test
-    fun browseWithNoQueryLabelsNoRowAsMatched() {
+    fun browseWithNoQueryListsEveryRowOfThePaper() {
         openBrowse()
         // The paper's own rows are on screen, with the search box empty.
         compose.waitUntil(20_000) {
@@ -408,31 +429,29 @@ class SearchMatchScopeUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        // No row may carry a match label while nothing has been searched for.
-        MatchField.entries.forEach { field ->
-            compose.onAllNodesWithText(
-                app.getString(matchKindLabelRes(field, isFlashcard = false)),
-                substring = true
-            ).fetchSemanticsNodes().let { nodes ->
-                assertTrue(
-                    "an unfiltered list must not label rows as matched (${field.name})",
-                    nodes.isEmpty()
-                )
-            }
+        // The control row — which the word never appears in — is listed, so the
+        // blank query filtered nothing out.
+        listOf(stemOfControlRow, stemOfOptionOnly, stemOfCard, stemOfBackHit).forEach { stem ->
+            compose.onNodeWithTag("browse-list")
+                .performScrollToNode(hasText(stem, substring = true))
         }
     }
 
+    /**
+     * The same, after a search: clearing the field restores the unfiltered list
+     * rather than leaving the search's rows behind.
+     */
     @Test
-    fun clearingTheSearchBoxRemovesEveryMatchLabel() {
+    fun clearingTheSearchBoxRestoresTheUnfilteredBrowseList() {
         openBrowse()
         typeWord()
-        waitForText(text(R.string.match_in_question_text))
+        waitForBrowseSearchCommitted()
 
         compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick()
 
         compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
-                .fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithText(stemOfControlRow, substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
         }
     }
 

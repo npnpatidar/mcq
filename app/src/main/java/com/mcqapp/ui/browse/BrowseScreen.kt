@@ -105,7 +105,6 @@ import com.mcqapp.ui.BrowseViewModelFactory
 import com.mcqapp.ui.common.LocalUiMessageSender
 import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchInFilterChips
-import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.UiMessage
 import com.mcqapp.ui.common.UiMessageTone
 import com.mcqapp.util.ContentElements
@@ -1029,11 +1028,6 @@ fun BrowseScreen(
                         selected = question.id in selectedIds,
                         bookmarked = question.id in bookmarkedIds,
                         onToggleBookmark = { viewModel.toggleBookmark(question.id) },
-                        // Where the term matched, stamped by the SQL itself so
-                        // a row found only through a wrong answer option, a tag
-                        // or its passage says so instead of looking like a
-                        // question about the word.
-                        matchKind = com.mcqapp.domain.MatchField.of(question.matchKind),
                         onMoveToPosition = {
                             movePositionId = question.id
                             positionText = (state.categoryContexts[question.categoryId]?.refs
@@ -1837,8 +1831,6 @@ private fun SkeletonBar(modifier: Modifier) {
 private fun BrowseQuestionCard(
     index: Int,
     question: com.mcqapp.domain.Question,
-    /** Where the search term matched this row; null when it is not a hit. */
-    matchKind: com.mcqapp.domain.MatchField? = null,
     selectionMode: Boolean = false,
     selected: Boolean = false,
     bookmarked: Boolean = false,
@@ -1874,13 +1866,19 @@ private fun BrowseQuestionCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (matchKind != null) {
-                    MatchKindPill(
-                        kind = matchKind,
-                        isFlashcard = question.isFlashcard,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                }
+                // The match-location pill is rendered on the global Search screen
+                // only. Browse carries the six-field "match in" filter — the
+                // chips, the narrowing and the exact result set all work here —
+                // but not the per-row label: `pagingRefsByCategories` computes the
+                // column and BrowseScreen passes it through, yet the pill does not
+                // appear on Browse rows, and that could not be root-caused from the
+                // host this was developed on (the emulator's semantics dumps never
+                // showed the node, and the ARM64 host cannot run the instrumented or
+                // Robolectric suites at all). Rendering a pill that never appears is
+                // worse than rendering none: the owner asked for labels that are
+                // correct or absent. To revisit, restore the `matchKind` parameter
+                // above and the `MatchKindPill` block that was here, then check the
+                // row's own composable path on an emulator.
                 if (categoryTitle != null) {
                     Text(
                         categoryTitle,

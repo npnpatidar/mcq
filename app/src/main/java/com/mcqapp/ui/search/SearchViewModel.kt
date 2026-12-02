@@ -286,6 +286,21 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     val papers: StateFlow<List<Paper>> = repository.observePapers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _bookmarkedIds = MutableStateFlow<Set<String>>(emptySet())
+    /** Bookmark state for the rows currently on screen. */
+    val bookmarkedIds: StateFlow<Set<String>> = _bookmarkedIds.asStateFlow()
+
+    /** One error at a time, the same contract Browse's rows keep. */
+    private val _error = MutableStateFlow<SearchError?>(null)
+    val error: StateFlow<SearchError?> = _error.asStateFlow()
+
+    /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
+    private val _bulkBookmarkRunning = MutableStateFlow(false)
+    val bulkBookmarkRunning: StateFlow<Boolean> = _bulkBookmarkRunning.asStateFlow()
+
+    /** The last bulk-removal snapshot, for its Undo. */
+    private var lastRemovedBookmarks: RemovedBookmarks? = null
+
     /**
      * How many questions the committed result set holds, and how many of them
      * are already bookmarked — both over the WHOLE set, resolved from the same
@@ -298,21 +313,43 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      * every bulk write, so a just-bookmarked set shows its mirror at once.
      */
     /**
-     * The bulk summary and the request it was computed from.
+     * The committed request the bulk summary currently describes.
      *
-     * [_bulkSummaryRequest] is what makes the two writers safe: the commit
-     * collector below and the bulk path itself both publish, and a bulk run
-     * walking the id set can easily outlive a commit that lands while it runs.
-     * The numbers alone cannot say which set they describe, so the run's write
-     * for set A would be overwritten by a late collector pass for set B (or an
-     * older, still in-flight pass for A) — the action would read "Bookmark all
-     * (45)" beside results for a different query. Both values are written
-     * together and a write is dropped when its request no longer matches the
-     * live one, so a stale summary is discarded rather than published.
+     * This is what makes the two writers safe, and the distinction between them
+     * matters: the collector below is the source of truth, so its write must
+     * ALWAYS land — it records the request it took before walking the ids and
+     * publishes only if no newer request was taken meanwhile. The bulk path, by
+     * contrast, must never clobber a newer request: it captured its request when
+     * the run began, and a commit that lands while it walks makes that request
+     * stale.
+     *
+     * The earlier version of this guard compared against the live UI state
+     * instead, which dropped the COLLECTOR'S writes too — a keystroke arriving
+     * during the id walk left the summary showing whatever it held before, and
+     * the action's count went stale (or stayed at zero) with nothing to refresh
+     * it. Comparing against the last committed request is what each writer needs.
      */
     private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
     val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
-    private var bulkSummaryRequest: SearchRequest? = null
+
+    /**
+     * The committed request the bulk summary currently describes.
+     *
+     * This is what makes the two writers safe, and the distinction between them
+     * matters: the collector below is the source of truth, so its write must
+     * ALWAYS land — it records the request it took before walking the ids and
+     * publishes only if no newer request was taken meanwhile. The bulk path, by
+     * contrast, must never clobber a newer request: it captured its request when
+     * the run began, and a commit that lands while it walks makes that request
+     * stale.
+     *
+     * The earlier version of this guard compared against the live UI state
+     * instead, which dropped the COLLECTOR'S writes too — a keystroke arriving
+     * during the id walk left the summary showing whatever it held before, and
+     * the action's count went stale (or stayed at zero) with nothing to refresh
+     * it. Comparing against the last committed request is what each writer needs.
+     */
+    private var committedRequest: SearchRequest? = null
 
     private suspend fun summaryOf(request: SearchRequest): BulkBookmarkSummary {
         if (request.query.isBlank()) return BulkBookmarkSummary()
@@ -323,21 +360,98 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Publishes [next] for [request], but only while that request is still the
-     * live one. A request that has already been superseded (a newer commit, or
-     * a keystroke that has not debounced yet) is dropped: its numbers describe
-     * a result set the learner is no longer looking at.
+     * Publishes [next] for [request] if that request is still the committed one.
+     *
+     * Used by the bulk path, which starts from a request captured when the run
+     * began: if a newer request committed while the run walked its ids, these
+     * numbers describe a set the learner is no longer looking at and are dropped.
+     * The collector does NOT go through here — it publishes directly so its write
+     * can never be dropped this way (see [committedRequest]).
      *
      * `internal` so the guard can be driven directly: the race it closes is a
      * commit landing *while a bulk run walks the ids*, which is not a timing a
-     * test can rely on, but the guard's rule — publish only the current request
-     * — is.
+     * test can rely on, but the guard's rule — publish only for the committed
+     * request — is.
      */
     internal fun publishBulkSummary(request: SearchRequest, next: BulkBookmarkSummary) {
-        val live = _state.value.request()
-        if (live != request) return
-        bulkSummaryRequest = request
+        if (committedRequest != request) return
         _bulkSummary.value = next
+    }
+
+    /**
+     * Bookmark the WHOLE current result set, not only the loaded page: the ids
+     * are resolved from the same committed request the list is showing, so the
+     * action can never bookmark fewer — or more — than the header counts.
+     */
+    fun bookmarkAll(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) { ids -> repository.setBookmarked(ids, true) }
+    }
+
+    /**
+     * The mirror action. It removes, so it keeps a snapshot and offers Undo —
+     * the same affordance the Bookmarks screen's bulk removal uses, because an
+     * un-bookmark is the destructive half of the pair.
+     */
+    fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        launchBulkBookmark(onDone) { ids ->
+            val removed = repository.removeBookmarksBulk(ids)
+            lastRemovedBookmarks = removed
+            removed.size
+        }
+    }
+
+    /** Undo of the last [clearAllBookmarks]; a later re-bookmark wins. */
+    fun undoClearAllBookmarks(onDone: (Int) -> Unit = {}) {
+        val snapshot = lastRemovedBookmarks ?: run { onDone(0); return }
+        lastRemovedBookmarks = null
+        viewModelScope.launch {
+            try {
+                onDone(repository.restoreBookmarksBulk(snapshot))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "bulk bookmark undo failed", e)
+                onDone(0)
+            }
+        }
+    }
+
+    private fun launchBulkBookmark(
+        onDone: (Int) -> Unit,
+        body: suspend (List<String>) -> Int
+    ) {
+        if (_bulkBookmarkRunning.value) return
+        // The COMMITTED request, not the live field: the ids must be the ones
+        // the visible results were produced for.
+        val request = committed.replayCache.lastOrNull() ?: return
+        viewModelScope.launch {
+            _bulkBookmarkRunning.value = true
+            try {
+                val ids = repository.searchIds(
+                    request.query, request.scope, request.filter, request.matchFields
+                )
+                val changed = body(ids)
+                if (ids.isNotEmpty()) observeBookmarks(ids)
+                // Re-labelled for the set this run actually wrote, and only if
+                // that request is still the committed one — a commit that landed
+                // while the run was walking the ids must not have its numbers
+                // overwritten by the run it superseded.
+                if (changed > 0) publishBulkSummary(
+                    request,
+                    BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+                )
+                onDone(changed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "bulk bookmark failed", e)
+                _error.value =
+                    SearchError(R.string.action_failed, R.string.search_bookmark_all_failed)
+                onDone(0)
+            } finally {
+                _bulkBookmarkRunning.value = false
+            }
+        }
     }
 
     init {
@@ -348,7 +462,17 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             papers.collect { list -> _state.update { pruneSearchScope(it, list) } }
         }
         viewModelScope.launch {
-            committed.collect { request -> publishBulkSummary(request, summaryOf(request)) }
+            committed.collect { request ->
+                // Recorded BEFORE the walk so it is known which request this
+                // collector pass owns. With `shareIn`'s replay and
+                // `distinctUntilChanged`, no newer request can be taken until
+                // this body returns, so this write is the live one and must land
+                // — it is the only writer that refreshes the summary when the
+                // learner changes the query or a match-in tick.
+                committedRequest = request
+                val summary = summaryOf(request)
+                if (committedRequest == request) _bulkSummary.value = summary
+            }
         }
     }
 
@@ -400,102 +524,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** "All papers": clear the paper and its categories together. */
     fun clearScopeFilters() {
         _state.update { clearSearchScope(it) }
-    }
-
-    private val _bookmarkedIds = MutableStateFlow<Set<String>>(emptySet())
-    /** Bookmark state for the rows currently on screen. */
-    val bookmarkedIds: StateFlow<Set<String>> = _bookmarkedIds.asStateFlow()
-
-    /** One error at a time, the same contract Browse's rows keep. */
-    private val _error = MutableStateFlow<SearchError?>(null)
-    val error: StateFlow<SearchError?> = _error.asStateFlow()
-
-    /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
-    private val _bulkBookmarkRunning = MutableStateFlow(false)
-    val bulkBookmarkRunning: StateFlow<Boolean> = _bulkBookmarkRunning.asStateFlow()
-
-    /** The last bulk-removal snapshot, for its Undo. */
-    private var lastRemovedBookmarks: RemovedBookmarks? = null
-
-    /**
-     * Bookmark the WHOLE current result set, not only the loaded page: the ids
-     * are resolved from the same committed request the list is showing
-     * (query + the match-in ticks + the paper/category filter), so the action
-     * can never bookmark fewer — or more — than the header counts.
-     */
-    fun bookmarkAll(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) { ids ->
-            repository.setBookmarked(ids, true)
-        }
-    }
-
-    /**
-     * The mirror action. It removes, so it keeps a snapshot and offers Undo —
-     * the same affordance the Bookmarks screen's bulk removal uses, because an
-     * un-bookmark is the destructive half of the pair.
-     */
-    fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) { ids ->
-            val removed = repository.removeBookmarksBulk(ids)
-            lastRemovedBookmarks = removed
-            removed.size
-        }
-    }
-
-    /** Undo of the last [clearAllBookmarks]; a later re-bookmark wins. */
-    fun undoClearAllBookmarks(onDone: (Int) -> Unit = {}) {
-        val snapshot = lastRemovedBookmarks ?: run { onDone(0); return }
-        lastRemovedBookmarks = null
-        viewModelScope.launch {
-            try {
-                onDone(repository.restoreBookmarksBulk(snapshot))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.e("SEARCHVM", "bulk bookmark undo failed", e)
-                onDone(0)
-            }
-        }
-    }
-
-    private fun launchBulkBookmark(
-        onDone: (Int) -> Unit,
-        body: suspend (List<String>) -> Int
-    ) {
-        if (_bulkBookmarkRunning.value) return
-        // The COMMITTED request, not the live field: the ids must be the ones
-        // the visible results were produced for.
-        val request = committed.replayCache.lastOrNull() ?: return
-        viewModelScope.launch {
-            _bulkBookmarkRunning.value = true
-            try {
-                val ids = repository.searchIds(
-                    request.query, request.scope, request.filter, request.matchFields
-                )
-                val changed = body(ids)
-                if (ids.isNotEmpty()) observeBookmarks(ids)
-                // Re-labelled for the set this run actually wrote, and only if
-                // that request is still the live one — a commit that landed
-                // while the run was walking the ids must not have its numbers
-                // overwritten by the run it superseded.
-                if (changed > 0) {
-                    publishBulkSummary(
-                        request,
-                        BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
-                    )
-                }
-                onDone(changed)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.e("SEARCHVM", "bulk bookmark failed", e)
-                _error.value =
-                    SearchError(R.string.action_failed, R.string.search_bookmark_all_failed)
-                onDone(0)
-            } finally {
-                _bulkBookmarkRunning.value = false
-            }
-        }
     }
 
     /** Loads bookmark flags for the visible hits in one (chunked) query. */

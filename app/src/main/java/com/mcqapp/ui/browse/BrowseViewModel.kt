@@ -481,7 +481,18 @@ class BrowseViewModel(
      */
     private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
     val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
-    private var bulkSummaryState: BrowseFilterState? = null
+
+    /**
+     * The filter state the bulk summary currently describes.
+     *
+     * Same two-writer distinction as on Search: the collector below is the
+     * source of truth, so its write must ALWAYS land; the bulk path must never
+     * clobber a newer filter. The earlier version of this guard compared against
+     * `filters.value.state` AFTER the suspend id walk, which also dropped the
+     * collector's own writes whenever the filter moved during the walk — leaving
+     * the action's count stale (or at zero) with nothing to refresh it.
+     */
+    private var summaryFilterState: BrowseFilterState? = null
 
     /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
     private val _bulkBookmarkRunning = MutableStateFlow(false)
@@ -492,7 +503,14 @@ class BrowseViewModel(
 
     init {
         viewModelScope.launch {
-            filters.collect { request -> publishBulkSummary(request.state, summaryOf(request.state)) }
+            filters.collect { request ->
+                // Recorded BEFORE the walk: a StateFlow's collector cannot be
+                // given a newer value until this body returns, so this write is
+                // the live one and must land.
+                summaryFilterState = request.state
+                val summary = summaryOf(request.state)
+                if (summaryFilterState == request.state) _bulkSummary.value = summary
+            }
         }
     }
 
@@ -503,14 +521,15 @@ class BrowseViewModel(
     }
 
     /**
-     * Publishes [next] for [state], but only while that state is still the live
-     * one. A filter that has already been superseded (a newer commit, or a
-     * keystroke that has not debounced yet) is dropped: its numbers describe a
-     * result set the learner is no longer looking at.
+     * Publishes [next] for [state] if that state is still the current one. Used
+     * by the bulk path, which captured its state when the run began: if the
+     * filter changed while it walked the ids, these numbers describe a set the
+     * learner is no longer looking at and are dropped. The collector does NOT go
+     * through here — it publishes directly so its write can never be dropped this
+     * way (see [summaryFilterState]).
      */
     internal fun publishBulkSummary(state: BrowseFilterState, next: BulkBookmarkSummary) {
-        if (filters.value.state != state) return
-        bulkSummaryState = state
+        if (summaryFilterState != state) return
         _bulkSummary.value = next
     }
 

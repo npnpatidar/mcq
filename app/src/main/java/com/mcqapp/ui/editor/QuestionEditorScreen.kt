@@ -28,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -66,6 +67,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import android.app.Application
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.mcqapp.data.local.TagCount
 import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.domain.CategoryNode
 import com.mcqapp.domain.ContentElement
@@ -583,6 +588,39 @@ fun QuestionEditorScreen(
             // question id resets it on Prev/Next: a half-typed tag on A must
             // never appear on B, while rotating on A keeps A's draft.
             var newTag by rememberSaveable(state.questionId) { mutableStateOf("") }
+            // Suggestions are never saved: they are derived from the draft and
+            // the paper's catalogue, both of which are re-read after rotation.
+            var suggestedTags by remember(state.questionId) {
+                mutableStateOf<List<TagCount>>(emptyList())
+            }
+            var suggestionsExpanded by remember(state.questionId) { mutableStateOf(false) }
+            // The draft whose matches were loaded. Auto-expand is keyed to this
+            // query, not to every published list: a repeat publish for a query
+            // already shown stays collapsed, so a completed read cannot undo
+            // a dismissal.
+            var suggestionQuery by remember(state.questionId) { mutableStateOf("") }
+            var tagCatalogue by remember(paperId) { mutableStateOf<List<TagCount>?>(null) }
+            // Keyed by the draft and paper: a newer keystroke cancels the old
+            // wait/read, so only the latest query can publish suggestions. The
+            // whole-paper catalogue is read once and off Main; typing never
+            // triggers a database call per character.
+            LaunchedEffect(newTag, paperId) {
+                delay(TAG_SUGGEST_DEBOUNCE_MS)
+                if (newTag.isBlank()) {
+                    suggestedTags = emptyList()
+                    suggestionQuery = ""
+                    suggestionsExpanded = false
+                    return@LaunchedEffect
+                }
+                val catalogue = tagCatalogue ?: withContext(Dispatchers.IO) {
+                    repository.tagCountsForStudyScope(paperId, emptyList())
+                }.also { tagCatalogue = it }
+                val matches = tagSuggestions(catalogue, newTag)
+                val queryChanged = suggestionQuery != newTag
+                suggestedTags = matches
+                suggestionQuery = newTag
+                if (queryChanged) suggestionsExpanded = matches.isNotEmpty()
+            }
             val tagLabels = remember(state.tags) {
                 com.mcqapp.domain.TagNormalizer.fromCsv(state.tags)
             }
@@ -602,20 +640,40 @@ fun QuestionEditorScreen(
                 }
                 Spacer(Modifier.height(4.dp))
             }
+            val onAddTag: () -> Unit = { viewModel.addTag(newTag); newTag = "" }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                TagSuggestField(
                     value = newTag,
-                    onValueChange = { newTag = it },
-                    label = { Text(stringResource(R.string.add_tag)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).testTag("new-tag-field")
+                    suggestions = suggestedTags,
+                    expanded = suggestionsExpanded,
+                    onValueChange = {
+                        newTag = it
+                        // Never show the previous query's matches for a new
+                        // draft, and never replace what the learner typed.
+                        suggestedTags = emptyList()
+                        suggestionsExpanded = false
+                    },
+                    onExpandedChange = { suggestionsExpanded = it },
+                    onPick = { picked ->
+                        // Picking a suggestion goes through the same identity
+                        // rule as typing: a folded duplicate is a no-op.
+                        viewModel.addTag(picked.tag)
+                        newTag = ""
+                        // Clear the matches with the draft: leaving them
+                        // behind lets a menu-anchor tap reopen the picked tag
+                        // while the blank draft's debounce is still pending.
+                        suggestedTags = emptyList()
+                        suggestionQuery = ""
+                        suggestionsExpanded = false
+                    },
+                    modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(
-                    onClick = { viewModel.addTag(newTag); newTag = "" },
+                    onClick = onAddTag,
                     enabled = newTag.trim().isNotEmpty()
                 ) {
                     Text(stringResource(R.string.add_tag_button))
@@ -979,6 +1037,73 @@ private fun LegacyImageRow(
             }
         }
         QuestionImage(src = image)
+    }
+}
+
+/**
+ * The free-text "add a tag" field with its catalogue dropdown. The field
+ * keeps its `new-tag-field` test tag and its plain editable value: a
+ * suggestion is only ever applied when the learner picks it. The menu item's
+ * text and content description both carry the tag name and its count, so a
+ * screen reader hears what picking the row will do.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TagSuggestField(
+    value: String,
+    suggestions: List<TagCount>,
+    expanded: Boolean,
+    onValueChange: (String) -> Unit,
+    onExpandedChange: (Boolean) -> Unit,
+    onPick: (TagCount) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val showMenu = expanded && suggestions.isNotEmpty()
+    ExposedDropdownMenuBox(
+        expanded = showMenu,
+        onExpandedChange = { onExpandedChange(it && suggestions.isNotEmpty()) },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(stringResource(R.string.add_tag)) },
+            singleLine = true,
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(
+                    expanded = showMenu,
+                    // TalkBack can open the menu from the icon without typing.
+                    // https://developer.android.com/reference/kotlin/androidx/compose/material3/ExposedDropdownMenuBox.composable
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable)
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .testTag("new-tag-field")
+        )
+        ExposedDropdownMenu(
+            modifier = Modifier.testTag("tag-suggestions-menu"),
+            expanded = showMenu,
+            onDismissRequest = { onExpandedChange(false) }
+        ) {
+            suggestions.forEach { suggestion ->
+                val spoken = stringResource(
+                    R.string.tag_suggest_announcement,
+                    suggestion.tag,
+                    suggestion.count
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(stringResource(R.string.name_count_line, suggestion.tag, suggestion.count))
+                    },
+                    onClick = { onPick(suggestion) },
+                    modifier = Modifier
+                        .testTag("tag-suggestion-${suggestion.tagFolded}")
+                        .semantics { contentDescription = spoken }
+                )
+            }
+        }
     }
 }
 

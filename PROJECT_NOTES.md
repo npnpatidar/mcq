@@ -329,8 +329,23 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.83` is the
-  published release (search now lets the learner choose where a word may
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.84` is the
+  published release (a patch to 0.0.83 after the owner reported four visible
+  defects: the "In a correct option" pill could borrow another question's
+  answer key when option ids repeat — every `correct_answers` join now
+  correlates on the question as well; clearing bookmarks left filled row
+  icons — bulk writes now refresh the row flags and Undo refills them; the
+  Search match-in chips wrapped to three lines — they are one sideways
+  strip on both surfaces and "All six" now toggles back to no fields; and
+  Browse's four card filters wrapped to two lines while its search hint
+  doubled — both are one-line chrome. A Browse snapshot written before
+  0.0.83 restores with defaults instead of a null-check crash, and a tag
+  deep link uses one escape to match Navigation 2.10.2's one decode.
+  Review follow-ups: Hindi bulk row no longer clips, tag reads use the
+  normaliser, Tags screen semantics speak their action and errors, and
+  the Anki whitespace transform is shared. Release notes disclose that
+  no fields ticked means no matches).
+  `0.0.83` shipped search where the learner chooses where a word may
   match — Question, Any option, Correct option, Explanation, Tags, Passage —
   and each result carries a labelled, colour-coded location pill; a blank
   query labels nothing; "Bookmark all (N)" covers the whole result set with
@@ -347,7 +362,7 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   Known asymmetries disclosed in the release notes: the result header can
   show a bounded `N+` while the bulk count is exact, the summary's `catch`
   emits an empty count but has no retry policy, and the two recorded hidden
-  card decisions remain unimplemented).
+  card decisions remain unimplemented.
   `0.0.82` shipped the Study hidden-cards dialog — the list under the paper
   name now says "hidden" because it holds suspended and buried cards, scrolls
   inside a height-bounded popup, shows each card with a status mark and two

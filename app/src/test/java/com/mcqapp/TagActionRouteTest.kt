@@ -33,6 +33,9 @@ class TagActionRouteTest {
                 "&variant=caf%C3%A9%20%26%20co",
             TagActionRoutes.test(scope)
         )
+        // Browse's tag is escaped once, exactly as the study/test routes are: the
+    // framework decodes a query argument once, so one decode lands the folded
+    // identity.
         assertEquals(
             "browse/paper-1?tag=caf%C3%A9%20%26%20co",
             TagActionRoutes.browse(scope)
@@ -64,6 +67,7 @@ class TagActionRouteTest {
                 TagActionRoutes.test(scope).substringAfter("variant="), "UTF-8"
             )
         )
+        // Browse decodes once, like study/test: one decode yields the identity.
         assertEquals(
             "café & co",
             URLDecoder.decode(

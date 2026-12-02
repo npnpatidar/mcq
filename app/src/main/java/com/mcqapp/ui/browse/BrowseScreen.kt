@@ -885,7 +885,20 @@ fun BrowseScreen(
                                 // later, so the filter does not run on every keystroke.
                                 value = searchInput,
                                 onValueChange = { searchInput = it },
-                                label = { Text(stringResource(R.string.search_text_tags_options)) },
+                                label = {
+                                    // singleLine=true holds the field's own text to one
+                                    // line, but the LABEL is a separate Text: a long
+                                    // copy ("Search text, tags, options, explanations,
+                                    // passages" and its Hindi counterpart) wraps to two
+                                    // or three lines and grows the field with it, even
+                                    // though nothing the learner types can. One
+                                    // ellipsized line keeps the sticky header short.
+                                    Text(
+                                        stringResource(R.string.search_text_tags_options),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 singleLine = true,
                                 trailingIcon = {
                                     if (searchInput.isNotEmpty()) {
@@ -933,10 +946,25 @@ fun BrowseScreen(
                         // chips and category dropdown out of semantics entirely.
                         if (filtersExpanded) {
                             Spacer(Modifier.height(8.dp))
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            // ONE horizontally scrolling strip, like the tag strip below it and the
+                            // match-in strip above the list: a wrapping FlowRow
+                            // stacked the four card filters over several lines on a
+                            // 320 dp phone (~150-190 dp), pushing the first card out
+                            // of the viewport and making the lesser chips need a
+                            // scroll of their own. Under horizontalScroll the Row's
+                            // incoming max width is infinite, so the chips lay out
+                            // inline and the strip scrolls sideways instead. Unlike
+                            // the match-in strip, this one is INSIDE the stickyHeader
+                            // — a horizontal scrollable nested in the list's own
+                            // scroll region, which keeps it pinned while the list
+                            // stays the only vertical scrollable and browseWindow's
+                            // lazyIndex-1 mapping is unchanged.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("browse-filter-strip"),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 listOf(
                                     stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
@@ -944,17 +972,37 @@ fun BrowseScreen(
                                     stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
                                     null to BrowseListFilter.UNCATEGORIZED
                                 ).forEach { (label, kind) ->
+                                    val isOn = filterState.filter == kind
+                                    // The one resource label is resolved inside the Text
+                                    // that renders it; the rest stay literals.
+                                    val chipLabel =
+                                        label ?: stringResource(R.string.uncategorized)
+                                    // TalkBack for the chip: its name and its ticked
+                                    // state, in the same "name, ticked" shape the
+                                    // match-in chips use (MatchInControls) — a bare
+                                    // FilterChip announces only the selected state, so
+                                    // the colour/tick alone never says which card filter
+                                    // is active (WCAG 1.4.1).
+                                    val state = stringResource(
+                                        if (isOn) R.string.search_match_chip_on
+                                        else R.string.search_match_chip_off
+                                    )
+                                    val description = stringResource(
+                                        R.string.search_match_chip_state,
+                                        chipLabel,
+                                        state
+                                    )
                                     FilterChip(
-                                        selected = filterState.filter == kind,
+                                        selected = isOn,
                                         onClick = { viewModel.updateFilter(kind) },
                                         label = {
-                                            // The one resource label is resolved inside the
-                                            // Text that renders it; the rest stay literals.
                                             Text(
-                                                label ?: stringResource(R.string.uncategorized),
+                                                chipLabel,
                                                 style = MaterialTheme.typography.labelSmall
                                             )
-                                        }
+                                        },
+                                        modifier = Modifier
+                                            .semantics { contentDescription = description }
                                     )
                                 }
                             }
@@ -1384,7 +1432,12 @@ fun BrowseScreen(
                                 )
                             }
                         },
-                        enabled = addTagInput.isNotBlank(),
+                        // The trimmed value governs the button: whitespace-only
+                        // input isNotBlank() and so enabled the confirm, which then
+                        // trimmed to "" and wrote nothing — while reporting
+                        // "Tag added to 0 of N selected questions" as a success. A
+                        // blank tag is not a tag, so it is disabled here instead.
+                        enabled = addTagInput.trim().isNotEmpty(),
                         modifier = Modifier.testTag("browse-add-tag-confirm")
                     ) { Text(stringResource(R.string.add_tag_button)) }
                 },
@@ -2365,6 +2418,17 @@ internal object BrowseDeleteConfirmation {
  * B7 — a serializable snapshot of the filter chips, saved from the screen and
  * restored into the freshly created VM after process death. Serializable so the
  * default `rememberSaveable` registry can store it in the saved-state Bundle.
+ *
+ * The two newest fields, [matchFields] and [tagFolded], were added after
+ * 0.0.83's first release: a Bundle written by 0.0.82 carries only `query`,
+ * `filter` and `categoryFilterIds`, so Java deserialisation leaves the newer
+ * fields **null** in an instance this class declares as non-null. Nothing in
+ * the snapshot's own code notices — Kotlin's null checks are on the *class*, not
+ * the stream — and the first reader of a restored snapshot hits an NPE, which
+ * takes the whole Browse recreation with it. The generated null checks in
+ * [restoreBrowseFilters] therefore coalesce both fields back to the defaults a
+ * fresh screen would have used; the existing defaults in the declarations also
+ * let a 0.0.82-shaped stream read as a 0.0.82 screen.
  */
 internal data class BrowseFilterSnapshot(
     val query: String,
@@ -2385,6 +2449,12 @@ internal data class BrowseFilterSnapshot(
 /**
  * Saved chips win over the route-seeded defaults; with nothing saved the
  * route's initial (category) filter is kept. Pure so both branches are tested.
+ *
+ * The restore is deliberately tolerant of a snapshot written by an older build:
+ * a Java-serialisable stream from before a field existed deserialises it as
+ * null, and the coalescing below turns that back into the same default a fresh
+ * screen would have used rather than crashing on a Kotlin null check. A field
+ * that is absent from the old stream is a field the old build never filtered by.
  */
 internal fun restoreBrowseFilters(
     saved: BrowseFilterSnapshot?,
@@ -2394,8 +2464,8 @@ internal fun restoreBrowseFilters(
         query = it.query,
         filter = it.filter,
         categoryFilterIds = it.categoryFilterIds,
-        matchFields = it.matchFields,
-        tagFolded = it.tagFolded
+        matchFields = it.matchFields ?: MatchField.All,
+        tagFolded = it.tagFolded.orEmpty()
     )
 } ?: initial
 

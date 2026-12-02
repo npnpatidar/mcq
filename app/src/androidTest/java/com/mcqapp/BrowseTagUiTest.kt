@@ -1,6 +1,8 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,6 +22,7 @@ import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.ui.browse.BrowseScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -162,6 +165,45 @@ class BrowseTagUiTest {
         }
         assertTrue(saved.getValue("$PAPER-q1").tags.any { TagNormalizer.fold(it) == "review" })
         assertTrue(saved.getValue("$PAPER-q2").tags.any { TagNormalizer.fold(it) == "review" })
+    }
+
+    /**
+     * Whitespace is not a tag. The confirm button used to enable on any
+     * non-blank *raw* text, so a space looked like a valid tag, the write then
+     * trimmed it to nothing, and the screen reported "added to 0 of N" as a
+     * success. A blank tag has no rows to change, so the action is disabled
+     * until the trimmed value is non-empty.
+     */
+    @Test
+    fun addTagIsDisabledForWhitespaceOnlyInput() {
+        open()
+        awaitRow("TagUi One")
+        openAddTagDialog()
+
+        // Blank to begin with, and blank after only spaces.
+        compose.onNodeWithTag("browse-add-tag-confirm").assertIsNotEnabled()
+        compose.onNodeWithTag("browse-add-tag-field").performTextInput("   ")
+        compose.onNodeWithTag("browse-add-tag-confirm").assertIsNotEnabled()
+
+        // A real tag re-enables it, so nothing else about the dialog changed.
+        compose.onNodeWithTag("browse-add-tag-field").performTextInput("real")
+        compose.onNodeWithTag("browse-add-tag-confirm").assertIsEnabled()
+    }
+
+    /** Opens the selection's Add tag dialog over the two seeded rows. */
+    private fun openAddTagDialog() {
+        compose.onNodeWithText("Select", substring = false).performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.r2_browse_select_question, 1)
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.r2_browse_select_question, 1)
+        ).performScrollTo().performClick()
+        compose.onNodeWithTag("browse-select-overflow").performClick()
+        compose.onNodeWithTag("browse-select-add-tag").performClick()
+        compose.onNodeWithTag("browse-add-tag-field").assertIsDisplayed()
     }
 
     private companion object {

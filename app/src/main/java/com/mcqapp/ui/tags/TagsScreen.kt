@@ -35,6 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,7 +101,16 @@ fun TagsScreen(
                 state.error != null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(state.error!!)
+                            // The polite liveRegion pattern Search's status
+                            // lines use: a load failure announces itself once
+                            // instead of sitting silently behind the spinner
+                            // that just stopped.
+                            Text(
+                                state.error!!,
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                }
+                            )
                             Spacer(Modifier.height(8.dp))
                             TextButton(onClick = viewModel::reload) {
                                 Text(stringResource(R.string.retry))
@@ -130,10 +144,19 @@ fun TagsScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
                     ) {
                         items(visible, key = { it.tagFolded }) { tag ->
+                            // A clickable Card merges into a button to
+                            // TalkBack with no spoken action otherwise; the
+                            // label is resolved in composition (this BOM has
+                            // no onClickLabel semantics setter) and names the
+                            // tag the row opens, the same pattern Search's
+                            // result rows use.
+                            val openLabel = stringResource(R.string.tags_screen_open_tag, tag.tag)
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { viewModel.openTag(tag) }
+                                    .clickable(onClickLabel = openLabel, role = Role.Button) {
+                                        viewModel.openTag(tag)
+                                    }
                                     .testTag("tags-row-${tag.tagFolded}")
                             ) {
                                 Row(
@@ -219,7 +242,13 @@ internal fun TagPaperSheetContent(
             loading -> CircularProgressIndicator(modifier = Modifier.testTag("tags-sheet-loading"))
             sheetError != null -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().testTag("tags-sheet-error")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("tags-sheet-error")
+                    // The polite liveRegion pattern Search's status lines
+                    // use: a failed breakdown announces itself once instead of
+                    // leaving TalkBack on the silent empty list behind it.
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 Text(sheetError)
                 Spacer(Modifier.height(8.dp))
@@ -253,6 +282,12 @@ internal fun TagPaperSheetContent(
                             Text(pluralStringResource(R.plurals.tags_screen_count, paper.count, paper.count))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // A disabled button announces only "disabled",
+                            // so the reason travels with it: the same sentence
+                            // the row shows under the buttons, named on the
+                            // control's own semantics where TalkBack reads it.
+                            val testDisabledReason =
+                                stringResource(R.string.tags_screen_test_flashcards_only)
                             TextButton(
                                 onClick = { onStudy(paper.paperId) },
                                 modifier = Modifier.testTag("tags-study-${paper.paperId}")
@@ -260,7 +295,13 @@ internal fun TagPaperSheetContent(
                             OutlinedButton(
                                 enabled = paper.canStartTest,
                                 onClick = { onTest(paper.paperId) },
-                                modifier = Modifier.testTag("tags-test-${paper.paperId}")
+                                modifier = Modifier
+                                    .testTag("tags-test-${paper.paperId}")
+                                    .then(
+                                        if (paper.canStartTest) Modifier else Modifier.semantics {
+                                            stateDescription = testDisabledReason
+                                        }
+                                    )
                             ) { Text(stringResource(R.string.tags_screen_test)) }
                             TextButton(
                                 onClick = { onBrowse(paper.paperId) },

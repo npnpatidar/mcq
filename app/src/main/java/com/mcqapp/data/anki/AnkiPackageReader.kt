@@ -1559,8 +1559,11 @@ private val CLOZE_PATTERN =
  * ("machine-learning") be recognised as the one tag they are, while two stored
  * tags that differ by a hyphen without whitespace ("well-known", "wellknown")
  * stay distinct.
+ *
+ * Shared verbatim with [AnkiPackageWriter.formatTags], so the writer cannot
+ * drift from the reader's mirror of it: one transform, declared once.
  */
-private val ANKI_TAG_FIELD_HYPHENATION = Regex("\\s+")
+internal val ANKI_TAG_FIELD_HYPHENATION = Regex("\\s+")
 
 /** What Anki renders in place of the cloze a card is asking for. */
 private const val CLOZE_BLANK = "[...]"

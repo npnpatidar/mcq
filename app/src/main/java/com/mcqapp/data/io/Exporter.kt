@@ -11,6 +11,7 @@ import com.mcqapp.data.local.QuestionPageRow
 import com.mcqapp.data.local.countInCategoriesChunked
 import com.mcqapp.data.local.getByIdsChunked
 import com.mcqapp.data.local.getForQuestionsChunked
+import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.domain.parseContentElements
 import com.mcqapp.domain.textContent
 import com.mcqapp.util.Logger
@@ -536,7 +537,11 @@ class Exporter(private val db: AppDatabase) {
                 explanationImage = entity.explanationImage,
                 difficulty = entity.difficulty,
                 marks = entity.marks,
-                tags = entity.tags.split(",").filter { it.isNotBlank() },
+                // The same normaliser the read paths use: a row a pre-fix
+                // build left with "Java,java" in its CSV must export, show in
+                // the editor and filter as the ONE tag its index holds, not
+                // as two, until the next save rewrites the CSV.
+                tags = TagNormalizer.fromCsv(entity.tags).map { it.tag },
                 passageId = entity.passageId
             )
         }

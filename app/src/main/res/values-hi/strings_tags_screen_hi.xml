@@ -10,6 +10,8 @@
     <string name="tags_screen_no_tags">अभी कोई टैग नहीं है। प्रश्न संपादित करते समय टैग जोड़ें, फिर वह यहाँ दिखेगा।</string>
     <string name="tags_screen_no_match">“%1$s” से मेल खाता कोई टैग नहीं</string>
     <string name="tags_screen_papers_title">%1$s वाले पेपर</string>
+    <!-- टॉकबैक का बोला गया कार्य: पंक्ति एक बटन है, जो टैग और उसकी संख्या दिखाती है। -->
+    <string name="tags_screen_open_tag">%1$s वाले पेपर दिखाएँ</string>
     <string name="tags_screen_no_papers">इस टैग का कोई पेपर नहीं है।</string>
     <string name="tags_screen_study">पढ़ाई</string>
     <string name="tags_screen_test">टेस्ट</string>

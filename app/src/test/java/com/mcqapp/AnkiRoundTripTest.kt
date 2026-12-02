@@ -437,9 +437,11 @@ class AnkiRoundTripTest {
      * `mcqapp` payload keeps the original. The reader merged the two lists with
      * an exact `.distinct()`, and the folded identity [com.mcqapp.domain.TagNormalizer.fold]
      * cannot equate them either (it only trims and lowercases), so the round
-     * trip returned TWO tags for one stored tag. The merge now groups on an
-     * identity that ignores both separators and lets the payload — the list the
-     * export wrote — win.
+     * trip returned TWO tags for one stored tag. The merge now groups on the
+     * writer's own transform — whitespace runs become one hyphen, and nothing
+     * else — and lets the payload, the list the export wrote, win. Two stored
+     * tags that differ by a hyphen without whitespace stay distinct
+     * (see [hyphenatedAndUnhyphenatedTagsStayDistinct]).
      */
     @Test
     fun aMultiWordTagRoundTripsAsOneTag() {

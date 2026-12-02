@@ -123,6 +123,11 @@ class BrowseTagUiTest {
         compose.onNodeWithTag("browse-tag-active").assertIsDisplayed()
 
         compose.onNodeWithTag("browse-tag-chip-all").performClick()
+        // The expanded panel plus the active-tag label pushed the second card
+        // below the viewport, where LazyColumn never composes it. Collapse the
+        // panel through the same toggle expandFilters() uses so both short
+        // seeded rows are composed and the restoration assertion can run.
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
         awaitRow("TagUi Two")
         compose.onNodeWithText("TagUi One", substring = true).assertExists()
         compose.onNodeWithText("TagUi Two", substring = true).assertExists()

@@ -9,10 +9,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mcqapp.data.export.ChemDiagramRendererProvider
 import com.mcqapp.data.export.SmilesWebViewRenderer
@@ -24,6 +28,7 @@ import com.mcqapp.ui.navigation.McqNavHost
 import com.mcqapp.ui.theme.AppTheme
 import com.mcqapp.ui.theme.CustomThemeCodec
 import com.mcqapp.ui.theme.McqTheme
+import com.mcqapp.util.Logger
 import com.mcqapp.util.SendCopyResult
 import com.mcqapp.util.SharedImport
 import com.mcqapp.util.copySendToCache
@@ -139,6 +144,24 @@ class MainActivity : ComponentActivity() {
         ChemDiagramRendererProvider.install(SmilesWebViewRenderer())
         val repository = (application as McqApplication).repository
         setContent {
+            DisposableEffect(Unit) {
+                Logger.i("DIAG", "setContent composed")
+                onDispose { }
+            }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> Logger.i("DIAG", "activity ON_RESUME")
+                        Lifecycle.Event.ON_PAUSE -> Logger.i("DIAG", "activity ON_PAUSE")
+                        Lifecycle.Event.ON_STOP -> Logger.i("DIAG", "activity ON_STOP")
+                        Lifecycle.Event.ON_DESTROY -> Logger.i("DIAG", "activity ON_DESTROY")
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             val themeMode by repository.themeMode().collectAsStateWithLifecycle(initialValue = "system")
             val themePalette by repository.themePalette()
                 .collectAsStateWithLifecycle(initialValue = AppTheme.MATERIAL.key)

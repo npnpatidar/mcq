@@ -150,6 +150,8 @@ class RoutesTest {
         val route = browseRoute(
             "paper-1", focusQuestionId = "q1", categoryIds = listOf("c1"), tag = "  Café & Co  "
         )
+        // The tag is escaped once: the framework decodes a query argument once,
+        // so one decode yields the exact folded identity Browse filters by.
         assertEquals(
             "focus=q1&categories=c1&tag=caf%C3%A9%20%26%20co",
             route.substringAfter("?")
@@ -157,6 +159,31 @@ class RoutesTest {
         assertEquals("café & co", Uri.decode(route.substringAfter("tag=")))
         assertEquals(1, route.split("&").count { it.startsWith("tag=") })
         assertEquals("browse/paper-1", browseRoute("paper-1"))
+    }
+
+    @Test
+    fun theBrowseTagSurvivesTheDecodeTheFrameworkPerforms() {
+        // An unencoded tag could reshape the route (a `&` starting a new
+        // parameter, a `/` or `?` splitting it). The framework decodes a query
+        // argument once, so the ONE decode of this value has to give back the
+        // exact folded identity — a second escape would leave Browse holding the
+        // escaped string and matching no stored tag (empty list).
+        val hostile = "a&b/c?d%e%41f"
+        val route = browseRoute("paper-1", tag = hostile)
+        assertEquals("browse/paper-1", route.substringBefore("?"))
+
+        // Read only the query part: the route's path segment contains no `&`,
+        // so splitting the whole string found nothing.
+        val query = route.substringAfter("?").split("&")
+        assertEquals(1, query.count { it.startsWith("tag=") })
+        val value = query.single { it.startsWith("tag=") }.substringAfter("tag=")
+
+        // Every delimiter is escaped, so the tag stays one parameter.
+        assertEquals("a%26b%2Fc%3Fd%25e%2541f", value)
+        assertFalse(route, "?" in value)
+        assertFalse(route, "&" in value)
+        // One decode yields the folded identity exactly.
+        assertEquals(com.mcqapp.domain.TagNormalizer.fold(hostile), Uri.decode(value))
     }
 
     @Test

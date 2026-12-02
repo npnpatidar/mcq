@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -156,7 +158,11 @@ class BrowseWindowUiTest {
 
         // The "Match in" chips are live during selection mode (that is the point
         // of the regression): untick one field and watch the selection go away.
-        compose.onNodeWithText(app.getString(R.string.search_match_question_text)).performClick()
+        // The chips scroll sideways, so scroll the strip to the chip before
+        // tapping it — an off-screen chip has no hit-testable bounds.
+        val questionTextLabel = app.getString(R.string.search_match_question_text)
+        compose.onNodeWithTag("browse-match-chips").performScrollToNode(hasText(questionTextLabel))
+        compose.onNodeWithText(questionTextLabel).performClick()
 
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("browse-select-overflow")

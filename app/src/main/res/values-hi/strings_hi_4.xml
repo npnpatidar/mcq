@@ -154,7 +154,7 @@
         <item quantity="other">%1$d+ मिलान</item>
     </plurals>
     <string name="search_text_or_tags">पाठ, टैग, विकल्प, स्पष्टीकरण, पैसेज खोजें</string>
-    <string name="search_text_tags_options">पाठ, टैग, विकल्प, स्पष्टीकरण खोजें</string>
+    <string name="search_text_tags_options">पाठ, टैग, विकल्प, स्पष्टीकरण, पैसेज खोजें</string>
     <!-- "Match in" filter chips and per-result match labels (both search surfaces). -->
     <string name="search_match_in">मिलान किसमें</string>
     <string name="search_match_all_six">सभी छह</string>

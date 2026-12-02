@@ -117,22 +117,48 @@ internal fun decodeCategoryList(raw: String): List<String> =
  * tag contract — folded identity and safe escaping — be tested on any host,
  * including ARM64 where Robolectric cannot run. Unreserved bytes are left
  * alone; everything else (including `%`, `&`, `=` and non-ASCII) is escaped.
+ *
+ * The value is encoded **exactly once**, and the contract the route has to
+ * honour is the single decode the framework performs when it reads a query
+ * argument: `NavDeepLink.getMatchingQueryArguments` reads it with
+ * `Uri.getQueryParameters` (which decodes the value it returns) and hands the
+ * decoded string straight to the argument's `NavType` — the older builds that
+ * decoded a second time were fixed upstream in "Only decode deep link args
+ * once" (https://github.com/androidx/androidx/commit/20308453fed8feb34c6eafd4dc51fe0d2ba575f2,
+ * Navigation 2.4.1 / 2.5.0-alpha01; issue
+ * https://issuetracker.google.com/issues/210711399), and this app depends on
+ * 2.10.2. Decoding once is also exactly one inversion of encoding once, so a
+ * tag that already carries a percent escape — a folded identity such as
+ * `50%20off` — survives intact; a second escape would leave Browse holding the
+ * *escaped* string, and `BrowseViewModel.updateTagFilter` would fold that into
+ * an identity no stored tag matches (empty list).
+ *
+ * The one-escape contract is pinned in
+ * `BrowseTagFilterPersistenceTest.aRouteTagIsFoldedEscapedAndRoundTrips` and in
+ * `RoutesTest.theBrowseTagSurvivesTheDecodeTheFrameworkPerforms`.
  */
-internal fun browseTagRouteValue(tag: String): String {
+internal fun browseTagRouteValue(tag: String): String =
+    browseTagEscape(com.mcqapp.domain.TagNormalizer.fold(tag))
+
+/**
+ * One percent-escape pass over a folded tag, on the character set this value
+ * has always used (only `-_.~` unreserved, escaping `!*'()` as well). The pure
+ * twin of [encode]; kept local to the tag so it can be tested without Android
+ * on this host.
+ */
+private fun browseTagEscape(value: String): String = buildString {
     val hex = "0123456789ABCDEF"
-    return buildString {
-        for (byte in com.mcqapp.domain.TagNormalizer.fold(tag).toByteArray(Charsets.UTF_8)) {
-            val value = byte.toInt() and 0xFF
-            when {
-                value in 'A'.code..'Z'.code -> append(value.toChar())
-                value in 'a'.code..'z'.code -> append(value.toChar())
-                value in '0'.code..'9'.code -> append(value.toChar())
-                value in intArrayOf('-'.code, '_'.code, '.'.code, '~'.code) -> append(value.toChar())
-                else -> {
-                    append('%')
-                    append(hex[value shr 4])
-                    append(hex[value and 0x0F])
-                }
+    for (byte in value.toByteArray(Charsets.UTF_8)) {
+        val v = byte.toInt() and 0xFF
+        when {
+            v in 'A'.code..'Z'.code -> append(v.toChar())
+            v in 'a'.code..'z'.code -> append(v.toChar())
+            v in '0'.code..'9'.code -> append(v.toChar())
+            v in intArrayOf('-'.code, '_'.code, '.'.code, '~'.code) -> append(v.toChar())
+            else -> {
+                append('%')
+                append(hex[v shr 4])
+                append(hex[v and 0x0F])
             }
         }
     }

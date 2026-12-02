@@ -22,6 +22,7 @@ import com.mcqapp.domain.backFromSingleOption
 import com.mcqapp.domain.mergedBackContent
 import com.mcqapp.domain.passageSearchText
 import com.mcqapp.domain.searchableText
+import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.domain.textContent
 import com.mcqapp.domain.toContentJson
 import com.mcqapp.util.CELL_IMAGE_MAX_DIMENSION
@@ -548,7 +549,7 @@ class Importer(
                                             )
                                         }
                                     )
-                                    val tagsCsv = questionDto.tags.joinToString(",")
+                                    val tagsCsv = TagNormalizer.toCsv(questionDto.tags)
                                     db.questionDao().updateNonHashedFields(
                                         id = sameContentId,
                                         explanation = scaledQuestion.storedExplanationJson(json),
@@ -565,6 +566,18 @@ class Importer(
                                         tagsFolded = tagsCsv.lowercase(),
                                         image = scaledQuestion.image,
                                         explanationImage = scaledQuestion.explanationImage
+                                    )
+                                    // The CSV pair above is only half the tag
+                                    // write: the exact-tag index has to be
+                                    // rebuilt from the same list, exactly as the
+                                    // ordinary write path does below. Without
+                                    // it a re-import that changed only a tag
+                                    // left the old `question_tags` row behind,
+                                    // so the tag vanished from the Study/Test
+                                    // pickers and per-tag statistics while
+                                    // staying in export, search and the editor.
+                                    db.questionTagDao().replaceQuestionTags(
+                                        sameContentId, questionDto.tags
                                     )
                                     answersRefreshed++
                                     if (scaledQuestion.options.isEmpty()) importedCards++
@@ -1333,6 +1346,11 @@ internal fun QuestionDto.toQuestionEntity(
     // twin, so search and the stored row agree.
     val backElements = explanationElements.ifEmpty { listOf(ContentElement.TextElement(explanation)) }
     val backSearchText = backElements.searchableText
+    // One normalised list cuts the CSV and the `question_tags` index
+    // (`replaceQuestionTags` reads the same list), so a file carrying "Java"
+    // and "java" stores one tag in both rather than two in the CSV and one in
+    // the index.
+    val tagsCsv = TagNormalizer.toCsv(tags)
     return QuestionEntity(
         id = id,
         categoryId = categoryId,
@@ -1347,8 +1365,8 @@ internal fun QuestionDto.toQuestionEntity(
         backTextFolded = backSearchText.lowercase(),
         difficulty = difficulty,
         marks = marks,
-        tags = tags.joinToString(","),
-        tagsFolded = tags.joinToString(",").lowercase(),
+        tags = tagsCsv,
+        tagsFolded = tagsCsv.lowercase(),
         sortOrder = sortOrder,
         contentHash = contentHash
     )

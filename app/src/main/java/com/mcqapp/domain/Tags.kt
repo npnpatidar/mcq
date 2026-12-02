@@ -35,4 +35,13 @@ object TagNormalizer {
         }
         return result
     }
+
+    /**
+     * The canonical CSV for [tags]: exactly the labels [fromList] produces,
+     * joined with commas. Every writer that stores a tag list must cut its CSV
+     * here, so the CSV, its Kotlin-folded twin and the `question_tags` index
+     * — which is built from the same list — can never disagree about how many
+     * tags a row has.
+     */
+    fun toCsv(tags: Collection<String>): String = fromList(tags).joinToString(",") { it.tag }
 }

@@ -89,7 +89,13 @@ internal fun payloadFromField(field: String?): AnkiMcqPayload? {
         // the options inside them. That still keeps a stray object in a
         // foreign third field from being read as an empty question.
         if (element["options"] !is JsonArray || element["correct"] !is JsonArray) return null
-        ankiPayloadJson.decodeFromJsonElement(AnkiMcqPayload.serializer(), element)
+        val payload = ankiPayloadJson.decodeFromJsonElement(AnkiMcqPayload.serializer(), element)
+        // A payload is JSON, not the CSV string the rest of the tag readers
+        // parse, so its entries are not trimmed by them: a hand-edited or
+        // older-build field carrying "Biology " would hand every consumer an
+        // untrimmed tag. Trim and drop blanks here so `payload.tags` is the
+        // same clean list a stored CSV yields.
+        payload.copy(tags = payload.tags.map { it.trim() }.filter { it.isNotEmpty() })
     } catch (e: Exception) {
         null
     }

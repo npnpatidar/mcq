@@ -1373,6 +1373,66 @@ class StudyAndSelectionUiTest {
     }
 
     /**
+     * A TAG scope used to label its header with a copy string that carried no
+     * tag name, so `of_scope_tag`'s "By tag" read exactly the same for every
+     * tag in the bank: a polity sitting and an economy sitting were
+     * indistinguishable in the header. The scope sheet picks the tag and the
+     * header must name it.
+     */
+    @Test
+    fun aTagScopedSittingNamesTheTagInItsHeader() {
+        // Mixed case on purpose: the scope sheet hands the route the tag's
+        // FOLDED identity, so the header names the tag in that spelling while
+        // the picker chip shows the authored one ("Polity · 1"). Same tag, two
+        // spellings, and this pins the header to the spelling the app routes
+        // rather than hiding the casing by seeding an all-lowercase tag.
+        seedPaper(
+            "ui-tagscope", "UITagScope Paper", "ui-tagscope-c",
+            single("ui-tagscope-q1", "ui-tagscope-c").copy(tags = listOf("Polity")),
+            // Untagged, and served LAST in the paper's order: a tag-scoped
+            // sitting must not reach it, so its absence is the scope check.
+            single("ui-tagscope-q2", "ui-tagscope-c")
+        )
+        compose.setContent { McqNavHost(repository = repository) }
+
+        compose.onNodeWithTag("paper-study-ui-tagscope").performClick()
+        waitFor("UITest ui-tagscope-q1?")
+        // Card actions overflow -> Study scope -> the Tag choice -> the tag
+        // chip -> Start pushes a new study route carrying the tag.
+        compose.onNodeWithTag("study-card-actions").performClick()
+        waitForTag("study-card-actions-menu")
+        compose.onNodeWithTag("study-scope").performClick()
+        waitForTag("study-scope-tag")
+        compose.onNodeWithTag("study-scope-tag").performClick()
+        // The chip is named by the folded identity (the pool query's key),
+        // while its label shows the authored spelling.
+        compose.onNodeWithTag("study-scope-tag-polity").performClick()
+        compose.onNodeWithTag("study-scope-start").performClick()
+
+        // A literal, not the resource: resolving the expectation from the very
+        // string the fix changed would let this pass on the old behaviour too.
+        // This class already pins English copy that way on its drawer rows
+        // (`hasText("Test (1 categories)")`, `hasText("Study (1 categories)")`,
+        // `hasText("Study selection (2 new)")`).
+        waitForTag("study-scope-label")
+        compose.onNodeWithTag("study-scope-label")
+            .assert(hasText("By tag: polity"))
+        assertTrue(
+            "the sitting is really scoped to the tagged question",
+            compose.onAllNodesWithText("UITest ui-tagscope-q1?", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        // The decoy carries no tag, so it is outside the pool: the header names
+        // the tag AND the pool excludes the untagged question, which a copy-only
+        // assertion could not tell apart.
+        assertTrue(
+            "an untagged question must not be served by a tag-scoped sitting",
+            compose.onAllNodesWithText("UITest ui-tagscope-q2?", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    /**
      * A paper with two ROOT categories, one question each: enough to tell a
      * scoped action from a whole-paper one, because the second root is the
      * only thing that can be excluded.

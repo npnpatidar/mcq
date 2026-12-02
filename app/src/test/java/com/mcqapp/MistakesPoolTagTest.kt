@@ -98,6 +98,49 @@ class MistakesPoolTagTest {
         assertTrue(pooled.all { it in setOf("q1", "q2", "q3") })
     }
 
+    /**
+     * A tag's identity is its folded spelling, so adding a differently-cased
+     * twin of a tag the question already has is a no-op, not an append: the
+     * exact `tag in question.tags` guard let `java` through onto a row already
+     * carrying `Java`, and the write path then stored the CSV "Java,java"
+     * while the index collapsed it to one row.
+     */
+    @Test
+    fun addingALowerCaseTwinOfAnExistingTagIsNotWrittenTwice() = runBlocking {
+        // q1 starts with "Algebra" in its tag list.
+        val changed = repository.addTagToQuestions(listOf("q1"), "algebra")
+
+        assertEquals("the tag is already there, under another spelling", 0, changed)
+        assertEquals(
+            listOf("Algebra"),
+            repository.getQuestion("q1")!!.tags
+        )
+        assertEquals(
+            listOf("Algebra"),
+            db.questionTagDao().tagsForQuestions(listOf("q1")).map { it.tag }
+        )
+    }
+
+    /**
+     * The same write path cut the CSV and the index from different lists: the
+     * raw one for the CSV, the normalised one for the index. A bulk write of
+     * two case variants therefore disagreed with itself about how many tags
+     * the row has.
+     */
+    @Test
+    fun aBulkWriteOfCaseVariantsStoresOneTagInCsvAndIndex() = runBlocking {
+        repository.bulkUpdateQuestions(listOf("q2"), null, null, listOf("Java", "java"))
+
+        val stored = db.questionDao().getById("q2")!!
+        assertEquals("Java", stored.tags)
+        assertEquals("java", stored.tagsFolded)
+        assertEquals(
+            "one identity is one index row",
+            listOf("Java"),
+            db.questionTagDao().tagsForQuestions(listOf("q2")).map { it.tag }
+        )
+    }
+
     private companion object {
         const val POOL = "my mistakes"
     }

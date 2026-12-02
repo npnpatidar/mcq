@@ -431,6 +431,118 @@ class AnkiRoundTripTest {
         assertFalse("no visible marker: $front", front.contains("[formula]"))
     }
 
+    /**
+     * Anki's tag field is space-delimited, so a multi-word tag is exported
+     * hyphenated ("machine learning" -> "machine-learning") while the hidden
+     * `mcqapp` payload keeps the original. The reader merged the two lists with
+     * an exact `.distinct()`, and the folded identity [com.mcqapp.domain.TagNormalizer.fold]
+     * cannot equate them either (it only trims and lowercases), so the round
+     * trip returned TWO tags for one stored tag. The merge now groups on an
+     * identity that ignores both separators and lets the payload — the list the
+     * export wrote — win.
+     */
+    @Test
+    fun aMultiWordTagRoundTripsAsOneTag() {
+        val paper = PaperDto(
+            id = "p1",
+            title = "CS",
+            categories = listOf(
+                CategoryDto(
+                    id = "c1",
+                    title = "ML",
+                    questions = listOf(
+                        QuestionDto(
+                            id = "q1",
+                            text = "What is supervised learning?",
+                            options = listOf(OptionDto("a", "Labelled data"), OptionDto("b", "None")),
+                            correctOptionIds = listOf("a"),
+                            explanation = "Learning from labelled examples.",
+                            tags = listOf("machine learning")
+                        )
+                    )
+                )
+            )
+        )
+
+        // The note's own tag column really does carry the hyphenated spelling,
+        // which is what the merge has to collapse.
+        val noteTagColumn = collectionNoteTags(apkgOf(paper)).single()
+        assertTrue("the deck publishes the hyphenated form: $noteTagColumn", noteTagColumn.contains("machine-learning"))
+        assertFalse("the payload spelling stays out of the note: $noteTagColumn", noteTagColumn.contains("machine learning"))
+
+        val q = AnkiPackageReader.read(apkgOf(paper))
+            .file.papers.single().categories.single().questions.single()
+        assertEquals(listOf("machine learning"), q.tags)
+        assertFalse(
+            "the hyphenated twin must not come back as a second tag: ${q.tags}",
+            q.tags.contains("machine-learning")
+        )
+    }
+
+    /**
+     * The merge keys on the writer's own transform — whitespace runs become
+     * one hyphen — and on nothing else, so two stored tags that differ only by
+     * a hyphen stay two tags. An identity that stripped hyphens as well would
+     * merge "well-known" and "wellknown" into one and lose a tag a plain
+     * `.distinct()` never lost.
+     */
+    @Test
+    fun hyphenatedAndUnhyphenatedTagsStayDistinct() {
+        val paper = PaperDto(
+            id = "p1",
+            title = "Words",
+            categories = listOf(
+                CategoryDto(
+                    id = "c1",
+                    title = "Vocabulary",
+                    questions = listOf(
+                        QuestionDto(
+                            id = "q1",
+                            text = "Pick the well-known one.",
+                            options = listOf(OptionDto("a", "Yes"), OptionDto("b", "No")),
+                            correctOptionIds = listOf("a"),
+                            explanation = "A famous one.",
+                            // Two tags that differ only by a hyphen.
+                            tags = listOf("well-known", "wellknown")
+                        )
+                    )
+                )
+            )
+        )
+
+        // The writer's transform touches only whitespace, so both spellings
+        // reach the note field unchanged.
+        val noteTagColumn = collectionNoteTags(apkgOf(paper)).single()
+        assertTrue("the note publishes both: $noteTagColumn", noteTagColumn.contains("well-known"))
+        assertTrue("the note publishes both: $noteTagColumn", noteTagColumn.contains("wellknown"))
+
+        val q = AnkiPackageReader.read(apkgOf(paper))
+            .file.papers.single().categories.single().questions.single()
+        assertEquals(listOf("well-known", "wellknown"), q.tags)
+    }
+
+    /** The `tags` column of every note in the written package. */
+    private fun collectionNoteTags(apkg: ByteArray): List<String> {
+        val collection = ZipInputStream(apkg.inputStream()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null && entry.name != "collection.anki2") entry = zip.nextEntry
+            entry?.let { zip.readBytes() } ?: throw AssertionError("no collection.anki2")
+        }
+        val file = File.createTempFile("apkg-roundtrip-tags", ".anki2")
+        file.writeBytes(collection)
+        val db = SQLiteDatabase.openOrCreateDatabase(file, null)
+        try {
+            val tags = mutableListOf<String>()
+            db.rawQuery("select tags from notes order by id", null).use { c ->
+                while (c.moveToNext()) tags += c.getString(0)
+            }
+            return tags
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     private fun collectionSortFields(apkg: ByteArray): List<String> {
         val collection = ZipInputStream(apkg.inputStream()).use { zip ->
             var entry = zip.nextEntry

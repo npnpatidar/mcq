@@ -80,7 +80,11 @@ sealed interface ScopeLabel {
     data object WholePaper : ScopeLabel
     data class One(val title: String) : ScopeLabel
     data class Many(val count: Int) : ScopeLabel
-    /** A tag/mistake pool: copy stays in the UI, only a resource id crosses. */
+    /**
+     * A tag/mistake pool: [resId] names the copy and [arg] is the value it
+     * binds — the tag name for a tag scope (the header shows "By tag: <arg>"),
+     * unused for the other two.
+     */
     data class Text(val resId: Int, val arg: String = "") : ScopeLabel
 }
 

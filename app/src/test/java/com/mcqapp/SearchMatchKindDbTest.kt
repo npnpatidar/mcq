@@ -8,6 +8,7 @@ import com.mcqapp.domain.MatchFieldFlags
 import com.mcqapp.domain.QuestionSearch
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,7 +67,11 @@ class SearchMatchKindDbTest {
         db.close()
     }
 
-    /** One question whose word appears in exactly one of the six places. */
+    /**
+     * One question whose word appears in exactly one of the six places.
+     * [optionIds] pins the ids when a test needs two questions to reuse one:
+     * option ids are per-question (the importers' letter ids), not global.
+     */
     private suspend fun question(
         id: String,
         stem: String = "PLAIN stem",
@@ -74,7 +79,8 @@ class SearchMatchKindDbTest {
         correct: List<Int> = listOf(0),
         back: String = "",
         tags: String = "",
-        passageId: String? = null
+        passageId: String? = null,
+        optionIds: List<String>? = null
     ) {
         db.questionDao().upsert(
             QuestionEntity(
@@ -94,8 +100,8 @@ class SearchMatchKindDbTest {
                 contentHash = "hash-$id"
             )
         )
-        val optionIds = options.mapIndexed { i, text ->
-            val optionId = "opt-$id-$i"
+        val storedOptionIds = options.mapIndexed { i, text ->
+            val optionId = optionIds?.get(i) ?: "opt-$id-$i"
             db.optionDao().upsertAll(
                 listOf(
                     OptionEntity(
@@ -111,7 +117,7 @@ class SearchMatchKindDbTest {
             optionId
         }
         db.correctAnswerDao().upsertAll(
-            correct.map { CorrectAnswerEntity(id, optionIds[it]) }
+            correct.map { CorrectAnswerEntity(id, storedOptionIds[it]) }
         )
     }
 
@@ -156,10 +162,10 @@ class SearchMatchKindDbTest {
      * is not a candidate there at all — the query returns no row for it and the
      * assertion fails on a missing key rather than a wrong label.
      */
-    private suspend fun kinds(flags: MatchFieldFlags = allFlags): Map<String, Int> =
+    private suspend fun kinds(flags: MatchFieldFlags = allFlags, term: String = "tejaji"): Map<String, Int> =
         db.questionDao()
             .searchIncludingOptions(
-                "tejaji", "tejaji", 50, 0, flags.questionText, flags.options,
+                term, term, 50, 0, flags.questionText, flags.options,
                 flags.correctOption, flags.back, flags.tags, flags.passage
             )
             .associate { it.question.id to it.matchKind }
@@ -476,11 +482,166 @@ class SearchMatchKindDbTest {
     }
 
     /** The Browse projection's match kinds, keyed by question id. */
-    private suspend fun browseKinds(flags: MatchFieldFlags = allFlags): Map<String, Int> =
-        browseRows(query = "tejaji", flags = flags).associate { it.id to it.matchKind }
+    private suspend fun browseKinds(
+        flags: MatchFieldFlags = allFlags,
+        query: String = "tejaji"
+    ): Map<String, Int> = browseRows(query = query, flags = flags).associate { it.id to it.matchKind }
+
+    // --- answer keys are (questionId, optionId), never optionId alone -------
+
+    /**
+     * The reported case, reduced to two rows of one paper: A's "Mayor" is a
+     * distractor, B's answer key is the same option id but B's option text does
+     * not contain the word. Joining `correct_answers` on the option id alone
+     * borrows B's key and labels A as a correct-option hit.
+     */
+    private suspend fun seedReusedOptionId() {
+        question(
+            "q-reused-distractor",
+            options = listOf("Mayor", "Beta"),
+            correct = listOf(1),
+            optionIds = listOf(SHARED_OPTION_ID, "opt-reused-distractor-1")
+        )
+        question(
+            "q-reused-correct",
+            options = listOf("Executive Officer", "Gamma"),
+            correct = listOf(0),
+            optionIds = listOf(SHARED_OPTION_ID, "opt-reused-correct-1")
+        )
+    }
+
+    @Test
+    fun aCorrectOptionOnlySearchCannotBorrowAnotherQuestionsKey() = runBlocking {
+        seedReusedOptionId()
+        val found = kinds(MatchFieldFlags.of(MatchField.CORRECT_OPTION), term = "mayor")
+
+        assertTrue(
+            "a distractor must not match on another question's key: $found",
+            !found.containsKey("q-reused-distractor")
+        )
+        assertTrue(
+            "no row may carry a non-correct label under a correct-only filter",
+            found.values.all { it == MatchField.CORRECT_OPTION.code }
+        )
+    }
+
+    @Test
+    fun aReusedOptionIdIsLabelledAnOptionNotACorrectOptionInSearch() = runBlocking {
+        seedReusedOptionId()
+
+        assertEquals(
+            "the only 'mayor' in A is a distractor",
+            MatchField.OPTIONS.code, kinds(term = "mayor")["q-reused-distractor"]
+        )
+        assertEquals(
+            "a real answer key keeps its own label",
+            MatchField.CORRECT_OPTION.code, kinds()["q-right-option"]
+        )
+    }
+
+    @Test
+    fun anOptionsOnlyPrefilterCannotBorrowAnotherQuestionsKey() = runBlocking {
+        seedReusedOptionId()
+        val flags = MatchFieldFlags.of(MatchField.CORRECT_OPTION)
+
+        // This prefilter has its own option-id-only correct-answer EXISTS,
+        // separate from the CASE arm pinned by the tests above.
+        val rows = db.questionDao().searchOptionsOnly(
+            "mayor", "mayor", 50, 0, flags.questionText, flags.options,
+            flags.correctOption, flags.back, flags.tags, flags.passage
+        )
+
+        assertTrue(
+            "the reused id is not a key on the distractor's question",
+            rows.none { it.question.id == "q-reused-distractor" }
+        )
+    }
+
+    @Test
+    fun aReusedOptionIdIsLabelledAnOptionOnTheBrowseProjection() = runBlocking {
+        seedReusedOptionId()
+
+        assertEquals(
+            "Browse renders the same label as Search",
+            MatchField.OPTIONS.code, browseKinds(query = "mayor")["q-reused-distractor"]
+        )
+        assertEquals(
+            "a real answer key keeps its own label on Browse too",
+            MatchField.CORRECT_OPTION.code, browseKinds()["q-right-option"]
+        )
+    }
+
+    private data class BrowseIdPaths(
+        val count: Int,
+        val ids: List<String>,
+        val firstId: String?,
+        val indexOfFirst: Int
+    )
+
+    /** The count and the three id-only browse paths over the same filter. */
+    private suspend fun browseIdPaths(
+        query: String,
+        flags: MatchFieldFlags = allFlags
+    ): BrowseIdPaths {
+        val q = QuestionSearch.escapeLike(query.trim().lowercase())
+        val dao = db.questionDao()
+        val count = dao.countBrowseIds(
+            paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
+            uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
+            matchQuestionText = flags.questionText, matchOptions = flags.options,
+            matchCorrectOption = flags.correctOption, matchBack = flags.back,
+            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+        )
+        val ids = dao.browseIdsByCategories(
+            paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
+            uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
+            matchQuestionText = flags.questionText, matchOptions = flags.options,
+            matchCorrectOption = flags.correctOption, matchBack = flags.back,
+            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+        )
+        val firstId = dao.browseIdAtIndex(
+            offset = 0, paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
+            uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
+            matchQuestionText = flags.questionText, matchOptions = flags.options,
+            matchCorrectOption = flags.correctOption, matchBack = flags.back,
+            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+        )
+        val indexOfFirst = if (firstId == null) -1 else dao.browseIndexBefore(
+            anchorId = firstId, paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
+            uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
+            matchQuestionText = flags.questionText, matchOptions = flags.options,
+            matchCorrectOption = flags.correctOption, matchBack = flags.back,
+            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+        )
+        return BrowseIdPaths(count, ids, firstId, indexOfFirst)
+    }
+
+    @Test
+    fun theBrowseIdPathsTreatAReusedOptionIdAsAnOptionHit() = runBlocking {
+        seedReusedOptionId()
+        val paths = browseIdPaths("mayor")
+
+        assertEquals(1, paths.count)
+        assertEquals(listOf("q-reused-distractor"), paths.ids)
+        assertEquals("q-reused-distractor", paths.firstId)
+        assertEquals(0, paths.indexOfFirst)
+    }
+
+    @Test
+    fun aCorrectOptionOnlyBrowseExcludesABorrowedKeyOnEveryIdPath() = runBlocking {
+        seedReusedOptionId()
+        val flags = MatchFieldFlags.of(MatchField.CORRECT_OPTION)
+
+        assertTrue("the paged row is gone", browseRows("mayor", flags).isEmpty())
+        val paths = browseIdPaths("mayor", flags)
+        assertEquals(0, paths.count)
+        assertTrue(paths.ids.isEmpty())
+        assertNull(paths.firstId)
+    }
 
     private companion object {
         const val PAPER = "match-kind-paper"
         const val CAT = "match-kind-cat"
+        const val SHARED_OPTION_ID = "shared-option"
     }
 }

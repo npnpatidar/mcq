@@ -93,6 +93,12 @@ class BulkSummaryRaceTest {
                 )
             )
         }
+        // Re-saving a question keeps its bookmark row, and this class shares
+        // its paper across methods: aBulkClearDropsTheRowFlagsAndUndoPutsThemBack
+        // ends with every row bookmarked again. Tests that start from an
+        // unbookmarked set must therefore clear it themselves, not rely on the
+        // seed or on method order.
+        repository.setBookmarked(rowIds(), false)
     }
 
     // --- Search ------------------------------------------------------------

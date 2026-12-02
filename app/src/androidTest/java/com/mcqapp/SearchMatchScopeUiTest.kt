@@ -542,7 +542,18 @@ class SearchMatchScopeUiTest {
             assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
         }
         waitForGone(text(R.string.no_matches))
-        waitForText(stemOfStemHit)
+        // The list's own row count is the viewport-independent signal that the
+        // re-committed request paged again: all six seeded rows carry the word
+        // and the control row does not, so the exact match set is six.
+        waitForListRows("search-list", SEARCH_MATCH_ROWS)
+        // The row itself is asserted after scrolling it into view. The global
+        // search DAO orders by rowid DESCENDING, so this row is the FIFTH of
+        // the six results and a LazyColumn composes no semantics for a row
+        // below the fold — a plain waitForText could never see it, which is
+        // what every other assertion on this row in this class avoids by
+        // scrolling first.
+        scrollToRow(stemOfStemHit)
+        compose.onNodeWithText(stemOfStemHit, substring = true).assertIsDisplayed()
     }
 
     /** Unticking one field keeps the toggle from over-reaching. */
@@ -746,5 +757,11 @@ class SearchMatchScopeUiTest {
         const val WORD = "Tejaji"
         /** Six matching seed rows plus Browse's sticky controls header. */
         const val FILTERED_BROWSE_ROWS = 7
+        /**
+         * Search's own match set for the seeded word: every seeded row carries
+         * it except the control row, and Search's list holds no extras (the
+         * seed is smaller than one page, so no load-more/append items).
+         */
+        const val SEARCH_MATCH_ROWS = 6
     }
 }

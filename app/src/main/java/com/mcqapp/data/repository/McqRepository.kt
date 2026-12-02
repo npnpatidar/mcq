@@ -13,6 +13,7 @@ import com.mcqapp.data.local.minBlockSizeForCategoriesChunked
 import com.mcqapp.data.local.minBlockSizeForPaper
 import com.mcqapp.data.local.QuestionRef
 import com.mcqapp.data.local.TagCount
+import com.mcqapp.data.local.TagPaperCount
 import com.mcqapp.data.local.PanelEntity
 import com.mcqapp.data.local.PanelQuestionEntity
 import com.mcqapp.data.local.BlueprintEntity
@@ -1220,6 +1221,22 @@ class McqRepository internal constructor(
         categoryIds = categoryIds,
         tagFolded = foldedTag
     )
+
+    /**
+     * The Tags screen's all-papers census, most used first. No paper/category
+     * argument and no chunking: unlike the paper-scoped queries there is no
+     * caller-supplied id list to split, and every question belongs to exactly
+     * one paper, so the single grouped read cannot double-count.
+     */
+    suspend fun allPapersTagCensus(): List<TagCount> =
+        db.questionTagDao().allPapersTagCensus()
+
+    /**
+     * One tag's paper rows, summing to its [allPapersTagCensus] total. Each row
+     * also carries the MCQ-only count that decides whether Test is available.
+     */
+    suspend fun tagBreakdownByPaper(foldedTag: String): List<TagPaperCount> =
+        db.questionTagDao().tagBreakdownByPaper(foldedTag)
 
     /** The scope's bookmarked question ids, most recently bookmarked first. */
     suspend fun bookmarkedIdsInScope(

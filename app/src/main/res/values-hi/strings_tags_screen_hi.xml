@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_screen_title">टैग</string>
+    <string name="tags_screen_search">टैग खोजें</string>
+    <plurals name="tags_screen_count">
+        <item quantity="one">%1$d प्रश्न</item>
+        <item quantity="other">%1$d प्रश्न</item>
+    </plurals>
+    <string name="tags_screen_empty_library">अभी कोई पेपर नहीं है। पहले कोई पेपर जोड़ें या आयात करें, फिर उसके प्रश्नों में टैग लगाएँ।</string>
+    <string name="tags_screen_no_tags">अभी कोई टैग नहीं है। प्रश्न संपादित करते समय टैग जोड़ें, फिर वह यहाँ दिखेगा।</string>
+    <string name="tags_screen_no_match">“%1$s” से मेल खाता कोई टैग नहीं</string>
+    <string name="tags_screen_papers_title">%1$s वाले पेपर</string>
+    <string name="tags_screen_no_papers">इस टैग का कोई पेपर नहीं है।</string>
+    <string name="tags_screen_study">पढ़ाई</string>
+    <string name="tags_screen_test">टेस्ट</string>
+    <string name="tags_screen_browse">ब्राउज़</string>
+    <string name="tags_screen_load_error">टैग लोड नहीं हो सके। फिर प्रयास करें।</string>
+    <string name="tags_screen_sheet_load_error">इस टैग के पेपर लोड नहीं हो सके। फिर प्रयास करें।</string>
+    <string name="tags_screen_test_flashcards_only">यहाँ सिर्फ़ फ़्लैशकार्ड हैं — उनका पढ़ाई करें।</string>
+</resources>

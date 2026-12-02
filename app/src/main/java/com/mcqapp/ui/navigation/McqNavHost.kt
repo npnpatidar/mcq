@@ -55,6 +55,7 @@ import com.mcqapp.ui.search.SearchScreen
 import com.mcqapp.ui.sessions.SessionsScreen
 import com.mcqapp.ui.settings.SettingsScreen
 import com.mcqapp.ui.study.StudyScreen
+import com.mcqapp.ui.tags.TagsScreen
 import com.mcqapp.ui.test.TestSessionScreen
 import com.mcqapp.util.Logger
 import com.mcqapp.util.SharedImport
@@ -218,20 +219,8 @@ fun McqNavHost(repository: McqRepository) {
             )
         }
         composable(
-            route = "test?paperId={paperId}&categories={categories}&mistakes={mistakes}&drillCount={drillCount}&drillMinutes={drillMinutes}&minutes={minutes}&type={type}&count={count}&exclusion={exclusion}&breadth={breadth}&variant={variant}",
-            arguments = listOf(
-                navArgument("paperId") { type = NavType.StringType },
-                navArgument("categories") { type = NavType.StringType; defaultValue = "" },
-                navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
-                navArgument("drillCount") { type = NavType.IntType; defaultValue = 0 },
-                navArgument("drillMinutes") { type = NavType.IntType; defaultValue = 0 },
-                navArgument("minutes") { type = NavType.IntType; defaultValue = -1 },
-                navArgument("type") { type = NavType.StringType; defaultValue = "" },
-                navArgument("count") { type = NavType.IntType; defaultValue = 0 },
-                navArgument("exclusion") { type = NavType.StringType; defaultValue = "" },
-                navArgument("breadth") { type = NavType.StringType; defaultValue = "" },
-                navArgument("variant") { type = NavType.StringType; defaultValue = "" }
-            )
+            route = TEST_ROUTE_TEMPLATE,
+            arguments = testRouteArguments()
         ) { entry ->
             val paperId = entry.arguments?.getString("paperId").orEmpty()
             val categories = entry.arguments?.getString("categories").orEmpty()
@@ -300,15 +289,8 @@ fun McqNavHost(repository: McqRepository) {
             com.mcqapp.ui.stats.StatsScreen(repository = repository, navController = navController)
         }
         composable(
-            route = "browse/{paperId}?focus={focus}&categories={categories}&tag={tag}",
-            arguments = listOf(
-                navArgument("paperId") { type = NavType.StringType },
-                navArgument("focus") { type = NavType.StringType; defaultValue = "" },
-                navArgument("categories") { type = NavType.StringType; defaultValue = "" },
-                // Folded tag identity; absent on every older link, which keeps
-                // the Browse list unfiltered by tag.
-                navArgument("tag") { type = NavType.StringType; defaultValue = "" }
-            )
+            route = BROWSE_ROUTE_TEMPLATE,
+            arguments = browseRouteArguments()
         ) { entry ->
             val paperId = entry.arguments?.getString("paperId").orEmpty()
             val focus = entry.arguments?.getString("focus").orEmpty()
@@ -325,6 +307,10 @@ fun McqNavHost(repository: McqRepository) {
                 initialTagFolded = tag,
                 navController = navController
             )
+        }
+        composable(TAGS_ROUTE) {
+            Logger.i("NAV", "tags screen")
+            TagsScreen(repository = repository, navController = navController)
         }
         composable("bookmarks") {
             BookmarksScreen(repository = repository, navController = navController)
@@ -360,15 +346,8 @@ fun McqNavHost(repository: McqRepository) {
             )
         }
         composable(
-            route = "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}",
-            arguments = listOf(
-                navArgument("paperId") { type = NavType.StringType },
-                navArgument("categories") { type = NavType.StringType; defaultValue = "" },
-                navArgument("leechesOnly") { type = NavType.BoolType; defaultValue = false },
-                navArgument("tag") { type = NavType.StringType; defaultValue = "" },
-                navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
-                navArgument("bookmarks") { type = NavType.BoolType; defaultValue = false }
-            )
+            route = STUDY_ROUTE_TEMPLATE,
+            arguments = studyRouteArguments()
         ) { entry ->
             val paperId = entry.arguments?.getString("paperId").orEmpty()
             val categories = decodeCategoryList(

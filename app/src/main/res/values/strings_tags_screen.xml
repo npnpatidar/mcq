@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_screen_title">Tags</string>
+    <string name="tags_screen_search">Search tags</string>
+    <plurals name="tags_screen_count">
+        <item quantity="one">%1$d question</item>
+        <item quantity="other">%1$d questions</item>
+    </plurals>
+    <string name="tags_screen_empty_library">No papers yet. Add or import a paper, then tag its questions.</string>
+    <string name="tags_screen_no_tags">No tags yet. Add a tag while editing a question to see it here.</string>
+    <string name="tags_screen_no_match">No tag matches “%1$s”</string>
+    <string name="tags_screen_papers_title">Papers with %1$s</string>
+    <string name="tags_screen_no_papers">This tag has no papers.</string>
+    <string name="tags_screen_study">Study</string>
+    <string name="tags_screen_test">Test</string>
+    <string name="tags_screen_browse">Browse</string>
+    <string name="tags_screen_load_error">Could not load tags. Try again.</string>
+    <string name="tags_screen_sheet_load_error">Could not load this tag\'s papers. Try again.</string>
+    <string name="tags_screen_test_flashcards_only">Flashcards only here — study them instead.</string>
+</resources>

@@ -2923,6 +2923,20 @@ data class TagCount(
 )
 
 /**
+ * One paper's share of an all-papers tag census, with its display title.
+ *
+ * [count] is all tagged questions (flashcards included, like the census).
+ * [mcqCount] is the subset with options — Test samples those only, so a row
+ * with `mcqCount == 0` cannot start a test.
+ */
+data class TagPaperCount(
+    val paperId: String,
+    val paperTitle: String,
+    val count: Int,
+    val mcqCount: Int
+)
+
+/**
  * Reads over the exact-tag index (`question_tags`, phase 3).
  *
  * Scope is the ticked categories (or the whole paper when [scopeAll] is
@@ -3126,6 +3140,54 @@ interface QuestionTagDao {
         categoryIds: List<String>,
         tagFolded: String
     ): Int
+
+    /**
+     * The all-papers tag census: every distinct folded tag with its display
+     * spelling and how many questions carry it anywhere in the library.
+     *
+     * `question_tags` has one row per `(questionId, tagFolded)` (its primary
+     * key), so a plain [COUNT] would already give one per question; `DISTINCT`
+     * is kept only so that promise survives a future index change that allowed
+     * more than one spelling per identity. Flashcards are tagged questions and
+     * count here, but this is **not** a card count a Study sitting will serve:
+     * Study hides suspended and buried cards, while Test excludes flashcards.
+     * `MIN(tag)` keeps one deterministic authored spelling across papers.
+     */
+    @Query(
+        "SELECT MIN(qt.tag) AS tag, qt.tagFolded AS tagFolded, " +
+            "COUNT(DISTINCT qt.questionId) AS count " +
+            "FROM question_tags qt " +
+            "INNER JOIN questions q ON q.id = qt.questionId " +
+            "INNER JOIN categories c ON c.id = q.categoryId " +
+            "GROUP BY qt.tagFolded ORDER BY count DESC, tagFolded"
+    )
+    suspend fun allPapersTagCensus(): List<TagCount>
+
+    /**
+     * One folded tag's per-paper breakdown. The paper row is the selector for
+     * the Tags screen's actions: every Study/Test/Browse route needs one paper
+     * id, and this is where the learner chooses it instead of the app guessing.
+     *
+     * `COUNT(DISTINCT qt.questionId)` for the same reason as [allPapersTagCensus];
+     * grouping by `c.paperId` sums back to that census total because each
+     * question belongs to exactly one category and therefore one paper.
+     * `mcqCount` applies Test's option filter to the same questions; it is a
+     * separate number because the sheet disables Test when it is zero.
+     */
+    @Query(
+        "SELECT c.paperId AS paperId, MIN(p.title) AS paperTitle, " +
+            "COUNT(DISTINCT qt.questionId) AS count, " +
+            "COUNT(DISTINCT CASE WHEN EXISTS(" +
+            "SELECT 1 FROM options o WHERE o.questionId = qt.questionId" +
+            ") THEN qt.questionId END) AS mcqCount " +
+            "FROM question_tags qt " +
+            "INNER JOIN questions q ON q.id = qt.questionId " +
+            "INNER JOIN categories c ON c.id = q.categoryId " +
+            "INNER JOIN papers p ON p.id = c.paperId " +
+            "WHERE qt.tagFolded = :tagFolded " +
+            "GROUP BY c.paperId ORDER BY count DESC, c.paperId"
+    )
+    suspend fun tagBreakdownByPaper(tagFolded: String): List<TagPaperCount>
 
     /**
      * Every timed sample of the scope, one row per graded answer, for the

@@ -1,6 +1,60 @@
 package com.mcqapp.ui.navigation
 
 import android.net.Uri
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+
+/** The Tags screen's argument-free destination; every route below has ids. */
+const val TAGS_ROUTE = "tags"
+
+/**
+ * Destination templates shared by [McqNavHost] and the Tags UI test's recording
+ * navigator. One spelling means the harness cannot silently drift from the
+ * graph it pretends to exercise. The builders below emit concrete URLs; these
+ * constants are the Navigation placeholders for the same three destinations.
+ */
+internal const val TEST_ROUTE_TEMPLATE =
+    "test?paperId={paperId}&categories={categories}&mistakes={mistakes}&drillCount={drillCount}&drillMinutes={drillMinutes}&minutes={minutes}&type={type}&count={count}&exclusion={exclusion}&breadth={breadth}&variant={variant}"
+
+internal const val BROWSE_ROUTE_TEMPLATE =
+    "browse/{paperId}?focus={focus}&categories={categories}&tag={tag}"
+
+internal const val STUDY_ROUTE_TEMPLATE =
+    "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}"
+
+/** Arguments for [TEST_ROUTE_TEMPLATE], in the graph and in the test harness. */
+internal fun testRouteArguments() = listOf(
+    navArgument("paperId") { type = NavType.StringType },
+    navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+    navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
+    navArgument("drillCount") { type = NavType.IntType; defaultValue = 0 },
+    navArgument("drillMinutes") { type = NavType.IntType; defaultValue = 0 },
+    navArgument("minutes") { type = NavType.IntType; defaultValue = -1 },
+    navArgument("type") { type = NavType.StringType; defaultValue = "" },
+    navArgument("count") { type = NavType.IntType; defaultValue = 0 },
+    navArgument("exclusion") { type = NavType.StringType; defaultValue = "" },
+    navArgument("breadth") { type = NavType.StringType; defaultValue = "" },
+    navArgument("variant") { type = NavType.StringType; defaultValue = "" }
+)
+
+/** Arguments for [BROWSE_ROUTE_TEMPLATE]. */
+internal fun browseRouteArguments() = listOf(
+    navArgument("paperId") { type = NavType.StringType },
+    navArgument("focus") { type = NavType.StringType; defaultValue = "" },
+    navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+    // Folded tag identity; absent on older links, which leaves Browse unfiltered.
+    navArgument("tag") { type = NavType.StringType; defaultValue = "" }
+)
+
+/** Arguments for [STUDY_ROUTE_TEMPLATE]. */
+internal fun studyRouteArguments() = listOf(
+    navArgument("paperId") { type = NavType.StringType },
+    navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+    navArgument("leechesOnly") { type = NavType.BoolType; defaultValue = false },
+    navArgument("tag") { type = NavType.StringType; defaultValue = "" },
+    navArgument("mistakes") { type = NavType.BoolType; defaultValue = false },
+    navArgument("bookmarks") { type = NavType.BoolType; defaultValue = false }
+)
 
 /**
  * Builds navigation routes with every id percent-encoded.
@@ -17,15 +71,43 @@ import android.net.Uri
 internal fun encode(value: String): String = Uri.encode(value)
 
 /**
+ * A dependency-free equivalent of [encode] for tests and callers that must run
+ * on a host without Android. Android's `Uri.encode` leaves ASCII letters,
+ * digits and `-_.!~*'()` alone and escapes every other UTF-8 byte as `%XX`
+ * with upper-case hex (AOSP `Uri.encode`, https://android.googlesource.com/platform/frameworks/base/+/refs/heads/master/core/java/android/net/Uri.java).
+ */
+internal fun encodeUriValue(value: String): String {
+    val hex = "0123456789ABCDEF"
+    return buildString {
+        for (byte in value.toByteArray(Charsets.UTF_8)) {
+            val v = byte.toInt() and 0xFF
+            val ch = v.toChar()
+            when {
+                ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' -> append(ch)
+                ch in "-_.!~*'()" -> append(ch)
+                else -> {
+                    append('%')
+                    append(hex[v shr 4])
+                    append(hex[v and 0x0F])
+                }
+            }
+        }
+    }
+}
+
+/**
  * The comma-joined category list, each id encoded twice: Navigation decodes
  * the query argument once, so a single encoding would hand a comma inside an
  * id back as a separator — one id `"a,b"` became two ids, possibly matching
- * other real categories (consolidated_bugs.md D12).
+ * other real categories (consolidated_bugs.md D12). [encode] is injected so
+ * the Android and pure-JVM route builders share this one implementation.
  */
-internal fun encodeCategoryList(ids: List<String>): String =
-    ids.joinToString(",") { encode(encode(it)) }
+internal fun encodeCategoryListWith(
+    ids: List<String>,
+    encode: (String) -> String
+): String = ids.joinToString(",") { encode(encode(it)) }
 
-/** The inverse of [encodeCategoryList] after Navigation's own decode. */
+/** The inverse of [encodeCategoryListWith] after Navigation's own decode. */
 internal fun decodeCategoryList(raw: String): List<String> =
     raw.split(",").filter { it.isNotBlank() }.map { Uri.decode(it) }
 
@@ -101,11 +183,36 @@ fun browseRoute(
     focusQuestionId: String? = null,
     categoryIds: List<String> = emptyList(),
     tag: String = ""
+): String = browseRouteWith(
+    encode = ::encode,
+    paperId = paperId,
+    focusQuestionId = focusQuestionId,
+    categoryIds = categoryIds,
+    tag = tag
+)
+
+/** The byte-identical Browse route built with a pure encoder (Tags actions). */
+internal fun browseRoutePure(
+    paperId: String,
+    tag: String = ""
+): String = browseRouteWith(
+    encode = ::encodeUriValue,
+    paperId = paperId,
+    tag = tag
+)
+
+/** One construction for both encoders; no existing caller's URL shape changes. */
+private fun browseRouteWith(
+    encode: (String) -> String,
+    paperId: String,
+    focusQuestionId: String? = null,
+    categoryIds: List<String> = emptyList(),
+    tag: String
 ): String {
     val tagValue = browseTagRouteValue(tag)
     val params = buildList {
         if (focusQuestionId != null) add("focus=${encode(focusQuestionId)}")
-        if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryList(categoryIds)}")
+        if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryListWith(categoryIds, encode)}")
         if (tagValue.isNotEmpty()) add("tag=$tagValue")
     }
     return "browse/${encode(paperId)}" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
@@ -131,9 +238,35 @@ fun studyRoute(
      * optional flags, so every pre-bookmark caller keeps its exact URL shape.
      */
     bookmarks: Boolean = false
+): String = studyRouteWith(
+    encode = ::encode,
+    paperId = paperId,
+    categoryIds = categoryIds,
+    leechesOnly = leechesOnly,
+    tag = tag,
+    mistakes = mistakes,
+    bookmarks = bookmarks
+)
+
+/** The byte-identical Study route built with a pure encoder (Tags actions). */
+internal fun studyRoutePure(paperId: String, tag: String): String = studyRouteWith(
+    encode = ::encodeUriValue,
+    paperId = paperId,
+    tag = tag
+)
+
+/** One construction for both encoders; no existing caller's URL shape changes. */
+private fun studyRouteWith(
+    encode: (String) -> String,
+    paperId: String,
+    categoryIds: List<String> = emptyList(),
+    leechesOnly: Boolean = false,
+    tag: String = "",
+    mistakes: Boolean = false,
+    bookmarks: Boolean = false
 ): String {
     val query = buildList {
-        if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryList(categoryIds)}")
+        if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryListWith(categoryIds, encode)}")
         if (leechesOnly) add("leechesOnly=true")
         if (tag.isNotBlank()) add("tag=${encode(tag)}")
         if (mistakes) add("mistakes=true")
@@ -170,8 +303,51 @@ fun testRoute(
      * folds again before reading the index, so case cannot split the pool.
      */
     variant: String = ""
+): String = testRouteWith(
+    encode = ::encode,
+    paperId = paperId,
+    categoryIds = categoryIds,
+    mistakes = mistakes,
+    drillCount = drillCount,
+    drillMinutes = drillMinutes,
+    minutes = minutes,
+    type = type,
+    count = count,
+    exclusion = exclusion,
+    breadth = breadth,
+    variant = variant
+)
+
+/** The byte-identical Test route built with a pure encoder (Tags actions). */
+internal fun testRoutePure(
+    paperId: String,
+    type: String,
+    count: Int,
+    variant: String
+): String = testRouteWith(
+    encode = ::encodeUriValue,
+    paperId = paperId,
+    type = type,
+    count = count,
+    variant = variant
+)
+
+/** One construction for both encoders; no existing caller's URL shape changes. */
+private fun testRouteWith(
+    encode: (String) -> String,
+    paperId: String,
+    categoryIds: List<String> = emptyList(),
+    mistakes: Boolean = false,
+    drillCount: Int = 0,
+    drillMinutes: Int = 0,
+    minutes: Int = com.mcqapp.domain.ExamTiming.USE_PAPER_DURATION,
+    type: String = "",
+    count: Int = 0,
+    exclusion: String = "",
+    breadth: String = "",
+    variant: String = ""
 ): String = "test?paperId=${encode(paperId)}" +
-    "&categories=${encodeCategoryList(categoryIds)}" +
+    "&categories=${encodeCategoryListWith(categoryIds, encode)}" +
     "&mistakes=$mistakes" +
     "&drillCount=$drillCount" +
     "&drillMinutes=$drillMinutes" +

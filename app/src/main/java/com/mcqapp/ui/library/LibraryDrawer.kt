@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
@@ -67,6 +68,7 @@ internal fun DrawerContent(
     onOpenSessions: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenBookmarks: () -> Unit,
+    onOpenTags: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPassages: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -162,6 +164,22 @@ internal fun DrawerContent(
                     Icon(Icons.Default.Bookmark, contentDescription = null)
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.bookmarks))
+                }
+            }
+            item(contentType = "action") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onCloseDrawer()
+                            onOpenTags()
+                        }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Sell, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.tags_screen_title))
                 }
             }
             item(contentType = "action") {

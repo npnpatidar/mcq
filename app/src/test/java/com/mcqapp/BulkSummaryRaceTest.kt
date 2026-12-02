@@ -99,6 +99,10 @@ class BulkSummaryRaceTest {
         // unbookmarked set must therefore clear it themselves, not rely on the
         // seed or on method order.
         repository.setBookmarked(rowIds(), false)
+        // setBookmarked returns the number of changed rows: an expression-bodied
+        // @Before would otherwise make seed() non-void and fail JUnit's class
+        // validation before any test runs.
+        Unit
     }
 
     // --- Search ------------------------------------------------------------

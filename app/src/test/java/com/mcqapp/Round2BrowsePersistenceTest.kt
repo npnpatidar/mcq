@@ -123,4 +123,41 @@ class Round2BrowsePersistenceTest {
         assertFalse(plan.hasChanges)
         assertEquals(routeSeeded, restoreBrowseFilters(null, routeSeeded))
     }
+
+    /** The exact tag is part of the same saved-state contract as the chips. */
+    @Test
+    fun theExactTagSurvivesProcessDeathAndIsPlannedOnARestore() {
+        val state = BrowseFilterState(query = "q", tagFolded = "café")
+        val saved = BrowseFilterSnapshot.of(state)
+        val fresh = BrowseFilterState(categoryFilterIds = setOf("from-route"))
+
+        assertEquals("café", restoreBrowseFilters(saved, fresh).tagFolded)
+        val plan = planBrowseFilterRestore(saved, fresh)
+        assertEquals("café", plan.tagFolded)
+        assertTrue("a changed tag is a planned change", plan.hasChanges)
+    }
+
+    @Test
+    fun anExplicitlyClearedTagWinsOverASeededTag() {
+        // Empty is a real saved state: the learner cleared the tag filter, so
+        // process death must not re-apply the deep link's tag.
+        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFolded = ""))
+        val seeded = BrowseFilterState(tagFolded = "from-route")
+
+        assertEquals("", restoreBrowseFilters(saved, seeded).tagFolded)
+        val plan = planBrowseFilterRestore(saved, seeded)
+        assertEquals("", plan.tagFolded)
+        assertTrue("clearing the tag is a planned change", plan.hasChanges)
+    }
+
+    @Test
+    fun aRotationWithTheSameTagAppliesNothing() {
+        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFolded = "algebra"))
+        val surviving = restoreBrowseFilters(saved, routeSeeded)
+        val plan = planBrowseFilterRestore(saved, surviving)
+
+        assertFalse(plan.hasChanges)
+        assertNull(plan.tagFolded)
+        assertEquals(saved, BrowseFilterSnapshot.of(surviving))
+    }
 }

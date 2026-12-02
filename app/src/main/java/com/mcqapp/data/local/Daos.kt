@@ -952,6 +952,16 @@ interface QuestionDao {
             "OR categories.title = 'Uncategorized') " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
+            // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
+            // never match `javascript`. This is a SECOND axis over the whole
+            // result set, independent of the search term; the index's
+            // (tagFolded, questionId) arm answers the EXISTS without scanning
+            // the paper, and an empty folded tag keeps the old behaviour.
+            // All five browse statements carry the identical predicate, so
+            // page, count, Select all and the editor cursor cannot disagree.
+            "AND (:tagFolded = '' OR EXISTS " +
+            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND qt.tagFolded = :tagFolded)) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid"
     )
@@ -968,7 +978,8 @@ interface QuestionDao {
         matchCorrectOption: Int,
         matchBack: Int,
         matchTags: Int,
-        matchPassage: Int
+        matchPassage: Int,
+        tagFolded: String
     ): PagingSource<Int, QuestionRef>
 
     /**
@@ -1118,7 +1129,17 @@ interface QuestionDao {
             "AND (:uncategorized = 0 OR questions.categoryId = '' " +
             "OR categories.title = 'Uncategorized') " +
             "AND (:categoryFilter = 0 OR " +
-            "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0)"
+            "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
+            // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
+            // never match `javascript`. This is a SECOND axis over the whole
+            // result set, independent of the search term; the index's
+            // (tagFolded, questionId) arm answers the EXISTS without scanning
+            // the paper, and an empty folded tag keeps the old behaviour.
+            // All five browse statements carry the identical predicate, so
+            // page, count, Select all and the editor cursor cannot disagree.
+            "AND (:tagFolded = '' OR EXISTS " +
+            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND qt.tagFolded = :tagFolded))"
     )
     suspend fun countBrowseIds(
         paperId: String,
@@ -1133,7 +1154,8 @@ interface QuestionDao {
         matchCorrectOption: Int,
         matchBack: Int,
         matchTags: Int,
-        matchPassage: Int
+        matchPassage: Int,
+        tagFolded: String
     ): Int
 
     /**
@@ -1174,6 +1196,16 @@ interface QuestionDao {
             "OR categories.title = 'Uncategorized') " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
+            // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
+            // never match `javascript`. This is a SECOND axis over the whole
+            // result set, independent of the search term; the index's
+            // (tagFolded, questionId) arm answers the EXISTS without scanning
+            // the paper, and an empty folded tag keeps the old behaviour.
+            // All five browse statements carry the identical predicate, so
+            // page, count, Select all and the editor cursor cannot disagree.
+            "AND (:tagFolded = '' OR EXISTS " +
+            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND qt.tagFolded = :tagFolded)) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid LIMIT 1 OFFSET :offset"
     )
@@ -1191,7 +1223,8 @@ interface QuestionDao {
         matchCorrectOption: Int,
         matchBack: Int,
         matchTags: Int,
-        matchPassage: Int
+        matchPassage: Int,
+        tagFolded: String
     ): String?
 
     /**
@@ -1233,6 +1266,16 @@ interface QuestionDao {
             "OR categories.title = 'Uncategorized') " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
+            // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
+            // never match `javascript`. This is a SECOND axis over the whole
+            // result set, independent of the search term; the index's
+            // (tagFolded, questionId) arm answers the EXISTS without scanning
+            // the paper, and an empty folded tag keeps the old behaviour.
+            // All five browse statements carry the identical predicate, so
+            // page, count, Select all and the editor cursor cannot disagree.
+            "AND (:tagFolded = '' OR EXISTS " +
+            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND qt.tagFolded = :tagFolded)) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid"
     )
@@ -1249,7 +1292,8 @@ interface QuestionDao {
         matchCorrectOption: Int,
         matchBack: Int,
         matchTags: Int,
-        matchPassage: Int
+        matchPassage: Int,
+        tagFolded: String
     ): List<String>
 
     /**
@@ -1291,6 +1335,16 @@ interface QuestionDao {
             "OR categories.title = 'Uncategorized') " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
+            // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
+            // never match `javascript`. This is a SECOND axis over the whole
+            // result set, independent of the search term; the index's
+            // (tagFolded, questionId) arm answers the EXISTS without scanning
+            // the paper, and an empty folded tag keeps the old behaviour.
+            // All five browse statements carry the identical predicate, so
+            // page, count, Select all and the editor cursor cannot disagree.
+            "AND (:tagFolded = '' OR EXISTS " +
+            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND qt.tagFolded = :tagFolded)) " +
             "AND (categories.sortOrder, categories.title, questions.sortOrder, questions.rowid) " +
             "< (anchorCategory.sortOrder, anchorCategory.title, anchor.sortOrder, anchor.rowid)"
     )
@@ -1308,7 +1362,8 @@ interface QuestionDao {
         matchCorrectOption: Int,
         matchBack: Int,
         matchTags: Int,
-        matchPassage: Int
+        matchPassage: Int,
+        tagFolded: String
     ): Int
 
     @Query(

@@ -23,6 +23,28 @@
     <string name="r2_browse_show_filters">Show filters</string>
     <string name="r2_browse_hide_filters">Hide filters</string>
 
+    <!-- Exact tag filter: a second axis over the whole result set. -->
+    <string name="r2_browse_tag_all">All tags</string>
+    <string name="r2_browse_tag_active">Tag: %1$s</string>
+    <!-- Chip label: a tag's display spelling with its scope count. -->
+    <string name="r2_browse_tag_chip">%1$s (%2$d)</string>
+    <!-- TalkBack for a tag chip: the tag name and its on/off state, so the
+         announcement says which tag is filtered, not only "ticked". -->
+    <string name="r2_browse_tag_chip_on">selected</string>
+    <string name="r2_browse_tag_chip_off">not selected</string>
+    <string name="r2_browse_tag_chip_state">%1$s, %2$s</string>
+
+    <!-- Add tag to the current selection (non-destructive: keeps the selection). -->
+    <string name="r2_browse_add_tag">Add tag</string>
+    <string name="r2_browse_add_tag_title">Add tag to selection</string>
+    <string name="r2_browse_add_tag_help">Existing tags are kept. A tag already there that differs only in letter case or leading/trailing spaces is not added again.</string>
+    <string name="r2_browse_add_tag_label">Tag</string>
+    <plurals name="r2_browse_tag_added_count">
+        <item quantity="one">Tag added to %1$d of %2$d selected questions</item>
+        <item quantity="other">Tag added to %1$d of %2$d selected questions</item>
+    </plurals>
+    <string name="browse_add_tag_failed">Could not add the tag.</string>
+
     <!-- Search -->
     <string name="r2_browse_blank_text">(blank text)</string>
     <string name="r2_browse_open_question">Open question</string>

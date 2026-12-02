@@ -135,7 +135,14 @@ data class BrowseFilterState(
      * which is the behaviour before the choice existed; an empty set matches
      * nothing and is never a synonym for "all".
      */
-    val matchFields: Set<MatchField> = MatchField.All
+    val matchFields: Set<MatchField> = MatchField.All,
+    /**
+     * An EXACT tag, folded by [com.mcqapp.domain.TagNormalizer.fold]. Blank (the
+     * default) means no tag axis at all, so every old caller and link keeps the
+     * unfiltered list. Unlike the search term's tag LIKE, this narrows the
+     * whole result set by folded identity, independent of the other fields.
+     */
+    val tagFolded: String = ""
 )
 
 private data class BrowseFilterRequest(
@@ -182,6 +189,8 @@ class BrowseViewModel(
      * (E10 / §15.2) and are shown in the field, so the user can clear them.
      */
     initialCategoryFilterIds: List<String> = emptyList(),
+    /** Folded tag seeded by a deep link (a later Tags screen's "Browse these"). */
+    initialTagFolded: String = "",
     /**
      * Where the per-window reads *and their domain mapping* run. Room already
      * leaves Main for its own query, but its continuation came back on Main,
@@ -276,8 +285,10 @@ class BrowseViewModel(
     // request state and the eagerly started StateFlow's initial value must
     // agree at construction. A future change to the seed shape now edits this
     // one place, not two lines that had to stay in sync by vigilance alone.
-    private val initialFilterState =
-        BrowseFilterState(categoryFilterIds = initialCategoryFilterIds.toSet())
+    private val initialFilterState = BrowseFilterState(
+        categoryFilterIds = initialCategoryFilterIds.toSet(),
+        tagFolded = com.mcqapp.domain.TagNormalizer.fold(initialTagFolded)
+    )
 
     private val filters = MutableStateFlow(BrowseFilterRequest(state = initialFilterState))
     val filterState: StateFlow<BrowseFilterState> =
@@ -377,7 +388,8 @@ class BrowseViewModel(
             query = state.query,
             filter = state.filter,
             categoryFilterIds = subtreeIds(state.categoryFilterIds),
-            matchFields = state.matchFields
+            matchFields = state.matchFields,
+            tag = state.tagFolded
         )
 
     private fun currentScope(): McqRepository.BrowseScope = scopeFor(filters.value.state)
@@ -589,6 +601,51 @@ class BrowseViewModel(
     /** Several branches at once, as a ticked card's Browse opens. */
     fun updateCategoryFilters(categoryIds: Set<String>) {
         filters.update { it.copy(state = it.state.copy(categoryFilterIds = categoryIds)) }
+    }
+
+    /**
+     * Pick one exact tag or clear it with a blank/null value. The fold is here,
+     * not at the chip or the route: whatever spelling reaches this method (a
+     * typed label, a route, a saved snapshot) becomes the same index identity.
+     */
+    fun updateTagFilter(tag: String?) {
+        val folded = com.mcqapp.domain.TagNormalizer.fold(tag.orEmpty())
+        filters.update { request ->
+            if (request.state.tagFolded == folded) request
+            else request.copy(state = request.state.copy(tagFolded = folded))
+        }
+    }
+
+    /**
+     * Add one tag to the selected rows through the repository's normalised,
+     * folded-idempotent write. The count is of rows that actually changed, so
+     * re-tagging an already-tagged selection honestly says zero. The write is
+     * non-destructive: the caller keeps the selection and reports the count.
+     *
+     * [onDone] receives null **only** when the write failed: the error dialog is
+     * already shown here, and a null result keeps the caller from presenting a
+     * success snackbar beside it. Zero is a real count ("already tagged"), not
+     * a failure signal.
+     */
+    fun addTagToSelection(questionIds: Set<String>, tag: String, onDone: (Int?) -> Unit) {
+        val label = tag.trim()
+        if (questionIds.isEmpty() || label.isEmpty()) {
+            onDone(0)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val changed = repository.addTagToQuestions(questionIds, label)
+                if (changed > 0) invalidateContexts()
+                onDone(changed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("BROWSEVM", "add tag to selection failed", e)
+                reportError(R.string.action_failed, friendly(R.string.browse_add_tag_failed))
+                onDone(null)
+            }
+        }
     }
 
     /**

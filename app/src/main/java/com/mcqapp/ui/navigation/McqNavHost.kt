@@ -300,11 +300,14 @@ fun McqNavHost(repository: McqRepository) {
             com.mcqapp.ui.stats.StatsScreen(repository = repository, navController = navController)
         }
         composable(
-            route = "browse/{paperId}?focus={focus}&categories={categories}",
+            route = "browse/{paperId}?focus={focus}&categories={categories}&tag={tag}",
             arguments = listOf(
                 navArgument("paperId") { type = NavType.StringType },
                 navArgument("focus") { type = NavType.StringType; defaultValue = "" },
-                navArgument("categories") { type = NavType.StringType; defaultValue = "" }
+                navArgument("categories") { type = NavType.StringType; defaultValue = "" },
+                // Folded tag identity; absent on every older link, which keeps
+                // the Browse list unfiltered by tag.
+                navArgument("tag") { type = NavType.StringType; defaultValue = "" }
             )
         ) { entry ->
             val paperId = entry.arguments?.getString("paperId").orEmpty()
@@ -312,12 +315,14 @@ fun McqNavHost(repository: McqRepository) {
             val categories = decodeCategoryList(
                 entry.arguments?.getString("categories").orEmpty()
             )
-            Logger.i("NAV", "browse screen: paperId=$paperId, focus='$focus', categories=${categories.size}")
+            val tag = entry.arguments?.getString("tag").orEmpty()
+            Logger.i("NAV", "browse screen: paperId=$paperId, focus='$focus', categories=${categories.size}, tag='$tag'")
             BrowseScreen(
                 repository = repository,
                 paperId = paperId,
                 focusQuestionId = focus,
                 initialCategoryIds = categories,
+                initialTagFolded = tag,
                 navController = navController
             )
         }

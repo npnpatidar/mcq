@@ -94,6 +94,7 @@ import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
+import com.mcqapp.data.local.TagCount
 import com.mcqapp.data.repository.BrowseListFilter
 import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.clampMoveTarget
@@ -141,13 +142,16 @@ fun BrowseScreen(
     paperId: String,
     focusQuestionId: String = "",
     initialCategoryIds: List<String> = emptyList(),
+    /** Folded tag from a deep link; blank keeps today's unfiltered list. */
+    initialTagFolded: String = "",
     navController: NavController,
     viewModel: BrowseViewModel = viewModel(
         key = "browse-$paperId",
         factory = BrowseViewModelFactory(
             androidx.compose.ui.platform.LocalContext.current.applicationContext as android.app.Application,
             paperId,
-            initialCategoryIds
+            initialCategoryIds,
+            initialTagFolded
         )
     )
 ) {
@@ -286,13 +290,15 @@ fun BrowseScreen(
         plan.matchFields?.let { fields ->
             viewModel.selectMatchFields(fields)
         }
+        plan.tagFolded?.let { folded -> viewModel.updateTagFilter(folded) }
         filtersRestored = true
     }
     LaunchedEffect(
         filterState.query,
         filterState.filter,
         filterState.categoryFilterIds,
-        filterState.matchFields
+        filterState.matchFields,
+        filterState.tagFolded
     ) {
         if (filtersRestored) savedFilters = BrowseFilterSnapshot.of(filterState)
     }
@@ -369,6 +375,10 @@ fun BrowseScreen(
     var bulkMarks by remember { mutableStateOf("") }
     var bulkTags by remember { mutableStateOf("") }
     var bulkDifficulty by remember { mutableStateOf<com.mcqapp.domain.Difficulty?>(null) }
+    // Add-tag is non-destructive, so it keeps the selection; only the dialog's
+    // own text is saveable (a rotation mid-typing must not lose the label).
+    var showAddTagDialog by rememberSaveable { mutableStateOf(false) }
+    var addTagInput by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -459,6 +469,16 @@ fun BrowseScreen(
                                     }
                                 },
                                 modifier = Modifier.testTag("browse-select-bookmark")
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.r2_browse_add_tag)) },
+                                enabled = selectedIds.isNotEmpty(),
+                                onClick = {
+                                    selectOverflowOpen = false
+                                    addTagInput = ""
+                                    showAddTagDialog = true
+                                },
+                                modifier = Modifier.testTag("browse-select-add-tag")
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browse_bulk_duplicate)) },
@@ -605,7 +625,8 @@ fun BrowseScreen(
             filterState.query,
             filterState.categoryFilterIds,
             filterState.filter,
-            filterState.matchFields
+            filterState.matchFields,
+            filterState.tagFolded
         ) {
             if (selectionMode) {
                 selectionMode = false
@@ -644,6 +665,27 @@ fun BrowseScreen(
             } ?: stringResource(R.string.all_categories)
             else -> pluralStringResource(R.plurals.study_scope_many, categoryFilterIds.size, categoryFilterIds.size)
         }
+
+        // The tag chips offer the tags of the CURRENT category scope, expanded
+        // to subtrees exactly as the list's own scope is (a ticked parent must
+        // offer its children's tags). Study's count variant is deliberate: it
+        // includes flashcards, which Browse also lists, whereas the Test-facing
+        // count silently drops them.
+        val tagScopeCategoryIds = remember(flatCategories, categoryFilterIds) {
+            if (categoryFilterIds.isEmpty()) emptyList()
+            else categoryFilterIds.flatMapTo(LinkedHashSet()) { id ->
+                subtreeIdsOf(flatCategories, id).orEmpty()
+            }.toList()
+        }
+        var tagCounts by remember { mutableStateOf(emptyList<TagCount>()) }
+        LaunchedEffect(paperId, tagScopeCategoryIds) {
+            tagCounts = repository.tagCountsForStudyScope(paperId, tagScopeCategoryIds)
+        }
+        // The chip label keeps the index's display spelling, not the folded
+        // identity a route or snapshot carries (which may be only lowercase).
+        val activeTagName = tagCounts.firstOrNull {
+            it.tagFolded == filterState.tagFolded
+        }?.tag ?: filterState.tagFolded
 
         // Delayed spinner: fast loads show blank instead of flashing text.
         val refreshing = items.loadState.refresh is LoadState.Loading
@@ -874,6 +916,19 @@ fun BrowseScreen(
                                 )
                             }
                         }
+                        // The active tag is readable even with the panel collapsed:
+                        // a filtered list that looks otherwise normal must say why
+                        // rows are missing. It appears only when a tag is active.
+                        if (filterState.tagFolded.isNotBlank()) {
+                            Text(
+                                stringResource(R.string.r2_browse_tag_active, activeTagName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .testTag("browse-tag-active")
+                            )
+                        }
                         // Composed only while expanded: a collapsed visit keeps the
                         // chips and category dropdown out of semantics entirely.
                         if (filtersExpanded) {
@@ -953,13 +1008,86 @@ fun BrowseScreen(
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            // One horizontal line of chips, not a FlowRow: a paper
+                            // with dozens of tags must not push the search field
+                            // and the first card off a 320 dp phone. The first
+                            // chip is the clear action ("all tags"), so a chosen
+                            // tag can always be undone without typing.
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("browse-tag-chips")
+                            ) {
+                                val allTagsLabel = stringResource(R.string.r2_browse_tag_all)
+                                val allTagsOn = filterState.tagFolded.isEmpty()
+                                val allTagsDescription = stringResource(
+                                    R.string.r2_browse_tag_chip_state,
+                                    allTagsLabel,
+                                    stringResource(
+                                        if (allTagsOn) R.string.r2_browse_tag_chip_on
+                                        else R.string.r2_browse_tag_chip_off
+                                    )
+                                )
+                                FilterChip(
+                                    selected = allTagsOn,
+                                    onClick = { viewModel.updateTagFilter("") },
+                                    label = {
+                                        Text(
+                                            allTagsLabel,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .testTag("browse-tag-chip-all")
+                                        .semantics { contentDescription = allTagsDescription }
+                                )
+                                tagCounts.forEach { count ->
+                                    val isOn = count.tagFolded == filterState.tagFolded
+                                    // TalkBack reads the ticked state alone otherwise,
+                                    // which never says which tag was ticked. Mirror
+                                    // the search chips: name + localised on/off copy.
+                                    val state = stringResource(
+                                        if (isOn) R.string.r2_browse_tag_chip_on
+                                        else R.string.r2_browse_tag_chip_off
+                                    )
+                                    val description = stringResource(
+                                        R.string.r2_browse_tag_chip_state,
+                                        count.tag,
+                                        state
+                                    )
+                                    FilterChip(
+                                        selected = isOn,
+                                        onClick = {
+                                            viewModel.updateTagFilter(
+                                                if (isOn) "" else count.tagFolded
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    R.string.r2_browse_tag_chip,
+                                                    count.tag,
+                                                    count.count
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .testTag("browse-tag-chip-${count.tagFolded}")
+                                            .semantics { contentDescription = description }
+                                    )
+                                }
+                            }
                         }
                         // The empty state is not part of the collapsible panel: a
                         // filter that matches nothing must explain itself even
                         // while the chips + category are hidden.
                         if (!refreshing && items.itemCount == 0) {
                             val unfiltered = filterState.filter == BrowseListFilter.ALL &&
-                                filterState.query.isBlank() && categoryFilterIds.isEmpty()
+                                filterState.query.isBlank() && categoryFilterIds.isEmpty() &&
+                                filterState.tagFolded.isEmpty()
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 stringResource(
@@ -1208,6 +1336,62 @@ fun BrowseScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { showBulkDialog = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+
+        if (showAddTagDialog) {
+            AlertDialog(
+                onDismissRequest = { showAddTagDialog = false },
+                title = { Text(stringResource(R.string.r2_browse_add_tag_title)) },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(R.string.r2_browse_add_tag_help),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.OutlinedTextField(
+                            value = addTagInput,
+                            onValueChange = { addTagInput = it },
+                            label = { Text(stringResource(R.string.r2_browse_add_tag_label)) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("browse-add-tag-field")
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val ids = selectedIds
+                            val tag = addTagInput.trim()
+                            showAddTagDialog = false
+                            viewModel.addTagToSelection(ids, tag) { changed ->
+                                // A failed write already has its own error dialog.
+                                // A null count must not also produce a success
+                                // snackbar ("added to 0 of N") beside it.
+                                if (changed == null) return@addTagToSelection
+                                sendMessage(
+                                    UiMessage(
+                                        platformResources.getQuantityString(
+                                            R.plurals.r2_browse_tag_added_count,
+                                            changed, changed, ids.size
+                                        ),
+                                        UiMessageTone.Success
+                                    )
+                                )
+                            }
+                        },
+                        enabled = addTagInput.isNotBlank(),
+                        modifier = Modifier.testTag("browse-add-tag-confirm")
+                    ) { Text(stringResource(R.string.add_tag_button)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddTagDialog = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             )
         }
@@ -2187,11 +2371,13 @@ internal data class BrowseFilterSnapshot(
     val filter: BrowseListFilter,
     val categoryFilterIds: Set<String>,
     /** The "match in" ticks, so a process death does not silently widen them. */
-    val matchFields: Set<MatchField>
+    val matchFields: Set<MatchField>,
+    /** The exact tag, folded; blank means none. Defaults keep old snapshots. */
+    val tagFolded: String = ""
 ) : java.io.Serializable {
     companion object {
         fun of(state: BrowseFilterState): BrowseFilterSnapshot = BrowseFilterSnapshot(
-            state.query, state.filter, state.categoryFilterIds, state.matchFields
+            state.query, state.filter, state.categoryFilterIds, state.matchFields, state.tagFolded
         )
     }
 }
@@ -2208,7 +2394,8 @@ internal fun restoreBrowseFilters(
         query = it.query,
         filter = it.filter,
         categoryFilterIds = it.categoryFilterIds,
-        matchFields = it.matchFields
+        matchFields = it.matchFields,
+        tagFolded = it.tagFolded
     )
 } ?: initial
 
@@ -2222,10 +2409,12 @@ internal data class BrowseFilterRestore(
     val query: String? = null,
     val filter: BrowseListFilter? = null,
     val categoryFilterIds: Set<String>? = null,
-    val matchFields: Set<MatchField>? = null
+    val matchFields: Set<MatchField>? = null,
+    val tagFolded: String? = null
 ) {
     val hasChanges: Boolean
-        get() = query != null || filter != null || categoryFilterIds != null || matchFields != null
+        get() = query != null || filter != null || categoryFilterIds != null ||
+            matchFields != null || tagFolded != null
 }
 
 internal fun planBrowseFilterRestore(
@@ -2238,6 +2427,7 @@ internal fun planBrowseFilterRestore(
         query = restored.query.takeIf { it != current.query },
         filter = restored.filter.takeIf { it != current.filter },
         categoryFilterIds = restored.categoryFilterIds.takeIf { it != current.categoryFilterIds },
-        matchFields = restored.matchFields.takeIf { it != current.matchFields }
+        matchFields = restored.matchFields.takeIf { it != current.matchFields },
+        tagFolded = restored.tagFolded.takeIf { it != current.tagFolded }
     )
 }

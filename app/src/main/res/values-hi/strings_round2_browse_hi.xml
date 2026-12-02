@@ -20,6 +20,28 @@
     <string name="r2_browse_show_filters">फ़िल्टर दिखाएँ</string>
     <string name="r2_browse_hide_filters">फ़िल्टर छिपाएँ</string>
 
+    <!-- सटीक टैग फ़िल्टर: पूरे परिणाम-समूचय पर दूसरा आयाम। -->
+    <string name="r2_browse_tag_all">सभी टैग</string>
+    <string name="r2_browse_tag_active">टैग: %1$s</string>
+    <!-- टैग चिप का लेबल: प्रदर्शित वर्तनी और उसकी सीमा की गिनती। -->
+    <string name="r2_browse_tag_chip">%1$s (%2$d)</string>
+    <!-- टैग चिप के लिए टॉकबैक: टैग का नाम और उसकी चयन/अचयन स्थिति, ताकि
+         घोषणा सिर्फ़ "चुना हुआ" नहीं बल्कि बताए कि कौन-सा टैग फ़िल्टर है। -->
+    <string name="r2_browse_tag_chip_on">चयनित</string>
+    <string name="r2_browse_tag_chip_off">चयनित नहीं</string>
+    <string name="r2_browse_tag_chip_state">%1$s, %2$s</string>
+
+    <!-- चयन में टैग जोड़ें (विनाशकारी नहीं: चयन बना रहता है)। -->
+    <string name="r2_browse_add_tag">टैग जोड़ें</string>
+    <string name="r2_browse_add_tag_title">चयनित प्रश्नों में टैग जोड़ें</string>
+    <string name="r2_browse_add_tag_help">मौजूदा टैग बने रहते हैं। जो टैग पहले से मौजूद है और केवल अक्षरों के आकार या शुरू/अंत के रिक्त स्थान में बदला है, उसे दोबारा नहीं जोड़ा जाएगा।</string>
+    <string name="r2_browse_add_tag_label">टैग</string>
+    <plurals name="r2_browse_tag_added_count">
+        <item quantity="one">चयनित %2$d प्रश्नों में से %1$d में टैग जोड़ा गया</item>
+        <item quantity="other">चयनित %2$d प्रश्नों में से %1$d में टैग जोड़ा गया</item>
+    </plurals>
+    <string name="browse_add_tag_failed">टैग जोड़ा नहीं जा सका।</string>
+
     <!-- Search -->
     <string name="r2_browse_blank_text">(खाली पाठ)</string>
     <string name="r2_browse_open_question">प्रश्न खोलें</string>

@@ -79,6 +79,102 @@ class SearchScopeSheetStructureTest {
     }
 
     /**
+     * The "match in" chips are ONE horizontally scrolling strip on both search
+     * surfaces, never a wrapping row: six chips plus "All six" took three lines
+     * on a 320 dp phone (~150-190 dp) and pushed the bulk action and the first
+     * result out of the viewport. The shared composable still wraps — how it
+     * wraps is decided by the width constraint the CALLER passes — so the fix
+     * belongs in both call sites: a strip measured with an infinite max width
+     * lays out on one line (~48 dp) and scrolls sideways.
+     *
+     * The strip is a SIBLING of each screen's list, not a row inside it: the
+     * shared chips call sits above the list's own lazy column, so the strip's
+     * scroll node lives outside the list's scroll region.
+     */
+    @Test
+    fun bothSurfacesPutTheMatchInChipsInOneHorizontallyScrollingStrip() {
+        listOf(
+            "src/main/java/com/mcqapp/ui/search/SearchScreen.kt" to "search-match-chips",
+            "src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt" to "browse-match-chips"
+        ).forEach { (path, tag) ->
+            val source = File(path).readText()
+            assertTrue(
+                "$path must measure the chips with an infinite max width",
+                "horizontalScroll(rememberScrollState())" in source
+            )
+            assertTrue("$path must tag its strip $tag", "\"$tag\"" in source)
+            assertTrue(
+                "$path must keep its shared chips call inside that strip",
+                "MatchInFilterChips(" in source
+            )
+            // The strip is a SIBLING above the list, never a row inside it: the
+            // shared chips call must come before the list's own lazy column.
+            assertTrue(
+                "$path must place the strip above the list, not inside it",
+                source.indexOf("MatchInFilterChips(") < source.indexOf("LazyColumn(")
+            )
+        }
+    }
+
+    /**
+     * "All six" is a TOGGLE, on both surfaces, through one pure transition.
+     *
+     * Tapping it with all six ticked must DESELECT all six (the owner's ask);
+     * with a partial or empty selection it selects all six again. One shared
+     * function keeps the chip from meaning one thing on Search and another on
+     * Browse, and being pure it is pinned by a JVM test with no Application.
+     */
+    @Test
+    fun allSixTogglesThroughOneSharedPureTransitionOnBothSurfaces() {
+        val controls = File("src/main/java/com/mcqapp/ui/common/MatchInControls.kt").readText()
+        assertTrue(
+            "the shared control file must own the pure transition",
+            "internal fun toggledAllSix(" in controls &&
+                "selected == MatchField.All" in controls &&
+                "emptySet()" in controls
+        )
+        listOf(
+            "src/main/java/com/mcqapp/ui/search/SearchViewModel.kt",
+            "src/main/java/com/mcqapp/ui/browse/BrowseViewModel.kt"
+        ).forEach { path ->
+            val source = File(path).readText()
+            assertTrue("$path must go through the shared toggle", "toggledAllSix(" in source)
+        }
+    }
+
+    /**
+     * A bookmark read is the DATABASE's word for the ids it covered, so an id it
+     * does NOT return loses its flag. `(current intersect ids) + found` re-kept
+     * exactly those ids, and a bulk "Clear all bookmarks" therefore left every
+     * row's icon filled — the owner's screenshot, "25 bookmarks removed" with
+     * the rows still marked. Both surfaces must merge the same way or the two
+     * search surfaces disagree about what an icon means.
+     */
+    @Test
+    fun bothSurfacesTreatABookmarkReadAsTheTruthForTheIdsItCovered() {
+        listOf(
+            "src/main/java/com/mcqapp/ui/search/SearchViewModel.kt",
+            "src/main/java/com/mcqapp/ui/browse/BrowseViewModel.kt"
+        ).forEach { path ->
+            val source = File(path).readText()
+            val body = source.substringAfter("fun observeBookmarks")
+                .substringBefore("fun toggleBookmark")
+            assertTrue(
+                "$path must read the flags in one chunked query",
+                "getForQuestionsChunked" in body || "readBookmarks" in body
+            )
+            assertTrue(
+                "$path must not re-keep ids the read did not return",
+                "intersect ids" !in body
+            )
+            assertTrue(
+                "$path must drop the cleared ids and add the ones it found",
+                "(current - ids.toSet())" in body
+            )
+        }
+    }
+
+    /**
      * A failure in the id walk (a closed database, for instance) must not kill
      * the sharing coroutine: stateIn's docs make the last value stick forever
      * otherwise. Both surfaces emit an empty summary instead, so the bulk

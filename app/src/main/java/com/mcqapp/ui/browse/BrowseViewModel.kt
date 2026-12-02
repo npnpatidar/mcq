@@ -36,6 +36,7 @@ import com.mcqapp.domain.Difficulty
 import com.mcqapp.domain.Paper
 import com.mcqapp.domain.Question
 import com.mcqapp.ui.editor.EditorSession
+import com.mcqapp.ui.common.toggledAllSix
 import com.mcqapp.ui.results.OneShotEvents
 import com.mcqapp.util.Logger
 import com.mcqapp.util.parseNonNegativeDecimal
@@ -464,9 +465,18 @@ class BrowseViewModel(
         }
     }
 
-    /** Every field on — the default, and the way back to it. */
+    /**
+     * The "All six" chip, which TOGGLES: with all six ticked it clears every
+     * tick, and with anything else it selects all six again. One pure
+     * transition shared with Search so the chip cannot mean different things on
+     * the two surfaces.
+     */
     fun selectAllMatchFields() {
-        filters.update { it.copy(state = it.state.copy(matchFields = MatchField.All)) }
+        filters.update { request ->
+            request.copy(
+                state = request.state.copy(matchFields = toggledAllSix(request.state.matchFields))
+            )
+        }
     }
 
     /** A whole set at once: the process-death restore's only way to apply them. */
@@ -532,7 +542,7 @@ class BrowseViewModel(
      * or more — than the list holds.
      */
     fun bookmarkAll(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) { repository.setBookmarked(it, true) }
+        launchBulkBookmark(onDone, bookmarked = true) { repository.setBookmarked(it, true) }
     }
 
     /**
@@ -541,7 +551,7 @@ class BrowseViewModel(
      * un-bookmark is the destructive half of the pair.
      */
     fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) {
+        launchBulkBookmark(onDone, bookmarked = false) {
             val removed = repository.removeBookmarksBulk(it)
             lastRemovedBookmarks = removed
             removed.size
@@ -555,7 +565,15 @@ class BrowseViewModel(
         viewModelScope.launch {
             try {
                 val restored = repository.restoreBookmarksBulk(snapshot)
-                if (restored > 0) bookmarkEpochChanged()
+                if (restored > 0) {
+                    // The rows are back in the database, so the icons must be
+                    // filled again. Without this the Undo only fixed the count:
+                    // every row kept the outline icon it had gained from the
+                    // removal, and the bookmark was invisible until the screen
+                    // was left and re-entered. The same shape Search uses.
+                    observeBookmarks(snapshot.rows.map { it.questionId })
+                    bookmarkEpochChanged()
+                }
                 onDone(restored)
             } catch (e: CancellationException) {
                 throw e
@@ -566,7 +584,11 @@ class BrowseViewModel(
         }
     }
 
-    private fun launchBulkBookmark(onDone: (Int) -> Unit, body: suspend (List<String>) -> Int) {
+    private fun launchBulkBookmark(
+        onDone: (Int) -> Unit,
+        bookmarked: Boolean,
+        body: suspend (List<String>) -> Int
+    ) {
         if (_bulkBookmarkRunning.value) return
         val state = filters.value.state
         if (state.query.isBlank()) return
@@ -575,6 +597,17 @@ class BrowseViewModel(
             try {
                 val ids = repository.browseFilteredIds(scopeFor(state))
                 val changed = body(ids)
+                // The rows render `_bookmarkedIds`, so the write moves the icons
+                // at once rather than waiting for the re-read below: the old
+                // code only bumped the summary epoch, and a bulk "Clear all
+                // bookmarks" left every icon filled for as long as the next
+                // bookmark read took to land. The same shape Search uses.
+                _bookmarkedIds.update { current ->
+                    if (bookmarked) current + ids else current - ids.toSet()
+                }
+                // Then re-read the truth for exactly these ids, which is what
+                // repairs any flag the immediate update above could not know
+                // about (a row re-bookmarked or removed mid-run).
                 if (ids.isNotEmpty()) observeBookmarks(ids)
                 // Bump the epoch, not the summary: the derived flow re-walks the
                 // ids for whatever filter is live now, so a filter change that
@@ -695,7 +728,14 @@ class BrowseViewModel(
                 // off Main, and the flags are published only when they change.
                 val found = withContext(ioDispatcher) { readBookmarks(ids) }
                 val current = _bookmarkedIds.value
-                val next = (current intersect ids.toSet()) + found
+                // For the ids this read covered, the DATABASE is the truth: an
+                // id it did not return is un-bookmarked and must lose its flag,
+                // even though a previous read still holds it. The previous
+                // merge kept exactly those cleared ids, so a bulk "Clear all
+                // bookmarks" left every icon filled until the screen was left
+                // and re-entered. Ids this read does NOT cover keep what the
+                // last read said.
+                val next = (current - ids.toSet()) + found
                 if (next != current) _bookmarkedIds.value = next
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "bookmark flags failed", e)

@@ -29,6 +29,7 @@ import com.mcqapp.domain.scopeFor
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Paper
 import com.mcqapp.domain.QuestionSearch
+import com.mcqapp.ui.common.toggledAllSix
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -360,7 +361,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      * action can never bookmark fewer — or more — than the header counts.
      */
     fun bookmarkAll(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) { ids -> repository.setBookmarked(ids, true) }
+        launchBulkBookmark(onDone, bookmarked = true) { ids ->
+            repository.setBookmarked(ids, true)
+        }
     }
 
     /**
@@ -369,7 +372,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      * un-bookmark is the destructive half of the pair.
      */
     fun clearAllBookmarks(onDone: (Int) -> Unit = {}) {
-        launchBulkBookmark(onDone) { ids ->
+        launchBulkBookmark(onDone, bookmarked = false) { ids ->
             val removed = repository.removeBookmarksBulk(ids)
             lastRemovedBookmarks = removed
             removed.size
@@ -383,7 +386,15 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 val restored = repository.restoreBookmarksBulk(snapshot)
-                if (restored > 0) bookmarkEpochChanged()
+                if (restored > 0) {
+                    // The rows are back in the database, so the icons must be
+                    // filled again. Without this the Undo only fixed the count:
+                    // every row kept the outline icon it had gained from the
+                    // removal, and the bookmark was invisible until the screen
+                    // was left and re-entered.
+                    observeBookmarks(snapshot.rows.map { it.questionId })
+                    bookmarkEpochChanged()
+                }
                 onDone(restored)
             } catch (e: CancellationException) {
                 throw e
@@ -396,6 +407,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun launchBulkBookmark(
         onDone: (Int) -> Unit,
+        bookmarked: Boolean,
         body: suspend (List<String>) -> Int
     ) {
         if (_bulkBookmarkRunning.value) return
@@ -409,6 +421,17 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                     request.query, request.scope, request.filter, request.matchFields
                 )
                 val changed = body(ids)
+                // The rows render `_bookmarkedIds`, so the write moves the icons
+                // at once rather than waiting for the re-read below: the old
+                // code only bumped the summary epoch, and a bulk "Clear all
+                // bookmarks" left every icon filled for as long as the next
+                // bookmark read took to land.
+                _bookmarkedIds.update { current ->
+                    if (bookmarked) current + ids else current - ids.toSet()
+                }
+                // Then re-read the truth for exactly these ids, which is what
+                // repairs any flag the immediate update above could not know
+                // about (a row re-bookmarked or removed mid-run).
                 if (ids.isNotEmpty()) observeBookmarks(ids)
                 // Re-resolve the summary for the set this run wrote. The epoch
                 // bump is all that is needed — the summary is derived, so it
@@ -457,9 +480,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Every field on — the default, and the way back to it. */
+    /**
+     * The "All six" chip, which TOGGLES: with all six ticked it clears every
+     * tick, and with anything else it selects all six again. One pure
+     * transition shared with Browse so the chip cannot mean different things on
+     * the two surfaces.
+     */
     fun selectAllMatchFields() {
-        _state.update { it.copy(matchFields = MatchField.All) }
+        _state.update { it.copy(matchFields = toggledAllSix(it.matchFields)) }
     }
 
     /** A whole set at once: the process-death restore's only way to apply them. */
@@ -491,12 +519,29 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     fun observeBookmarks(ids: List<String>) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val found = repository.db().bookmarkDao()
-                .getForQuestionsChunked(ids)
-                .map { it.questionId }.toHashSet()
-            _bookmarkedIds.update { current ->
-                // Keep flags for rows still on screen; drop the rest.
-                (current intersect ids.toSet()) + found
+            // A failed read is logged and leaves the flags as they were, the
+            // same contract Browse's twin keeps: an uncaught exception on this
+            // scope would take the ViewModel's collector down with it (and with
+            // it every later read), while a wrong flag is at worst a stale icon
+            // the next successful read repairs. Cancellation still propagates.
+            try {
+                val found = repository.db().bookmarkDao()
+                    .getForQuestionsChunked(ids)
+                    .map { it.questionId }.toHashSet()
+                _bookmarkedIds.update { current ->
+                    // For the ids this read covered, the DATABASE is the truth: an
+                    // id it did not return is un-bookmarked and must lose its flag,
+                    // even though a previous read still holds it. The previous
+                    // merge kept exactly those cleared ids, so a bulk "Clear all
+                    // bookmarks" left every icon filled until the screen was left
+                    // and re-entered. Ids this read does NOT cover keep what the
+                    // last read said.
+                    (current - ids.toSet()) + found.toSet()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "bookmark flags failed", e)
             }
         }
     }

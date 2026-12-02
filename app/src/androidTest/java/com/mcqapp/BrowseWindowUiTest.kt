@@ -1,9 +1,9 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.navigation.compose.rememberNavController
@@ -79,9 +79,16 @@ class BrowseWindowUiTest {
         }
     }
 
-    /** Lazy index 0 is the controls header, so question n is at index n. */
+    /**
+     * Lazy index 0 is the controls header, so question n is at index n.
+     *
+     * The list is named by its tag, not by "any scroll action": Browse's chip
+     * strip is a second horizontally scrollable sibling, so a `hasScrollAction`
+     * selector now matches two nodes. `browse-list` is the vertical list (the
+     * same idiom as BrowseStickyControlsUiTest / BrowseCategoryMoveUiTest).
+     */
     private fun scrollToQuestion(index: Int) {
-        compose.onNode(hasScrollAction()).performScrollToIndex(index)
+        compose.onNodeWithTag("browse-list").performScrollToIndex(index)
         compose.waitForIdle()
     }
 

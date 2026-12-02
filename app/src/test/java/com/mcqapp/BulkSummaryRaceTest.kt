@@ -11,7 +11,13 @@ import com.mcqapp.ui.browse.BrowseFilterState
 import com.mcqapp.ui.browse.BrowseViewModel
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.SearchViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +46,27 @@ class BulkSummaryRaceTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val repository get() = (app as McqApplication).repository
+
+    /**
+     * Holds the subscription that makes [summaryOf]'s source flow run.
+     *
+     * Both ViewModels publish `bulkSummary` via `stateIn(..., WhileSubscribed,
+     * initial)`. `WhileSubscribed` starts the upstream only when a collector
+     * appears, and `StateFlow.value` is a cached read rather than a
+     * subscription, so without this the summary would stay at its initial empty
+     * value for the whole test. Dispatchers.Default keeps the collector off the
+     * paused Robolectric main looper; the poll pumps that looper.
+     */
+    private val subscriptions = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** True once the per-test collector has actually subscribed. */
+    @Volatile
+    private var summarySubscribed = false
+
+    @After
+    fun unsubscribe() {
+        subscriptions.cancel()
+    }
 
     @Before
     fun seed() = runBlocking {
@@ -189,16 +216,21 @@ class BulkSummaryRaceTest {
      * its total, or a blank request emptying it. No poll's predicate can be
      * "a value the flow never reaches" — every wait here is for a state the
      * ViewModel is guaranteed to publish for that request.
+     *
+     * The poll also waits for [summarySubscribed] before trusting a value. The
+     * collector starts asynchronously on another dispatcher, so without that gate
+     * a `0` predicate could pass on the flow's initial value before anything had
+     * subscribed — the very vacuous pass this class exists to avoid.
      */
     private fun awaitSummary(predicate: () -> Boolean): Boolean {
         repeat(POLL_ITERATIONS) {
             val looper = shadowOf(Looper.getMainLooper())
             looper.idle()
             looper.idleFor(java.time.Duration.ofMillis(POLL_ADVANCE_MS))
-            if (predicate()) return true
+            if (summarySubscribed && predicate()) return true
             Thread.sleep(POLL_SLEEP_MS)
         }
-        return predicate()
+        return summarySubscribed && predicate()
     }
 
     /** Waits for the summary to carry [expected] as its total. */
@@ -234,9 +266,20 @@ class BulkSummaryRaceTest {
 
     private var lastViewModel: Any? = null
 
-    /** Remembers the VM under test so the wait helpers can poll it. */
+    /**
+     * Remembers the VM under test so the wait helpers can poll it, and starts
+     * the subscription its derived summary needs to run at all.
+     */
     private fun <T : Any> remember(vm: T): T {
         lastViewModel = vm
+        when (vm) {
+            is SearchViewModel -> subscriptions.launch {
+                vm.bulkSummary.collect { summarySubscribed = true }
+            }
+            is BrowseViewModel -> subscriptions.launch {
+                vm.bulkSummary.collect { summarySubscribed = true }
+            }
+        }
         return vm
     }
 

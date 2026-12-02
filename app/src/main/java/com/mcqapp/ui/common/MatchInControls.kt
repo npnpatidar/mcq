@@ -59,13 +59,19 @@ internal fun matchFieldLabelRes(field: MatchField): Int =
  * The row of ticks. [selected] holds the fields the learner allowed; an empty
  * set is a real choice (it matches nothing), never "all".
  *
- * A plain WRAPPING row, deliberately NOT a horizontally-scrolling one. A scroll
- * row put a second `ScrollBy` node inside Browse's list, which broke the window
- * mapping (two scrollables, so "scroll away and back" read the wrong one), and
- * it did not solve the height problem it was meant to solve either. Wrapping at
- * least keeps the list the only scrollable; on Browse the row is also placed
- * OUTSIDE the sticky header so the header keeps its original height and the
- * search field stays reachable after a deep scroll.
+ * A plain WRAPPING `FlowRow`: whether it wraps or runs on one line is decided
+ * by the width constraint the caller passes, not by this composable.
+ *
+ * Search gives it a bounded width, so it wraps there. Browse puts it inside a
+ * horizontally scrolling strip tagged `browse-match-chips`, which measures it
+ * with an infinite max width: it lays out on one line (~48 dp) and scrolls
+ * sideways. That strip is a SIBLING of Browse's list, not a row inside it, so
+ * its `ScrollBy` node sits outside the list's scroll region — the list stays
+ * the only vertical scrollable and the window mapping is unaffected.
+ *
+ * Consequence for tests: a selector matching "the scrollable" by scroll action
+ * now finds two nodes (the strip and the list). Name the list by its
+ * `browse-list` tag instead of matching any scroll action.
  *
  * Each chip carries the field's name and its ticked state as its content
  * description, so TalkBack says which field it is and whether it is on — a bare

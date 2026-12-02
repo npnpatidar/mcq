@@ -28,16 +28,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The "match in" filter on both search surfaces, and the per-result match
- * labels on the global Search screen.
+ * The "match in" filter and the per-result match labels on both search
+ * surfaces.
  *
- * Browse carries the filter — the six chips, the narrowing, the exact result
- * set — but not the per-row pill. That is a deliberate, recorded asymmetry: the
- * SQL computes the column and BrowseScreen passes it through, yet the pill does
- * not appear on Browse rows, and the cause could not be root-caused on the host
- * this was developed on. See the note on BrowseQuestionCard. Browse's tests here
- * therefore assert the FILTER behaviour, and Search's assert both the filter and
- * the labels.
+ * Both surfaces now carry the filter, the per-row pill and the bulk bookmark
+ * action from the same shared composables. Browse computes its match kind in its
+ * own paging SQL, so its tests assert the same labels on rows it returns; Search
+ * asserts them through the global search query. The pill is a row label, not a
+ * filter: the SQL's `matchKind` names the field, and a row with no genuine
+ * whole-query hit renders none.
  *
  * What the tests prove:
  *
@@ -47,6 +46,7 @@ import org.junit.runner.RunWith
  *   word is a distractor is still found — it is simply labelled.
  * - [eachResultSaysWhereItMatched] — including the option-only hit, which is the
  *   owner's whole point.
+ * - [browseRowsCarryTheirMatchPill] — the same labels on Browse rows.
  * - [untickingOptionsRemovesAnOptionOnlyHitAndKeepsAStemHit] — the filter
  *   narrows, it does not reorder.
  * - [theBrowseSurfaceCarriesTheSameControlAndLabels] — same six chips, same copy.
@@ -82,12 +82,28 @@ class SearchMatchScopeUiTest {
      * A row that does NOT contain the search word anywhere. Browse lists the
      * whole paper before anything is typed, so its row count is no signal that a
      * query has committed — this row's disappearance is.
+     *
+     * Seeded FIRST, so it is row 1 of the paper. A LazyColumn composes only the
+     * viewport, so a control seeded last (row 7 of 7) has no semantics at all and
+     * no `waitUntil` can see it. Seeded first it is on screen, which is what makes
+     * both the "blank query lists every row" premise and the "query removes it"
+     * wait observable.
      */
     private val stemOfControlRow = "CONTROLROW Which deed is remembered?"
 
     @Before
     fun seed() = runBlocking {
         repository.ensurePaperAndCategory(PAPER, "UITest Match Scope", CAT, "UITest Match Scope Cat")
+        // The control is seeded first (row 1): the word appears NOWHERE in this
+        // row, so it must leave the Browse results once the query commits, and
+        // its disappearance is the Browse-only settled signal (see
+        // stemOfControlRow). It must stay in the first viewport to be assertable.
+        question(
+            id = "$PAPER-control",
+            stem = stemOfControlRow,
+            options = listOf("Riding", "Singing"),
+            correct = listOf(0)
+        )
         // The word only in a WRONG answer option — the owner's example: a
         // question about a river whose distractor happens to be Tejaji.
         question(
@@ -133,15 +149,6 @@ class SearchMatchScopeUiTest {
             options = emptyList(),
             correct = emptyList(),
             explanation = "Tejaji rode to Bhati."
-        )
-        // A control: the word appears NOWHERE in this row, so it must leave the
-        // Browse results once the query commits. That is the Browse-only settled
-        // signal (see stemOfControlRow).
-        question(
-            id = "$PAPER-control",
-            stem = stemOfControlRow,
-            options = listOf("Riding", "Singing"),
-            correct = listOf(0)
         )
     }
 
@@ -213,8 +220,9 @@ class SearchMatchScopeUiTest {
     }
 
     /**
-     * Asserts the pill on the Search row carrying [stem]. Search-only: Browse
-     * renders the filter but not the per-row pill (see the class KDoc).
+     * Asserts the pill on the Search row carrying [stem]. The row is scrolled
+     * to first because Search's list is lazy; Browse's rows are asserted by
+     * [assertBrowseRowPill] instead, from the first viewport.
      */
     private fun assertRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
         scrollToRow(stem)
@@ -223,6 +231,25 @@ class SearchMatchScopeUiTest {
             .let { nodes ->
                 assertTrue("row '$stem' must show its match location", nodes.isNotEmpty())
             }
+    }
+
+    /**
+     * Asserts the pill on the Browse row carrying [stem], without scrolling the
+     * list: every caller picks a row that the seed and query put in the first
+     * viewport (option-only is row 1, the stem hit row 2, after the control row
+     * leaves). The pill and the stem share the row's composition, so waiting for
+     * the stem also guarantees the pill has been composed.
+     */
+    private fun assertBrowseRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
+        waitForText(stem)
+        val pills = compose.onAllNodesWithText(text(pillRes), substring = true)
+        assertTrue(
+            "Browse row '$stem' must show its match location",
+            pills.fetchSemanticsNodes().isNotEmpty()
+        )
+        // The pill is the first thing in the card, so if the row is composed the
+        // pill is on screen; assert that rather than mere existence.
+        pills[0].assertIsDisplayed()
     }
 
     private fun waitForText(text: String) {
@@ -237,9 +264,42 @@ class SearchMatchScopeUiTest {
         }
     }
 
-    /** Taps one match-in chip by its visible label. */
+    /** Taps one match-in chip by its visible label (Search's wrapping row). */
     private fun untickChip(@androidx.annotation.StringRes labelRes: Int) {
         compose.onNodeWithText(app.getString(labelRes)).performClick()
+    }
+
+    /**
+     * Taps one match-in chip on Browse, where the six chips live in a single
+     * horizontally scrolling strip. On a narrow phone only the first chips fit
+     * at rest, so the strip is scrolled to the chip before the tap — an
+     * off-screen chip has no hit-testable bounds and the click would be lost.
+     */
+    private fun untickBrowseChip(@androidx.annotation.StringRes labelRes: Int) {
+        val label = app.getString(labelRes)
+        compose.onNodeWithTag("browse-match-chips").performScrollToNode(hasText(label))
+        compose.onNodeWithText(label).performClick()
+    }
+
+    /** Every pill label a Browse row can carry. */
+    private val pillLabels = listOf(
+        R.string.match_in_question_text,
+        R.string.match_in_option,
+        R.string.match_in_correct_option,
+        R.string.match_in_explanation,
+        R.string.match_in_answer,
+        R.string.match_in_tag,
+        R.string.match_in_passage
+    )
+
+    /** Asserts no Browse row on screen carries a match pill. */
+    private fun assertNoPillOnBrowse() {
+        pillLabels.forEach { res ->
+            assertTrue(
+                "a Browse row with no whole-query hit must carry no pill, but '${text(res)}' is shown",
+                compose.onAllNodesWithText(text(res), substring = true).fetchSemanticsNodes().isEmpty()
+            )
+        }
     }
 
     private fun text(labelRes: Int): String = app.getString(labelRes)
@@ -343,10 +403,32 @@ class SearchMatchScopeUiTest {
             R.string.search_match_tags,
             R.string.search_match_passage
         ).forEach { res ->
-            compose.onNodeWithText(text(res)).assertIsDisplayed()
+            val label = text(res)
+            // The strip scrolls sideways, and on a 320 dp phone only the first
+            // chips fit at rest, so scroll the strip to each chip before the
+            // visibility check. All chips are composed (a plain Row, not a lazy
+            // list), so this is a real scroll to an existing node.
+            compose.onNodeWithTag("browse-match-chips").performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).assertIsDisplayed()
+            // Same ticked state as a fresh screen: every field is on, and the
+            // chip says so in its description rather than by colour alone. The
+            // full "label, ticked" phrase is compared, not the bare word — "not
+            // ticked" contains "ticked" too.
+            val description = compose.onNodeWithText(label).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
+                .joinToString(" ")
+            val ticked = app.getString(
+                R.string.search_match_chip_state,
+                label,
+                text(R.string.search_match_chip_on)
+            )
+            assertTrue(
+                "Browse chip '$label' must announce that it is ticked: $description",
+                description.contains(ticked)
+            )
         }
         // And the filter behaves: the first rows of the paper are still listed
-        // under the query. (The per-row pill is Search-only; see the class KDoc.)
+        // under the query.
         //
         // Everything asserted here is VISIBLE text: a LazyColumn composes only
         // the viewport, so a row below the fold has no semantics at all, and
@@ -358,18 +440,39 @@ class SearchMatchScopeUiTest {
         waitForText(stemOfBackHit)
     }
 
+    /**
+     * Browse's rows carry the same pill as Search's. The seed and the query put
+     * both rows in the first viewport: the control row is removed by the query,
+     * leaving the option-only distractor at row 1 and the stem hit at row 2 — no
+     * list scrolling, which would race the pager.
+     */
+    @Test
+    fun browseRowsCarryTheirMatchPill() {
+        openBrowse()
+        typeWord()
+
+        // The wrong-option hit is labelled by where it actually matched, not by
+        // the question's topic.
+        assertBrowseRowPill(stemOfOptionOnly, R.string.match_in_option)
+        // The stem hit is labelled as a question-text hit.
+        assertBrowseRowPill(stemOfStemHit, R.string.match_in_question_text)
+    }
+
     @Test
     fun untickingOnBrowseRemovesOnlyThatField() {
         openBrowse()
         typeWord()
-        // Row 1 of the seeded paper is in the first viewport, so it is a settled
-        // signal that the query has been applied — no scrolling, no row count.
+        // The option-only distractor is row 2 unfiltered (row 1 is the control,
+        // which this query removes) and row 1 once the query applies, so it is
+        // in the first viewport either way — a settled signal with no scrolling.
         waitForText(stemOfOptionOnly)
 
-        untickChip(R.string.search_match_options)
+        // The chips are a horizontally scrolling strip above the list, so
+        // scroll to the chip before tapping it.
+        untickBrowseChip(R.string.search_match_options)
 
-        // The option-only distractor is row 1, so it is composed until it is
-        // removed; its disappearance is the visible, settling signal.
+        // The option-only distractor is composed until it is removed; its
+        // disappearance is the visible, settling signal.
         waitForGone(stemOfOptionOnly)
         // The question about the word survives, still listed.
         waitForText(stemOfStemHit)
@@ -388,10 +491,16 @@ class SearchMatchScopeUiTest {
      *
      * The column itself is asserted against the query in
      * `SearchMatchKindDbTest.aBlankQueryLabelsNothingInTheBrowseList`; this is
-     * the UI consequence, and it is stated in the shape that is true on Browse
-     * now that the pill is Search-only: a blank Browse query must list every row
-     * of the paper, filtered by nothing. The row the word is absent from must be
-     * there too.
+     * the UI consequence: a blank Browse query must list every row of the paper,
+     * filtered by nothing, and no row may carry a pill — the SQL writes
+     * `WHEN :query = '' THEN 0`, so `MatchField.of` is null for every row. The
+     * row the word is absent from must be there too.
+     *
+     * A row kept only by the global search prefilter's longest-word arm is NOT
+     * expressible here: Browse's `pagingRefsByCategories` has no `:fragment`
+     * arm (it tests the whole query per field), so `matchKind = 0` on Browse
+     * can only mean a blank query. The blank-query no-pill check below is the
+     * only shape this surface can express, and it is the same `THEN 0` branch.
      */
     @Test
     fun browseWithNoQueryListsEveryRowOfThePaper() {
@@ -401,6 +510,8 @@ class SearchMatchScopeUiTest {
         // blank query filtered nothing out.
         waitForText(stemOfControlRow)
         waitForText(stemOfOptionOnly)
+        // A blank query labels nothing, so the visible rows carry no pill.
+        assertNoPillOnBrowse()
     }
 
     /**
@@ -410,17 +521,21 @@ class SearchMatchScopeUiTest {
     @Test
     fun clearingTheSearchBoxRestoresTheUnfilteredBrowseList() {
         openBrowse()
-        // Row 1 is visible and unfiltered to begin with.
-        waitForText(stemOfOptionOnly)
+        // Row 1 is the control row, visible and unfiltered to begin with.
+        waitForText(stemOfControlRow)
 
         typeWord()
-        // The query removes it; row 1 is composed, so this is a real wait.
-        waitForGone(stemOfOptionOnly)
+        // The query removes it: "Tejaji" appears in none of the control row's
+        // six searchable fields (stem, options, correct option, explanation,
+        // tags, passage), so its disappearance is a genuine filter signal. The
+        // option-only row cannot serve here — "Tejaji" is literally one of its
+        // wrong options, so it must SURVIVE the query, not leave.
+        waitForGone(stemOfControlRow)
 
         compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick()
 
-        // Clearing restores it.
-        waitForText(stemOfOptionOnly)
+        // Clearing restores the unfiltered list, control row included.
+        waitForText(stemOfControlRow)
     }
 
     @Test

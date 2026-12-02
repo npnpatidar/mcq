@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -44,7 +46,10 @@ import org.junit.runner.RunWith
  *   bulk over the same set.
  * - [nRecomputesWhenTheQueryOrTheMatchInSelectionChanges] — the label follows
  *   the committed request, not the live field.
- * - [theBrowseSurfaceCoversTheSameWholeSet] — same contract, Browse's own SQL.
+ * - [browseBulkBookmarkAllCoversTheWholeResultSet] — the same contract on
+ *   Browse, whose own paging SQL resolves the set.
+ * - [browseClearAllBookmarksRestoresTheAddAction] — the destructive half on
+ *   Browse puts the add action back.
  *
  * CI emulator only: the real repository opens SQLite.
  */
@@ -60,6 +65,24 @@ class SearchBulkBookmarkUiTest {
     @Before
     fun seed() = runBlocking {
         repository.ensurePaperAndCategory(PAPER, "UITest Bulk Bookmark", CAT, "UITest Bulk Cat")
+        // A control row the query does NOT match: it must leave the Browse
+        // results once the query commits. Seeded FIRST so it is row 1 and
+        // therefore composed: seeded after the 45 rows it was row 46 of 48, a
+        // LazyColumn never composes it, and no wait can observe it. Browse lists
+        // the whole paper before anything is typed, so its row count is no
+        // settled signal.
+        repository.saveQuestion(
+            Question(
+                id = "$PAPER-control",
+                categoryId = CAT,
+                text = "CONTROLROW token",
+                options = listOf(
+                    QuestionOption("$PAPER-control-a", "Alpha"),
+                    QuestionOption("$PAPER-control-b", "Beta")
+                ),
+                correctOptionIds = setOf("$PAPER-control-a")
+            )
+        )
         // More than one 30-row page: the action must cover them all.
         repeat(MANY) { i ->
             repository.saveQuestion(
@@ -75,21 +98,6 @@ class SearchBulkBookmarkUiTest {
                 )
             )
         }
-        // A control row the query does NOT match: it must leave the Browse
-        // results once the query commits. Browse lists the whole paper before
-        // anything is typed, so its row count is no settled signal.
-        repository.saveQuestion(
-            Question(
-                id = "$PAPER-control",
-                categoryId = CAT,
-                text = "CONTROLROW token",
-                options = listOf(
-                    QuestionOption("$PAPER-control-a", "Alpha"),
-                    QuestionOption("$PAPER-control-b", "Beta")
-                ),
-                correctOptionIds = setOf("$PAPER-control-a")
-            )
-        )
         // A handful for the small-set case.
         repeat(FEW) { i ->
             repository.saveQuestion(
@@ -144,6 +152,18 @@ class SearchBulkBookmarkUiTest {
             .firstOrNull()
             ?.let { compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick() }
         compose.onNode(hasSetTextAction()).performTextInput(word)
+    }
+
+    /**
+     * Taps one match-in chip on Browse. The six chips sit in a single
+     * horizontally scrolling strip, so on a narrow phone the later chips start
+     * off-screen; scroll the strip to the chip before tapping it or the click
+     * has no hit-testable bounds.
+     */
+    private fun tapBrowseChip(@androidx.annotation.StringRes labelRes: Int) {
+        val label = app.getString(labelRes)
+        compose.onNodeWithTag("browse-match-chips").performScrollToNode(hasText(label))
+        compose.onNodeWithText(label).performClick()
     }
 
     private fun waitForText(text: String) {
@@ -312,27 +332,80 @@ class SearchBulkBookmarkUiTest {
         )
     }
 
-    // --- Browse carries the filter, not the bulk action ---------------------
+    // --- Browse carries the filter and the same bulk action -----------------
 
     /**
-     * Browse's filter still narrows the result set, and it narrows it exactly.
+     * Browse's filter narrows the result set, and it narrows it exactly.
      *
-     * The bulk bookmark action is not on Browse in this change: its summary never
-     * reached the emulator across three rounds of fixing, and a bulk action whose
-     * tests cannot pass must not ship (see the note on BrowseScreen). This pins
-     * the part that does ship — the six-field filter — using only visible text,
-     * so no assertion depends on a row being scrolled into the viewport.
+     * Only visible text is asserted: the control row is seeded first, so it is
+     * row 1 — composed before the query and gone after the 300 ms debounce
+     * commits. No assertion depends on a row below the viewport.
      */
     @Test
     fun browseStillNarrowsItsResultSet() {
         openBrowse()
-        typeWord()
         // Row 1 of the seeded paper is the control row the word never appears
-        // in, so it is visible before the query and must leave once it applies.
+        // in, so it is visible before the query. Assert that BEFORE typing: the
+        // field's list query commits 300 ms after the keystroke, so a
+        // waitForText taken after typeWord() races the commit and can lose.
         waitForText("CONTROLROW")
+        typeWord()
+        // The committed query removes it; because row 1 is composed, this is a
+        // real wait and the real discriminator.
         waitForGone("CONTROLROW")
-        // Row 2 carries the word in its stem and must survive.
+        // The rows that do carry the word survive — token 0 is row 1 once the
+        // control leaves.
         waitForText("BULKTOKEN token 0")
+    }
+
+    /**
+     * Browse's bulk action covers the WHOLE result set its own paging SQL
+     * returns — 45 rows, more than one page — and bookmarking it writes every
+     * one. Reading the database, not the visible rows, is the point: a
+     * page-only implementation would leave the rest unmarked.
+     */
+    @Test
+    fun browseBulkBookmarkAllCoversTheWholeResultSet() {
+        openBrowse()
+        typeWord()
+        // The label carries the exact total resolved from Browse's scope.
+        waitForText(bookmarkAllLabel())
+
+        compose.onNodeWithTag("match-in-bookmark-all").performClick()
+
+        // The action becomes its mirror once the whole set is bookmarked.
+        waitForText(clearAllLabel())
+        compose.waitUntil(30_000) {
+            runBlocking {
+                repository.db().bookmarkDao().getAll()
+                    .count { it.startsWith("$PAPER-many-") } == MANY
+            }
+        }
+    }
+
+    /**
+     * Clearing the whole set on Browse puts the add action back and removes
+     * every bookmark — the destructive half of the pair, over the same set.
+     */
+    @Test
+    fun browseClearAllBookmarksRestoresTheAddAction() {
+        openBrowse()
+        typeWord()
+        waitForText(bookmarkAllLabel())
+        compose.onNodeWithTag("match-in-bookmark-all").performClick()
+        waitForText(clearAllLabel())
+
+        compose.onNodeWithTag("match-in-clear-bookmarks").performClick()
+
+        // The set is empty again, so the add action returns…
+        waitForText(bookmarkAllLabel())
+        // …and no row of the set is still bookmarked.
+        compose.waitUntil(30_000) {
+            runBlocking {
+                repository.db().bookmarkDao().getAll()
+                    .none { it.startsWith("$PAPER-many-") }
+            }
+        }
     }
 
     /**
@@ -346,7 +419,9 @@ class SearchBulkBookmarkUiTest {
         typeWord()
         waitForGone("CONTROLROW")
 
-        compose.onNodeWithText(app.getString(R.string.search_match_question_text)).performClick()
+        // Scroll the chip strip to the chip before tapping: later chips start
+        // off-screen on a narrow phone and would swallow the click.
+        tapBrowseChip(R.string.search_match_question_text)
         waitForText(app.getString(R.string.no_questions_match_this_filter))
     }
 

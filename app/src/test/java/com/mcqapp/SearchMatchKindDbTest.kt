@@ -386,6 +386,62 @@ class SearchMatchKindDbTest {
         assertEquals(MatchField.QUESTION_TEXT.code, kinds()["q-text-and-correct"])
     }
 
+    // --- B2: the Browse projection carries the label ----------------------
+
+    /**
+     * The gap this closes: Browse renders `MatchField.of(question.matchKind)`
+     * from `pagingRefsByCategories` — the projection the pager actually loads —
+     * not from `searchIncludingOptions`. Every label above was pinned only
+     * through the global-search statement, so the Browse list could have gone
+     * back to stamping nothing while these tests stayed green. Assert the six
+     * labels on the exact rows Browse renders, with a non-blank query.
+     */
+    @Test
+    fun everyPlaceIsLabelledOnTheBrowseProjection() = runBlocking {
+        val found = browseKinds()
+
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
+        assertEquals(MatchField.OPTIONS.code, found["q-wrong-option"])
+        assertEquals(MatchField.CORRECT_OPTION.code, found["q-right-option"])
+        assertEquals(MatchField.BACK.code, found["q-back"])
+        assertEquals(MatchField.TAGS.code, found["q-tags"])
+        assertEquals(MatchField.PASSAGE.code, found["q-passage"])
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-everywhere"])
+    }
+
+    @Test
+    fun theBrowseProjectionKeepsTheCorrectOptionAheadOfADistractor() = runBlocking {
+        // The same standing decision as the search statement, asserted on the
+        // projection Browse renders: a row whose correct option AND whose wrong
+        // option both carry the term is an answer-key hit, so the distractor
+        // must not swallow it.
+        question(
+            "q-mixed-options",
+            stem = "PLAIN stem",
+            options = listOf("Tejaji", "Tejaji again"),
+            correct = listOf(0)
+        )
+
+        assertEquals(MatchField.CORRECT_OPTION.code, browseKinds()["q-mixed-options"])
+    }
+
+    @Test
+    fun untickingOptionsNarrowsTheBrowseProjectionToTheNonOptionHits() = runBlocking {
+        // Unticking the option-text fields is what Browse's filter promises:
+        // the option-only and correct-option rows leave the list, the stem,
+        // back, tag and passage rows stay, each with its own label.
+        val flags = allFlags.copy(options = 0, correctOption = 0)
+        val found = browseKinds(flags)
+
+        assertTrue("the option-only hit is gone", !found.containsKey("q-wrong-option"))
+        assertTrue("the correct-option hit is gone", !found.containsKey("q-right-option"))
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-text"])
+        assertEquals(MatchField.BACK.code, found["q-back"])
+        assertEquals(MatchField.TAGS.code, found["q-tags"])
+        assertEquals(MatchField.PASSAGE.code, found["q-passage"])
+        assertEquals(MatchField.QUESTION_TEXT.code, found["q-everywhere"])
+    }
+
     /**
      * One refresh page of the browse list, so the projection's `matchKind`
      * column can be read exactly as the list reads it. The source is loaded
@@ -413,6 +469,10 @@ class SearchMatchKindDbTest {
         )
         return (result as? androidx.paging.PagingSource.LoadResult.Page)?.data.orEmpty()
     }
+
+    /** The Browse projection's match kinds, keyed by question id. */
+    private suspend fun browseKinds(flags: MatchFieldFlags = allFlags): Map<String, Int> =
+        browseRows(query = "tejaji", flags = flags).associate { it.id to it.matchKind }
 
     private companion object {
         const val PAPER = "match-kind-paper"

@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.ui.browse.BrowseScreen
+import com.mcqapp.ui.browse.BrowseViewModel
 import com.mcqapp.ui.search.SearchScreen
 import com.mcqapp.ui.search.SearchViewModel
 import kotlinx.coroutines.runBlocking
@@ -54,6 +55,11 @@ import org.junit.runner.RunWith
  *   Browse, whose own paging SQL resolves the set.
  * - [browseClearAllBookmarksRestoresTheAddAction] — the destructive half on
  *   Browse puts the add action back.
+ * - [clearingAllBookmarksFlipsTheRowIconsToOutlineAndUndoFillsThemAgain] —
+ *   the owner's screenshot: a bulk clear must flip every row's icon to the
+ *   outline state and Undo must fill it again.
+ * - [browseClearingAllBookmarksFlipsTheRowIconsToOutlineAndUndoFillsThemAgain]
+ *   — the same two-way regression on Browse, which shared the bug.
  *
  * CI emulator only: the real repository opens SQLite.
  */
@@ -144,6 +150,18 @@ class SearchBulkBookmarkUiTest {
                 repository = repository,
                 paperId = PAPER,
                 navController = rememberNavController()
+            )
+        }
+    }
+
+    /** An explicit ViewModel lets a test drive Browse's Undo on its own. */
+    private fun openBrowse(viewModel: BrowseViewModel) {
+        compose.setContent {
+            BrowseScreen(
+                repository = repository,
+                paperId = PAPER,
+                navController = rememberNavController(),
+                viewModel = viewModel
             )
         }
     }
@@ -358,6 +376,65 @@ class SearchBulkBookmarkUiTest {
         )
     }
 
+    // --- the row icons follow the bulk write -------------------------------
+
+    /**
+     * The owner's report: rows still showed the FILLED bookmark icon after
+     * "25 bookmarks removed". The bulk write used to bump only the summary's
+     * epoch, and the flags' own re-read merged as
+     * `(current intersect ids) + found`, which re-kept exactly the ids the read
+     * did NOT return — so nothing ever cleared an icon.
+     *
+     * Both halves are asserted here because both were broken: the clear flips
+     * every icon to the outline (add) state, and Undo puts the filled (remove)
+     * icon back, since the restored rows are re-read from the database.
+     */
+    @Test
+    fun clearingAllBookmarksFlipsTheRowIconsToOutlineAndUndoFillsThemAgain() {
+        // An explicit ViewModel so the test can drive Undo itself: this harness
+        // supplies no message sender, so the snackbar's action is not composed.
+        val viewModel = SearchViewModel(app)
+        openSearch(viewModel)
+        typeWord()
+        waitForText(bookmarkAllLabel())
+
+        compose.onNodeWithTag("match-in-bookmark-all").performClick()
+        waitForText(clearAllLabel())
+
+        compose.onNodeWithTag("match-in-clear-bookmarks").performClick()
+        waitForText(bookmarkAllLabel())
+
+        // The clear half: every row reads as the ADD (outline) icon, and no row
+        // may keep the filled one — that was the screenshot.
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_add_bookmark)
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "a cleared result row must show the outline icon, not a filled one",
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_remove_bookmark)
+            ).fetchSemanticsNodes().isEmpty()
+        )
+
+        // The undo half: the rows are back in the database, so the icons are
+        // filled again and the mirror action returns.
+        viewModel.undoClearAllBookmarks()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_remove_bookmark)
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForText(clearAllLabel())
+        compose.waitUntil(30_000) {
+            runBlocking {
+                repository.db().bookmarkDao().getAll()
+                    .count { it.startsWith("$PAPER-many-") } == MANY
+            }
+        }
+    }
+
     // --- Browse carries the filter and the same bulk action -----------------
 
     /**
@@ -449,6 +526,52 @@ class SearchBulkBookmarkUiTest {
         // off-screen on a narrow phone and would swallow the click.
         tapBrowseChip(R.string.search_match_question_text)
         waitForText(app.getString(R.string.no_questions_match_this_filter))
+    }
+
+    /**
+     * Browse had the same cleared-icon bug through the same merge, so it gets
+     * the same two assertions: the clear flips every row to the outline icon,
+     * and Undo fills them again. Driven through an explicit ViewModel because
+     * this harness supplies no message sender for the snackbar's action.
+     */
+    @Test
+    fun browseClearingAllBookmarksFlipsTheRowIconsToOutlineAndUndoFillsThemAgain() {
+        val viewModel = BrowseViewModel(app, PAPER)
+        openBrowse(viewModel)
+        typeWord()
+        waitForText(bookmarkAllLabel())
+
+        compose.onNodeWithTag("match-in-bookmark-all").performClick()
+        waitForText(clearAllLabel())
+
+        compose.onNodeWithTag("match-in-clear-bookmarks").performClick()
+        waitForText(bookmarkAllLabel())
+
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_add_bookmark)
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "a cleared Browse row must show the outline icon, not a filled one",
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_remove_bookmark)
+            ).fetchSemanticsNodes().isEmpty()
+        )
+
+        viewModel.undoClearAllBookmarks()
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithContentDescription(
+                app.getString(R.string.browse_remove_bookmark)
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForText(clearAllLabel())
+        compose.waitUntil(30_000) {
+            runBlocking {
+                repository.db().bookmarkDao().getAll()
+                    .count { it.startsWith("$PAPER-many-") } == MANY
+            }
+        }
     }
 
     private companion object {

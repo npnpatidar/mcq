@@ -43,6 +43,21 @@ import com.mcqapp.ui.theme.matchPillPalette
  * was found, so this row sits beside those, not instead of them.
  */
 
+/**
+ * The "All six" chip's next state, which is a TOGGLE: with every field ticked
+ * it clears them all, and with any partial or empty selection it ticks all six
+ * again. Tapping the chip while it reads as "all" must not be a no-op — it is
+ * the fastest way back to an unscoped search from an all-ticked one, and the
+ * owner asked for it to deselect in that state.
+ *
+ * One pure transition, shared by both surfaces' ViewModels, so the chip cannot
+ * mean one thing on Search and another on Browse. Comparing against
+ * [MatchField.All] (not `size == entries.size`) keeps an all-ticked set and the
+ * same set assembled field-by-field identical.
+ */
+internal fun toggledAllSix(selected: Set<MatchField>): Set<MatchField> =
+    if (selected == MatchField.All) emptySet() else MatchField.All
+
 /** One chip's own label. The chips' order is [orderedMatchFields], not this `when`. */
 @StringRes
 internal fun matchFieldLabelRes(field: MatchField): Int =
@@ -87,16 +102,19 @@ internal val orderedMatchFields: List<MatchField> = listOf(
  * A plain WRAPPING `FlowRow`: whether it wraps or runs on one line is decided
  * by the width constraint the caller passes, not by this composable.
  *
- * Search gives it a bounded width, so it wraps there. Browse puts it inside a
- * horizontally scrolling strip tagged `browse-match-chips`, which measures it
- * with an infinite max width: it lays out on one line (~48 dp) and scrolls
- * sideways. That strip is a SIBLING of Browse's list, not a row inside it, so
+ * BOTH surfaces therefore put it inside a horizontally scrolling strip —
+ * Browse's is tagged `browse-match-chips`, Search's `search-match-chips` —
+ * which measures it with an infinite max width: it lays out on one line
+ * (~48 dp) and scrolls sideways instead of wrapping to three lines on a 320 dp
+ * phone. Each strip is a SIBLING of its screen's list, not a row inside it, so
  * its `ScrollBy` node sits outside the list's scroll region — the list stays
  * the only vertical scrollable and the window mapping is unaffected.
  *
  * Consequence for tests: a selector matching "the scrollable" by scroll action
- * now finds two nodes (the strip and the list). Name the list by its
- * `browse-list` tag instead of matching any scroll action.
+ * now finds two nodes on either surface (the strip and the list). Name the
+ * list by its `browse-list` / `search-list` tag instead of matching any scroll
+ * action, and scroll the strip to a chip before tapping it — an off-screen
+ * chip has no hit-testable bounds and the click would be lost.
  *
  * Each chip carries the field's name and its ticked state as its content
  * description, so TalkBack says which field it is and whether it is on — a bare

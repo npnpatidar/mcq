@@ -43,6 +43,10 @@ import org.robolectric.annotation.Config
  * must bump the epoch (per-row toggle and a selection bookmark set). Robolectric
  * with the real repository: the counts only the database can answer. CI (x86_64)
  * is authoritative here.
+ *
+ * [aBulkClearDropsTheRowFlagsAndUndoPutsThemBack] pins the other half of a bulk
+ * write: the row BOOKMARK FLAGS the rows render, which a clear must empty and an
+ * Undo must refill.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestMcqApplication::class)
@@ -234,6 +238,43 @@ class BulkSummaryRaceTest {
         assertEquals(ROWS, viewModel.bulkSummary.value.bookmarked)
     }
 
+    /**
+     * The owner's screenshot: rows still showed the FILLED bookmark icon after
+     * "25 bookmarks removed". Two things went wrong, and both are pinned here
+     * against the ViewModel's own flags rather than the icons:
+     *
+     * 1. The bulk paths only bumped the summary's epoch, so the flags the rows
+     *    render never moved.
+     * 2. The flags' merge was `(current intersect ids) + found`, which re-kept
+     *    exactly the ids a read did NOT return — so no read could ever CLEAR an
+     *    icon. A read is now the database's word for the ids it covered, and
+     *    Undo re-reads the restored rows so it fills them again.
+     */
+    @Test
+    fun aBulkClearDropsTheRowFlagsAndUndoPutsThemBack() = runBlocking {
+        val viewModel = remember(SearchViewModel(app))
+        viewModel.updateQuery("ALPHATOKEN")
+        assertTrue(awaitTotal(ROWS))
+
+        viewModel.bookmarkAll()
+        assertTrue(
+            "bookmarking the set must flag every row of it",
+            awaitFlags(rowIds().toSet())
+        )
+
+        viewModel.clearAllBookmarks()
+        assertTrue(
+            "clearing the set must drop every row's flag",
+            awaitFlags(emptySet())
+        )
+
+        viewModel.undoClearAllBookmarks()
+        assertTrue(
+            "Undo must put every row's flag back",
+            awaitFlags(rowIds().toSet())
+        )
+    }
+
     /** The seeded result set's ids, in seed order. */
     private fun rowIds(): List<String> = (0 until ROWS).map { i -> "$PAPER-q$i" }
 
@@ -282,6 +323,10 @@ class BulkSummaryRaceTest {
         }
         return summarySubscribed && predicate()
     }
+
+    /** Waits for the ViewModel's own bookmark flags to equal [expected]. */
+    private fun awaitFlags(expected: Set<String>): Boolean =
+        awaitSummary { searchViewModel().bookmarkedIds.value == expected }
 
     /** Waits for the summary to carry [expected] as its total. */
     private fun awaitTotal(expected: Int): Boolean =

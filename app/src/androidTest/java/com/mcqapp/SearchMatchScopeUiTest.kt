@@ -21,6 +21,7 @@ import com.mcqapp.ui.browse.BrowseScreen
 import com.mcqapp.ui.search.SearchScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -51,6 +52,13 @@ import org.junit.runner.RunWith
  *   narrows, it does not reorder.
  * - [theBrowseSurfaceCarriesTheSameControlAndLabels] — same six chips, same copy.
  * - [untickingOnBrowseRemovesOnlyThatField] — Browse's chips drive its own SQL.
+ * - [theSearchChipsAreOneSidewaysScrollingStrip] — the chips occupy ONE line on
+ *   Search too and every one of the seven is reachable by scrolling sideways
+ *   (the owner's report was ~3 lines pushing the results down).
+ * - [tappingAllSixDeselectsEveryFieldAndTappingItAgainRestoresThem] — "All six"
+ *   toggles, on both surfaces, with the same round trip: all -> none -> all.
+ * - [browseTappingAllSixDeselectsEveryFieldAndTappingItAgainRestoresThem] — the
+ *   same toggle on Browse, so the chip cannot mean two different things.
  * - [theChipsAnnounceWhichFieldAndWhetherItIsTicked] — accessibility (WCAG 1.4.1:
  *   the ticked state is never left to colour alone).
  *
@@ -275,9 +283,17 @@ class SearchMatchScopeUiTest {
         }
     }
 
-    /** Taps one match-in chip by its visible label (Search's wrapping row). */
+    /**
+     * Taps one match-in chip on Search. The six chips and "All six" share one
+     * horizontally scrolling strip (`search-match-chips`) — the same treatment
+     * Browse's strip has — so on a narrow phone only the first chips fit at
+     * rest: scroll the strip to the chip before tapping it, or the click lands
+     * on nothing.
+     */
     private fun untickChip(@androidx.annotation.StringRes labelRes: Int) {
-        compose.onNodeWithText(app.getString(labelRes)).performClick()
+        val label = app.getString(labelRes)
+        compose.onNodeWithTag("search-match-chips").performScrollToNode(hasText(label))
+        compose.onNodeWithText(label).performClick()
     }
 
     /**
@@ -302,6 +318,54 @@ class SearchMatchScopeUiTest {
         R.string.match_in_tag,
         R.string.match_in_passage
     )
+
+    /**
+     * The six field chips' labels, in the owner's display order. "All six" is
+     * not here: it carries no content description, so the ticked-state
+     * assertions below read the six field chips and not the reset chip.
+     */
+    private val fieldLabels = listOf(
+        R.string.search_match_question_text,
+        R.string.search_match_options,
+        R.string.search_match_correct_option,
+        R.string.search_match_explanation,
+        R.string.search_match_tags,
+        R.string.search_match_passage
+    )
+
+    /**
+     * The chip's spoken description — its label and whether it is ticked — as
+     * TalkBack reads it, from the strip tagged [strip]. The strip is scrolled
+     * to the chip first: a chip that starts off-screen has no hit-testable
+     * bounds, though it is still composed (a plain Row, not a lazy list).
+     */
+    private fun chipDescription(strip: String, labelRes: Int): String {
+        val label = text(labelRes)
+        compose.onNodeWithTag(strip).performScrollToNode(hasText(label))
+        return compose.onNodeWithText(label).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
+            .joinToString(" ")
+    }
+
+    /**
+     * Asserts one field chip announces whether it is ticked. The full
+     * "label, ticked" phrase is compared, not the bare word — "not ticked"
+     * contains "ticked" too — and on both surfaces, because the two strips are
+     * the same control laid out identically.
+     */
+    private fun assertChipAnnouncesTicked(strip: String, labelRes: Int, ticked: Boolean) {
+        val label = text(labelRes)
+        val expected = app.getString(
+            R.string.search_match_chip_state,
+            label,
+            text(if (ticked) R.string.search_match_chip_on else R.string.search_match_chip_off)
+        )
+        val description = chipDescription(strip, labelRes)
+        assertTrue(
+            "chip '$label' must announce '$expected': $description",
+            description.contains(expected)
+        )
+    }
 
     /** Asserts no Browse row on screen carries a match pill. */
     private fun assertNoPillOnBrowse() {
@@ -397,6 +461,107 @@ class SearchMatchScopeUiTest {
         waitForText(app.getString(R.string.no_matches))
     }
 
+    // --- the chips are one sideways strip, not a wrapping row --------------
+
+    /**
+     * The owner's report: the match-in chips wrapped into ~3 lines and pushed
+     * the results down. Both surfaces now hold the shared control in ONE
+     * horizontally scrolling strip (`search-match-chips`), so it occupies a
+     * single ~48 dp line and every chip — "All six" and all six fields — is
+     * reachable by scrolling sideways.
+     *
+     * One line is asserted by POSITION, not by counting rows: every chip shares
+     * the same vertical offset in the window. Reaching each chip is asserted by
+     * scrolling the strip to it and checking it is displayed, which is both the
+     * content requirement (no clipping, all seven reachable) and the proof the
+     * strip scrolls at all — a wrapping row never needs the scroll.
+     */
+    @Test
+    fun theSearchChipsAreOneSidewaysScrollingStrip() {
+        openSearch()
+        waitForText(text(R.string.search_match_in))
+
+        val strip = compose.onNodeWithTag("search-match-chips")
+        // "Match in" leads the strip; the reset chip and the six fields follow,
+        // and the strip scrolls to whichever of them starts off-screen.
+        val labels = listOf(
+            R.string.search_match_in,
+            R.string.search_match_all_six
+        ) + fieldLabels
+
+        val tops = labels.associateWith { labelRes ->
+            strip.performScrollToNode(hasText(text(labelRes)))
+            compose.onNodeWithText(text(labelRes)).assertIsDisplayed()
+            compose.onNodeWithText(text(labelRes)).fetchSemanticsNode().boundsInRoot.top
+        }
+
+        // One line: the strip scrolls SIDEWAYS, so every chip keeps the same
+        // vertical position. Three distinct offsets would be the old wrapping.
+        assertEquals(
+            "every chip must sit on one line in the strip",
+            1,
+            tops.values.distinct().size
+        )
+        // TalkBack still names the field and its ticked state after the change.
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+        }
+    }
+
+    // --- "All six" toggles -----------------------------------------------
+
+    /**
+     * "All six" is a toggle: with all six ticked it DESELECTS every field, and
+     * a second tap ticks all six again. The owner asked for the deselect; the
+     * restore is what makes the deselect recoverable without six taps.
+     *
+     * Both halves are asserted on the ROWS' behaviour (an empty selection
+     * matches nothing, then everything is matched again) and on each chip's
+     * announced state, so a chip that merely looked unticked while the SQL still
+     * searched it — or the reverse — cannot pass.
+     */
+    @Test
+    fun tappingAllSixDeselectsEveryFieldAndTappingItAgainRestoresThem() {
+        openSearch()
+        typeWord()
+        waitForListRows("search-list")
+
+        untickChip(R.string.search_match_all_six)
+
+        // Every field now announces "not ticked"…
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = false)
+        }
+        // …and with nothing allowed to match, the search finds nothing.
+        waitForText(text(R.string.no_matches))
+
+        untickChip(R.string.search_match_all_six)
+
+        // The second tap ticks all six back, and the results return.
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+        }
+        waitForGone(text(R.string.no_matches))
+        waitForText(stemOfStemHit)
+    }
+
+    /** Unticking one field keeps the toggle from over-reaching. */
+    @Test
+    fun untickedFieldsStayUntickedWhenAllSixIsTapped() {
+        openSearch()
+        typeWord()
+        waitForListRows("search-list")
+
+        // Narrow the selection first, so "All six" is tapped from a PARTIAL set:
+        // it must still select all six (the reset), never toggle them off.
+        untickChip(R.string.search_match_options)
+        untickChip(R.string.search_match_all_six)
+
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+        }
+    }
+
     // --- Browse carries the same control and labels -------------------------
 
     @Test
@@ -406,14 +571,7 @@ class SearchMatchScopeUiTest {
 
         // The same six chips, with the same copy, beside the search box.
         waitForText(text(R.string.search_match_in))
-        listOf(
-            R.string.search_match_question_text,
-            R.string.search_match_options,
-            R.string.search_match_correct_option,
-            R.string.search_match_explanation,
-            R.string.search_match_tags,
-            R.string.search_match_passage
-        ).forEach { res ->
+        fieldLabels.forEach { res ->
             val label = text(res)
             // The strip scrolls sideways, and on a 320 dp phone only the first
             // chips fit at rest, so scroll the strip to each chip before the
@@ -425,18 +583,7 @@ class SearchMatchScopeUiTest {
             // chip says so in its description rather than by colour alone. The
             // full "label, ticked" phrase is compared, not the bare word — "not
             // ticked" contains "ticked" too.
-            val description = compose.onNodeWithText(label).fetchSemanticsNode()
-                .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
-                .joinToString(" ")
-            val ticked = app.getString(
-                R.string.search_match_chip_state,
-                label,
-                text(R.string.search_match_chip_on)
-            )
-            assertTrue(
-                "Browse chip '$label' must announce that it is ticked: $description",
-                description.contains(ticked)
-            )
+            assertChipAnnouncesTicked("browse-match-chips", res, ticked = true)
         }
         // And the filter behaves: the first rows of the paper are still listed
         // under the query. Only the first two are read by text — with the bulk
@@ -490,6 +637,35 @@ class SearchMatchScopeUiTest {
         waitForText(stemOfStemHit)
         // And so does the one found through its back, which carries the word too.
         waitForText(stemOfBackHit)
+    }
+
+    /**
+     * The same "All six" toggle on Browse, through the same strip and the same
+     * ViewModel transition: with all six ticked it deselects every field (the
+     * list empties), and a second tap ticks all six back (the rows return).
+     * The chip's announced state is asserted on both sides, so the two surfaces
+     * cannot drift into meaning different things by the same label.
+     */
+    @Test
+    fun browseTappingAllSixDeselectsEveryFieldAndTappingItAgainRestoresThem() {
+        openBrowse()
+        typeWord()
+        waitForGone(stemOfControlRow)
+
+        untickBrowseChip(R.string.search_match_all_six)
+
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = false)
+        }
+        waitForText(text(R.string.no_questions_match_this_filter))
+
+        untickBrowseChip(R.string.search_match_all_six)
+
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = true)
+        }
+        waitForGone(text(R.string.no_questions_match_this_filter))
+        waitForText(stemOfStemHit)
     }
 
     // --- accessibility ------------------------------------------------------
@@ -554,18 +730,14 @@ class SearchMatchScopeUiTest {
     fun theChipsAnnounceWhichFieldAndWhetherItIsTicked() {
         openSearch()
 
-        val optionsLabel = text(R.string.search_match_options)
+        // Search's chips live in the sideways strip now, so the strip is scrolled
+        // to the chip before its description is read: an off-screen chip has no
+        // hit-testable bounds, though it is still composed.
         compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(optionsLabel).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(text(R.string.search_match_options))
+                .fetchSemanticsNodes().isNotEmpty()
         }
-        val description = compose.onAllNodesWithText(optionsLabel).fetchSemanticsNodes()
-            .first()
-            .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
-            .joinToString(" ")
-        assertTrue(
-            "the chip's description must name the field and its ticked state: $description",
-            description?.contains(text(R.string.search_match_chip_on)) == true
-        )
+        assertChipAnnouncesTicked("search-match-chips", R.string.search_match_options, ticked = true)
     }
 
     private companion object {

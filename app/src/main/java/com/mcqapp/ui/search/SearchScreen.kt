@@ -1,6 +1,8 @@
 package com.mcqapp.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -184,11 +186,32 @@ fun SearchScreen(
             // which were three presets of exactly these six ticks (see
             // QuestionSearch.scopeFor). Same chip row, same debounce: a tick is
             // just one more change to the debounced request.
-            com.mcqapp.ui.common.MatchInFilterChips(
-                selected = state.matchFields,
-                onToggle = viewModel::toggleMatchField,
-                onSelectAll = viewModel::selectAllMatchFields
-            )
+            //
+            // The strip scrolls SIDEWAYS instead of wrapping: six chips plus
+            // "All six" wrapped to three lines on a 320 dp phone (~150-190 dp),
+            // pushing the bulk action and the first result out of the viewport.
+            // Under horizontalScroll the shared chips' incoming max width is
+            // infinite, so they lay out on one line (~48 dp) — the same
+            // treatment Browse's strip has had, from the same shared composable.
+            //
+            // It is a SIBLING of the list, not a row inside it, exactly as on
+            // Browse: the strip's own ScrollBy node sits outside the list's
+            // scroll region, so `search-list` stays the only vertical
+            // scrollable and the two never compete for a fling. A test selector
+            // must therefore name the list by its tag rather than match any
+            // scroll action — there are two scrollables in this tree now.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("search-match-chips")
+            ) {
+                com.mcqapp.ui.common.MatchInFilterChips(
+                    selected = state.matchFields,
+                    onToggle = viewModel::toggleMatchField,
+                    onSelectAll = viewModel::selectAllMatchFields
+                )
+            }
             Spacer(Modifier.height(2.dp))
             // The bulk action covers the WHOLE result set, and its count is the
             // exact total once the count walk has finished — never the loaded

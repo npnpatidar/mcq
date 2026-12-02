@@ -905,9 +905,13 @@ interface QuestionDao {
             "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
             // Correct option BEFORE any option: a question whose correct
             // option carries the term also matching a distractor is still an
-            // answer-key hit, and that is the more useful signal.
+            // answer-key hit, and that is the more useful signal. The key table
+            // is keyed by (questionId, optionId): option ids are reused across
+            // questions, so joining on the id alone would borrow another
+            // question's answer key. Every correct-option predicate below
+            // carries both halves of that key.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
             "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
@@ -935,7 +939,7 @@ interface QuestionDao {
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
@@ -1113,7 +1117,7 @@ interface QuestionDao {
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
@@ -1179,7 +1183,7 @@ interface QuestionDao {
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
@@ -1249,7 +1253,7 @@ interface QuestionDao {
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
@@ -1318,7 +1322,7 @@ interface QuestionDao {
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
@@ -1778,7 +1782,7 @@ interface QuestionDao {
             "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
             // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = q.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
             "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
@@ -1826,7 +1830,7 @@ interface QuestionDao {
             "AND q.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
             // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = q.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
             "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
@@ -1849,7 +1853,8 @@ interface QuestionDao {
             "OR (:matchOptions = 1 AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 " +
-            "AND EXISTS (SELECT 1 FROM correct_answers ca WHERE ca.optionId = options.id) " +
+            "AND EXISTS (SELECT 1 FROM correct_answers ca " +
+            "WHERE ca.optionId = options.id AND ca.questionId = options.questionId) " +
             "AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
             "OR (:matchBack = 1 AND (questions.backTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
@@ -1893,7 +1898,7 @@ interface QuestionDao {
             "AND questions.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\') THEN 1 " +
             // Correct option first: see the note on the browse CASE.
             "WHEN (:matchCorrectOption = 1 AND EXISTS (SELECT 1 FROM options o " +
-            "INNER JOIN correct_answers ca ON ca.optionId = o.id " +
+            "INNER JOIN correct_answers ca ON ca.optionId = o.id AND ca.questionId = o.questionId " +
             "WHERE o.questionId = questions.id " +
             "AND o.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\')) THEN 2 " +
             "WHEN (:matchOptions = 1 AND EXISTS (SELECT 1 FROM options o " +
@@ -1912,7 +1917,8 @@ interface QuestionDao {
             "WHERE (:matchOptions = 1 AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
             "OR (:matchCorrectOption = 1 " +
-            "AND EXISTS (SELECT 1 FROM correct_answers ca WHERE ca.optionId = options.id) " +
+            "AND EXISTS (SELECT 1 FROM correct_answers ca " +
+            "WHERE ca.optionId = options.id AND ca.questionId = options.questionId) " +
             "AND (options.searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\' " +
             "OR options.searchTextFolded LIKE '%' || :fragment || '%' ESCAPE '\\')) " +
             "ORDER BY qrowid DESC LIMIT :limit OFFSET :offset"

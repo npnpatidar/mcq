@@ -145,6 +145,21 @@ class RoutesTest {
     }
 
     @Test
+    fun theBrowseRouteCarriesAFoldedTagWithoutReshapingTheUrl() {
+        assertEquals("browse/paper-1", browseRoute("paper-1", tag = "  "))
+        val route = browseRoute(
+            "paper-1", focusQuestionId = "q1", categoryIds = listOf("c1"), tag = "  Café & Co  "
+        )
+        assertEquals(
+            "focus=q1&categories=c1&tag=caf%C3%A9%20%26%20co",
+            route.substringAfter("?")
+        )
+        assertEquals("café & co", Uri.decode(route.substringAfter("tag=")))
+        assertEquals(1, route.split("&").count { it.startsWith("tag=") })
+        assertEquals("browse/paper-1", browseRoute("paper-1"))
+    }
+
+    @Test
     fun drillParametersAreCarried() {
         val route = testRoute("p1", drillCount = 10, drillMinutes = 5)
         assertEquals("10", route.substringAfter("drillCount=").substringBefore("&"))

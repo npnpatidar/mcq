@@ -30,6 +30,33 @@ internal fun decodeCategoryList(raw: String): List<String> =
     raw.split(",").filter { it.isNotBlank() }.map { Uri.decode(it) }
 
 /**
+ * The `tag=` value of [browseRoute], folded and percent-encoded without
+ * touching [android.net.Uri]. Keeping this one value pure lets the route's
+ * tag contract — folded identity and safe escaping — be tested on any host,
+ * including ARM64 where Robolectric cannot run. Unreserved bytes are left
+ * alone; everything else (including `%`, `&`, `=` and non-ASCII) is escaped.
+ */
+internal fun browseTagRouteValue(tag: String): String {
+    val hex = "0123456789ABCDEF"
+    return buildString {
+        for (byte in com.mcqapp.domain.TagNormalizer.fold(tag).toByteArray(Charsets.UTF_8)) {
+            val value = byte.toInt() and 0xFF
+            when {
+                value in 'A'.code..'Z'.code -> append(value.toChar())
+                value in 'a'.code..'z'.code -> append(value.toChar())
+                value in '0'.code..'9'.code -> append(value.toChar())
+                value in intArrayOf('-'.code, '_'.code, '.'.code, '~'.code) -> append(value.toChar())
+                else -> {
+                    append('%')
+                    append(hex[value shr 4])
+                    append(hex[value and 0x0F])
+                }
+            }
+        }
+    }
+}
+
+/**
  * The editor route. [source] names what is being edited (`database`, `new`,
  * `import`); it is appended only when given so every pre-source caller keeps
  * its exact URL shape. An absent source stays inferable from the question id,
@@ -64,16 +91,22 @@ fun passagesRoute(editPassageId: String? = null): String =
  * Browse's route. [categoryIds] seed the screen's category filter (the ticked
  * branches, not the expanded scope: the destination re-expands them from the
  * paper it already loads), and are appended only when there are any, so every
- * pre-scope caller keeps its URL shape.
+ * pre-scope caller keeps its URL shape. [tag] is an optional FOLDED tag
+ * identity for the exact-tag filter (a later Tags screen's "Browse these"):
+ * it is folded again at the point of construction and encoded like every
+ * other untrusted value, so a tag containing `&` cannot reshape the route.
  */
 fun browseRoute(
     paperId: String,
     focusQuestionId: String? = null,
-    categoryIds: List<String> = emptyList()
+    categoryIds: List<String> = emptyList(),
+    tag: String = ""
 ): String {
+    val tagValue = browseTagRouteValue(tag)
     val params = buildList {
         if (focusQuestionId != null) add("focus=${encode(focusQuestionId)}")
         if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryList(categoryIds)}")
+        if (tagValue.isNotEmpty()) add("tag=$tagValue")
     }
     return "browse/${encode(paperId)}" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
 }

@@ -466,7 +466,8 @@ class SearchMatchKindDbTest {
             matchCorrectOption = flags.correctOption,
             matchBack = flags.back,
             matchTags = flags.tags,
-            matchPassage = flags.passage
+            matchPassage = flags.passage,
+            tagFolded = ""
         )
         val result = source.load(
             androidx.paging.PagingSource.LoadParams.Refresh<Int>(null, 200, false)

@@ -1757,7 +1757,15 @@ class McqRepository internal constructor(
          * [MatchFieldFlags]).
          */
         val matchFields: MatchFieldFlags =
-            MatchFieldFlags()
+            MatchFieldFlags(),
+        /**
+         * The exact folded tag this scope is narrowed to; blank means no tag
+         * axis. Callers fold the raw label before building a scope (the
+         * ViewModel at its filter boundary, [of] for a raw `tag` argument);
+         * [com.mcqapp.domain.TagNormalizer.fold] is idempotent, so both paths
+         * name the same identity the tag index stores.
+         */
+        val tagFolded: String = ""
     ) {
         companion object {
             fun of(
@@ -1766,7 +1774,8 @@ class McqRepository internal constructor(
                 filter: BrowseListFilter,
                 categoryFilterIds: Set<String>?,
                 matchFields: Set<MatchField> =
-                    MatchField.All
+                    MatchField.All,
+                tag: String = ""
             ): BrowseScope = BrowseScope(
                 paperId = paperId,
                 // Folded like the search prefilter: the browse queries match
@@ -1781,7 +1790,8 @@ class McqRepository internal constructor(
                 uncategorized = if (filter == BrowseListFilter.UNCATEGORIZED) 1 else 0,
                 categoryFilter = if (categoryFilterIds.isNullOrEmpty()) 0 else 1,
                 categoryFilterIds = categoryFilterIds,
-                matchFields = MatchFieldFlags.of(matchFields)
+                matchFields = MatchFieldFlags.of(matchFields),
+                tagFolded = com.mcqapp.domain.TagNormalizer.fold(tag)
             )
         }
     }
@@ -1855,7 +1865,8 @@ class McqRepository internal constructor(
             matchCorrectOption = scope.matchFields.correctOption,
             matchBack = scope.matchFields.back,
             matchTags = scope.matchFields.tags,
-            matchPassage = scope.matchFields.passage
+            matchPassage = scope.matchFields.passage,
+            tagFolded = scope.tagFolded
         )
 
     /** One category's refs in order. Reorder math works per category. */
@@ -1878,7 +1889,7 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage
+            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
         )
 
     /**
@@ -1891,7 +1902,7 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage
+            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
         )
 
     /** The id at one position in the scope, for the editor's Prev/Next. */
@@ -1901,7 +1912,7 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage
+            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
         )
 
     /** The anchor's index in the scope, for the editor's "N of M". */
@@ -1911,7 +1922,7 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage
+            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
         )
     suspend fun getQuestion(questionId: String): Question? = questionStore.getQuestion(questionId)
     suspend fun getQuestionsByIds(ids: List<String>): List<Question> =

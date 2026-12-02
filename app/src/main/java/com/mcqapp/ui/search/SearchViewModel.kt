@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
@@ -304,52 +305,44 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /**
      * How many questions the committed result set holds, and how many of them
      * are already bookmarked — both over the WHOLE set, resolved from the same
-     * committed request the list is showing. The bulk action's count is
-     * therefore the header's number, and the "Clear all bookmarks" mirror is
-     * offered only when the whole set really is bookmarked (never because the
-     * loaded page happened to be).
+     * committed request the list is showing. The bulk action's count is therefore
+     * the header's number, and the "Clear all bookmarks" mirror is offered only
+     * when the whole set really is bookmarked.
      *
-     * One source of truth, refreshed on every committed request and again after
-     * every bulk write, so a just-bookmarked set shows its mirror at once.
+     * DERIVED, not written. It is a `combine` of exactly the two things it
+     * describes — the committed request (which still carries the 300 ms
+     * debounce, so the debounce is unchanged) and a bookmark epoch that every
+     * bookmark write bumps — and `mapLatest` then resolves the ids for the
+     * request that is current when the previous walk finishes, cancelling a
+     * superseded walk.
+     *
+     * This replaces a guarded write, and the reason is worth recording. The
+     * summary had two writers — a collector on every committed request, and the
+     * bulk path after a write — both publishing the same numbers. The guard
+     * meant to stop the bulk path clobbering a newer request was ALSO dropping
+     * the collector's writes, because it ran after a suspend id walk during which
+     * the state could move on. The loss showed up as the bulk action's count
+     * staying at zero on Browse, where the filter changes under the walk. Derived
+     * state has no write to lose: whatever the UI is observing is what the summary
+     * describes, by construction.
      */
     /**
-     * The committed request the bulk summary currently describes.
-     *
-     * This is what makes the two writers safe, and the distinction between them
-     * matters: the collector below is the source of truth, so its write must
-     * ALWAYS land — it records the request it took before walking the ids and
-     * publishes only if no newer request was taken meanwhile. The bulk path, by
-     * contrast, must never clobber a newer request: it captured its request when
-     * the run began, and a commit that lands while it walks makes that request
-     * stale.
-     *
-     * The earlier version of this guard compared against the live UI state
-     * instead, which dropped the COLLECTOR'S writes too — a keystroke arriving
-     * during the id walk left the summary showing whatever it held before, and
-     * the action's count went stale (or stayed at zero) with nothing to refresh
-     * it. Comparing against the last committed request is what each writer needs.
+     * Bumped after every bookmark write, so the summary re-resolves for the
+     * request that produced the visible rows: a write changes which of them are
+     * bookmarked, and therefore whether the mirror action is offered.
      */
-    private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
-    val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
+    private val bookmarkEpoch = MutableStateFlow(0L)
 
-    /**
-     * The committed request the bulk summary currently describes.
-     *
-     * This is what makes the two writers safe, and the distinction between them
-     * matters: the collector below is the source of truth, so its write must
-     * ALWAYS land — it records the request it took before walking the ids and
-     * publishes only if no newer request was taken meanwhile. The bulk path, by
-     * contrast, must never clobber a newer request: it captured its request when
-     * the run began, and a commit that lands while it walks makes that request
-     * stale.
-     *
-     * The earlier version of this guard compared against the live UI state
-     * instead, which dropped the COLLECTOR'S writes too — a keystroke arriving
-     * during the id walk left the summary showing whatever it held before, and
-     * the action's count went stale (or stayed at zero) with nothing to refresh
-     * it. Comparing against the last committed request is what each writer needs.
-     */
-    private var committedRequest: SearchRequest? = null
+    val bulkSummary: StateFlow<BulkBookmarkSummary> = combine(
+        committed,
+        bookmarkEpoch
+    ) { request, _ -> request }
+        .mapLatest { request -> summaryOf(request) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            BulkBookmarkSummary()
+        )
 
     private suspend fun summaryOf(request: SearchRequest): BulkBookmarkSummary {
         if (request.query.isBlank()) return BulkBookmarkSummary()
@@ -359,23 +352,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
     }
 
-    /**
-     * Publishes [next] for [request] if that request is still the committed one.
-     *
-     * Used by the bulk path, which starts from a request captured when the run
-     * began: if a newer request committed while the run walked its ids, these
-     * numbers describe a set the learner is no longer looking at and are dropped.
-     * The collector does NOT go through here — it publishes directly so its write
-     * can never be dropped this way (see [committedRequest]).
-     *
-     * `internal` so the guard can be driven directly: the race it closes is a
-     * commit landing *while a bulk run walks the ids*, which is not a timing a
-     * test can rely on, but the guard's rule — publish only for the committed
-     * request — is.
-     */
-    internal fun publishBulkSummary(request: SearchRequest, next: BulkBookmarkSummary) {
-        if (committedRequest != request) return
-        _bulkSummary.value = next
+    /** Every bookmark writer bumps the epoch; the summary re-resolves itself. */
+    private fun bookmarkEpochChanged() {
+        bookmarkEpoch.update { it + 1 }
     }
 
     /**
@@ -406,7 +385,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         lastRemovedBookmarks = null
         viewModelScope.launch {
             try {
-                onDone(repository.restoreBookmarksBulk(snapshot))
+                val restored = repository.restoreBookmarksBulk(snapshot)
+                if (restored > 0) bookmarkEpochChanged()
+                onDone(restored)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -432,14 +413,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 val changed = body(ids)
                 if (ids.isNotEmpty()) observeBookmarks(ids)
-                // Re-labelled for the set this run actually wrote, and only if
-                // that request is still the committed one — a commit that landed
-                // while the run was walking the ids must not have its numbers
-                // overwritten by the run it superseded.
-                if (changed > 0) publishBulkSummary(
-                    request,
-                    BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
-                )
+                // Re-resolve the summary for the set this run wrote. The epoch
+                // bump is all that is needed — the summary is derived, so it
+                // re-walks the ids on its own and cannot be left stale.
+                if (changed > 0) bookmarkEpochChanged()
                 onDone(changed)
             } catch (e: CancellationException) {
                 throw e
@@ -460,19 +437,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             papers.collect { list -> _state.update { pruneSearchScope(it, list) } }
-        }
-        viewModelScope.launch {
-            committed.collect { request ->
-                // Recorded BEFORE the walk so it is known which request this
-                // collector pass owns. With `shareIn`'s replay and
-                // `distinctUntilChanged`, no newer request can be taken until
-                // this body returns, so this write is the live one and must land
-                // — it is the only writer that refreshes the summary when the
-                // learner changes the query or a match-in tick.
-                committedRequest = request
-                val summary = summaryOf(request)
-                if (committedRequest == request) _bulkSummary.value = summary
-            }
         }
     }
 
@@ -555,6 +519,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 _bookmarkedIds.update { current ->
                     if (questionId in current) current - questionId else current + questionId
                 }
+                bookmarkEpochChanged()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

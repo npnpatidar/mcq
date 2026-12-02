@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -467,32 +469,28 @@ class BrowseViewModel(
      * bookmarked.
      */
     /**
-     * The bulk summary and the filter state it was computed from.
+     * How many questions the current result set holds, and how many of them are
+     * already bookmarked — both over the WHOLE set, resolved from the scope's own
+     * SQL rather than the loaded page.
      *
-     * [_bulkSummaryState] is what makes the two writers safe: the collector below
-     * and the bulk path itself both publish, and a bulk run walking the scope's
-     * ids can easily outlive a filter change that lands while it runs. The
-     * numbers alone cannot say which set they describe, so the run's write for
-     * set A would be overwritten by a late collector pass for set B (or an older,
-     * still in-flight pass for A) — the action would read "Bookmark all (45)"
-     * beside a list filtered to something else. Both values are written together
-     * and a write is dropped when its state no longer matches the live one, so a
-     * stale summary is discarded rather than published.
+     * DERIVED, not written: a `combine` of the filter flow (what the list pages
+     * from) and a bookmark epoch bumped after every bookmark write, with
+     * `mapLatest` resolving the ids for the filter that is current when the
+     * previous walk finishes.
+     *
+     * This replaces a guarded write, and the reason is worth recording. The
+     * summary had two writers — a collector on the filter flow, and the bulk path
+     * after a write — both publishing the same numbers. The guard meant to stop
+     * the bulk path clobbering a newer filter was ALSO dropping the collector's
+     * own writes, because it ran after a suspend id walk during which the filter
+     * could move on; the loss showed up as the bulk action's count staying at
+     * zero, so the action was never composed. Derived state has no write to lose.
      */
-    private val _bulkSummary = MutableStateFlow(BulkBookmarkSummary())
-    val bulkSummary: StateFlow<BulkBookmarkSummary> = _bulkSummary.asStateFlow()
-
     /**
-     * The filter state the bulk summary currently describes.
-     *
-     * Same two-writer distinction as on Search: the collector below is the
-     * source of truth, so its write must ALWAYS land; the bulk path must never
-     * clobber a newer filter. The earlier version of this guard compared against
-     * `filters.value.state` AFTER the suspend id walk, which also dropped the
-     * collector's own writes whenever the filter moved during the walk — leaving
-     * the action's count stale (or at zero) with nothing to refresh it.
+     * Bumped after every bookmark write, so the summary re-resolves for the
+     * request that produced the visible rows.
      */
-    private var summaryFilterState: BrowseFilterState? = null
+    private val bookmarkEpoch = MutableStateFlow(0L)
 
     /** True while a bulk bookmark write runs, so the action cannot be re-tapped. */
     private val _bulkBookmarkRunning = MutableStateFlow(false)
@@ -501,18 +499,16 @@ class BrowseViewModel(
     /** The last bulk-removal snapshot, for its Undo. */
     private var lastRemovedBookmarks: RemovedBookmarks? = null
 
-    init {
-        viewModelScope.launch {
-            filters.collect { request ->
-                // Recorded BEFORE the walk: a StateFlow's collector cannot be
-                // given a newer value until this body returns, so this write is
-                // the live one and must land.
-                summaryFilterState = request.state
-                val summary = summaryOf(request.state)
-                if (summaryFilterState == request.state) _bulkSummary.value = summary
-            }
-        }
-    }
+    val bulkSummary: StateFlow<BulkBookmarkSummary> = combine(
+        filters,
+        bookmarkEpoch
+    ) { request, _ -> request.state }
+        .mapLatest { state -> summaryOf(state) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            BulkBookmarkSummary()
+        )
 
     private suspend fun summaryOf(state: BrowseFilterState): BulkBookmarkSummary {
         if (state.query.isBlank()) return BulkBookmarkSummary()
@@ -520,17 +516,9 @@ class BrowseViewModel(
         return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
     }
 
-    /**
-     * Publishes [next] for [state] if that state is still the current one. Used
-     * by the bulk path, which captured its state when the run began: if the
-     * filter changed while it walked the ids, these numbers describe a set the
-     * learner is no longer looking at and are dropped. The collector does NOT go
-     * through here — it publishes directly so its write can never be dropped this
-     * way (see [summaryFilterState]).
-     */
-    internal fun publishBulkSummary(state: BrowseFilterState, next: BulkBookmarkSummary) {
-        if (summaryFilterState != state) return
-        _bulkSummary.value = next
+    /** Every bookmark writer bumps the epoch; the summary re-resolves itself. */
+    private fun bookmarkEpochChanged() {
+        bookmarkEpoch.update { it + 1 }
     }
 
     /**
@@ -561,7 +549,9 @@ class BrowseViewModel(
         lastRemovedBookmarks = null
         viewModelScope.launch {
             try {
-                onDone(repository.restoreBookmarksBulk(snapshot))
+                val restored = repository.restoreBookmarksBulk(snapshot)
+                if (restored > 0) bookmarkEpochChanged()
+                onDone(restored)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -585,7 +575,7 @@ class BrowseViewModel(
                 // that filter is still the live one — a filter change that landed
                 // while the run was walking the ids must not have its numbers
                 // overwritten by the run it superseded.
-                if (changed > 0) publishBulkSummary(state, summaryOf(state))
+                if (changed > 0) bookmarkEpochChanged()
                 onDone(changed)
             } catch (e: CancellationException) {
                 throw e

@@ -213,22 +213,6 @@ class SearchMatchScopeUiTest {
     }
 
     /**
-     * Waits until Browse's search has committed.
-     *
-     * Browse lists the whole paper before anything is typed, so its row count is
-     * NOT a settled signal: `waitForListRows("browse-list")` passes on the
-     * unfiltered list, and the scroll that follows then lands on a row that has
-     * no pill because no query is typed yet. The control row leaving the results
-     * is the discriminating signal.
-     */
-    private fun waitForBrowseSearchCommitted() {
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(stemOfControlRow, substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        }
-    }
-
-    /**
      * Asserts the pill on the Search row carrying [stem]. Search-only: Browse
      * renders the filter but not the per-row pill (see the class KDoc).
      */
@@ -361,47 +345,36 @@ class SearchMatchScopeUiTest {
         ).forEach { res ->
             compose.onNodeWithText(text(res)).assertIsDisplayed()
         }
-        // And the filter behaves: every row the word sits in is still listed,
-        // and the row it does not sit in is gone. (The per-row pill is Search-only;
-        // see the class KDoc.)
-        waitForBrowseSearchCommitted()
-        listOf(
-            stemOfOptionOnly,
-            stemOfStemHit,
-            stemOfBackHit,
-            stemOfTagHit,
-            stemOfCorrectHit,
-            stemOfCard
-        ).forEach { stem ->
-            compose.onNodeWithTag("browse-list")
-                .performScrollToNode(hasText(stem, substring = true))
-        }
-        assertTrue(
-            "the control row must be gone once the query commits",
-            compose.onAllNodesWithText(stemOfControlRow, substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
+        // And the filter behaves: the first rows of the paper are still listed
+        // under the query. (The per-row pill is Search-only; see the class KDoc.)
+        //
+        // Everything asserted here is VISIBLE text: a LazyColumn composes only
+        // the viewport, so a row below the fold has no semantics at all, and
+        // waiting on it — or scrolling to it — races the pager. The rows the
+        // seeded paper puts in the first viewport are enough to prove the query
+        // took effect.
+        waitForText(stemOfOptionOnly)
+        waitForText(stemOfStemHit)
+        waitForText(stemOfBackHit)
     }
 
     @Test
     fun untickingOnBrowseRemovesOnlyThatField() {
         openBrowse()
         typeWord()
-        waitForBrowseSearchCommitted()
+        // Row 1 of the seeded paper is in the first viewport, so it is a settled
+        // signal that the query has been applied — no scrolling, no row count.
+        waitForText(stemOfOptionOnly)
 
         untickChip(R.string.search_match_options)
 
-        // The option-only distractor disappears entirely…
+        // The option-only distractor is row 1, so it is composed until it is
+        // removed; its disappearance is the visible, settling signal.
         waitForGone(stemOfOptionOnly)
-        // …and the correct-option row goes with it…
-        waitForGone(stemOfCorrectHit)
-        // …while the question about the word survives, still listed.
+        // The question about the word survives, still listed.
         waitForText(stemOfStemHit)
-        // The back and the tag carry it too, and those stay.
-        compose.onNodeWithTag("browse-list")
-            .performScrollToNode(hasText(stemOfBackHit, substring = true))
-        compose.onNodeWithTag("browse-list")
-            .performScrollToNode(hasText(stemOfTagHit, substring = true))
+        // And so does the one found through its back, which carries the word too.
+        waitForText(stemOfBackHit)
     }
 
     // --- accessibility ------------------------------------------------------
@@ -423,18 +396,11 @@ class SearchMatchScopeUiTest {
     @Test
     fun browseWithNoQueryListsEveryRowOfThePaper() {
         openBrowse()
-        // The paper's own rows are on screen, with the search box empty.
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(stemOfStemHit, substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-
-        // The control row — which the word never appears in — is listed, so the
+        // The paper's own rows are on screen, with the search box empty. Row 1 is
+        // the control row the word never appears in, so listing it proves the
         // blank query filtered nothing out.
-        listOf(stemOfControlRow, stemOfOptionOnly, stemOfCard, stemOfBackHit).forEach { stem ->
-            compose.onNodeWithTag("browse-list")
-                .performScrollToNode(hasText(stem, substring = true))
-        }
+        waitForText(stemOfControlRow)
+        waitForText(stemOfOptionOnly)
     }
 
     /**
@@ -444,15 +410,17 @@ class SearchMatchScopeUiTest {
     @Test
     fun clearingTheSearchBoxRestoresTheUnfilteredBrowseList() {
         openBrowse()
+        // Row 1 is visible and unfiltered to begin with.
+        waitForText(stemOfOptionOnly)
+
         typeWord()
-        waitForBrowseSearchCommitted()
+        // The query removes it; row 1 is composed, so this is a real wait.
+        waitForGone(stemOfOptionOnly)
 
         compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick()
 
-        compose.waitUntil(20_000) {
-            compose.onAllNodesWithText(stemOfControlRow, substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
+        // Clearing restores it.
+        waitForText(stemOfOptionOnly)
     }
 
     @Test

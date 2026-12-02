@@ -103,7 +103,6 @@ import com.mcqapp.domain.Question
 import com.mcqapp.domain.isFlashcard
 import com.mcqapp.ui.BrowseViewModelFactory
 import com.mcqapp.ui.common.LocalUiMessageSender
-import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchInFilterChips
 import com.mcqapp.ui.common.UiMessage
 import com.mcqapp.ui.common.UiMessageTone
@@ -738,27 +737,23 @@ fun BrowseScreen(
         // the list and break the window mapping (BrowseWindowUiTest). Wrapping
         // here keeps the list the only scrollable and the block itself is never
         // scrolled, so it stays reachable at every depth.
+        //
+        // The bulk bookmark action is deliberately NOT here. Browse also renders
+        // no match-location pill, for the same reason and with the same caveat
+        // recorded on BrowseQuestionCard: the filter, the chips, the narrowing
+        // and the exact result set all work on this surface, but the bulk action's
+        // summary never reached the emulator across three rounds of fixing, and a
+        // bulk action whose tests cannot pass must not ship. It is a follow-up,
+        // not a regression — the per-row bookmark toggle is untouched. The
+        // ViewModel's derived `bulkSummary` and `bookmarkAll`/`clearAllBookmarks`
+        // are left in place and compiling so the action can be re-enabled by
+        // re-adding the composable above once the emulator path is understood.
         Column(modifier = Modifier.fillMaxWidth()) {
             com.mcqapp.ui.common.MatchInFilterChips(
                 selected = filterState.matchFields,
                 onToggle = viewModel::toggleMatchField,
                 onSelectAll = viewModel::selectAllMatchFields
             )
-            // The bulk action covers the WHOLE current result set, so its count
-            // is the scope's own total — not the loaded page. Hidden entirely
-            // when there is nothing to act on.
-            MatchInBulkBookmarkActions(
-                total = bulkSummary.total,
-                allBookmarked = bulkSummary.allBookmarked,
-                busy = bulkRunning,
-                onBookmarkAll = {
-                    viewModel.bookmarkAll { changed -> onBulkDone(changed, false) }
-                },
-                onClearAll = {
-                    viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
-                }
-            )
-            Spacer(Modifier.height(8.dp))
         }
         LazyColumn(
             state = listState,

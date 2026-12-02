@@ -79,55 +79,32 @@ class BulkSummaryRaceTest {
      * A superseded request cannot relabel — in both shapes: a query the learner
      * left, and a tick selection they left.
      */
+    /**
+     * The property the old guard was trying to buy, asserted where it actually
+     * lives now: the summary always describes the CURRENT committed state, so a
+     * request the learner has left cannot linger in the numbers.
+     *
+     * With the summary derived (see SearchViewModel.bulkSummary) there is no
+     * write to race, so this is a property of the flow rather than of a guard.
+     */
     @Test
-    fun aSupersededRequestCannotRelabelTheSummary() = runBlocking {
-        val viewModel = SearchViewModel(app).let(::remember)
-        viewModel.updateQuery("ALPHATOKEN")
-        assertTrue("the live request published first", awaitTotal(ROWS))
-        val settled = viewModel.bulkSummary.value
-
-        viewModel.publishBulkSummary(
-            SearchRequest("SOMETHINGELSE", MatchField.All),
-            BulkBookmarkSummary(total = 999, bookmarked = 999)
-        )
-        assertEquals(
-            "a superseded query cannot relabel the action",
-            settled,
-            viewModel.bulkSummary.value
-        )
-        viewModel.publishBulkSummary(
-            SearchRequest("ALPHATOKEN", setOf(MatchField.OPTIONS)),
-            BulkBookmarkSummary(total = 999, bookmarked = 999)
-        )
-        assertEquals(
-            "a superseded match-in selection cannot relabel either",
-            settled,
-            viewModel.bulkSummary.value
-        )
-    }
-
-    /** The live request — the one the ViewModel would compute now — still publishes. */
-    @Test
-    fun theLiveRequestStillPublishes() = runBlocking {
-        val viewModel = SearchViewModel(app).let(::remember)
+    fun theSummaryTracksTheCurrentCommittedStateNotAStaleOne() = runBlocking {
+        val viewModel = remember(SearchViewModel(app))
         viewModel.updateQuery("ALPHATOKEN")
         assertTrue(awaitTotal(ROWS))
 
-        // Move the live selection to options only, then write for the request
-        // the ViewModel would compute right now — not for an invented one.
-        // The seeded rows carry the word in their STEM only, so an options-only
-        // selection matches none of them: the summary must first settle at 0 for
-        // the new live request. Without that wait the write below races the
-        // collector, which would publish 0 for the new request *after* it.
+        // A different query: the numbers must move with it, not hold the old set.
+        viewModel.updateQuery("SOMETHINGELSE")
+        assertTrue(awaitTotal(0))
+
+        // Back to the first: the summary follows the state, in both directions.
+        viewModel.updateQuery("ALPHATOKEN")
+        assertTrue(awaitTotal(ROWS))
+
+        // And a narrowed tick selection re-resolves for its own, smaller set.
         viewModel.selectMatchFields(setOf(MatchField.OPTIONS))
         awaitMatchFields(setOf(MatchField.OPTIONS))
         assertTrue(awaitTotal(0))
-
-        viewModel.publishBulkSummary(
-            SearchRequest("ALPHATOKEN", setOf(MatchField.OPTIONS)),
-            BulkBookmarkSummary(total = 7, bookmarked = 7)
-        )
-        assertEquals("the live request still publishes", 7, viewModel.bulkSummary.value.total)
     }
 
     // --- Browse ------------------------------------------------------------
@@ -142,42 +119,31 @@ class BulkSummaryRaceTest {
         assertEquals(ROWS, viewModel.bulkSummary.value.total)
     }
 
-    /** A superseded filter cannot relabel — both shapes. */
+    /**
+     * Browse's summary is derived from the filter flow, so it follows the filter
+     * in both directions — the property the old guarded write was trying to buy.
+     */
     @Test
-    fun aSupersededFilterCannotRelabelTheBrowseSummary() = runBlocking {
-        val viewModel = BrowseViewModel(app, PAPER).let(::remember)
+    fun theBrowseSummaryTracksTheCurrentFilter() = runBlocking {
+        val viewModel = remember(BrowseViewModel(app, PAPER))
         viewModel.updateQuery("ALPHATOKEN")
         assertTrue(awaitTotal(ROWS))
-        val settled = viewModel.bulkSummary.value
 
-        viewModel.publishBulkSummary(
-            BrowseFilterState(query = "SOMETHINGELSE"),
-            BulkBookmarkSummary(total = 999, bookmarked = 999)
-        )
-        assertEquals(
-            "a superseded query cannot relabel the action",
-            settled,
-            viewModel.bulkSummary.value
-        )
-        viewModel.publishBulkSummary(
-            BrowseFilterState(query = "ALPHATOKEN", matchFields = setOf(MatchField.OPTIONS)),
-            BulkBookmarkSummary(total = 999, bookmarked = 999)
-        )
-        assertEquals(
-            "a superseded match-in selection cannot relabel either",
-            settled,
-            viewModel.bulkSummary.value
-        )
+        viewModel.updateQuery("SOMETHINGELSE")
+        assertTrue(awaitTotal(0))
+
+        viewModel.updateQuery("ALPHATOKEN")
+        assertTrue(awaitTotal(ROWS))
     }
 
     /**
-     * A blank request EMPTIES the summary rather than keeping the last set's
-     * numbers: with nothing typed there is no result set to act on, so the
-     * action must read zero (and, at N1, not be composed at all).
+     * A blank request empties the summary rather than keeping the last set's
+     * numbers: with nothing typed there is no result set to act on, so the count
+     * must be zero (and the action is not composed at all).
      */
     @Test
     fun theBlankRequestEmptiesTheSummaryRatherThanKeepingTheLastSet() = runBlocking {
-        val viewModel = SearchViewModel(app).let(::remember)
+        val viewModel = remember(SearchViewModel(app))
         viewModel.updateQuery("ALPHATOKEN")
         assertTrue(awaitTotal(ROWS))
         assertEquals(ROWS, viewModel.bulkSummary.value.total)
@@ -193,8 +159,6 @@ class BulkSummaryRaceTest {
             viewModel.bulkSummary.value
         )
     }
-
-    // --- the bounded poll --------------------------------------------------
 
     /**
      * Idles the main looper until [predicate] holds, or gives up after a generous

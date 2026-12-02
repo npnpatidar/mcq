@@ -214,8 +214,11 @@ class EditorTagAutocompleteUiTest {
         )
 
         // Let any pending read finish: it must neither republish the stale
-        // matches nor expand the menu on its own.
-        compose.waitUntil(400) { false }
+        // matches nor expand the menu on its own. Wait past the 150 ms debounce
+        // with a predicate that actually becomes true, so the harness cannot
+        // time out on an impossible condition.
+        val started = System.currentTimeMillis()
+        compose.waitUntil(1_000) { System.currentTimeMillis() - started >= 450 }
         waitForChip("Photosynthesis")
         assertEquals("", editableValue())
         assertTrue(

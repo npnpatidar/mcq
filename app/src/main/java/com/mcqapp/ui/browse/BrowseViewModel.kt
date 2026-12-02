@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -462,33 +463,8 @@ class BrowseViewModel(
     }
 
     /**
-     * How many questions the current filtered view holds, and how many of them
-     * are already bookmarked — both over the WHOLE result set (the scope's own
-     * SQL, not the loaded window), so the bulk action's count is real and the
-     * "Clear all bookmarks" mirror is offered only when the whole set is
-     * bookmarked.
-     */
-    /**
-     * How many questions the current result set holds, and how many of them are
-     * already bookmarked — both over the WHOLE set, resolved from the scope's own
-     * SQL rather than the loaded page.
-     *
-     * DERIVED, not written: a `combine` of the filter flow (what the list pages
-     * from) and a bookmark epoch bumped after every bookmark write, with
-     * `mapLatest` resolving the ids for the filter that is current when the
-     * previous walk finishes.
-     *
-     * This replaces a guarded write, and the reason is worth recording. The
-     * summary had two writers — a collector on the filter flow, and the bulk path
-     * after a write — both publishing the same numbers. The guard meant to stop
-     * the bulk path clobbering a newer filter was ALSO dropping the collector's
-     * own writes, because it ran after a suspend id walk during which the filter
-     * could move on; the loss showed up as the bulk action's count staying at
-     * zero, so the action was never composed. Derived state has no write to lose.
-     */
-    /**
-     * Bumped after every bookmark write, so the summary re-resolves for the
-     * request that produced the visible rows.
+     * Bumped after every successful bookmark write — bulk, per-row and set —
+     * so the summary re-resolves for the filter that produced the visible rows.
      */
     private val bookmarkEpoch = MutableStateFlow(0L)
 
@@ -499,11 +475,28 @@ class BrowseViewModel(
     /** The last bulk-removal snapshot, for its Undo. */
     private var lastRemovedBookmarks: RemovedBookmarks? = null
 
+    /**
+     * How many questions the current result set holds, and how many of them are
+     * already bookmarked — both over the WHOLE set, resolved from the scope's own
+     * SQL rather than the loaded page.
+     *
+     * DERIVED, not written: this is a `combine` of the filter flow (the state the
+     * list pages from) and [bookmarkEpoch]. `mapLatest` re-walks the ids for the
+     * filter current when a previous walk finishes, cancelling a superseded one,
+     * and `stateIn(..., WhileSubscribed(5000), empty)` shares one resolution
+     * while a screen observes it. There is no guarded write here: the numbers
+     * always describe the state the collector is reading, so a write that lands
+     * during a walk cannot clobber a newer filter's count. An upstream failure
+     * emits an empty summary instead of terminating the sharing coroutine and
+     * freezing the last numbers in place
+     * (https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/state-in.html).
+     */
     val bulkSummary: StateFlow<BulkBookmarkSummary> = combine(
         filters,
         bookmarkEpoch
     ) { request, _ -> request.state }
         .mapLatest { state -> summaryOf(state) }
+        .catch { emit(BulkBookmarkSummary()) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
@@ -571,10 +564,9 @@ class BrowseViewModel(
                 val ids = repository.browseFilteredIds(scopeFor(state))
                 val changed = body(ids)
                 if (ids.isNotEmpty()) observeBookmarks(ids)
-                // Re-labelled for the set this run actually wrote, and only if
-                // that filter is still the live one — a filter change that landed
-                // while the run was walking the ids must not have its numbers
-                // overwritten by the run it superseded.
+                // Bump the epoch, not the summary: the derived flow re-walks the
+                // ids for whatever filter is live now, so a filter change that
+                // landed during this run cannot be overwritten by its numbers.
                 if (changed > 0) bookmarkEpochChanged()
                 onDone(changed)
             } catch (e: CancellationException) {
@@ -662,6 +654,9 @@ class BrowseViewModel(
                 _bookmarkedIds.update { current ->
                     if (questionId in current) current - questionId else current + questionId
                 }
+                // A row flip changes whether the whole result set is bookmarked;
+                // the derived summary must re-resolve or the mirror stays stale.
+                bookmarkEpochChanged()
             } catch (e: Exception) {
                 reportActionFailure(R.string.browse_bookmark_failed, e)
             }
@@ -1185,6 +1180,7 @@ class BrowseViewModel(
             try {
                 val changed = repository.setBookmarked(ids, bookmarked)
                 observeBookmarks(ids.toList())
+                if (changed > 0) bookmarkEpochChanged()
                 onDone(changed)
             } catch (e: Exception) {
                 reportActionFailure(R.string.browse_bookmark_failed, e)

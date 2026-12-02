@@ -18,6 +18,7 @@ import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
 import com.mcqapp.ui.browse.BrowseScreen
 import com.mcqapp.ui.search.SearchScreen
+import com.mcqapp.ui.search.SearchViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,12 +39,15 @@ import org.junit.runner.RunWith
  *   than reading the visible list is what catches a page-only implementation.
  * - [theMirrorActionAppearsOnceTheWholeSetIsBookmarked] — "Bookmark all" turns
  *   into "Clear all bookmarks" and back, so the two cannot both be offered.
- * - [clearingAllBookmarksRemovesTheWholeSetAndOffersUndo] — the destructive half
- *   keeps an Undo, the same affordance the app already uses for bulk removals.
- * - [aPartiallyBookmarkedSetKeepsTheAddAction] — clearing there would lose the
- *   bookmarks already made, so the mirror must not appear.
- * - [theActionIsDisabledWhileItRuns] — a second tap cannot start an overlapping
- *   bulk over the same set.
+ * - [clearingAllBookmarksRemovesTheWholeSet] — the destructive half removes
+ *   every bookmark of the set and puts the add action back.
+ * - [aPartiallyBookmarkedSetKeepsTheAddAction] — one row is bookmarked through
+ *   the per-row action production uses; once the summary re-resolves for that
+ *   partial set, the mirror must not appear (clearing there would lose the
+ *   bookmark already made).
+ * - [theBulkWriteSettlesIntoItsMirrorAndWritesEveryRow] — after one tap the
+ *   action settles into its mirror and the write reaches every row. This does
+ *   not prove a busy window: the real 45-row write is shorter than a UI poll.
  * - [nRecomputesWhenTheQueryOrTheMatchInSelectionChanges] — the label follows
  *   the committed request, not the live field.
  * - [browseBulkBookmarkAllCoversTheWholeResultSet] — the same contract on
@@ -125,6 +129,13 @@ class SearchBulkBookmarkUiTest {
 
     private fun openSearch() {
         compose.setContent { SearchScreen(navController = rememberNavController()) }
+    }
+
+    /** An explicit ViewModel lets a test watch the derived summary re-resolve. */
+    private fun openSearch(viewModel: SearchViewModel) {
+        compose.setContent {
+            SearchScreen(navController = rememberNavController(), viewModel = viewModel)
+        }
     }
 
     private fun openBrowse() {
@@ -245,7 +256,7 @@ class SearchBulkBookmarkUiTest {
     }
 
     @Test
-    fun clearingAllBookmarksRemovesTheWholeSetAndOffersUndo() {
+    fun clearingAllBookmarksRemovesTheWholeSet() {
         openSearch()
         typeWord()
         waitForText(bookmarkAllLabel())
@@ -254,8 +265,9 @@ class SearchBulkBookmarkUiTest {
 
         compose.onNodeWithTag("match-in-clear-bookmarks").performClick()
 
-        // The destructive half reports what it removed, and the removal covers
-        // the whole set.
+        // The destructive half removes every bookmark of the set and the add
+        // action comes back. No Undo node is asserted: this harness supplies no
+        // message sender, so the snackbar action is not composed here.
         waitForGone(clearAllLabel())
         compose.waitUntil(30_000) {
             runBlocking {
@@ -267,24 +279,38 @@ class SearchBulkBookmarkUiTest {
 
     @Test
     fun aPartiallyBookmarkedSetKeepsTheAddAction() {
-        // Bookmark one row of the small set by hand, so the set is partial.
-        openSearch()
+        // An explicit ViewModel exposes the derived summary, so the test can
+        // prove the label was RE-resolved after the write rather than checking
+        // the add action that was already on screen before it.
+        val viewModel = SearchViewModel(app)
+        openSearch(viewModel)
         typeWord("SMALLTOKEN")
         waitForText(app.getString(R.string.search_bookmark_all, FEW))
-        compose.onAllNodesWithText(
-            app.getString(R.string.browse_add_bookmark), substring = true
-        ).fetchSemanticsNodes()
-            .firstOrNull()
-        runBlocking {
-            repository.toggleBookmark("$PAPER-few-0")
-        }
         compose.waitUntil(20_000) {
+            viewModel.bulkSummary.value.total == FEW
+        }
+        assertEquals(0, viewModel.bulkSummary.value.bookmarked)
+
+        // Make the set partial through the per-row action the learner uses.
+        // It goes through the ViewModel, so the bookmark epoch bumps and the
+        // summary re-resolves for the committed request, exactly as in use.
+        compose.onAllNodesWithContentDescription(
+            app.getString(R.string.browse_add_bookmark)
+        )[0].performClick()
+        compose.waitUntil(20_000) {
+            viewModel.bulkSummary.value.let { it.total == FEW && it.bookmarked == 1 }
+        }
+
+        // Now that the label has been recomputed for a PARTIAL set, it must
+        // still be the add action, and the clear-mirror must not appear.
+        assertTrue(
+            "a partial set keeps the add action",
             compose.onAllNodesWithText(
                 app.getString(R.string.search_bookmark_all, FEW), substring = true
             ).fetchSemanticsNodes().isNotEmpty()
-        }
+        )
         assertTrue(
-            "a partial set keeps the add action",
+            "a partial set must not offer to clear all bookmarks",
             compose.onAllNodesWithText(
                 app.getString(R.string.search_clear_bookmarks_all, FEW), substring = true
             ).fetchSemanticsNodes().isEmpty()
@@ -292,15 +318,15 @@ class SearchBulkBookmarkUiTest {
     }
 
     /**
-     * The re-entrancy guard is asserted in [BulkSummaryRaceTest] (two writers
-     * racing the same summary), and at the ViewModel seam it is a single flag.
-     * Asserting it here means waiting for a progress line that lives for as long
-     * as the write takes — on a 45-row set that is shorter than the poll — so
-     * the UI-level check is that the action reaches a settled state at all and
-     * that the run's own re-label is the one that sticks.
+     * One tap runs the bulk write to completion: the action settles into its
+     * mirror and every row of the set is bookmarked. This deliberately does not
+     * claim a busy-window check — with the real repository the write is over
+     * before a UI poll can see it, and a deterministic disabled assertion would
+     * need an injected slow repository, which this harness does not have.
+     * [BulkSummaryRaceTest] covers derived-summary publication, not a guard.
      */
     @Test
-    fun theActionSettlesIntoItsMirrorRatherThanReTapping() {
+    fun theBulkWriteSettlesIntoItsMirrorAndWritesEveryRow() {
         openSearch()
         typeWord()
         waitForText(bookmarkAllLabel())

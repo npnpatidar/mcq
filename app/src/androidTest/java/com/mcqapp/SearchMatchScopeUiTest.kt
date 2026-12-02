@@ -197,19 +197,23 @@ class SearchMatchScopeUiTest {
     }
 
     /**
-     * Waits until the list tagged [tag] reports rows.
+     * Waits until the list tagged [tag] reports rows — [expected] rows exactly
+     * when supplied, or any rows otherwise.
      *
      * A LazyColumn publishes its length as `CollectionInfo`, so this is the
      * list's own settled signal and needs no node to be on screen. Waiting for
      * a row's *text* instead is circular here: the row is below the fold until
-     * it is scrolled to, and it cannot be scrolled to until it exists.
+     * it is scrolled to, and it cannot be scrolled to until it exists. Compose
+     * takes `rowCount` from `LazyListState.layoutInfo.totalItemsCount`, i.e. all
+     * the list's items, including placeholders and the sticky controls header
+     * (https://android.googlesource.com/platform/frameworks/support/+/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/layout/LazyLayoutSemantics.kt).
      */
-    private fun waitForListRows(tag: String) {
+    private fun waitForListRows(tag: String, expected: Int? = null) {
         compose.waitUntil(20_000) {
             val rows = compose.onNodeWithTag(tag).fetchSemanticsNode()
                 .config[androidx.compose.ui.semantics.SemanticsProperties.CollectionInfo]
                 ?.rowCount ?: 0
-            rows > 0
+            if (expected == null) rows > 0 else rows == expected
         }
     }
 
@@ -237,10 +241,17 @@ class SearchMatchScopeUiTest {
      * Asserts the pill on the Browse row carrying [stem], without scrolling the
      * list: every caller picks a row that the seed and query put in the first
      * viewport (option-only is row 1, the stem hit row 2, after the control row
-     * leaves). The pill and the stem share the row's composition, so waiting for
-     * the stem also guarantees the pill has been composed.
+     * leaves).
+     *
+     * A row's presence alone is NOT proof of a committed query on Browse: before
+     * the 300 ms debounce fires the whole paper is listed, so the option-only row
+     * is already on screen while no row carries a pill. The control row has the
+     * word nowhere; its disappearance is the settle signal and must come before
+     * any pill assertion. The pill and the stem then share the row's composition,
+     * so waiting for the stem also guarantees the pill has been composed.
      */
     private fun assertBrowseRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
+        waitForGone(stemOfControlRow)
         waitForText(stem)
         val pills = compose.onAllNodesWithText(text(pillRes), substring = true)
         assertTrue(
@@ -428,16 +439,17 @@ class SearchMatchScopeUiTest {
             )
         }
         // And the filter behaves: the first rows of the paper are still listed
-        // under the query.
-        //
-        // Everything asserted here is VISIBLE text: a LazyColumn composes only
-        // the viewport, so a row below the fold has no semantics at all, and
-        // waiting on it — or scrolling to it — races the pager. The rows the
-        // seeded paper puts in the first viewport are enough to prove the query
-        // took effect.
+        // under the query. Only the first two are read by text — with the bulk
+        // action above the list on a 320 dp screen the back hit is row 3, below
+        // the fold, and a LazyColumn composes no semantics for it at all.
         waitForText(stemOfOptionOnly)
         waitForText(stemOfStemHit)
-        waitForText(stemOfBackHit)
+        // The list's own count is viewport-independent. Of the seven seeded
+        // rows only the control row lacks "Tejaji", so committing the query
+        // leaves six question rows; plus the sticky controls header (item 0)
+        // that is seven items. Before the commit it is eight, so this also
+        // proves the filter ran, without ever needing the third row on screen.
+        waitForListRows("browse-list", FILTERED_BROWSE_ROWS)
     }
 
     /**
@@ -560,5 +572,7 @@ class SearchMatchScopeUiTest {
         const val PAPER = "matchscope-paper"
         const val CAT = "matchscope-cat"
         const val WORD = "Tejaji"
+        /** Six matching seed rows plus Browse's sticky controls header. */
+        const val FILTERED_BROWSE_ROWS = 7
     }
 }

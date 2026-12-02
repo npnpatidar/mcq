@@ -43,7 +43,7 @@ import com.mcqapp.ui.theme.matchPillPalette
  * was found, so this row sits beside those, not instead of them.
  */
 
-/** One chip's own label. Both surfaces render the same six, in this order. */
+/** One chip's own label. The chips' order is [orderedMatchFields], not this `when`. */
 @StringRes
 internal fun matchFieldLabelRes(field: MatchField): Int =
     when (field) {
@@ -56,8 +56,33 @@ internal fun matchFieldLabelRes(field: MatchField): Int =
     }
 
 /**
+ * The display order of the six chips, shared by Search and Browse: Question,
+ * All options, Correct option, Explanation, Tags, Passage — the order the
+ * owner specified, with the "All six" reset chip ahead of them.
+ *
+ * This is deliberately NOT [MatchField.entries]: the enum's declaration order
+ * follows its codes, and those codes are SQL match PRIORITY (a correct option
+ * outranks any option), which puts Correct option before All options. The
+ * priority is needed by the `CASE` that labels results; it is not a display
+ * order. Keeping the two orders separate lets either change without breaking
+ * the other.
+ */
+internal val orderedMatchFields: List<MatchField> = listOf(
+    MatchField.QUESTION_TEXT,
+    MatchField.OPTIONS,
+    MatchField.CORRECT_OPTION,
+    MatchField.BACK,
+    MatchField.TAGS,
+    MatchField.PASSAGE
+)
+
+/**
  * The row of ticks. [selected] holds the fields the learner allowed; an empty
  * set is a real choice (it matches nothing), never "all".
+ *
+ * The six field chips come from [orderedMatchFields], the owner's display
+ * order, with "All six" first; [MatchField]'s codes are SQL priority and must
+ * not be used to order what the learner sees.
  *
  * A plain WRAPPING `FlowRow`: whether it wraps or runs on one line is decided
  * by the width constraint the caller passes, not by this composable.
@@ -109,7 +134,7 @@ fun MatchInFilterChips(
             },
             modifier = Modifier.padding(end = 6.dp)
         )
-        MatchField.entries.forEachIndexed { index, field ->
+        orderedMatchFields.forEachIndexed { index, field ->
             val label = stringResource(matchFieldLabelRes(field))
             val isOn = field in selected
             val state = stringResource(
@@ -121,7 +146,7 @@ fun MatchInFilterChips(
                 onClick = { onToggle(field) },
                 label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier
-                    .padding(end = if (index == MatchField.entries.lastIndex) 0.dp else 6.dp)
+                    .padding(end = if (index == orderedMatchFields.lastIndex) 0.dp else 6.dp)
                     .semantics { contentDescription = description }
             )
         }

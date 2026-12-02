@@ -2,9 +2,12 @@ package com.mcqapp
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -40,8 +43,8 @@ class BrowseWindowUiTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val repository
-        get() = (ApplicationProvider.getApplicationContext() as McqApplication).repository
+    private val app get() = ApplicationProvider.getApplicationContext() as McqApplication
+    private val repository get() = app.repository
 
     @Before
     fun seed() = runBlocking {
@@ -126,6 +129,41 @@ class BrowseWindowUiTest {
         scrollToQuestion(MID)
         awaitOption("opt-$MID-a")
         compose.onNodeWithText("opt-$MID-a").assertIsDisplayed()
+    }
+
+    /**
+     * Match-field chips re-scope Browse's SQL, so changing one while rows are
+     * ticked must leave selection mode — otherwise the bulk actions would apply
+     * to ids no longer in the result set. The chips sit in the always-visible
+     * `browse-match-chips` strip, so they are tappable without expanding the
+     * collapsible filter panel.
+     */
+    @Test
+    fun untickingAMatchFieldLeavesSelectionMode() {
+        open()
+        awaitOption("opt-1-a")
+
+        compose.onNodeWithText(app.getString(R.string.select), substring = false).performClick()
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.r2_browse_select_question, 1)
+        ).performClick()
+        // A real tick under the old scope, not just the mode flag.
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(app.getString(R.string.n_selected, 1))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("browse-select-overflow").assertIsDisplayed()
+
+        // The "Match in" chips are live during selection mode (that is the point
+        // of the regression): untick one field and watch the selection go away.
+        compose.onNodeWithText(app.getString(R.string.search_match_question_text)).performClick()
+
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithTag("browse-select-overflow")
+                .fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("browse-select-overflow").assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.select), substring = false).assertIsDisplayed()
     }
 
     private companion object {

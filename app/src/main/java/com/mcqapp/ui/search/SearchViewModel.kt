@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -303,41 +304,37 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private var lastRemovedBookmarks: RemovedBookmarks? = null
 
     /**
+     * Bumped after every successful bookmark write — bulk or per-row — so the
+     * summary re-resolves for the request that produced the visible rows: a
+     * write changes which of them are bookmarked, and therefore whether the
+     * mirror action is offered.
+     */
+    private val bookmarkEpoch = MutableStateFlow(0L)
+
+    /**
      * How many questions the committed result set holds, and how many of them
      * are already bookmarked — both over the WHOLE set, resolved from the same
      * committed request the list is showing. The bulk action's count is therefore
      * the header's number, and the "Clear all bookmarks" mirror is offered only
      * when the whole set really is bookmarked.
      *
-     * DERIVED, not written. It is a `combine` of exactly the two things it
-     * describes — the committed request (which still carries the 300 ms
-     * debounce, so the debounce is unchanged) and a bookmark epoch that every
-     * bookmark write bumps — and `mapLatest` then resolves the ids for the
-     * request that is current when the previous walk finishes, cancelling a
-     * superseded walk.
-     *
-     * This replaces a guarded write, and the reason is worth recording. The
-     * summary had two writers — a collector on every committed request, and the
-     * bulk path after a write — both publishing the same numbers. The guard
-     * meant to stop the bulk path clobbering a newer request was ALSO dropping
-     * the collector's writes, because it ran after a suspend id walk during which
-     * the state could move on. The loss showed up as the bulk action's count
-     * staying at zero on Browse, where the filter changes under the walk. Derived
-     * state has no write to lose: whatever the UI is observing is what the summary
-     * describes, by construction.
+     * DERIVED, not written: this is a `combine` of exactly the two things it
+     * describes — the committed request (still debounced by 300 ms, so the
+     * debounce is unchanged) and [bookmarkEpoch]. `mapLatest` resolves the ids
+     * for the request current when a previous walk finishes, cancelling a
+     * superseded one, and `stateIn(..., WhileSubscribed(5000), empty)` shares one
+     * resolution while a screen observes it. There is no guarded write to race:
+     * the numbers always describe the request the collector is reading. An
+     * upstream failure emits an empty summary instead of terminating the
+     * sharing coroutine and freezing the last numbers in place
+     * (https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/state-in.html).
      */
-    /**
-     * Bumped after every bookmark write, so the summary re-resolves for the
-     * request that produced the visible rows: a write changes which of them are
-     * bookmarked, and therefore whether the mirror action is offered.
-     */
-    private val bookmarkEpoch = MutableStateFlow(0L)
-
     val bulkSummary: StateFlow<BulkBookmarkSummary> = combine(
         committed,
         bookmarkEpoch
     ) { request, _ -> request }
         .mapLatest { request -> summaryOf(request) }
+        .catch { emit(BulkBookmarkSummary()) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),

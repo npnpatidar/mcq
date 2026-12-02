@@ -597,7 +597,16 @@ fun BrowseScreen(
         // stay tappable in selection mode (consolidated_bugs.md F7). The
         // selection is dropped wholesale; pruning to the visible window cannot
         // work, because paging hides rows beyond the loaded pages too.
-        LaunchedEffect(filterState.query, filterState.categoryFilterIds, filterState.filter) {
+        // Match fields re-scope the very same SQL, so they belong in this key:
+        // unticking a chip in selection mode used to leave a selection that the
+        // bulk actions would apply to rows no longer in the result set. The Set
+        // is structural (enum values), so Compose can compare it as a key.
+        LaunchedEffect(
+            filterState.query,
+            filterState.categoryFilterIds,
+            filterState.filter,
+            filterState.matchFields
+        ) {
             if (selectionMode) {
                 selectionMode = false
                 selectedIds = emptySet()
@@ -1900,9 +1909,11 @@ private fun BrowseQuestionCard(
             ) {
                 // Where the term matched, drawn only when the SQL named a
                 // genuine location: MatchField.of(NO_MATCH) is null, so a row
-                // that is not a search result (blank query, or kept only by the
-                // prefilter's fragment arm) renders no pill rather than a guess.
-                // Same composable, copy and colours as global Search.
+                // that is not a search result renders no pill rather than a
+                // guess. On Browse that means a blank query: unlike global
+                // Search's prefilter, pagingRefsByCategories has no fragment
+                // arm, and a non-blank query only returns rows that matched a
+                // ticked field. Same composable, copy and colours as Search.
                 if (matchKind != null) {
                     MatchKindPill(
                         kind = matchKind,

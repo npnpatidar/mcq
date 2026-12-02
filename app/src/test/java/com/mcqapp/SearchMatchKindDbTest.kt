@@ -298,10 +298,14 @@ class SearchMatchKindDbTest {
                 allFlags.correctOption, allFlags.back, allFlags.tags, allFlags.passage)
 
         assertTrue(rows.isNotEmpty())
-        rows.forEach { row ->
-            assertTrue(row.question.id.isNotEmpty())
-            assertEquals(row.question.id, row.question.id)
-        }
+        val stemRow = rows.single { it.question.id == "q-text" }
+        assertEquals(CAT, stemRow.question.categoryId)
+        assertEquals("the tejaji story", stemRow.question.searchText)
+        assertEquals("the tejaji story", stemRow.question.searchTextFolded)
+        assertEquals(MatchField.QUESTION_TEXT.code, stemRow.matchKind)
+        val backRow = rows.single { it.question.id == "q-back" }
+        assertEquals("because tejaji rode", backRow.question.backText)
+        assertEquals(MatchField.BACK.code, backRow.matchKind)
         // Ordering is unchanged: newest rowid first.
         val rowids = rows.map { it.question.id }
         assertTrue(rowids.contains("q-everywhere"))

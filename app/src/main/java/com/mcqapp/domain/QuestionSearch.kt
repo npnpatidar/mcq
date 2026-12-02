@@ -230,9 +230,11 @@ object QuestionSearch {
  * [com.mcqapp.data.local.QuestionRef.matchKind] honest for the unfiltered
  * paths.
  *
- * The enum's own order is the CHIP order the owner specified (Question text,
- * All options, Correct option, Explanation, Tags, Passage), which is why the
- * priority codes are not simply the ordinal + 1.
+ * The enum's own order is NOT the chip order: its codes are the SQL priority
+ * above, so [CORRECT_OPTION] precedes [OPTIONS] here while the owner's chip
+ * order puts All options before Correct option. The UI renders the chips from
+ * an explicit display-ordered list instead of [entries]; keep the two orders
+ * independent so a CASE-arm change cannot silently reorder the controls.
  */
 enum class MatchField(val code: Int) {
     QUESTION_TEXT(1),

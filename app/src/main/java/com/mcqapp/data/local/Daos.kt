@@ -888,11 +888,12 @@ interface QuestionDao {
             "AS answerKeyCount, " +
             "(SELECT COUNT(*) FROM options o WHERE o.questionId = questions.id) AS optionCount, " +
             // Where the term matched, computed by SQL over the SAME ticked
-            // predicates in priority order: question text, any option, a
-            // correct option, the back, a tag, the passage. Every arm is
-            // guarded by its own flag, so an unticked field can neither match
-            // nor win the label; `ELSE 0` is the defensive "nothing matched",
-            // which a non-blank query cannot reach.
+            // predicates in priority order: question text, a correct option,
+            // any option, the back, a tag, the passage. Every arm is guarded
+            // by its own flag, so an unticked field can neither match nor win
+            // the label; `ELSE 0` is the defensive "nothing matched", which a
+            // non-blank query cannot reach. This is match priority, NOT the
+            // chip display order (where All options precedes Correct option).
             "CASE " +
             // A blank query must not label anything: with `:query = ''` the
             // LIKE becomes `'%%'`, which is true of every non-null string, so

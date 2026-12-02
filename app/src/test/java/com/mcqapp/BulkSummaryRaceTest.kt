@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.mcqapp.data.repository.BulkBookmarkSummary
+import com.mcqapp.data.repository.setBookmarked
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
@@ -28,17 +29,20 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The bulk summary's two writers.
+ * The derived bulk summary on both search surfaces.
  *
- * The collector that refreshes `bulkSummary` on every committed request and the
- * bulk path that re-labels it after a write both publish the same numbers, so a
- * bulk run that walks its id set while a new request commits can land its write
- * *after* the newer one and relabel the action with the old set's count. Both
- * ViewModels guard this by tagging the summary with the request it was computed
- * from and dropping a write whose request is no longer the live one.
+ * [SearchViewModel.bulkSummary] and [BrowseViewModel.bulkSummary] are a
+ * `combine` of the committed request/filter and a bookmark epoch, resolved with
+ * `mapLatest` and shared through `stateIn(..., WhileSubscribed(5000), empty)`.
+ * There is no guarded write and no request tag: every successful bookmark write
+ * bumps the epoch, and the summary re-walks the ids for the state live when the
+ * walk runs, so a superseded request cannot linger in the numbers.
  *
- * Robolectric with the real repository (the guard needs a live ViewModel and a
- * request that only the database can answer). CI (x86_64) is authoritative here.
+ * These tests pin that contract in both directions (a live total, a stale
+ * request left behind, a blank query emptying the summary) and the writes that
+ * must bump the epoch (per-row toggle and a selection bookmark set). Robolectric
+ * with the real repository: the counts only the database can answer. CI (x86_64)
+ * is authoritative here.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestMcqApplication::class)
@@ -103,16 +107,11 @@ class BulkSummaryRaceTest {
     }
 
     /**
-     * A superseded request cannot relabel — in both shapes: a query the learner
-     * left, and a tick selection they left.
-     */
-    /**
-     * The property the old guard was trying to buy, asserted where it actually
-     * lives now: the summary always describes the CURRENT committed state, so a
-     * request the learner has left cannot linger in the numbers.
-     *
-     * With the summary derived (see SearchViewModel.bulkSummary) there is no
-     * write to race, so this is a property of the flow rather than of a guard.
+     * The summary always describes the CURRENT committed state, in both shapes
+     * a learner can leave behind: a query they typed over, and a tick selection
+     * they narrowed. With the summary derived (see SearchViewModel.bulkSummary)
+     * there is no write to race, so this is a property of the flow rather than
+     * of a guard: mapLatest cancels the superseded id walk.
      */
     @Test
     fun theSummaryTracksTheCurrentCommittedStateNotAStaleOne() = runBlocking {
@@ -187,6 +186,57 @@ class BulkSummaryRaceTest {
         )
     }
 
+    // --- bookmark writes that must refresh the derived summary ---------------
+
+    /**
+     * A per-row unbookmark used to change the database but not the epoch, so the
+     * summary still offered "Clear all bookmarks" for a set that was no longer
+     * all bookmarked. The epoch bump in toggleBookmark is what makes this flip.
+     */
+    @Test
+    fun aPerRowUnbookmarkRefreshesTheAllBookmarkedMirror() = runBlocking {
+        repository.setBookmarked(rowIds(), true)
+        val viewModel = remember(BrowseViewModel(app, PAPER))
+        viewModel.updateQuery("ALPHATOKEN")
+        assertTrue(awaitTotal(ROWS))
+        assertTrue(awaitSummary { summaryOf(lastViewModel).allBookmarked })
+
+        viewModel.toggleBookmark("$PAPER-q0")
+
+        assertTrue(
+            "one row off must drop the count and clear the all-bookmarked mirror",
+            awaitSummary {
+                val summary = summaryOf(lastViewModel)
+                !summary.allBookmarked && summary.bookmarked == ROWS - 1
+            }
+        )
+        assertEquals(ROWS - 1, viewModel.bulkSummary.value.bookmarked)
+    }
+
+    /**
+     * The selection-mode bulk set path (setBookmarks) used to write the rows
+     * without bumping the epoch, leaving "Bookmark all" on screen for a set that
+     * had just become fully bookmarked.
+     */
+    @Test
+    fun aSelectionBookmarkSetRefreshesTheAllBookmarkedMirror() = runBlocking {
+        val viewModel = remember(BrowseViewModel(app, PAPER))
+        viewModel.updateQuery("ALPHATOKEN")
+        assertTrue(awaitTotal(ROWS))
+        assertTrue(awaitSummary { !summaryOf(lastViewModel).allBookmarked })
+
+        viewModel.setBookmarks(rowIds().toSet(), true)
+
+        assertTrue(
+            "a successful setBookmarks must publish the all-bookmarked mirror",
+            awaitSummary { summaryOf(lastViewModel).allBookmarked }
+        )
+        assertEquals(ROWS, viewModel.bulkSummary.value.bookmarked)
+    }
+
+    /** The seeded result set's ids, in seed order. */
+    private fun rowIds(): List<String> = (0 until ROWS).map { i -> "$PAPER-q$i" }
+
     /**
      * Idles the main looper until [predicate] holds, or gives up after a generous
      * budget. The shape is the suite's own (SessionLoadFailureTest.awaitCondition):
@@ -200,7 +250,7 @@ class BulkSummaryRaceTest {
      *    nothing publishes unless the looper is pumped — and a
      *    `runBlocking { delay(...) }` blocks the very thread that would publish,
      *    which is why an earlier helper here saw the summary stuck at its initial
-     *    0 and read the failure as a guard defect.
+     *    0 and read the failure as a derived-summary defect.
      * 2. The clock is also ADVANCED (`idleFor`), not just drained. The Search
      *    request passes through `debounce(300)`, which posts a task 300 ms into
      *    the future; draining with `idle()` alone only runs tasks already due, so

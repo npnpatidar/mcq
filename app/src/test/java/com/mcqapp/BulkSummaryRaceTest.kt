@@ -115,8 +115,13 @@ class BulkSummaryRaceTest {
 
         // Move the live selection to options only, then write for the request
         // the ViewModel would compute right now — not for an invented one.
+        // The seeded rows carry the word in their STEM only, so an options-only
+        // selection matches none of them: the summary must first settle at 0 for
+        // the new live request. Without that wait the write below races the
+        // collector, which would publish 0 for the new request *after* it.
         viewModel.selectMatchFields(setOf(MatchField.OPTIONS))
         awaitMatchFields(setOf(MatchField.OPTIONS))
+        assertTrue(awaitTotal(0))
 
         viewModel.publishBulkSummary(
             SearchRequest("ALPHATOKEN", setOf(MatchField.OPTIONS)),
@@ -192,24 +197,42 @@ class BulkSummaryRaceTest {
     // --- the bounded poll --------------------------------------------------
 
     /**
-     * Idles the main looper until [predicate] holds, or gives up after ~2s — the
-     * idiom this suite already uses (see SessionLoadFailureTest.awaitCondition).
+     * Idles the main looper until [predicate] holds, or gives up after a generous
+     * budget. The shape is the suite's own (SessionLoadFailureTest.awaitCondition):
+     * idle FIRST, then a short sleep, then check, with a `repeat`-style early exit.
      *
-     * The looper is idled FIRST and the sleep comes second, and the loop is
-     * bounded by iterations rather than a duration handed to `idleFor`. Both
-     * details matter: `viewModelScope` is Dispatchers.Main.immediate and
-     * Robolectric's main looper is paused, so nothing publishes unless the looper
-     * is pumped; and a `runBlocking { delay(...) }` blocks the very thread that
-     * would publish — which is why an earlier helper here saw the summary stuck
-     * at its initial 0 and read the failure as a guard defect. The predicate is
-     * supplied per call so ONE helper serves both directions: a live request
-     * publishing its total, and a blank request emptying it back to zero.
+     * Three things this shape is careful about, all learned the hard way on this
+     * class:
+     *
+     * 1. The looper is idled, never slept past. `viewModelScope` is
+     *    Dispatchers.Main.immediate and Robolectric's main looper is paused, so
+     *    nothing publishes unless the looper is pumped — and a
+     *    `runBlocking { delay(...) }` blocks the very thread that would publish,
+     *    which is why an earlier helper here saw the summary stuck at its initial
+     *    0 and read the failure as a guard defect.
+     * 2. The clock is also ADVANCED (`idleFor`), not just drained. The Search
+     *    request passes through `debounce(300)`, which posts a task 300 ms into
+     *    the future; draining with `idle()` alone only runs tasks already due, so
+     *    that task never fires and the predicate never becomes true. Browse's
+     *    filter is a plain StateFlow with no delay, which is why Browse settled
+     *    and Search did not — the difference was the debounce, not the guard.
+     * 3. The budget is sized for a loaded runner: 2 000 iterations, each idling
+     *    and advancing the clock, is tens of seconds of both wall and looper time
+     *    — far beyond "300 ms of debounce plus a full result-set id walk".
+     *
+     * The predicate is supplied per call, so ONE helper serves both directions and
+     * each test waits for exactly the summary it needs: a live request publishing
+     * its total, or a blank request emptying it. No poll's predicate can be
+     * "a value the flow never reaches" — every wait here is for a state the
+     * ViewModel is guaranteed to publish for that request.
      */
     private fun awaitSummary(predicate: () -> Boolean): Boolean {
-        repeat(400) {
-            shadowOf(Looper.getMainLooper()).idle()
+        repeat(POLL_ITERATIONS) {
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idle()
+            looper.idleFor(java.time.Duration.ofMillis(POLL_ADVANCE_MS))
             if (predicate()) return true
-            Thread.sleep(5)
+            Thread.sleep(POLL_SLEEP_MS)
         }
         return predicate()
     }
@@ -224,15 +247,16 @@ class BulkSummaryRaceTest {
 
     /**
      * Waits for the ViewModel to actually hold [expected] as its live selection,
-     * with the same bounded-poll idiom. Needed before a write can be aimed at the
-     * live request: the point of "the live request still publishes" is that the
-     * write matches the request the ViewModel would compute NOW.
+     * so a later write can be aimed at the request it would compute NOW. Same
+     * poll as [awaitSummary].
      */
     private fun awaitMatchFields(expected: Set<MatchField>) {
-        repeat(400) {
-            shadowOf(Looper.getMainLooper()).idle()
+        repeat(POLL_ITERATIONS) {
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idle()
+            looper.idleFor(java.time.Duration.ofMillis(POLL_ADVANCE_MS))
             if (searchViewModel().state.value.matchFields == expected) return
-            Thread.sleep(5)
+            Thread.sleep(POLL_SLEEP_MS)
         }
     }
 
@@ -256,5 +280,19 @@ class BulkSummaryRaceTest {
         const val PAPER = "race-paper"
         const val CAT = "race-cat"
         const val ROWS = 3
+
+        /**
+         * The bounded poll's budget. Sized for a loaded CI runner rather than for
+         * a warm one: 2 000 iterations, each of which idles the looper, advances
+         * its clock and sleeps briefly, is tens of seconds of both wall and
+         * looper time. See [awaitSummary] for why each of the three matters.
+         */
+        const val POLL_ITERATIONS = 2_000
+
+        /** Looper-clock advance per iteration; a multiple of the 300 ms debounce. */
+        const val POLL_ADVANCE_MS = 25L
+
+        /** Wall-time sleep per iteration, so real work on other threads proceeds. */
+        const val POLL_SLEEP_MS = 5L
     }
 }

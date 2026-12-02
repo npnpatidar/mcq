@@ -312,6 +312,10 @@ fun LibraryScreen(
                         scope.launch { drawerState.close() }
                         navController.navigate("bookmarks")
                     },
+                    onOpenTags = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate(com.mcqapp.ui.navigation.TAGS_ROUTE)
+                    },
                     onOpenSearch = {
                         scope.launch { drawerState.close() }
                         navController.navigate("search")

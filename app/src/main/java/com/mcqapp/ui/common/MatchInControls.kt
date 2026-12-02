@@ -214,6 +214,14 @@ internal fun matchKindLabelRes(kind: MatchField, isFlashcard: Boolean): Int =
  * its mirror "Clear all bookmarks (N)" once the whole result set is already
  * bookmarked. [busy] disables the action while the last write runs, so a
  * second tap cannot start an overlapping bulk over the same set.
+ *
+ * The row is bounded on the narrowest supported width (320 dp), where the
+ * Hindi label plus the busy progress line do not both fit. The action takes a
+ * `weight(1f, fill = false)` — it keeps its wrapped width and may shrink —
+ * while the progress text is capped to a single ellipsised line, so neither
+ * child is ever measured past the row's constraint and drawn outside it. The
+ * action text also ellipsises: without it, a wide label widens the button
+ * past the space the progress line needs.
  */
 @Composable
 fun MatchInBulkBookmarkActions(
@@ -238,14 +246,16 @@ fun MatchInBulkBookmarkActions(
                 text = stringResource(R.string.search_clear_bookmarks_all, total),
                 enabled = !busy,
                 onClick = onClearAll,
-                testTag = "match-in-clear-bookmarks"
+                testTag = "match-in-clear-bookmarks",
+                modifier = Modifier.weight(1f, fill = false)
             )
         } else {
             MatchInAction(
                 text = stringResource(R.string.search_bookmark_all, total),
                 enabled = !busy,
                 onClick = onBookmarkAll,
-                testTag = "match-in-bookmark-all"
+                testTag = "match-in-bookmark-all",
+                modifier = Modifier.weight(1f, fill = false)
             )
         }
         if (busy) {
@@ -253,7 +263,10 @@ fun MatchInBulkBookmarkActions(
             Text(
                 stringResource(R.string.search_bookmark_all_progress, total),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("match-in-bulk-progress")
             )
         }
     }
@@ -264,15 +277,24 @@ private fun MatchInAction(
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
+        modifier = modifier
             .testTag(testTag)
             .semantics { contentDescription = text }
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            // Hindi labels run longer than the English ones, so a wide one
+            // ellipsises instead of pushing the busy progress line off the
+            // narrow row.
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

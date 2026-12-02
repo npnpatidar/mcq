@@ -10,6 +10,7 @@ import com.mcqapp.domain.Difficulty
 import com.mcqapp.domain.Passage
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
+import com.mcqapp.domain.TagNormalizer
 import com.mcqapp.domain.parseContentElements
 import com.mcqapp.domain.passageSearchText
 import com.mcqapp.domain.toContentJson
@@ -53,7 +54,11 @@ internal class QuestionContentMapper(private val db: AppDatabase) {
             explanationImage = entity.explanationImage,
             difficulty = Difficulty.fromLabel(entity.difficulty),
             marks = entity.marks,
-            tags = entity.tags.split(",").filter { it.isNotBlank() },
+            // The shared normaliser, not a raw split: a legacy row can hold
+            // "Java,java" in its CSV while its index holds one tag, and a raw
+            // split would show the editor, the chips and the export two tags
+            // until the next save rewrites the CSV.
+            tags = TagNormalizer.fromCsv(entity.tags).map { it.tag },
             passageId = entity.passageId
         )
     }
@@ -77,7 +82,9 @@ internal class QuestionContentMapper(private val db: AppDatabase) {
                 explanationImage = entity.explanationImage,
                 difficulty = Difficulty.fromLabel(entity.difficulty),
                 marks = entity.marks,
-                tags = entity.tags.split(",").filter { it.isNotBlank() },
+                // The bulk path splits the same CSV as the single-row one, so
+                // it goes through the same normaliser (see toDomain).
+                tags = TagNormalizer.fromCsv(entity.tags).map { it.tag },
                 passageId = entity.passageId
             )
         }

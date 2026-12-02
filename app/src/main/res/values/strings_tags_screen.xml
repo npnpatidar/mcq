@@ -10,6 +10,10 @@
     <string name="tags_screen_no_tags">No tags yet. Add a tag while editing a question to see it here.</string>
     <string name="tags_screen_no_match">No tag matches “%1$s”</string>
     <string name="tags_screen_papers_title">Papers with %1$s</string>
+    <!-- TalkBack's spoken action for a census row: the row is a button whose
+         visible text is the tag and its count, so the label names what opening
+         it shows. Not shown on screen. -->
+    <string name="tags_screen_open_tag">Show papers with %1$s</string>
     <string name="tags_screen_no_papers">This tag has no papers.</string>
     <string name="tags_screen_study">Study</string>
     <string name="tags_screen_test">Test</string>

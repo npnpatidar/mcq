@@ -4,6 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -236,6 +242,15 @@ class TagsScreenUiTest {
      * own, not a parallel copy in this harness.
      */
     private fun hostWithRecordingNav(injected: TagsViewModel? = null) {
+        hostScreen(injected)
+        waitForTag("tags-row-$folded")
+    }
+
+    /**
+     * Hosts the screen without waiting for a census row: a test whose census
+     * fails has no row to wait for, so it waits on its own error text.
+     */
+    private fun hostScreen(injected: TagsViewModel?) {
         recorded.clear()
         val nav = NavController(app)
         val recorder = RecordingNavigator { recorded += it }
@@ -271,7 +286,6 @@ class TagsScreenUiTest {
                 }
             }
         }
-        waitForTag("tags-row-$folded")
     }
 
     private fun openSheetAndTap(tagRow: String, paper: String, actionTag: String) {
@@ -361,5 +375,84 @@ class TagsScreenUiTest {
         waitForTag("tags-paper-row-$paperId")
         compose.onNodeWithTag("tags-sheet-error").assertDoesNotExist()
         compose.onNodeWithTag("tags-paper-row-$paperId").assertIsDisplayed()
+    }
+
+    /**
+     * The census row's spoken action, and the disabled Test button's reason.
+     * A clickable Card merges into a button that otherwise announces nothing
+     * beyond the tag and its count, and a disabled Material button announces
+     * only "disabled" — both carry the sentence they need in their own
+     * semantics now, the same pattern Search's result rows use.
+     */
+    @Test
+    fun theCensusRowAndItsDisabledTestCarryTheirSemantics() {
+        hostWithRecordingNav()
+
+        val openLabel = app.getString(R.string.tags_screen_open_tag, tag)
+        compose.onNodeWithTag("tags-row-$folded").assert(
+            SemanticsMatcher("the row's spoken action names the tag") { node ->
+                node.config.getOrNull(SemanticsActions.OnClick)?.label == openLabel
+            }
+        )
+
+        compose.onNodeWithTag("tags-row-$flashFolded").performClick()
+        waitForTag("tags-paper-row-$flashPaperId")
+        val reason = app.getString(R.string.tags_screen_test_flashcards_only)
+        compose.onNodeWithTag("tags-test-$flashPaperId")
+            .assertIsNotEnabled()
+            .assert(
+                SemanticsMatcher("the disabled Test names its reason") { node ->
+                    node.config.getOrNull(SemanticsProperties.StateDescription) == reason
+                }
+            )
+    }
+
+    /** A failed breakdown announces politely, the Search status-line pattern. */
+    @Test
+    fun theSheetErrorIsAPoliteLiveRegion() {
+        var fail = true
+        val injected = TagsViewModel(
+            app,
+            loadCensus = { TagsCensus(true, listOf(TagCount(tag, folded, 2))) },
+            loadBreakdown = { _ ->
+                if (fail) throw IllegalStateException("simulated sheet failure")
+                listOf(TagPaperCount(paperId, paperTitle, 2, 2))
+            },
+            censusError = app.getString(R.string.tags_screen_load_error),
+            sheetLoadError = app.getString(R.string.tags_screen_sheet_load_error)
+        )
+        hostWithRecordingNav(injected)
+
+        compose.onNodeWithTag("tags-row-$folded").performClick()
+        waitForTag("tags-sheet-error")
+        compose.onNodeWithTag("tags-sheet-error").assert(
+            SemanticsMatcher("the sheet error is announced politely") { node ->
+                node.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
+            }
+        )
+    }
+
+    /** A failed census announces politely too, over the spinner that stopped. */
+    @Test
+    fun theCensusErrorIsAPoliteLiveRegion() {
+        val injected = TagsViewModel(
+            app,
+            loadCensus = { throw IllegalStateException("simulated census failure") },
+            loadBreakdown = { _ -> listOf(TagPaperCount(paperId, paperTitle, 2, 2)) },
+            censusError = app.getString(R.string.tags_screen_load_error),
+            sheetLoadError = app.getString(R.string.tags_screen_sheet_load_error)
+        )
+        // No census row arrives when the load fails, so the host does not wait
+        // for one; the error text is the signal that the screen settled.
+        hostScreen(injected)
+        val errorText = app.getString(R.string.tags_screen_load_error)
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithText(errorText).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithText(errorText)[0].assert(
+            SemanticsMatcher("the census error is announced politely") { node ->
+                node.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
+            }
+        )
     }
 }

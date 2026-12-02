@@ -418,8 +418,11 @@ object AnkiPackageWriter {
             add("mcqapp")
             add("mcqapp-difficulty-${question.difficulty.label.lowercase()}")
             // Anki treats spaces as tag separators, so a multi-word tag is
-            // normalised to hyphens rather than silently split.
-            question.tags.forEach { add(it.trim().replace(Regex("\\s+"), "-").ifBlank { "untagged" }) }
+            // normalised to hyphens rather than silently split. The transform
+            // is the shared top-level one, which the reader mirrors to
+            // recognise its own hyphenated spelling on import: two copies of
+            // this regex could drift and lose a tag on a round trip.
+            question.tags.forEach { add(it.trim().replace(ANKI_TAG_FIELD_HYPHENATION, "-").ifBlank { "untagged" }) }
         }.filter { it.isNotBlank() }.distinct()
         return " ${tags.joinToString(" ")} "
     }

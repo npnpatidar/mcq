@@ -3,6 +3,7 @@ package com.mcqapp
 import com.mcqapp.data.repository.SearchScopeFilter
 import com.mcqapp.data.repository.matches
 import com.mcqapp.domain.Question
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.QuestionSearch
 import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.isSearchPending
@@ -45,11 +46,11 @@ class LibraryScaleSearchScopeTest {
 
     @Test
     fun aChipChangeIsStillDebounced() {
-        val committed = SearchRequest("bio", QuestionSearch.Scope.ALL)
-        val withPaper = SearchRequest("bio", QuestionSearch.Scope.ALL, paperFilterIds = setOf("p1"))
+        val committed = SearchRequest("bio", MatchField.All)
+        val withPaper = SearchRequest("bio", MatchField.All, paperFilterIds = setOf("p1"))
         assertTrue(isSearchPending(withPaper, committed))
 
-        val withCategory = SearchRequest("bio", QuestionSearch.Scope.ALL, categoryFilterIds = setOf("c1"))
+        val withCategory = SearchRequest("bio", MatchField.All, categoryFilterIds = setOf("c1"))
         assertTrue(isSearchPending(withCategory, withPaper))
         assertFalse(isSearchPending(withPaper, withPaper))
     }

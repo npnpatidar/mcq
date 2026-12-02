@@ -235,13 +235,13 @@ class BulkOpsDbTest {
         )
         assertTrue(
             "café must find the row through its edited tag; got "
-                + db.questionDao().search("café", "café", 10, 0).map { it.id },
-            db.questionDao().search("café", "café", 10, 0).any { it.id == "q1" }
+                + db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id },
+            db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).any { it.question.id == "q1" }
         )
         assertFalse(
             "tq1 must stop matching the replaced tag; got "
-                + db.questionDao().search("tq1", "tq1", 10, 0).map { it.id },
-            db.questionDao().search("tq1", "tq1", 10, 0).any { it.id == "q1" }
+                + db.questionDao().search("tq1", "tq1", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id },
+            db.questionDao().search("tq1", "tq1", 10, 0, 1, 1, 1, 1, 1, 1).any { it.question.id == "q1" }
         )
 
         // The null-keeps contract extends to the pair: a bulk edit that does

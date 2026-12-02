@@ -25,9 +25,6 @@
 
     <!-- Search -->
     <string name="r2_browse_blank_text">(blank text)</string>
-    <string name="r2_browse_scope_all">All</string>
-    <string name="r2_browse_scope_questions">Questions</string>
-    <string name="r2_browse_scope_options">Options</string>
     <string name="r2_browse_open_question">Open question</string>
     <!-- A result whose only match is in the back shows this short snippet, so
          the row explains why it matched. The label follows the app's split: a

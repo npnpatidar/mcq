@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,18 +26,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -48,11 +53,18 @@ import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.previewText
 import com.mcqapp.domain.isFlashcard
 import com.mcqapp.R
+import com.mcqapp.ui.common.LocalUiMessageSender
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
+import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.PagingAppendErrorItem
 import com.mcqapp.ui.common.PagingErrorRow
+import com.mcqapp.ui.common.UiMessage
+import com.mcqapp.ui.common.UiMessageTone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +80,60 @@ fun SearchScreen(
     val resultCount by viewModel.resultCount.collectAsStateWithLifecycle()
     val papers by viewModel.papers.collectAsStateWithLifecycle()
     val bookmarkedIds by viewModel.bookmarkedIds.collectAsStateWithLifecycle()
+    val bulkRunning by viewModel.bulkBookmarkRunning.collectAsStateWithLifecycle()
+    val bulkSummary by viewModel.bulkSummary.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    // The match-in ticks are the search screen's own filter, so they are saved
+    // and restored exactly as Browse saves its chips (B7): a rotation keeps the
+    // ViewModel and needs no restore, but a process death recreates it with all
+    // six fields on, and silently widening a learner's narrow filter is not
+    // what they asked for. Restored once on entry, then kept in sync so a later
+    // process death saves what is actually ticked. Only the ticks travel this
+    // way; the query and the scope sheet are unchanged.
+    var savedTicks by rememberSaveable { mutableStateOf<SearchMatchSnapshot?>(null) }
+    // Plain remember, NOT saveable: a per-composition one-shot guard, as on
+    // Browse — saving it would let a replayed restore skip and then overwrite
+    // the saved ticks with the fresh defaults.
+    var ticksRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (ticksRestored) return@LaunchedEffect
+        savedTicks?.let { snapshot -> viewModel.selectMatchFields(snapshot.fields) }
+        ticksRestored = true
+    }
+    LaunchedEffect(state.matchFields) {
+        if (ticksRestored) savedTicks = SearchMatchSnapshot(state.matchFields)
+    }
+    // Resolved in composition: the snackbar lambdas below are not @Composable.
+    val undoLabel = stringResource(R.string.undo)
+    // The app's one feedback channel (snackbar + announcement), provided at the
+    // nav root and a no-op in a test that does not provide it. The plurals are
+    // resolved through the configuration-aware Resources (not a @Composable
+    // plural lookup) so the callback below stays a plain function.
+    val sendMessage = LocalUiMessageSender.current
+    val platformResources = LocalResources.current
+    fun onBulkDone(changed: Int, cleared: Boolean) {
+        if (changed <= 0) return
+        val text = platformResources.getQuantityString(
+            if (cleared) R.plurals.bookmarks_removed_count
+            else R.plurals.search_bookmarked_count,
+            changed, changed
+        )
+        if (!cleared) {
+            sendMessage(UiMessage(text, UiMessageTone.Success))
+        } else {
+            // The removal half of the pair keeps an Undo, the same
+            // affordance the Bookmarks screen's bulk removal and Browse's
+            // row-delete snackbar already use.
+            sendMessage(
+                UiMessage(
+                    text,
+                    UiMessageTone.Info,
+                    actionLabel = undoLabel,
+                    onAction = { viewModel.undoClearAllBookmarks() }
+                )
+            )
+        }
+    }
     val hits = viewModel.pagingData.collectAsLazyPagingItems()
     LaunchedEffect(hits.itemSnapshotList.items) {
         viewModel.observeBookmarks(hits.itemSnapshotList.items.map { it.question.id })
@@ -114,24 +180,30 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.mcqapp.domain.QuestionSearch.Scope.entries.forEach { scope ->
-                    // B5: the scope labels used to be English literals on the
-                    // domain enum; resolve them here so they follow the locale.
-                    val scopeLabel = stringResource(
-                        when (scope) {
-                            com.mcqapp.domain.QuestionSearch.Scope.ALL -> R.string.r2_browse_scope_all
-                            com.mcqapp.domain.QuestionSearch.Scope.QUESTION -> R.string.r2_browse_scope_questions
-                            com.mcqapp.domain.QuestionSearch.Scope.OPTIONS -> R.string.r2_browse_scope_options
-                        }
-                    )
-                    androidx.compose.material3.FilterChip(
-                        selected = state.scope == scope,
-                        onClick = { viewModel.updateScope(scope) },
-                        label = { Text(scopeLabel) }
-                    )
+            // One "match in" row replaces the old All/Questions/Options chips,
+            // which were three presets of exactly these six ticks (see
+            // QuestionSearch.scopeFor). Same chip row, same debounce: a tick is
+            // just one more change to the debounced request.
+            com.mcqapp.ui.common.MatchInFilterChips(
+                selected = state.matchFields,
+                onToggle = viewModel::toggleMatchField,
+                onSelectAll = viewModel::selectAllMatchFields
+            )
+            Spacer(Modifier.height(2.dp))
+            // The bulk action covers the WHOLE result set, and its count is the
+            // exact total once the count walk has finished — never the loaded
+            // page's size.
+            MatchInBulkBookmarkActions(
+                total = bulkSummary.total,
+                allBookmarked = bulkSummary.allBookmarked,
+                busy = bulkRunning,
+                onBookmarkAll = {
+                    viewModel.bookmarkAll { changed -> onBulkDone(changed, cleared = false) }
+                },
+                onClearAll = {
+                    viewModel.clearAllBookmarks { changed -> onBulkDone(changed, cleared = true) }
                 }
-            }
+            )
             // One entry point for *which cards* are searched. The chips above
             // still narrow *where in a card* to look, so they stay as chips.
             Spacer(Modifier.height(6.dp))
@@ -207,7 +279,13 @@ fun SearchScreen(
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Tagged so a test can scroll a specific result into view
+                    // before asserting on its row: a LazyColumn only composes
+                    // what the viewport holds, so an off-screen result has no
+                    // semantics at all.
+                    .testTag("search-list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(
@@ -236,6 +314,18 @@ fun SearchScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                    // Where the term matched, computed by SQL
+                                    // and stamped on the row. A row found only
+                                    // through a wrong answer option, a tag or
+                                    // its passage therefore says so instead of
+                                    // looking like a question about the word.
+                                    hit.matchKind?.let { kind ->
+                                        MatchKindPill(
+                                            kind = kind,
+                                            isFlashcard = hit.question.isFlashcard,
+                                            modifier = Modifier.padding(bottom = 4.dp)
+                                        )
+                                    }
                                 Text(
                                     // previewText, not text: the row shows the
                                     // visible text (what the search matched),
@@ -325,6 +415,22 @@ fun SearchScreen(
         }
     }
 
+    // One error at a time, the same contract Browse's rows keep: a failed
+    // bookmark write (or a failed bulk one) is reported instead of leaving the
+    // icon showing a state the database never took.
+    error?.let { shown ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissError() },
+            title = { Text(stringResource(shown.titleRes)) },
+            text = { Text(stringResource(shown.messageRes)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissError() }) {
+                    Text(stringResource(R.string.ok))
+                }
+            }
+        )
+    }
+
     if (showScopeSheet) {
         SearchScopeSheet(
             papers = papers,
@@ -344,6 +450,16 @@ fun SearchScreen(
         )
     }
 }
+
+/**
+ * The saved match-in ticks, as a serialisable snapshot — the same shape and the
+ * same reason as Browse's [com.mcqapp.ui.browse.BrowseFilterSnapshot]: the
+ * state survives a process death, which a `rememberSaveable` of an enum set
+ * would not (an enum set is not directly bundle-safe across a SavedStateHandle).
+ */
+internal data class SearchMatchSnapshot(
+    val fields: Set<MatchField>
+) : java.io.Serializable
 
 /**
  * The label a back-only result row puts in front of its snippet, chosen by the

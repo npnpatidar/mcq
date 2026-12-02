@@ -2,6 +2,7 @@ package com.mcqapp.data.repository
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.QuestionSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,13 +65,39 @@ internal suspend fun countSearchHits(
 internal suspend fun McqRepository.searchCount(
     query: String,
     scope: QuestionSearch.Scope,
-    filter: SearchScopeFilter = SearchScopeFilter()
+    filter: SearchScopeFilter = SearchScopeFilter(),
+    matchFields: Set<MatchField> = MatchField.All
 ): Int = withContext(Dispatchers.IO) {
     if (query.isBlank()) return@withContext 0
     countSearchHits(
-        fetch = { offset, limit -> searchPage(query, scope, offset, limit) },
+        fetch = { offset, limit ->
+            searchPage(query, scope, offset, limit, matchFields)
+        },
         matches = { it.matches(filter) }
     ).lowerBound
+}
+
+/**
+ * Every id of the current search result set, in the order the list shows them
+ * — the whole committed request, not one loaded page. Walks the same two-phase
+ * pipeline [countSearchHits] walks, so a bulk action over the result set can
+ * never bookmark fewer (or more) than the header counts.
+ */
+internal suspend fun McqRepository.searchIds(
+    query: String,
+    scope: QuestionSearch.Scope,
+    filter: SearchScopeFilter = SearchScopeFilter(),
+    matchFields: Set<MatchField> = MatchField.All
+): List<String> = withContext(Dispatchers.IO) {
+    if (query.isBlank()) return@withContext emptyList()
+    val ids = mutableListOf<String>()
+    var offset = 0
+    while (true) {
+        val page = searchPage(query, scope, offset, SEARCH_COUNT_WINDOW, matchFields)
+        page.hits.filter { it.matches(filter) }.mapTo(ids) { it.question.id }
+        offset = page.nextOffset ?: break
+    }
+    ids
 }
 
 /**
@@ -81,11 +108,14 @@ internal suspend fun McqRepository.searchCount(
 internal suspend fun McqRepository.searchCountBounded(
     query: String,
     scope: QuestionSearch.Scope,
-    filter: SearchScopeFilter = SearchScopeFilter()
+    filter: SearchScopeFilter = SearchScopeFilter(),
+    matchFields: Set<MatchField> = MatchField.All
 ): SearchCount = withContext(Dispatchers.IO) {
     if (query.isBlank()) return@withContext SearchCount(0, true)
     countSearchHits(
-        fetch = { offset, limit -> searchPage(query, scope, offset, limit) },
+        fetch = { offset, limit ->
+            searchPage(query, scope, offset, limit, matchFields)
+        },
         matches = { it.matches(filter) },
         maxWindows = SEARCH_BOUNDED_WINDOWS
     )

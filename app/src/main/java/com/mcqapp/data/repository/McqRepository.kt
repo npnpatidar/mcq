@@ -41,6 +41,8 @@ import com.mcqapp.domain.CategoryNode
 import com.mcqapp.domain.Panel
 import com.mcqapp.domain.PanelSummary
 import com.mcqapp.domain.Paper
+import com.mcqapp.domain.MatchField
+import com.mcqapp.domain.MatchFieldFlags
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.SessionOrder
 import com.mcqapp.domain.TestAnswer
@@ -773,9 +775,18 @@ class McqRepository internal constructor(
         scope: com.mcqapp.domain.QuestionSearch.Scope =
             com.mcqapp.domain.QuestionSearch.Scope.ALL,
         offset: Int = 0,
-        limit: Int = SEARCH_WINDOW
+        limit: Int = SEARCH_WINDOW,
+        /**
+         * Where the learner allowed the term to be found. The default is all
+         * six fields, which reproduces the pre-parameterised prefilter exactly;
+         * a narrower set removes those fields' predicates from the same
+         * statement rather than rebuilding a query per combination.
+         */
+        matchFields: Set<MatchField> =
+            MatchField.All
     ): GlobalSearchPage {
         if (query.isBlank()) return GlobalSearchPage(emptyList(), null)
+        val flags = MatchFieldFlags.of(matchFields)
         // DAO prefilter must cover option texts whenever the scope needs them.
         // The prefilter is a SQL LIKE, so the user query is escaped first;
         // the in-memory post-filter below keeps matching the raw query. The
@@ -793,20 +804,29 @@ class McqRepository internal constructor(
         )
         val raw = when (scope) {
             com.mcqapp.domain.QuestionSearch.Scope.QUESTION ->
-                db.questionDao().search(like, fragment, limit, offset)
+                db.questionDao().search(
+                    like, fragment, limit, offset, flags.questionText, flags.options,
+                    flags.correctOption, flags.back, flags.tags, flags.passage
+                )
             // Options only: the union query walks every text/tag candidate
             // the authority rejects for this scope (consolidated_bugs.md B2).
             com.mcqapp.domain.QuestionSearch.Scope.OPTIONS ->
-                db.questionDao().searchOptionsOnly(like, fragment, limit, offset)
+                db.questionDao().searchOptionsOnly(
+                    like, fragment, limit, offset, flags.questionText, flags.options,
+                    flags.correctOption, flags.back, flags.tags, flags.passage
+                )
             else ->
-                db.questionDao().searchIncludingOptions(like, fragment, limit, offset)
+                db.questionDao().searchIncludingOptions(
+                    like, fragment, limit, offset, flags.questionText, flags.options,
+                    flags.correctOption, flags.back, flags.tags, flags.passage
+                )
         }
         if (raw.isEmpty()) return GlobalSearchPage(emptyList(), null)
         // Passage context rides into the post-filter so the DAO's passage
         // union survives it: a member found through its passage's text or
         // title must not be vetoed because that text is not on the question.
         val passageBodies = db.passageDao().getByIdsChunked(
-            raw.mapNotNull { it.passageId }.distinct()
+            raw.mapNotNull { it.question.passageId }.distinct()
         ).associate { passage ->
             // The STORED column (passageSearchText: title + " " + body,
             // trimmed), not a rebuilt "title + newline + body": the SQL
@@ -816,14 +836,31 @@ class McqRepository internal constructor(
             // (consolidated_bugs.md B1).
             passage.id to passage.searchText
         }
+        val kindById = raw.associate { it.question.id to it.matchKind }
         val questions = com.mcqapp.domain.QuestionSearch.filter(
-            mapper.toDomainBulk(raw),
+            mapper.toDomainBulk(raw.map { it.question }),
             query,
             scope,
             passageBodies
         )
         val next = if (raw.size == limit) offset + raw.size else null
-        return GlobalSearchPage(attachProvenance(questions), next)
+        // The SQL-computed match kind rides onto each hit, so a row can say
+        // where the term was found rather than leaving the learner to guess.
+        //
+        // A row the in-memory filter kept but whose SQL matchKind came back 0
+        // keeps `matchKind = null` and renders no pill. That is DELIBERATE, not
+        // a gap: the prefilter is a superset that also matches the longest
+        // single word on its own (`:fragment`), so a phrase straddling a table
+        // cell or a tag can be accepted here while the whole-query LIKE — the
+        // only thing the CASE tests — found nothing to name. Showing the
+        // highest-priority *related* field instead would be a guess; saying
+        // nothing at all is honest, and the row still appears because the
+        // authority (the in-memory filter) accepted it.
+        val hits = attachProvenance(questions).map { hit ->
+            MatchField.of(kindById[hit.question.id] ?: MatchField.NO_MATCH)
+                ?.let { hit.copy(matchKind = it) } ?: hit
+        }
+        return GlobalSearchPage(hits, next)
     }
 
     /**
@@ -1712,14 +1749,24 @@ class McqRepository internal constructor(
         val uncategorized: Int,
         val categoryFilter: Int,
         /** The SELECTED subtree's category ids; the SQL binds their rowids. */
-        val categoryFilterIds: Set<String>?
+        val categoryFilterIds: Set<String>?,
+        /**
+         * Where the learner allowed the term to be found. All six on is the
+         * historical behaviour, so the default reproduces it exactly; the SQL
+         * binds one flag per field (see
+         * [MatchFieldFlags]).
+         */
+        val matchFields: MatchFieldFlags =
+            MatchFieldFlags()
     ) {
         companion object {
             fun of(
                 paperId: String,
                 query: String,
                 filter: BrowseListFilter,
-                categoryFilterIds: Set<String>?
+                categoryFilterIds: Set<String>?,
+                matchFields: Set<MatchField> =
+                    MatchField.All
             ): BrowseScope = BrowseScope(
                 paperId = paperId,
                 // Folded like the search prefilter: the browse queries match
@@ -1733,7 +1780,8 @@ class McqRepository internal constructor(
                 noExplanation = if (filter == BrowseListFilter.NO_EXPLANATION) 1 else 0,
                 uncategorized = if (filter == BrowseListFilter.UNCATEGORIZED) 1 else 0,
                 categoryFilter = if (categoryFilterIds.isNullOrEmpty()) 0 else 1,
-                categoryFilterIds = categoryFilterIds
+                categoryFilterIds = categoryFilterIds,
+                matchFields = MatchFieldFlags.of(matchFields)
             )
         }
     }
@@ -1801,7 +1849,13 @@ class McqRepository internal constructor(
             noExplanation = scope.noExplanation,
             uncategorized = scope.uncategorized,
             categoryFilter = scope.categoryFilter,
-            categoryFilterRowIdCsv = categoryFilterRowIdCsv
+            categoryFilterRowIdCsv = categoryFilterRowIdCsv,
+            matchQuestionText = scope.matchFields.questionText,
+            matchOptions = scope.matchFields.options,
+            matchCorrectOption = scope.matchFields.correctOption,
+            matchBack = scope.matchFields.back,
+            matchTags = scope.matchFields.tags,
+            matchPassage = scope.matchFields.passage
         )
 
     /** One category's refs in order. Reorder math works per category. */
@@ -1821,7 +1875,10 @@ class McqRepository internal constructor(
     suspend fun browseFilteredCount(scope: BrowseScope): Int =
         db.questionDao().countBrowseIds(
             scope.paperId, scope.query, scope.noAnswer, scope.noExplanation,
-            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope)
+            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
+            scope.matchFields.questionText, scope.matchFields.options,
+            scope.matchFields.correctOption, scope.matchFields.back,
+            scope.matchFields.tags, scope.matchFields.passage
         )
 
     /**
@@ -1831,21 +1888,30 @@ class McqRepository internal constructor(
     suspend fun browseFilteredIds(scope: BrowseScope): List<String> =
         db.questionDao().browseIdsByCategories(
             scope.paperId, scope.query, scope.noAnswer, scope.noExplanation,
-            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope)
+            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
+            scope.matchFields.questionText, scope.matchFields.options,
+            scope.matchFields.correctOption, scope.matchFields.back,
+            scope.matchFields.tags, scope.matchFields.passage
         )
 
     /** The id at one position in the scope, for the editor's Prev/Next. */
     suspend fun browseFilteredIdAt(offset: Int, scope: BrowseScope): String? =
         db.questionDao().browseIdAtIndex(
             offset, scope.paperId, scope.query, scope.noAnswer, scope.noExplanation,
-            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope)
+            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
+            scope.matchFields.questionText, scope.matchFields.options,
+            scope.matchFields.correctOption, scope.matchFields.back,
+            scope.matchFields.tags, scope.matchFields.passage
         )
 
     /** The anchor's index in the scope, for the editor's "N of M". */
     suspend fun browseFilteredIndexOf(anchorId: String, scope: BrowseScope): Int =
         db.questionDao().browseIndexBefore(
             anchorId, scope.paperId, scope.query, scope.noAnswer, scope.noExplanation,
-            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope)
+            scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
+            scope.matchFields.questionText, scope.matchFields.options,
+            scope.matchFields.correctOption, scope.matchFields.back,
+            scope.matchFields.tags, scope.matchFields.passage
         )
     suspend fun getQuestion(questionId: String): Question? = questionStore.getQuestion(questionId)
     suspend fun getQuestionsByIds(ids: List<String>): List<Question> =

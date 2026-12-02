@@ -143,13 +143,13 @@ class UpdateAnswersOnDuplicateTest {
         )
         assertTrue(
             "café must find the row through its refreshed tag; got "
-                + db.questionDao().search("café", "café", 10, 0).map { it.id },
-            db.questionDao().search("café", "café", 10, 0).any { it.id == "q1" }
+                + db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id },
+            db.questionDao().search("café", "café", 10, 0, 1, 1, 1, 1, 1, 1).any { it.question.id == "q1" }
         )
         assertFalse(
             "alpha must stop matching the tag the row no longer has; got "
-                + db.questionDao().search("alpha", "alpha", 10, 0).map { it.id },
-            db.questionDao().search("alpha", "alpha", 10, 0).any { it.id == "q1" }
+                + db.questionDao().search("alpha", "alpha", 10, 0, 1, 1, 1, 1, 1, 1).map { it.question.id },
+            db.questionDao().search("alpha", "alpha", 10, 0, 1, 1, 1, 1, 1, 1).any { it.question.id == "q1" }
         )
     }
 

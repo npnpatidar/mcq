@@ -34,7 +34,75 @@ class SearchScopeSheetStructureTest {
         assertTrue("the wrapping paper chip row is gone", "FlowRow" !in screen)
         assertTrue("the old paper toggle is gone", "togglePaper" !in screen)
         assertTrue("the old cross-paper chip list is gone", "viewModel.chips" !in screen)
-        assertTrue("the All/Questions/Options chips remain", "state.scope == scope" in screen)
+        assertTrue(
+            "the All/Questions/Options row is replaced by the six match-in ticks",
+            "MatchInFilterChips(" in screen && "state.scope == scope" !in screen
+        )
+    }
+
+    @Test
+    fun matchInChipsUseTheOwnersDisplayOrderOnBothSurfaces() {
+        val controls = File("src/main/java/com/mcqapp/ui/common/MatchInControls.kt").readText()
+        val declaration = controls.substringAfter("internal val orderedMatchFields", "")
+        assertTrue(
+            "the chips need an explicit display order, not MatchField's priority codes",
+            declaration.isNotEmpty()
+        )
+        val listBody = declaration.substringAfter("listOf(").substringBefore(")")
+        val actual = Regex("MatchField\\.([A-Z_]+)")
+            .findAll(listBody)
+            .map { it.groupValues[1] }
+            .toList()
+        assertEquals(
+            "question, all options, correct option, explanation, tags, passage",
+            listOf("QUESTION_TEXT", "OPTIONS", "CORRECT_OPTION", "BACK", "TAGS", "PASSAGE"),
+            actual
+        )
+        assertTrue(
+            "the chip loop must iterate the display-ordered list",
+            "orderedMatchFields.forEachIndexed" in controls
+        )
+        assertTrue(
+            "MatchField's declaration order is SQL priority, not chip order",
+            "MatchField.entries.forEachIndexed" !in controls
+        )
+        val resetAt = controls.indexOf("R.string.search_match_all_six")
+        val fieldsAt = controls.indexOf("orderedMatchFields.forEachIndexed")
+        assertTrue(
+            "the All-six reset chip must stay first",
+            resetAt in 0 until fieldsAt
+        )
+        // Search and Browse share this one composable, so one order serves both.
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        assertTrue("Browse must use the shared chips", "MatchInFilterChips(" in browse)
+        assertTrue("Search must use the shared chips", "MatchInFilterChips(" in screen)
+    }
+
+    /**
+     * A failure in the id walk (a closed database, for instance) must not kill
+     * the sharing coroutine: stateIn's docs make the last value stick forever
+     * otherwise. Both surfaces emit an empty summary instead, so the bulk
+     * action disappears until the next filter/epoch change rather than showing
+     * counts for a set that may no longer exist.
+     */
+    @Test
+    fun derivedBulkSummariesCatchUpstreamErrorsBeforeStateIn() {
+        listOf(
+            "src/main/java/com/mcqapp/ui/browse/BrowseViewModel.kt",
+            "src/main/java/com/mcqapp/ui/search/SearchViewModel.kt"
+        ).forEach { path ->
+            val source = File(path).readText()
+            val body = source.substringAfter("val bulkSummary")
+                .substringBefore("private suspend fun summaryOf")
+            assertTrue(
+                "$path must catch an upstream failure before stateIn",
+                ".catch { emit(BulkBookmarkSummary()) }" in body
+            )
+            assertTrue(
+                "$path must still share only while observed",
+                "WhileSubscribed(5000)" in body
+            )
+        }
     }
 
     @Test

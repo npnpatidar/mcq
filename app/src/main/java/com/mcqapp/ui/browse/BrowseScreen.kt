@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -98,10 +99,14 @@ import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.clampMoveTarget
 import com.mcqapp.data.repository.reachableMoveRange
 import com.mcqapp.domain.CategorySelection
+import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.isFlashcard
 import com.mcqapp.ui.BrowseViewModelFactory
 import com.mcqapp.ui.common.LocalUiMessageSender
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
+import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.UiMessage
 import com.mcqapp.ui.common.UiMessageTone
 import com.mcqapp.util.ContentElements
@@ -211,6 +216,8 @@ fun BrowseScreen(
     val duplicatesLoading by viewModel.duplicatesLoading.collectAsStateWithLifecycle()
     val duplicatePreviews by viewModel.duplicatePreviews.collectAsStateWithLifecycle()
     val allPassages by viewModel.allPassages.collectAsStateWithLifecycle()
+    val bulkRunning by viewModel.bulkBookmarkRunning.collectAsStateWithLifecycle()
+    val bulkSummary by viewModel.bulkSummary.collectAsStateWithLifecycle()
 
     // Range selection: the first tap in range mode sets the anchor, the next
     // selects everything between them (a file-manager gesture, no modifier key
@@ -227,6 +234,32 @@ fun BrowseScreen(
 
     // Shared by the export dialog's own finish and the one-shot share-result
     // collector, so closing on success is always done in one place (B3).
+    // The app's one feedback channel (snackbar + announcement). The plurals are
+    // resolved through the configuration-aware Resources so this callback stays
+    // a plain function, exactly as the bulk-delete message above does.
+    fun onBulkDone(changed: Int, cleared: Boolean) {
+        if (changed <= 0) return
+        val text = platformResources.getQuantityString(
+            if (cleared) R.plurals.bookmarks_removed_count
+            else R.plurals.search_bookmarked_count,
+            changed, changed
+        )
+        if (!cleared) {
+            sendMessage(UiMessage(text, UiMessageTone.Success))
+        } else {
+            // The removal half of the pair keeps an Undo, the same affordance
+            // Browse's row delete and the Bookmarks screen's bulk removal use.
+            sendMessage(
+                UiMessage(
+                    text,
+                    UiMessageTone.Info,
+                    actionLabel = undoLabel,
+                    onAction = { viewModel.undoClearAllBookmarks() }
+                )
+            )
+        }
+    }
+
     fun finishSelectionExport() {
         showExportDialog = false
         selectionMode = false
@@ -247,9 +280,20 @@ fun BrowseScreen(
         if (plan.categoryFilterIds != null) {
             viewModel.updateCategoryFilters(plan.categoryFilterIds)
         }
+        // The match-in ticks are restored as a whole: the snapshot holds exactly
+        // what was saved, and applying only one of the six would leave a set the
+        // learner never chose.
+        plan.matchFields?.let { fields ->
+            viewModel.selectMatchFields(fields)
+        }
         filtersRestored = true
     }
-    LaunchedEffect(filterState.query, filterState.filter, filterState.categoryFilterIds) {
+    LaunchedEffect(
+        filterState.query,
+        filterState.filter,
+        filterState.categoryFilterIds,
+        filterState.matchFields
+    ) {
         if (filtersRestored) savedFilters = BrowseFilterSnapshot.of(filterState)
     }
 
@@ -553,7 +597,16 @@ fun BrowseScreen(
         // stay tappable in selection mode (consolidated_bugs.md F7). The
         // selection is dropped wholesale; pruning to the visible window cannot
         // work, because paging hides rows beyond the loaded pages too.
-        LaunchedEffect(filterState.query, filterState.categoryFilterIds, filterState.filter) {
+        // Match fields re-scope the very same SQL, so they belong in this key:
+        // unticking a chip in selection mode used to leave a selection that the
+        // bulk actions would apply to rows no longer in the result set. The Set
+        // is structural (enum values), so Compose can compare it as a key.
+        LaunchedEffect(
+            filterState.query,
+            filterState.categoryFilterIds,
+            filterState.filter,
+            filterState.matchFields
+        ) {
             if (selectionMode) {
                 selectionMode = false
                 selectedIds = emptySet()
@@ -688,344 +741,402 @@ fun BrowseScreen(
                 .distinctUntilChanged()
                 .collect { rows -> if (rows.isNotEmpty()) viewModel.onVisibleRows(rows) }
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                // Stable anchor for tests that must scroll a row into view: a
-                // lazy list only composes what the viewport holds, so a row
-                // below the fold has no semantics until the list is scrolled.
-                .testTag("browse-list")
-                .padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // A later refresh keeps the controls composed and notes the load
-            // above the list instead of replacing the screen (K1).
-            if (showLoading) {
-                item(key = "browse-loading", contentType = "loading") {
-                    Text(
-                        stringResource(R.string.loading),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+        // The Scaffold's content has ONE child that draws anything: this
+        // Column. Two top-level children are placed at (0,0) with the same
+        // zIndex by ScaffoldLayout, so a full-size list second in the lambda was
+        // drawn over the chips above it and, because hit-testing goes to the
+        // topmost sibling, took every tap meant for them — the chips were
+        // visible but dead. Material3 requires the content lambda to wrap its
+        // children in a layout and apply `padding` to that layout's root, which
+        // SearchScreen already does and Browse now does too. The dialogs below
+        // stay outside it: they render in their own windows, not in this
+        // layout.
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // The strip scrolls SIDEWAYS instead of wrapping: six chips plus
+            // "All six" wrap to three or four lines on a 320 dp phone
+            // (~150-190 dp), pushing the first card out of the viewport. Under
+            // horizontalScroll the FlowRow's incoming max width is infinite, so
+            // FlowRow lays itself out on one line (~48 dp) with no extra layout
+            // around it.
+            //
+            // It is a SIBLING of the list, not a row inside it, and that
+            // placement is what keeps the horizontal scroll safe: the strip's
+            // own ScrollBy lives outside the list's scroll region, so the list
+            // stays the only vertical scrollable and browseWindow's lazyIndex-1
+            // mapping is unchanged. (A test selector must therefore name the
+            // list by its tag rather than match any scroll action: there are
+            // two scrollables in the tree now.) Chips inside the sticky header
+            // would also bring back the height problem that pushed the search
+            // field off screen (BrowseStickyControlsUiTest).
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("browse-match-chips")
+            ) {
+                MatchInFilterChips(
+                    selected = filterState.matchFields,
+                    onToggle = viewModel::toggleMatchField,
+                    onSelectAll = viewModel::selectAllMatchFields
+                )
             }
-            // Pinned so search, the chips and the category filter stay reachable
-            // deep in a long paper. A sticky header is still item 0 in the
-            // LazyColumn's index space (cards start at 1), so the deep-link
-            // scrollToItem(index + 1) and browseWindow's lazyIndex-1 mapping
-            // are unchanged. The opaque surface keeps rows scrolling under the
-            // header from showing through its gaps.
-            stickyHeader(key = "browse-controls") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .testTag("browse-controls-header")
-                        .onSizeChanged { controlsHeaderHeightPx = it.height }
-                ) {
-                    // Search stays visible and sticky at item 0; only the
-                    // chips + category panel below it collapses. The toggle is
-                    // its own button to the right of the field, not a trailing
-                    // icon — the clear-text X already owns that slot.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        androidx.compose.material3.OutlinedTextField(
-                            // The field shows what was typed; the list follows 300 ms
-                            // later, so the filter does not run on every keystroke.
-                            value = searchInput,
-                            onValueChange = { searchInput = it },
-                            label = { Text(stringResource(R.string.search_text_tags_options)) },
-                            singleLine = true,
-                            trailingIcon = {
-                                if (searchInput.isNotEmpty()) {
-                                    IconButton(onClick = { searchInput = "" }) {
-                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
-                                    }
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                // Tagged so an instrumentation test can reach the
-                                // field after the list has been scrolled to the end.
-                                .testTag("browse-search")
-                                .onFocusChanged { searchFocused = it.isFocused }
+            // The bulk action covers the WHOLE result set — the ids the scope's
+            // own SQL returns, never only the loaded page — and hides itself
+            // when that set is empty. It sits between the strip and the list,
+            // the same relative position as on SearchScreen.
+            MatchInBulkBookmarkActions(
+                total = bulkSummary.total,
+                allBookmarked = bulkSummary.allBookmarked,
+                busy = bulkRunning,
+                onBookmarkAll = { viewModel.bookmarkAll { changed -> onBulkDone(changed, false) } },
+                onClearAll = {
+                    viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
+                }
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    // Stable anchor for tests that must scroll a row into view: a
+                    // lazy list only composes what the viewport holds, so a row
+                    // below the fold has no semantics until the list is scrolled.
+                    .testTag("browse-list"),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // A later refresh keeps the controls composed and notes the load
+                // above the list instead of replacing the screen (K1).
+                if (showLoading) {
+                    item(key = "browse-loading", contentType = "loading") {
+                        Text(
+                            stringResource(R.string.loading),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            onClick = { filtersExpanded = !filtersExpanded },
-                            modifier = Modifier.testTag("browse-filter-toggle")
-                        ) {
-                            Icon(
-                                if (filtersExpanded) Icons.Default.KeyboardArrowUp
-                                else Icons.Default.KeyboardArrowDown,
-                                contentDescription = stringResource(
-                                    if (filtersExpanded) R.string.r2_browse_hide_filters
-                                    else R.string.r2_browse_show_filters
-                                )
-                            )
-                        }
                     }
-                    // Composed only while expanded: a collapsed visit keeps the
-                    // chips and category dropdown out of semantics entirely.
-                    if (filtersExpanded) {
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
+                }
+                // Pinned so search, the chips and the category filter stay reachable
+                // deep in a long paper. A sticky header is still item 0 in the
+                // LazyColumn's index space (cards start at 1), so the deep-link
+                // scrollToItem(index + 1) and browseWindow's lazyIndex-1 mapping
+                // are unchanged. The opaque surface keeps rows scrolling under the
+                // header from showing through its gaps.
+                stickyHeader(key = "browse-controls") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .testTag("browse-controls-header")
+                            .onSizeChanged { controlsHeaderHeightPx = it.height }
+                    ) {
+                        // Search stays visible and sticky at item 0; only the
+                        // chips + category panel below it collapses. The toggle is
+                        // its own button to the right of the field, not a trailing
+                        // icon — the clear-text X already owns that slot.
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf(
-                                stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
-                                stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
-                                stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
-                                null to BrowseListFilter.UNCATEGORIZED
-                            ).forEach { (label, kind) ->
-                                FilterChip(
-                                    selected = filterState.filter == kind,
-                                    onClick = { viewModel.updateFilter(kind) },
-                                    label = {
-                                        // The one resource label is resolved inside the
-                                        // Text that renders it; the rest stay literals.
-                                        Text(
-                                            label ?: stringResource(R.string.uncategorized),
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
+                            androidx.compose.material3.OutlinedTextField(
+                                // The field shows what was typed; the list follows 300 ms
+                                // later, so the filter does not run on every keystroke.
+                                value = searchInput,
+                                onValueChange = { searchInput = it },
+                                label = { Text(stringResource(R.string.search_text_tags_options)) },
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (searchInput.isNotEmpty()) {
+                                        IconButton(onClick = { searchInput = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                                        }
                                     }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    // Tagged so an instrumentation test can reach the
+                                    // field after the list has been scrolled to the end.
+                                    .testTag("browse-search")
+                                    .onFocusChanged { searchFocused = it.isFocused }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            IconButton(
+                                onClick = { filtersExpanded = !filtersExpanded },
+                                modifier = Modifier.testTag("browse-filter-toggle")
+                            ) {
+                                Icon(
+                                    if (filtersExpanded) Icons.Default.KeyboardArrowUp
+                                    else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = stringResource(
+                                        if (filtersExpanded) R.string.r2_browse_hide_filters
+                                        else R.string.r2_browse_show_filters
+                                    )
                                 )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        // One category at a time: a paper with dozens of categories
-                        // otherwise needs endless scrolling to reach a single one.
-                        ExposedDropdownMenuBox(
-                            expanded = categoryMenuOpen,
-                            onExpandedChange = { categoryMenuOpen = it }
-                        ) {
-                            OutlinedTextField(
-                                value = selectedCategoryLabel,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text(stringResource(R.string.category)) },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    // Tagged: the field shows a category title, and a
-                                    // scoped list renders that same title as a row
-                                    // label, so text alone is not unique.
-                                    .testTag("browse-category-filter")
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            )
-                            ExposedDropdownMenu(
-                                expanded = categoryMenuOpen,
-                                onDismissRequest = { categoryMenuOpen = false }
+                        // Composed only while expanded: a collapsed visit keeps the
+                        // chips and category dropdown out of semantics entirely.
+                        if (filtersExpanded) {
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.all_categories)) },
-                                    onClick = {
-                                        viewModel.updateCategoryFilter(null)
-                                        categoryMenuOpen = false
-                                    }
-                                )
-                                flatCategories.forEach { (node, depth) ->
-                                    DropdownMenuItem(
-                                        text = {
+                                listOf(
+                                    stringResource(R.string.r2_browse_filter_all) to BrowseListFilter.ALL,
+                                    stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
+                                    stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
+                                    null to BrowseListFilter.UNCATEGORIZED
+                                ).forEach { (label, kind) ->
+                                    FilterChip(
+                                        selected = filterState.filter == kind,
+                                        onClick = { viewModel.updateFilter(kind) },
+                                        label = {
+                                            // The one resource label is resolved inside the
+                                            // Text that renders it; the rest stay literals.
                                             Text(
-                                                stringResource(R.string.label).repeat(depth) + node.title,
+                                                label ?: stringResource(R.string.uncategorized),
                                                 style = MaterialTheme.typography.labelSmall
                                             )
-                                        },
-                                        onClick = {
-                                            viewModel.updateCategoryFilter(node.id)
-                                            categoryMenuOpen = false
                                         }
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            // One category at a time: a paper with dozens of categories
+                            // otherwise needs endless scrolling to reach a single one.
+                            ExposedDropdownMenuBox(
+                                expanded = categoryMenuOpen,
+                                onExpandedChange = { categoryMenuOpen = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedCategoryLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text(stringResource(R.string.category)) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        // Tagged: the field shows a category title, and a
+                                        // scoped list renders that same title as a row
+                                        // label, so text alone is not unique.
+                                        .testTag("browse-category-filter")
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = categoryMenuOpen,
+                                    onDismissRequest = { categoryMenuOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.all_categories)) },
+                                        onClick = {
+                                            viewModel.updateCategoryFilter(null)
+                                            categoryMenuOpen = false
+                                        }
+                                    )
+                                    flatCategories.forEach { (node, depth) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(R.string.label).repeat(depth) + node.title,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.updateCategoryFilter(node.id)
+                                                categoryMenuOpen = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        // The empty state is not part of the collapsible panel: a
+                        // filter that matches nothing must explain itself even
+                        // while the chips + category are hidden.
+                        if (!refreshing && items.itemCount == 0) {
+                            val unfiltered = filterState.filter == BrowseListFilter.ALL &&
+                                filterState.query.isBlank() && categoryFilterIds.isEmpty()
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(
+                                    if (unfiltered) R.string.no_questions_in_this_paper
+                                    else R.string.no_questions_match_this_filter
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(vertical = 16.dp)
+                            )
                         }
                     }
-                    // The empty state is not part of the collapsible panel: a
-                    // filter that matches nothing must explain itself even
-                    // while the chips + category are hidden.
-                    if (!refreshing && items.itemCount == 0) {
-                        val unfiltered = filterState.filter == BrowseListFilter.ALL &&
-                            filterState.query.isBlank() && categoryFilterIds.isEmpty()
-                        Spacer(Modifier.height(8.dp))
+                }
+                items(
+                    count = items.itemCount,
+                    key = items.itemKey { it.id },
+                    contentType = { "question" }
+                ) { index ->
+                    val question = items[index]
+                    if (question == null) {
+                        // A row whose page has not been loaded yet. The list knows
+                        // the paper's whole length (placeholders are on), so the
+                        // number is already the right one; the block stands in —
+                        // card-shaped, so that the page landing does not resize the
+                        // row under the scroll — until the page arrives, so a
+                        // deep-link jump or a fast fling never leaves a blank gap
+                        // where questions are.
+                        BrowseRowSkeleton(index = index + 1)
+                        return@items
+                    }
+                    val context = state.categoryContexts[question.categoryId]
+                    val categoryList = context?.refs.orEmpty()
+                    // Index and enable state are precomputed once per window; the
+                    // tap handlers below still compute the new order on demand.
+                    val moves = state.rowMoves[question.id]
+                    // A section's first/last rows carry the category moves (their
+                    // own question is pinned at the edge anyway), matched by id
+                    // from the category's context rather than a rendered index.
+                    val isCategoryFirst = categorySectionMoveEnabled && context != null &&
+                        context.firstId == question.id
+                    val isCategoryLast = categorySectionMoveEnabled && context != null &&
+                        context.lastId == question.id
+                    val moveOrder: (Boolean) -> Unit = { up ->
+                        com.mcqapp.domain.PassageReorder
+                            .moveQuestion(categoryList, question.id, up, { it.id }, { it.passageId })
+                            ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                    }
+                    // Header inline above the first member of each passage group;
+                    // later members carry a small label so the membership is
+                    // visible mid-group too.
+                    val passageId = question.passageId
+                    val isPassageFirst = passageId != null &&
+                        state.passageFirstIds[passageId] == question.id
+                    val passage = passageId?.let { state.passages[it] }
+                    if (isPassageFirst && passage != null) {
+                        PassageHeaderCard(
+                            passage = passage,
+                            canMoveUp = questionMoveEnabled && moves?.passageCanMoveUp == true,
+                            canMoveDown = questionMoveEnabled && moves?.passageCanMoveDown == true,
+                            onEdit = {
+                                navController.navigate(
+                                    com.mcqapp.ui.navigation.passagesRoute(passageId)
+                                )
+                            },
+                            onMoveUp = {
+                                com.mcqapp.domain.PassageReorder
+                                    .movePassageBlock(categoryList, passageId, up = true, { it.id }, { it.passageId })
+                                    ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                            },
+                            onMoveDown = {
+                                com.mcqapp.domain.PassageReorder
+                                    .movePassageBlock(categoryList, passageId, up = false, { it.id }, { it.passageId })
+                                    ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                            }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    } else if (passageId != null && passage != null) {
                         Text(
                             stringResource(
-                                if (unfiltered) R.string.no_questions_in_this_paper
-                                else R.string.no_questions_match_this_filter
+                                R.string.in_passage_label,
+                                passage.title.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.passage)
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(vertical = 16.dp)
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary
                         )
+                        Spacer(Modifier.height(2.dp))
                     }
-                }
-            }
-            items(
-                count = items.itemCount,
-                key = items.itemKey { it.id },
-                contentType = { "question" }
-            ) { index ->
-                val question = items[index]
-                if (question == null) {
-                    // A row whose page has not been loaded yet. The list knows
-                    // the paper's whole length (placeholders are on), so the
-                    // number is already the right one; the block stands in —
-                    // card-shaped, so that the page landing does not resize the
-                    // row under the scroll — until the page arrives, so a
-                    // deep-link jump or a fast fling never leaves a blank gap
-                    // where questions are.
-                    BrowseRowSkeleton(index = index + 1)
-                    return@items
-                }
-                val context = state.categoryContexts[question.categoryId]
-                val categoryList = context?.refs.orEmpty()
-                // Index and enable state are precomputed once per window; the
-                // tap handlers below still compute the new order on demand.
-                val moves = state.rowMoves[question.id]
-                // A section's first/last rows carry the category moves (their
-                // own question is pinned at the edge anyway), matched by id
-                // from the category's context rather than a rendered index.
-                val isCategoryFirst = categorySectionMoveEnabled && context != null &&
-                    context.firstId == question.id
-                val isCategoryLast = categorySectionMoveEnabled && context != null &&
-                    context.lastId == question.id
-                val moveOrder: (Boolean) -> Unit = { up ->
-                    com.mcqapp.domain.PassageReorder
-                        .moveQuestion(categoryList, question.id, up, { it.id }, { it.passageId })
-                        ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                }
-                // Header inline above the first member of each passage group;
-                // later members carry a small label so the membership is
-                // visible mid-group too.
-                val passageId = question.passageId
-                val isPassageFirst = passageId != null &&
-                    state.passageFirstIds[passageId] == question.id
-                val passage = passageId?.let { state.passages[it] }
-                if (isPassageFirst && passage != null) {
-                    PassageHeaderCard(
-                        passage = passage,
-                        canMoveUp = questionMoveEnabled && moves?.passageCanMoveUp == true,
-                        canMoveDown = questionMoveEnabled && moves?.passageCanMoveDown == true,
-                        onEdit = {
-                            navController.navigate(
-                                com.mcqapp.ui.navigation.passagesRoute(passageId)
-                            )
-                        },
-                        onMoveUp = {
-                            com.mcqapp.domain.PassageReorder
-                                .movePassageBlock(categoryList, passageId, up = true, { it.id }, { it.passageId })
-                                ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                        },
-                        onMoveDown = {
-                            com.mcqapp.domain.PassageReorder
-                                .movePassageBlock(categoryList, passageId, up = false, { it.id }, { it.passageId })
-                                ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                        }
-                    )
-                    Spacer(Modifier.height(6.dp))
-                } else if (passageId != null && passage != null) {
-                    Text(
-                        stringResource(
-                            R.string.in_passage_label,
-                            passage.title.takeIf { it.isNotBlank() }
-                                ?: stringResource(R.string.passage)
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                    Spacer(Modifier.height(2.dp))
-                }
-                // The row's full card, read with the viewport window (ahead of
-                // the row becoming visible) rather than by the row itself: a
-                // card fetched when its row composes grows after it has been
-                // laid out, which is what the scroll felt like while it settled.
-                val rowContent = state.contentById[question.id]
-                rowContent?.let { content ->
-                    BrowseQuestionCard(
-                        index = index + 1,
-                        question = content,
-                        categoryTitle = categoryTitles[question.categoryId],
-                        selectionMode = selectionMode,
-                        selected = question.id in selectedIds,
-                        bookmarked = question.id in bookmarkedIds,
-                        onToggleBookmark = { viewModel.toggleBookmark(question.id) },
-                        onMoveToPosition = {
-                            movePositionId = question.id
-                            positionText = (state.categoryContexts[question.categoryId]?.refs
-                                ?.indexOfFirst { it.id == question.id } ?: 0).plus(1).toString()
-                        },
-                        highlighted = question.id == highlightId,
-                        moveUpIsCategory = isCategoryFirst,
-                        moveDownIsCategory = isCategoryLast,
-                        canMoveUp = if (isCategoryFirst) {
-                            categoryMove(question.categoryId, true)
-                        } else {
-                            questionMoveEnabled && moves?.canMoveUp == true
-                        },
-                        canMoveDown = if (isCategoryLast) {
-                            categoryMove(question.categoryId, false)
-                        } else {
-                            questionMoveEnabled && moves?.canMoveDown == true
-                        },
-                        onMoveUp = {
-                            if (isCategoryFirst) viewModel.moveCategory(question.categoryId, -1)
-                            else moveOrder(true)
-                        },
-                        onMoveDown = {
-                            if (isCategoryLast) viewModel.moveCategory(question.categoryId, +1)
-                            else moveOrder(false)
-                        },
-                        onToggleSelect = {
-                            if (rangeMode) {
-                                if (rangeAnchor == null) {
-                                    rangeAnchor = question.id
-                                    selectedIds = selectedIds + question.id
-                                } else {
-                                    selectedIds = viewModel.selectRange(rangeAnchor, question.id, selectedIds)
-                                    rangeAnchor = null
-                                }
+                    // The row's full card, read with the viewport window (ahead of
+                    // the row becoming visible) rather than by the row itself: a
+                    // card fetched when its row composes grows after it has been
+                    // laid out, which is what the scroll felt like while it settled.
+                    val rowContent = state.contentById[question.id]
+                    rowContent?.let { content ->
+                        BrowseQuestionCard(
+                            index = index + 1,
+                            question = content,
+                            categoryTitle = categoryTitles[question.categoryId],
+                            selectionMode = selectionMode,
+                            selected = question.id in selectedIds,
+                            bookmarked = question.id in bookmarkedIds,
+                            onToggleBookmark = { viewModel.toggleBookmark(question.id) },
+                            // Where the term matched, stamped by the SQL itself so a
+                            // row found only through a wrong answer option, a tag or
+                            // its passage says so instead of looking like a question
+                            // about the word. Only a non-zero code yields a pill.
+                            matchKind = MatchField.of(question.matchKind),
+                            onMoveToPosition = {
+                                movePositionId = question.id
+                                positionText = (state.categoryContexts[question.categoryId]?.refs
+                                    ?.indexOfFirst { it.id == question.id } ?: 0).plus(1).toString()
+                            },
+                            highlighted = question.id == highlightId,
+                            moveUpIsCategory = isCategoryFirst,
+                            moveDownIsCategory = isCategoryLast,
+                            canMoveUp = if (isCategoryFirst) {
+                                categoryMove(question.categoryId, true)
                             } else {
-                                selectedIds = selectedIds.toMutableSet().apply {
-                                    if (!add(question.id)) remove(question.id)
+                                questionMoveEnabled && moves?.canMoveUp == true
+                            },
+                            canMoveDown = if (isCategoryLast) {
+                                categoryMove(question.categoryId, false)
+                            } else {
+                                questionMoveEnabled && moves?.canMoveDown == true
+                            },
+                            onMoveUp = {
+                                if (isCategoryFirst) viewModel.moveCategory(question.categoryId, -1)
+                                else moveOrder(true)
+                            },
+                            onMoveDown = {
+                                if (isCategoryLast) viewModel.moveCategory(question.categoryId, +1)
+                                else moveOrder(false)
+                            },
+                            onToggleSelect = {
+                                if (rangeMode) {
+                                    if (rangeAnchor == null) {
+                                        rangeAnchor = question.id
+                                        selectedIds = selectedIds + question.id
+                                    } else {
+                                        selectedIds = viewModel.selectRange(rangeAnchor, question.id, selectedIds)
+                                        rangeAnchor = null
+                                    }
+                                } else {
+                                    selectedIds = selectedIds.toMutableSet().apply {
+                                        if (!add(question.id)) remove(question.id)
+                                    }
                                 }
-                            }
-                        },
-                        onEdit = {
-                            viewModel.openEditor(question.id) { cursor ->
-                                com.mcqapp.ui.editor.EditorSession.startCursor(cursor)
-                                navController.navigate(
-                                    com.mcqapp.ui.navigation.editorRoute(question.id, paperId, question.categoryId)
+                            },
+                            onEdit = {
+                                viewModel.openEditor(question.id) { cursor ->
+                                    com.mcqapp.ui.editor.EditorSession.startCursor(cursor)
+                                    navController.navigate(
+                                        com.mcqapp.ui.navigation.editorRoute(question.id, paperId, question.categoryId)
+                                    )
+                                }
+                            },
+                            // B1: a single row delete asks for the same confirmation
+                            // as the bulk action, with a count of one. No one-tap
+                            // destructive action.
+                            onDelete = {
+                                pendingDeleteIds = BrowseDeleteConfirmation.request(
+                                    pendingDeleteIds, setOf(question.id)
                                 )
                             }
-                        },
-                        // B1: a single row delete asks for the same confirmation
-                        // as the bulk action, with a count of one. No one-tap
-                        // destructive action.
-                        onDelete = {
-                            pendingDeleteIds = BrowseDeleteConfirmation.request(
-                                pendingDeleteIds, setOf(question.id)
-                            )
-                        }
-                    )
-                }
-                if (rowContent == null) {
-                    // The ref has landed but its card has not. The seat used to
-                    // hold the stem text: that reads as a card that lost its
-                    // options, and a three-line stem is not the card's shape, so
-                    // the row resized the moment the card arrived. A card-shaped
-                    // block keeps the height instead, and the request below
-                    // covers the one case the window cannot — a landing between
-                    // two equal windows, where nothing new is emitted and the row
-                    // would otherwise wait for a read that never comes.
-                    BrowseRowSkeleton(index = index + 1)
-                    LaunchedEffect(question.id) { viewModel.requestRow(question) }
+                        )
+                    }
+                    if (rowContent == null) {
+                        // The ref has landed but its card has not. The seat used to
+                        // hold the stem text: that reads as a card that lost its
+                        // options, and a three-line stem is not the card's shape, so
+                        // the row resized the moment the card arrived. A card-shaped
+                        // block keeps the height instead, and the request below
+                        // covers the one case the window cannot — a landing between
+                        // two equal windows, where nothing new is emitted and the row
+                        // would otherwise wait for a read that never comes.
+                        BrowseRowSkeleton(index = index + 1)
+                        LaunchedEffect(question.id) { viewModel.requestRow(question) }
+                    }
                 }
             }
         }
@@ -1759,6 +1870,8 @@ private fun SkeletonBar(modifier: Modifier) {
 private fun BrowseQuestionCard(
     index: Int,
     question: com.mcqapp.domain.Question,
+    /** Where the search term matched this row; null when it is not a hit. */
+    matchKind: MatchField? = null,
     selectionMode: Boolean = false,
     selected: Boolean = false,
     bookmarked: Boolean = false,
@@ -1794,6 +1907,20 @@ private fun BrowseQuestionCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Where the term matched, drawn only when the SQL named a
+                // genuine location: MatchField.of(NO_MATCH) is null, so a row
+                // that is not a search result renders no pill rather than a
+                // guess. On Browse that means a blank query: unlike global
+                // Search's prefilter, pagingRefsByCategories has no fragment
+                // arm, and a non-blank query only returns rows that matched a
+                // ticked field. Same composable, copy and colours as Search.
+                if (matchKind != null) {
+                    MatchKindPill(
+                        kind = matchKind,
+                        isFlashcard = question.isFlashcard,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
                 if (categoryTitle != null) {
                     Text(
                         categoryTitle,
@@ -2058,11 +2185,13 @@ internal object BrowseDeleteConfirmation {
 internal data class BrowseFilterSnapshot(
     val query: String,
     val filter: BrowseListFilter,
-    val categoryFilterIds: Set<String>
+    val categoryFilterIds: Set<String>,
+    /** The "match in" ticks, so a process death does not silently widen them. */
+    val matchFields: Set<MatchField>
 ) : java.io.Serializable {
     companion object {
         fun of(state: BrowseFilterState): BrowseFilterSnapshot = BrowseFilterSnapshot(
-            state.query, state.filter, state.categoryFilterIds
+            state.query, state.filter, state.categoryFilterIds, state.matchFields
         )
     }
 }
@@ -2075,7 +2204,12 @@ internal fun restoreBrowseFilters(
     saved: BrowseFilterSnapshot?,
     initial: BrowseFilterState
 ): BrowseFilterState = saved?.let {
-    BrowseFilterState(query = it.query, filter = it.filter, categoryFilterIds = it.categoryFilterIds)
+    BrowseFilterState(
+        query = it.query,
+        filter = it.filter,
+        categoryFilterIds = it.categoryFilterIds,
+        matchFields = it.matchFields
+    )
 } ?: initial
 
 /**
@@ -2087,9 +2221,11 @@ internal fun restoreBrowseFilters(
 internal data class BrowseFilterRestore(
     val query: String? = null,
     val filter: BrowseListFilter? = null,
-    val categoryFilterIds: Set<String>? = null
+    val categoryFilterIds: Set<String>? = null,
+    val matchFields: Set<MatchField>? = null
 ) {
-    val hasChanges: Boolean get() = query != null || filter != null || categoryFilterIds != null
+    val hasChanges: Boolean
+        get() = query != null || filter != null || categoryFilterIds != null || matchFields != null
 }
 
 internal fun planBrowseFilterRestore(
@@ -2101,6 +2237,7 @@ internal fun planBrowseFilterRestore(
     return BrowseFilterRestore(
         query = restored.query.takeIf { it != current.query },
         filter = restored.filter.takeIf { it != current.filter },
-        categoryFilterIds = restored.categoryFilterIds.takeIf { it != current.categoryFilterIds }
+        categoryFilterIds = restored.categoryFilterIds.takeIf { it != current.categoryFilterIds },
+        matchFields = restored.matchFields.takeIf { it != current.matchFields }
     )
 }

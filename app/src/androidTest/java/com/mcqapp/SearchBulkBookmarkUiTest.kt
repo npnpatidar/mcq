@@ -75,6 +75,21 @@ class SearchBulkBookmarkUiTest {
                 )
             )
         }
+        // A control row the query does NOT match: it must leave the Browse
+        // results once the query commits. Browse lists the whole paper before
+        // anything is typed, so its row count is no settled signal.
+        repository.saveQuestion(
+            Question(
+                id = "$PAPER-control",
+                categoryId = CAT,
+                text = "CONTROLROW token",
+                options = listOf(
+                    QuestionOption("$PAPER-control-a", "Alpha"),
+                    QuestionOption("$PAPER-control-b", "Beta")
+                ),
+                correctOptionIds = setOf("$PAPER-control-a")
+            )
+        )
         // A handful for the small-set case.
         repeat(FEW) { i ->
             repository.saveQuestion(
@@ -129,6 +144,14 @@ class SearchBulkBookmarkUiTest {
             .firstOrNull()
             ?.let { compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick() }
         compose.onNode(hasSetTextAction()).performTextInput(word)
+    }
+
+    /** Waits until Browse's search has committed (see the control row). */
+    private fun waitForBrowseSearchCommitted() {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText("CONTROLROW", substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
     }
 
     private fun waitForText(text: String) {
@@ -303,7 +326,7 @@ class SearchBulkBookmarkUiTest {
     fun theBrowseSurfaceCoversTheSameWholeSet() {
         openBrowse()
         typeWord()
-        waitForListRows("browse-list")
+        waitForBrowseSearchCommitted()
         waitForText(app.getString(R.string.search_bookmark_all, MANY))
 
         compose.onNodeWithTag("match-in-bookmark-all").performClick()
@@ -321,7 +344,7 @@ class SearchBulkBookmarkUiTest {
     fun nRecomputesWhenTheMatchInSelectionChangesOnBrowse() {
         openBrowse()
         typeWord("BULKTOKEN")
-        waitForListRows("browse-list")
+        waitForBrowseSearchCommitted()
         waitForText(app.getString(R.string.search_bookmark_all, MANY))
 
         // Unticking the field that carries every one of these rows empties the

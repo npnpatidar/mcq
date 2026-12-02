@@ -70,6 +70,13 @@ class SearchMatchScopeUiTest {
     private val stemOfCard = "WHORODE Who rode to Bhati?"
     private val stemOfCorrectHit = "CORRECTSTEMED Which deed is remembered?"
 
+    /**
+     * A row that does NOT contain the search word anywhere. Browse lists the
+     * whole paper before anything is typed, so its row count is no signal that a
+     * query has committed — this row's disappearance is.
+     */
+    private val stemOfControlRow = "CONTROLROW Which deed is remembered?"
+
     @Before
     fun seed() = runBlocking {
         repository.ensurePaperAndCategory(PAPER, "UITest Match Scope", CAT, "UITest Match Scope Cat")
@@ -118,6 +125,15 @@ class SearchMatchScopeUiTest {
             options = emptyList(),
             correct = emptyList(),
             explanation = "Tejaji rode to Bhati."
+        )
+        // A control: the word appears NOWHERE in this row, so it must leave the
+        // Browse results once the query commits. That is the Browse-only settled
+        // signal (see stemOfControlRow).
+        question(
+            id = "$PAPER-control",
+            stem = stemOfControlRow,
+            options = listOf("Riding", "Singing"),
+            correct = listOf(0)
         )
     }
 
@@ -188,9 +204,44 @@ class SearchMatchScopeUiTest {
             .performScrollToNode(hasText(stem, substring = true))
     }
 
-    /** Asserts the pill on the row carrying [stem]. */
-    private fun assertRowPill(stem: String, @androidx.annotation.StringRes pillRes: Int) {
-        scrollToRow(stem)
+    /**
+     * Waits until Browse's search has committed.
+     *
+     * Browse lists the whole paper before anything is typed, so its row count is
+     * NOT a settled signal: `waitForListRows("browse-list")` passes on the
+     * unfiltered list, and the scroll that follows then lands on a row that has
+     * no pill because no query is typed yet. The control row leaving the results
+     * is the discriminating signal.
+     */
+    private fun waitForBrowseSearchCommitted() {
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithText(stemOfControlRow, substring = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /** The equivalent scroll on Browse's own list. */
+    private fun scrollToBrowseRow(stem: String) {
+        compose.onNodeWithTag("browse-list")
+            .performScrollToNode(hasText(stem, substring = true))
+    }
+
+    /**
+     * Asserts the pill on the row carrying [stem]. [browse] picks the list; each
+     * surface has its own, and the settled signal that must come first differs —
+     * Search's list is empty until the query commits, Browse's is not.
+     */
+    private fun assertRowPill(
+        stem: String,
+        @androidx.annotation.StringRes pillRes: Int,
+        browse: Boolean = false
+    ) {
+        if (browse) {
+            waitForBrowseSearchCommitted()
+            scrollToBrowseRow(stem)
+        } else {
+            scrollToRow(stem)
+        }
         compose.onAllNodesWithText(text(pillRes), substring = true)
             .fetchSemanticsNodes()
             .let { nodes ->
@@ -271,26 +322,21 @@ class SearchMatchScopeUiTest {
     fun untickingOptionsRemovesAnOptionOnlyHitAndKeepsAStemHit() {
         openSearch()
         typeWord()
-        waitForText(text(R.string.match_in_option))
+        assertRowPill(stemOfOptionOnly, R.string.match_in_option)
 
         untickChip(R.string.search_match_options)
 
         // The option-only distractor disappears entirely…
         waitForGone(stemOfOptionOnly)
         // …and the question about the word survives, still labelled.
-        scrollToRow(stemOfStemHit)
-        assertTrue(
-            "the stem hit is still labelled",
-            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        )
+        assertRowPill(stemOfStemHit, R.string.match_in_question_text)
     }
 
     @Test
     fun untickingEveryFieldMatchesNothing() {
         openSearch()
         typeWord()
-        waitForText(text(R.string.match_in_question_text))
+        waitForListRows("search-list")
 
         listOf(
             R.string.search_match_question_text,
@@ -323,38 +369,22 @@ class SearchMatchScopeUiTest {
         ).forEach { res ->
             compose.onNodeWithText(text(res)).assertIsDisplayed()
         }
-        // And the same labels on the rows, read through the browse list's own
-        // tag so the assertion is not chasing a collapsed row. The 300 ms
-        // debounce is waited out first, exactly as on Search.
-        waitForListRows("browse-list")
-        compose.onNodeWithTag("browse-list").performScrollToNode(
-            hasText(stemOfStemHit, substring = true)
-        )
-        assertTrue(
-            "Browse's rows carry the same match labels",
-            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        )
+        // And the same labels on the rows, read through Browse's own list tag.
+        assertRowPill(stemOfStemHit, R.string.match_in_question_text, browse = true)
+        assertRowPill(stemOfOptionOnly, R.string.match_in_option, browse = true)
+        assertRowPill(stemOfCard, R.string.match_in_answer, browse = true)
     }
 
     @Test
     fun untickingOnBrowseRemovesOnlyThatField() {
         openBrowse()
         typeWord()
-        waitForText(text(R.string.match_in_option))
+        assertRowPill(stemOfOptionOnly, R.string.match_in_option, browse = true)
 
         untickChip(R.string.search_match_options)
 
         waitForGone(stemOfOptionOnly)
-        waitForListRows("browse-list")
-        compose.onNodeWithTag("browse-list").performScrollToNode(
-            hasText(stemOfStemHit, substring = true)
-        )
-        assertTrue(
-            "the stem hit survives on Browse too",
-            compose.onAllNodesWithText(text(R.string.match_in_question_text), substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        )
+        assertRowPill(stemOfStemHit, R.string.match_in_question_text, browse = true)
     }
 
     // --- accessibility ------------------------------------------------------

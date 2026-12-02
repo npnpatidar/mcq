@@ -195,30 +195,29 @@ class BulkSummaryRaceTest {
     }
 
     /**
-     * Lets the ViewModel's 300 ms debounce and its collectors actually run, and
-     * waits until they have.
+     * Lets the ViewModel's 300 ms debounce and its collectors actually run.
      *
      * `viewModelScope` is Dispatchers.Main.immediate and Robolectric's looper is
      * paused, so a `runBlocking { delay(...) }` on the test thread blocks the one
      * thread the looper would need and nothing commits — the summary stays at its
      * initial 0, which reads as a guard failure when it is a pump failure.
-     * `idleFor` advances the looper including its delayed tasks; it is looped
-     * because a sharing coroutine that resumes inside the window may need a
-     * further idle to publish what it resumed with.
+     * `idleFor` advances the looper including its delayed tasks.
+     *
+     * A FIXED budget, not a wait-until-settled: the summary must be allowed to
+     * settle in BOTH directions (a live request publishing a total, and a blank
+     * request emptying it back to zero). A loop conditioned on "total == 0" stops
+     * pumping the moment the total drops, which is exactly when the blank-request
+     * publish still has to land.
      */
+    @Suppress("UNUSED_PARAMETER")
     private fun waitForSummary() {
-        val deadline = System.nanoTime() + PUMP_BUDGET_MS * 1_000_000L
-        while (bulkTotal() == 0 && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(PUMP_STEP_MS))
+        var elapsed = 0L
+        while (elapsed < PUMP_BUDGET_MS) {
+            shadowOf(Looper.getMainLooper())
+                .idleFor(java.time.Duration.ofMillis(PUMP_STEP_MS))
+            shadowOf(Looper.getMainLooper()).idle()
+            elapsed += PUMP_STEP_MS
         }
-        shadowOf(Looper.getMainLooper()).idle()
-    }
-
-    /** The total the ViewModel under test has published, or 0 before it has. */
-    private fun bulkTotal(): Int = when (val vm = lastViewModel) {
-        is SearchViewModel -> vm.bulkSummary.value.total
-        is BrowseViewModel -> vm.bulkSummary.value.total
-        else -> 0
     }
 
     private var lastViewModel: Any? = null
@@ -238,6 +237,6 @@ class BulkSummaryRaceTest {
         const val PUMP_BUDGET_MS = 10_000L
 
         /** One pump step; small enough that the 300 ms debounce is reached. */
-        const val PUMP_STEP_MS = 100L
+        const val PUMP_STEP_MS = 200L
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.filter
@@ -157,9 +158,15 @@ class TagsScreenUiTest {
         waitForTag("tags-row-$folded")
         // Both MCQs carry this tag, so the census row totals two questions.
         compose.onNodeWithTag("tags-row-$folded").assertIsDisplayed()
-        compose.onNodeWithTag("tags-row-$folded").onChildren()
-            .filter(hasText(app.resources.getQuantityString(R.plurals.tags_screen_count, 2, 2)))
-            .assertCountEquals(1)
+        // The row is clickable, so its Text children are merged into the tagged
+        // node in the merged tree: onChildren() cannot see the count. Match the
+        // count in the unmerged tree while still requiring it to be a descendant
+        // of this exact row, so a wrong count or a missing row fails.
+        val twoQuestionCount = app.resources.getQuantityString(R.plurals.tags_screen_count, 2, 2)
+        compose.onNode(
+            hasTestTag("tags-row-$folded") and hasAnyDescendant(hasText(twoQuestionCount)),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         compose.onNodeWithTag("tags-list")
             .performScrollToNode(hasTestTag("tags-row-$flashFolded"))
         compose.onNodeWithTag("tags-row-$flashFolded").assertIsDisplayed()

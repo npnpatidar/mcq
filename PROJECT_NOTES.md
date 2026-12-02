@@ -329,15 +329,33 @@ gh run download <run-id> --name app-release -D /home/naresh/Download   # -> app-
   language, what changed for the learner, how the UI/behaviour will feel, and a
   concrete before/after example or scenario. The auto-generated PR list is not
   a substitute. Say "nothing user-visible changed" when that is true.
-- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.82` is the
-  published release (the Study hidden-cards dialog — the list under the paper
+- A release tags the **merge commit** on `main` as `0.0.N`; `0.0.83` is the
+  published release (search now lets the learner choose where a word may
+  match — Question, Any option, Correct option, Explanation, Tags, Passage —
+  and each result carries a labelled, colour-coded location pill; a blank
+  query labels nothing; "Bookmark all (N)" covers the whole result set with
+  Undo, and a failed summary write no longer shows a stale count. Browse has
+  the same six chips in a single horizontally scrolling strip above the list,
+  an exact folded-tag filter wired through all five SQL paths with
+  process-death and deep-link persistence, and an Add tag action over the
+  selection; the editor suggests existing tags with counts as you type, and
+  a new Tags screen in the drawer censuses every tag across all papers with
+  per-paper Study / Test / Browse actions, disabling Test where a paper's
+  tagged questions are all flashcards. Study names the tag being studied,
+  and tags stay in step across imports, Anki round-trips, CSV writes, quick
+  capture and JSON; tag-only edits no longer change the identity hash.
+  Known asymmetries disclosed in the release notes: the result header can
+  show a bounded `N+` while the bulk count is exact, the summary's `catch`
+  emits an empty count but has no retry policy, and the two recorded hidden
+  card decisions remain unimplemented).
+  `0.0.82` shipped the Study hidden-cards dialog — the list under the paper
   name now says "hidden" because it holds suspended and buried cards, scrolls
   inside a height-bounded popup, shows each card with a status mark and two
   icon actions, restores instead of "Unsuspend", and deletes a question after
   a confirmation that names the card and states the schedule, review history,
   statistics and bookmark go with it; a failed delete is reported inside the
   popup; the row's icons sit on even 16 dp gaps in deliberate 40 dp boxes; a
-  successful Retry on the Study load-error screen now clears the error).
+  successful Retry on the Study load-error screen now clears the error.
   `0.0.81` shipped actionable findings on Statistics and History — one-tap
   paper/category/tag Study and Retest with a usable test length, and an
   unresolvable weakest row that says why; save-and-exit of a live test with a

@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -166,19 +167,25 @@ private const val EXPORT_TEMP_PREFIX = "export-"
  *
  * The bytes handed to the URI are exactly the bytes [render] wrote — the copy
  * is a verbatim chunk pump, so format, MIME and naming logic stay unchanged.
+ *
+ * [dispatcher] is where the scratch render and the copy run; it defaults to
+ * [Dispatchers.IO] for every caller. A caller with its own dispatcher seam (the
+ * JSON export) passes it through, so both the render and the URI open happen on
+ * that dispatcher and the seam means what it says. It must be main-safe.
  */
 suspend fun <T> renderToTempThenCopy(
     cacheDir: File,
     openUriOutput: (mode: String) -> OutputStream,
     render: suspend (OutputStream) -> T,
-    tempSuffix: String = ".tmp"
+    tempSuffix: String = ".tmp",
+    dispatcher: CoroutineDispatcher = Dispatchers.IO
 ): T {
     // The outcome is carried out of `withContext` as a value rather than thrown
     // through it: coroutine stack-trace recovery replaces a thrown exception
     // with a copy, which would break identity for callers that report the
     // original failure. Catching here and rethrowing after `withContext`
     // preserves the exact instance.
-    val outcome = withContext(Dispatchers.IO) {
+    val outcome = withContext(dispatcher) {
         val temp = File.createTempFile(EXPORT_TEMP_PREFIX, tempSuffix, cacheDir)
         var copyStarted = false
         try {

@@ -82,7 +82,7 @@ class FinalErrorMessagesTest {
             viewModel.exportAllOn(
                 Uri.parse("content://unused/export.json"),
                 onError = { reported += it },
-                open = { throw IOException("SECRET-DISK-DETAIL") }
+                open = { _: String -> throw IOException("SECRET-DISK-DETAIL") }
             )
         }
         assertEquals(listOf(string(R.string.final_export_failed)), reported)

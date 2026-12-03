@@ -68,11 +68,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mcqapp.McqApplication
+import com.mcqapp.data.io.FALLBACK_PASSAGE_TITLE
 import com.mcqapp.data.local.QuestionRef
 import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.ResetCard
 import com.mcqapp.data.repository.cardsWithSchedule
 import com.mcqapp.domain.CategorySelection
+import com.mcqapp.ui.importscreen.displayTitle
+import com.mcqapp.util.Logger
 import com.mcqapp.domain.ContentElement
 import com.mcqapp.domain.Passage
 import com.mcqapp.util.CellEditPart
@@ -1042,13 +1045,36 @@ class PassagesViewModel(application: Application) : AndroidViewModel(application
         expandedId.value = passageId
     }
 
-    fun delete(passageId: String, onRefused: (Int) -> Unit) {
+    /**
+     * Routes a row's delete tap. A passage that still has members is refused
+     * (the caller shows the count so the user can unassign first); an empty one
+     * needs a confirmation first, because deleting it is permanent — no Undo.
+     */
+    fun delete(passageId: String, onRefused: (Int) -> Unit, onConfirm: (String) -> Unit) {
         viewModelScope.launch {
             val members = repository.passageMemberCount(passageId)
             if (members > 0) {
                 onRefused(members)
             } else {
-                repository.deletePassage(passageId)
+                onConfirm(passageId)
+            }
+        }
+    }
+
+    /**
+     * Performs a confirmed, permanent delete of a memberless passage.
+     *
+     * [PassageStore][com.mcqapp.data.repository.PassageStore.deletePassage]
+     * still guards on the member count, so a passage that gained a member
+     * between the check and the tap is refused rather than lost; [onRefused]
+     * reports that refusal so the user is not left with a silently surviving row.
+     */
+    fun confirmDelete(passageId: String, onRefused: (Int) -> Unit) {
+        viewModelScope.launch {
+            if (!repository.deletePassage(passageId)) {
+                val members = repository.passageMemberCount(passageId)
+                Logger.w("EDIT", "confirmDelete($passageId) refused: $members members remain")
+                onRefused(members)
             }
         }
     }
@@ -1137,6 +1163,9 @@ fun PassagesScreen(
     // The edit form lives in the ViewModel (E1/E2); these two are just local
     // dialog flags. saveable so rotation does not drop the delete refusal (E2).
     var deleteRefusal by rememberSaveable { mutableStateOf<Pair<String, Int>?>(null) }
+    // A memberless passage waits here for confirmation; the delete is permanent
+    // and there is no Undo, so the dialog names the passage before writing.
+    var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingUnassign by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     var unassignReset by remember { mutableStateOf<List<ResetCard>>(emptyList()) }
     val form by viewModel.form.collectAsStateWithLifecycle()
@@ -1304,10 +1333,14 @@ fun PassagesScreen(
                                     )
                                 }
                                 IconButton(onClick = {
-                                    viewModel.delete(passage.id) { members ->
-                                        deleteRefusal = passage.id to members
-                                    }
-                                }) {
+                                    viewModel.delete(
+                                        passage.id,
+                                        onRefused = { members ->
+                                            deleteRefusal = passage.id to members
+                                        },
+                                        onConfirm = { pendingDelete = it }
+                                    )
+                                }, modifier = Modifier.testTag("passage-delete-" + passage.id)) {
                                     Icon(
                                         Icons.Default.Delete,
                                         contentDescription = stringResource(R.string.delete_passage)
@@ -1531,7 +1564,7 @@ fun PassagesScreen(
             )
         }
 
-        // Never stack the delete refusal over the cross-paper confirmation:
+        // Never stack either delete dialog over the cross-paper confirmation:
         // a second dialog would hide the choice and steal the back/dismiss.
         if (pendingCrossPaperSave == null) {
             deleteRefusal?.let { refusal ->
@@ -1544,6 +1577,37 @@ fun PassagesScreen(
                         TextButton(onClick = { deleteRefusal = null }) {
                             Text(stringResource(R.string.ok))
                         }
+                    }
+                )
+            }
+            pendingDelete?.let { id ->
+                val title = visiblePassages.firstOrNull { it.id == id }?.title.orEmpty()
+                // The persisted fallback token, not a literal: displayTitle
+                // resolves it to the localized "Passage" for the message.
+                val name = displayTitle(title.ifBlank { FALLBACK_PASSAGE_TITLE })
+                AlertDialog(
+                    onDismissRequest = { pendingDelete = null },
+                    title = { Text(stringResource(R.string.passage_delete_confirm_title)) },
+                    text = { Text(stringResource(R.string.passage_delete_confirm_message, name)) },
+                    confirmButton = {
+                        TextButton(
+                            modifier = Modifier.testTag("passage-delete-confirm"),
+                            onClick = {
+                                viewModel.confirmDelete(id) { members ->
+                                    // The store refused (a member arrived between
+                                    // the check and the tap): name the count and
+                                    // keep the passage, exactly as the row does.
+                                    deleteRefusal = id to members
+                                }
+                                pendingDelete = null
+                            }
+                        ) { Text(stringResource(R.string.delete)) }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            modifier = Modifier.testTag("passage-delete-cancel"),
+                            onClick = { pendingDelete = null }
+                        ) { Text(stringResource(R.string.cancel)) }
                     }
                 )
             }

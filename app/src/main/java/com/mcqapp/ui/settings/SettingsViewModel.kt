@@ -29,6 +29,7 @@ import com.mcqapp.ui.theme.MAX_THEME_FILE_BYTES
 import com.mcqapp.util.AppStrings
 import com.mcqapp.util.Logger
 import com.mcqapp.util.boundedStream
+import com.mcqapp.util.renderToTempThenCopy
 import com.mcqapp.util.stampedFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -179,6 +180,14 @@ internal object ThemePaletteOnRemoval {
     fun resolve(storedPalette: String, removedKey: String, materialKey: String): String =
         if (storedPalette == removedKey) materialKey else storedPalette
 }
+
+/**
+ * Internal signal that [SettingsViewModel.exportAllOn] could not open the
+ * picked document. Kept distinct from a real write failure so the null-stream
+ * case still gets its own friendly copy, without opening the URI before the
+ * render succeeds.
+ */
+private class CouldNotOpenForWrite : Exception()
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: McqRepository = (application as McqApplication).repository
@@ -925,42 +934,55 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * The whole bank's serialization plus the file write runs here, so it
-     * happens off the calling dispatcher — the JSON export was the one sibling
-     * that did not hop: `backupAll` and `restoreBackup` both wrap in
-     * `Dispatchers.IO`, and this is what made "Export all data (JSON)" a
-     * jank/ANR paragraph-frame producer on a few-thousand-question bank.
+     * The whole bank's serialization plus the file write runs off the calling
+     * dispatcher — the JSON export was the one sibling that did not hop:
+     * `backupAll` and `restoreBackup` both wrap in `Dispatchers.IO`, and this
+     * is what made "Export all data (JSON)" a jank/ANR paragraph-frame producer
+     * on a few-thousand-question bank.
      *
      * The dispatcher is a seam so a test can prove the body actually runs on
      * it: the public [exportAll] passes `Dispatchers.IO` like its siblings
-     * (launch always arrives on `Main.immediate`), and the open hook is
-     * invoked inside [withContext] so the stream is opened on the same
-     * thread that writes it.
+     * (launch always arrives on `Main.immediate`). It is handed to
+     * [renderToTempThenCopy], so the render, the URI open and the verbatim copy
+     * all run on it — including [open] in a test that injects it.
+     *
+     * The export renders into a scratch file first and only then copies the
+     * finished bytes to the picked URI: a render-time failure or a process
+     * death during the render can no longer leave a truncated JSON at the
+     * user's document. The short final copy is opened in "wt" mode so a copy
+     * error can ask the provider to truncate, but a death during that copy is
+     * not covered. The bank is still streamed, never collected into one String.
      */
     internal suspend fun exportAllOn(
         uri: Uri,
         onError: (String) -> Unit,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
-        open: () -> OutputStream? = { getApplication<Application>().contentResolver.openOutputStream(uri) }
+        open: (String) -> OutputStream? = { mode ->
+            getApplication<Application>().contentResolver.openOutputStream(uri, mode)
+        }
     ) {
-        withContext(dispatcher) {
-            try {
-                // Streamed: the whole bank never lives in memory as a String.
-                val outputStream = open()
-                if (outputStream == null) {
-                    onError(msg(R.string.final_open_for_write_failed))
-                } else {
-                    outputStream.use { out ->
-                        Exporter(repository.db()).exportAllTo(
-                            java.io.BufferedWriter(java.io.OutputStreamWriter(out, Charsets.UTF_8), 1 shl 14)
+        try {
+            renderToTempThenCopy(
+                cacheDir = getApplication<Application>().cacheDir,
+                openUriOutput = { mode ->
+                    open(mode) ?: throw CouldNotOpenForWrite()
+                },
+                render = { out ->
+                    Exporter(repository.db()).exportAllTo(
+                        java.io.BufferedWriter(
+                            java.io.OutputStreamWriter(out, Charsets.UTF_8),
+                            1 shl 14
                         )
-                    }
-                    Logger.i("SETTINGS", "Exported all data (streamed)")
-                }
-            } catch (e: Exception) {
-                Logger.e("SETTINGS", "Export failed", e)
-                onError(msg(R.string.final_export_failed))
-            }
+                    )
+                },
+                dispatcher = dispatcher
+            )
+            Logger.i("SETTINGS", "Exported all data (streamed)")
+        } catch (_: CouldNotOpenForWrite) {
+            onError(msg(R.string.final_open_for_write_failed))
+        } catch (e: Exception) {
+            Logger.e("SETTINGS", "Export failed", e)
+            onError(msg(R.string.final_export_failed))
         }
     }
 

@@ -60,7 +60,7 @@ class SettingsExportDispatcherTest {
                     Uri.parse("content://unused/export.json"),
                     onError = {},
                     dispatcher = dispatcher,
-                    open = {
+                    open = { _: String ->
                         openedOn = Thread.currentThread()
                         // Fake sink: the exporter is under test, not the file.
                         object : OutputStream() {
@@ -98,7 +98,7 @@ class SettingsExportDispatcherTest {
                     Uri.parse("content://unused/export.json"),
                     onError = { reported += it },
                     dispatcher = dispatcher,
-                    open = { null }
+                    open = { _: String -> null }
                 )
             }
             val friendly = ApplicationProvider.getApplicationContext<Context>()

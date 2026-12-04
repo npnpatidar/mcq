@@ -10,8 +10,8 @@ import com.mcqapp.domain.droppedParserMessage
  * RFC-4180 that matter for a bank: a quoted field may contain the delimiter,
  * line breaks and doubled quotes (`""`); records end at an unquoted newline;
  * both `\n` and `\r\n` (and a bare `\r`) are accepted. A leading UTF-8 BOM is
- * stripped. Delimiter is chosen from the header: a header with more tabs than
- * commas is TSV, otherwise CSV.
+ * stripped. Delimiter is chosen from the header: comma, tab or semicolon,
+ * counted outside quotes. See [detectDelimiter] for the tie rule.
  *
  * See https://www.rfc-editor.org/rfc/rfc4180 (fields, quoting, CRLF).
  */
@@ -30,8 +30,9 @@ object CsvTsvParser {
     )
 
     /**
-     * Whether [text] looks like a bank of this format rather than JSON.
-     * A single well-formed row with a question and an answer is enough.
+     * Whether [text] looks like a bank of this format rather than JSON, with
+     * comma, tab or semicolon as its separator. A single well-formed row with
+     * a question and an answer is enough.
      */
     fun looksLikeCsvTsv(text: String): Boolean {
         val trimmed = stripBom(text).trimStart()
@@ -43,13 +44,20 @@ object CsvTsvParser {
     }
 
     /**
-     * Comma or tab? Counted on the first line outside quotes: a TSV bank needs
-     * tabs as separators, but a tab inside a CSV field must stay content.
+     * Comma, tab or semicolon? Counted on the first line outside quotes: a
+     * separator inside a quoted field must stay content, whichever one is used.
+     *
+     * The separator with the most occurrences wins. Ties keep existing
+     * comma/tab files unchanged: semicolon wins only when strictly greater
+     * than both others; when tab and semicolon tie, tab wins if it is strictly
+     * greater than comma; in every other tie (including all three equal) comma
+     * wins.
      */
     private fun detectDelimiter(text: String): Char {
         val line = text.substringBefore('\n').substringBefore('\r')
         var commas = 0
         var tabs = 0
+        var semicolons = 0
         var quoted = false
         var i = 0
         while (i < line.length) {
@@ -60,10 +68,15 @@ object CsvTsvParser {
                 }
                 !quoted && line[i] == ',' -> commas++
                 !quoted && line[i] == '\t' -> tabs++
+                !quoted && line[i] == ';' -> semicolons++
             }
             i++
         }
-        return if (tabs > commas) '\t' else ','
+        return when {
+            semicolons > commas && semicolons > tabs -> ';'
+            tabs > commas -> '\t'
+            else -> ','
+        }
     }
 
     /** Splits into records and fields, honouring RFC-4180 quoting. */

@@ -207,4 +207,128 @@ class CsvTsvParserTest {
         assertTrue(result.file.papers.single().categories.single().questions.isEmpty())
         assertEquals(1, result.skippedRows)
     }
+
+    // ---- semicolon-delimited banks (G25) -----------------------------------
+
+    @Test
+    fun semicolonHeaderMapsColumnsByNameAndBuildsQuestions() {
+        val text = "question;a;b;c;d;answer;explanation;tags\n" +
+            "Capital of India?;Mumbai;New Delhi;Kolkata;Chennai;b;On the Yamuna.;india,gk\n"
+        val result = CsvTsvParser.parse(text, paperTitle = "GK")
+        val q = result.file.papers.single().categories.single().questions.single()
+        assertTrue("clean file must not warn: ${result.warnings}", result.warnings.isEmpty())
+        assertEquals("Capital of India?", q.text)
+        assertEquals(4, q.options.size)
+        assertEquals("New Delhi", q.options[1].text)
+        assertEquals(listOf("csv-1-b"), q.correctOptionIds)
+        assertEquals("On the Yamuna.", q.explanation)
+        assertEquals(listOf("india", "gk"), q.tags)
+    }
+
+    @Test
+    fun semicolonPositionalRowsUseTheDefaultColumnOrder() {
+        val text = "2+2?;3;4;5;6;b;math;algebra\n"
+        val q = CsvTsvParser.parse(text).file.papers.single().categories.single().questions.single()
+        assertEquals("2+2?", q.text)
+        assertEquals(4, q.options.size)
+        assertEquals("4", q.options[1].text)
+        assertEquals(listOf("csv-1-b"), q.correctOptionIds)
+        assertEquals("math", q.explanation)
+        assertEquals(listOf("algebra"), q.tags)
+    }
+
+    @Test
+    fun semicolonInsideAQuotedFieldStaysContentAndIsNotCountedAsADelimiter() {
+        // The header's quoted "extra;s" has one semicolon that must not steer
+        // detection; the data row's quoted question keeps its semicolon as text.
+        val text = "question;a;b;c;d;answer;explanation;tags;\"extra;s\"\n" +
+            "\"Which is 2; plus 2?\";3;4;5;6;b;math;algebra;note\n"
+        val result = CsvTsvParser.parse(text)
+        assertTrue("clean file must not warn: ${result.warnings}", result.warnings.isEmpty())
+        val q = result.file.papers.single().categories.single().questions.single()
+        assertEquals("Which is 2; plus 2?", q.text)
+        assertEquals(4, q.options.size)
+        assertEquals(listOf("csv-1-b"), q.correctOptionIds)
+        assertEquals("math", q.explanation)
+        assertEquals(listOf("algebra"), q.tags)
+    }
+
+    /**
+     * Negative controls: a naive detector that switches on *any* semicolon
+     * would break these. Comma and tab banks, including semicolons inside tags
+     * or quoted fields, keep their old behaviour.
+     */
+    @Test
+    fun commaBankWithSemicolonsInContentIsUnaffected() {
+        val text = "question,a,b,c,d,answer,explanation,tags\n" +
+            "Capital of India?,Mumbai,New Delhi,Kolkata,Chennai,b,On the Yamuna.,india;gk\n"
+        val result = CsvTsvParser.parse(text)
+        assertTrue(result.warnings.isEmpty())
+        val q = result.file.papers.single().categories.single().questions.single()
+        assertEquals("Capital of India?", q.text)
+        assertEquals(4, q.options.size)
+        assertEquals(listOf("csv-1-b"), q.correctOptionIds)
+        assertEquals(listOf("india", "gk"), q.tags)
+    }
+
+    @Test
+    fun tabBankWithAQuotedSemicolonInTheHeaderIsUnaffected() {
+        val text = "question\ta\tb\tc\td\tanswer\texplanation\ttags\t\"extra;s\"\n" +
+            "2+2?\t3\t4\t5\t6\tb\tmath\talgebra\tnote\n"
+        val result = CsvTsvParser.parse(text)
+        assertTrue("clean file must not warn: ${result.warnings}", result.warnings.isEmpty())
+        val q = result.file.papers.single().categories.single().questions.single()
+        assertEquals("2+2?", q.text)
+        assertEquals(4, q.options.size)
+        assertEquals(listOf("csv-1-b"), q.correctOptionIds)
+        assertEquals("math", q.explanation)
+        assertEquals(listOf("algebra"), q.tags)
+    }
+
+    @Test
+    fun mixedSeparatorHeadersFollowTheDocumentedWinner() {
+        // Semicolon strictly ahead of both: the comma and tab sit inside an
+        // extra column that the parser ignores.
+        val semicolonWins = "question;a;b;c;d;answer;extra;note,with\ttab\n" +
+            "Pick;red;blue;green;yellow;b;ignored;also,ignored\ttoo\n"
+        val q1 = CsvTsvParser.parse(semicolonWins)
+            .file.papers.single().categories.single().questions.single()
+        assertEquals("Pick", q1.text)
+        assertEquals(4, q1.options.size)
+        assertEquals("blue", q1.options[1].text)
+        assertEquals(listOf("csv-1-b"), q1.correctOptionIds)
+
+        // Tab and semicolon tie above comma: tab wins.
+        val tabWins = "question\ta\tb\tc\td\tanswer\texplanation\ttags;a;b;c;d;e;f;g\n" +
+            "Pick\tred\tblue\tgreen\tyellow\tb\tmath\talgebra\n"
+        val q2 = CsvTsvParser.parse(tabWins)
+            .file.papers.single().categories.single().questions.single()
+        assertEquals("Pick", q2.text)
+        assertEquals(4, q2.options.size)
+        assertEquals("blue", q2.options[1].text)
+        assertEquals(listOf("csv-1-b"), q2.correctOptionIds)
+
+        // Comma and semicolon tie (5 and 5): comma wins, preserving the
+        // existing comma outcome when counts are equal.
+        val commaWins = "Q;x,a1;b1,a2;b2,a3;b3,a4;b4,a\n"
+        val q3 = CsvTsvParser.parse(commaWins)
+            .file.papers.single().categories.single().questions.single()
+        assertEquals("Q;x", q3.text)
+        assertEquals(4, q3.options.size)
+        assertEquals("a1;b1", q3.options[0].text)
+        assertEquals("a2;b2", q3.options[1].text)
+        assertEquals(listOf("csv-1-a"), q3.correctOptionIds)
+    }
+
+    @Test
+    fun semicolonBankIsSniffedAsAFlatBank() {
+        assertTrue(
+            CsvTsvParser.looksLikeCsvTsv(
+                "question;a;b;c;d;answer\nPick;red;blue;green;yellow;b\n"
+            )
+        )
+        assertTrue(CsvTsvParser.looksLikeCsvTsv("question\ta\tanswer\nPick\tred\ta\n"))
+        assertTrue(CsvTsvParser.looksLikeCsvTsv("question,a,answer\nPick,red,a\n"))
+        assertFalse(CsvTsvParser.looksLikeCsvTsv("{\"papers\":[]}"))
+    }
 }

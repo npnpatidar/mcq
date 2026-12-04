@@ -1500,11 +1500,15 @@ schedules. Option ids are assigned `a`, `b`, `c`, … in order.
 
 ### CSV / TSV banks
 
-The import picker also accepts flat `.csv` and `.tsv` banks. The reader is a
-small hand-written RFC-4180 one (quoted fields may contain commas, tabs, doubled
-quotes and line breaks; a UTF-8 BOM is stripped; `\n`, `\r\n` and a bare `\r`
-all end a record). The delimiter is chosen from the first line: more tabs than
-commas means TSV, otherwise CSV.
+The import picker also accepts flat `.csv` and `.tsv` banks, and semicolon-
+separated banks. The reader is a small hand-written RFC-4180 one (quoted fields
+may contain commas, tabs, semicolons, doubled quotes and line breaks; a UTF-8
+BOM is stripped; `\n`, `\r\n` and a bare `\r` all end a record). The delimiter is
+chosen from the first line, counting separators outside quoted fields: whichever
+of comma, tab or semicolon appears most wins. Semicolon wins only when it has
+strictly more than both others; when semicolon and tab tie above comma, tab wins;
+every other tie stays comma. For example, `question;answer;tags` is a valid
+header using the same column names as a comma bank.
 
 The first row is a header when it names `question` and one of
 `answer`/`options`/`explanation`; otherwise the columns are positional:

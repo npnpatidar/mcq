@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Confirm-only delete for a passage with no questions. No Undo action and no
+  snackbar: Confirm removes the passage permanently. Keep names and format
+  specifiers in step with values-hi/strings_passage_delete_hi.xml.
+-->
+<resources>
+    <string name="passage_delete_confirm_title">Delete passage?</string>
+    <string name="passage_delete_confirm_message">Delete “%1$s”? It has no questions. The passage will be permanently deleted and cannot be restored.</string>
+</resources>

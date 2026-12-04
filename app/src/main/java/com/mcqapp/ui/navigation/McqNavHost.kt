@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -143,9 +144,17 @@ fun McqNavHost(repository: McqRepository) {
     // it is cleared immediately so a rotation mid-write cannot re-offer it.
     val pendingQuickCapture by SharedImport.pendingText.collectAsStateWithLifecycle()
     var quickCaptureText by rememberSaveable { mutableStateOf<String?>(null) }
+    // Library's labelled Quick capture action opens the very same dialog with
+    // empty fields. A separate flag keeps the share path's snippet untouched;
+    // the session key gives every opening fresh saveable field state, so a
+    // previous capture's typing cannot reappear on the next one (rotation keeps
+    // the session, and therefore the typed fields).
+    var inAppQuickCapture by rememberSaveable { mutableStateOf(false) }
+    var quickCaptureSession by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(pendingQuickCapture) {
         val captured = SharedImport.consumeText() ?: return@LaunchedEffect
         quickCaptureText = captured.text
+        quickCaptureSession++
     }
     // Resolve in the composable body: LaunchedEffect's block is not @Composable.
     val importFailure = pendingImportError
@@ -156,6 +165,7 @@ fun McqNavHost(repository: McqRepository) {
     LaunchedEffect(Unit) {
         libraryViewModel.quickCaptureSaved.collect {
             quickCaptureText = null
+            inAppQuickCapture = false
             messageBus.send(UiMessage(quickCaptureSavedText))
             libraryViewModel.consumeQuickCaptureSaved()
         }
@@ -215,7 +225,11 @@ fun McqNavHost(repository: McqRepository) {
             LibraryScreen(
                 repository = repository,
                 navController = navController,
-                viewModel = libraryViewModel
+                viewModel = libraryViewModel,
+                onOpenQuickCapture = {
+                    inAppQuickCapture = true
+                    quickCaptureSession++
+                }
             )
         }
         composable(
@@ -409,19 +423,30 @@ fun McqNavHost(repository: McqRepository) {
         modifier = Modifier.align(Alignment.BottomCenter)
     )
 
-    quickCaptureText?.let { text ->
+    if (quickCaptureText != null || inAppQuickCapture) {
         val capturePapers by libraryViewModel.papers.collectAsStateWithLifecycle()
-        com.mcqapp.ui.library.QuickCaptureDialog(
-            papers = capturePapers,
-            sharedText = text,
-            onSave = { pid, pt, cid, ct, front, back, tag ->
-                // Dismiss on the tap, not after the write: the VM owns the
-                // write in its own scope and emits a one-shot event when done.
-                quickCaptureText = null
-                libraryViewModel.saveQuickCapture(pid, pt, cid, ct, front, back, tag)
-            },
-            onDismiss = { quickCaptureText = null }
-        )
+        // A fresh key per opening gives the dialog's rememberSaveable fields a
+        // fresh slot; without it the previous capture's text came back the next
+        // time the action was used. A rotation keeps the key, so typing survives.
+        key(quickCaptureSession) {
+            com.mcqapp.ui.library.QuickCaptureDialog(
+                papers = capturePapers,
+                // The share path supplies its snippet; Library's action opens
+                // the same dialog with empty front/back/tag.
+                sharedText = quickCaptureText.orEmpty(),
+                onSave = { pid, pt, cid, ct, front, back, tag ->
+                    // Dismiss on the tap, not after the write: the VM owns the
+                    // write in its own scope and emits a one-shot event when done.
+                    quickCaptureText = null
+                    inAppQuickCapture = false
+                    libraryViewModel.saveQuickCapture(pid, pt, cid, ct, front, back, tag)
+                },
+                onDismiss = {
+                    quickCaptureText = null
+                    inAppQuickCapture = false
+                }
+            )
+        }
     }
 
     // Round-2 E4: a blocked external exit surfaces the same leave copy the

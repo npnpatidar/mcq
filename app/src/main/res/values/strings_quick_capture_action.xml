@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In-app entry point to the same front/back dialog the share path uses. -->
+    <string name="quick_capture_action">Quick capture</string>
+</resources>

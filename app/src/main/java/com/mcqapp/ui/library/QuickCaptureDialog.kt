@@ -52,6 +52,7 @@ internal fun initialQuickCapturePaperId(current: String, papers: List<Paper>): S
 internal fun QuickCaptureDialog(
     papers: List<Paper>,
     sharedText: String,
+    modifier: Modifier = Modifier,
     onSave: (
         paperId: String?, paperTitle: String,
         categoryId: String?, categoryTitle: String,
@@ -87,6 +88,7 @@ internal fun QuickCaptureDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier.testTag("quick-capture-dialog"),
         title = { Text(stringResource(R.string.of_quick_capture_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -122,7 +124,10 @@ internal fun QuickCaptureDialog(
                         readOnly = true,
                         label = { Text(stringResource(R.string.of_quick_capture_paper)) },
                         trailingIcon = {
-                            IconButton(onClick = { paperExpanded = true }) {
+                            IconButton(
+                                onClick = { paperExpanded = true },
+                                modifier = Modifier.testTag("quick-capture-paper-menu")
+                            ) {
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
                         },
@@ -135,6 +140,7 @@ internal fun QuickCaptureDialog(
                         papers.forEach { paper ->
                             DropdownMenuItem(
                                 text = { Text(paper.title) },
+                                modifier = Modifier.testTag("quick-capture-paper-option-${paper.id}"),
                                 onClick = {
                                     selectedPaperId = paper.id
                                     paperChosen = true

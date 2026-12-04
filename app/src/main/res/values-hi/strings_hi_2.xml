@@ -166,6 +166,8 @@
     <string name="new_category">नई श्रेणी</string>
     <string name="new_paper">नया पेपर</string>
     <string name="new_passage">नया पैसेज</string>
+    <string name="new_passage_ellipsis">नया पैसेज…</string>
+    <string name="browse_new_passage_needs_one_category">पैसेज बनाने के लिए एक ही श्रेणी के प्रश्न चुनें।</string>
     <string name="new_question">नया प्रश्न</string>
     <string name="new_question_title">नया प्रश्न</string>
     <string name="next">अगला</string>

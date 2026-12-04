@@ -132,6 +132,13 @@
     <string name="table_cell_chip_cd">पंक्ति %1$d, स्तंभ %2$d, %3$s</string>
     <string name="tags_comma_separated">टैग (अल्पविराम से अलग किए गए)</string>
     <string name="tags_comma_separated_blank_keep">टैग, अल्पविराम से अलग किए गए (खाली = पुराने रखें)</string>
+    <string name="bulk_tags_mode_label">टैग</string>
+    <string name="bulk_tag_mode_replace">बदलें</string>
+    <string name="bulk_tag_mode_add">जोड़ें</string>
+    <string name="bulk_tag_mode_clear">हटाएँ</string>
+    <string name="bulk_tags_add_hint">जोड़ने के लिए टैग (अल्पविराम से अलग)</string>
+    <string name="bulk_tags_add_help">ये टैग जोड़ता है और मौजूदा टैग रखता है। खाली = कोई बदलाव नहीं।</string>
+    <string name="bulk_tags_clear_help">चयनित प्रश्नों से सभी टैग हटा देता है।</string>
     <string name="tap_formula_to_edit">सूत्र संपादित करने के लिए उस पर टैप करें</string>
     <string name="target_retention_help">जब कार्ड देय हों, उन्हें याद आने की आप कितनी विश्वसनीयता चाहते हैं। अधिक मान कम अंतराल और अधिक समीक्षाएँ मांगता है।</string>
     <string name="target_retention_value">लक्ष्य याद-दर: %1$d%%</string>

@@ -744,6 +744,49 @@ internal class QuestionStore(
         return changed
     }
 
+    /**
+     * Bulk-edit marks/difficulty and append [tags] to every selected question in
+     * ONE transaction. Existing tags are preserved and duplicates are ignored by
+     * folded identity (including duplicates within [tags]).
+     */
+    suspend fun bulkEditAddTags(
+        questionIds: Collection<String>,
+        marks: Double?,
+        difficulty: Difficulty?,
+        tags: List<String>
+    ): Int {
+        val wanted = questionIds.distinct()
+        val toAdd = tags.map { it.trim() }.filter { it.isNotBlank() }
+        if (wanted.isEmpty()) return 0
+        var changed = 0
+        db.withTransaction {
+            val questions = getQuestionsByIds(wanted)
+            for (question in questions) {
+                val existingFolded = question.tags.map { TagNormalizer.fold(it) }.toMutableSet()
+                val merged = question.tags.toMutableList()
+                var tagsChanged = false
+                for (tag in toAdd) {
+                    if (!existingFolded.add(TagNormalizer.fold(tag))) continue
+                    merged += tag
+                    tagsChanged = true
+                }
+                // Apply marks/difficulty always when requested; only touch tags when
+                // at least one new tag was actually added.
+                val hasFieldChange = marks != null || difficulty != null
+                if (!tagsChanged && !hasFieldChange) continue
+                writeBulkFields(
+                    listOf(question.id),
+                    marks,
+                    difficulty,
+                    if (tagsChanged) merged else null
+                )
+                changed++
+            }
+        }
+        Logger.i("REPO", "bulkEditAddTags($changed of ${wanted.size} ids, tags=${toAdd.size})")
+        return changed
+    }
+
     /** Swaps the positions of two same-category questions. */
     suspend fun swapQuestionOrder(firstId: String, secondId: String): Boolean {
         // One transaction: the two position writes are a single swap, so a

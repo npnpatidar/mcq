@@ -419,4 +419,63 @@ class BulkOpsDbTest {
         assertEquals("p2", q2Rows.single().paperId)
         assertTrue("no source rows left under p1", q2Rows.none { it.paperId == "p1" })
     }
+
+    @Test
+    fun bulkEditReplaceStillReplacesAndBlankKeepIsRepresentedByNull() = runBlocking {
+        repository.bulkUpdateQuestions(listOf("q1"), null, null, listOf("New"))
+        assertEquals(listOf("New"), repository.getQuestion("q1")!!.tags)
+
+        // Replace+blank is mapped to null by the UI/VM: null keeps existing.
+        repository.bulkUpdateQuestions(listOf("q1"), null, null, null)
+        assertEquals(listOf("New"), repository.getQuestion("q1")!!.tags)
+    }
+
+    @Test
+    fun bulkEditClearRemovesAllTagsAndIndex() = runBlocking {
+        repository.bulkUpdateQuestions(listOf("q1"), null, null, emptyList())
+
+        assertEquals(emptyList<String>(), repository.getQuestion("q1")!!.tags)
+        assertTrue(
+            "tag index rows must be cleared too",
+            db.questionTagDao().tagsForQuestions(listOf("q1")).isEmpty()
+        )
+    }
+
+    @Test
+    fun bulkEditAddTagsPreservesExistingAndDedupesByFoldedIdentity() = runBlocking {
+        // q1 has ["tq1"], q2 has ["tq2"] from setup.
+        val changed = repository.bulkEditAddTags(
+            listOf("q1", "q2"),
+            5.0,
+            null,
+            listOf("Extra", "tq1", "extra", "  EXTRA  ")
+        )
+
+        assertEquals(2, changed)
+        val q1 = repository.getQuestion("q1")!!
+        val q2 = repository.getQuestion("q2")!!
+        assertEquals(listOf("tq1", "Extra"), q1.tags)
+        assertEquals(5.0, q1.marks, 0.0)
+        assertEquals(listOf("tq2", "Extra"), q2.tags)
+        assertEquals(5.0, q2.marks, 0.0)
+    }
+
+    @Test
+    fun createPassageThenAssignQuestionsCreatesAndLinksInSameCategory() = runBlocking {
+        val passageId = repository.savePassage(
+            com.mcqapp.domain.Passage(
+                id = "p-new",
+                categoryId = "c1",
+                title = "Reading set",
+                elements = emptyList()
+            )
+        )
+        repository.assignQuestionsToPassage(listOf("q1", "q2"), passageId)
+
+        assertEquals(passageId, repository.getQuestion("q1")!!.passageId)
+        assertEquals(passageId, repository.getQuestion("q2")!!.passageId)
+        val passage = repository.getPassage(passageId)!!
+        assertEquals("c1", passage.categoryId)
+        assertEquals("Reading set", passage.title)
+    }
 }

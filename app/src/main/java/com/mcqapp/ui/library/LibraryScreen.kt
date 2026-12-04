@@ -95,7 +95,8 @@ import kotlinx.coroutines.withContext
 fun LibraryScreen(
     repository: McqRepository,
     navController: NavController,
-    viewModel: LibraryViewModel = viewModel()
+    viewModel: LibraryViewModel = viewModel(),
+    onOpenQuickCapture: () -> Unit = {}
 ) {
     val papers by viewModel.papers.collectAsStateWithLifecycle()
     val mistakeCounts by viewModel.mistakeCounts.collectAsStateWithLifecycle()
@@ -377,7 +378,10 @@ fun LibraryScreen(
                         // The sample paper can be refreshed after the first
                         // load too: its fixes are in the bundled asset, and
                         // the empty-state button is gone once a paper exists.
-                        IconButton(onClick = { showOverflowMenu = true }) {
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier.testTag("library-more-actions")
+                        ) {
                             Icon(
                                 Icons.Default.MoreVert,
                                 contentDescription = stringResource(R.string.library_more_actions)
@@ -387,6 +391,18 @@ fun LibraryScreen(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
+                            // A labelled action, not just an icon: capturing one
+                            // front/back card should not require the full editor
+                            // or a share from another app. The dialog and the
+                            // write are the same ones the share path uses.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.quick_capture_action)) },
+                                modifier = Modifier.testTag("library-quick-capture"),
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenQuickCapture()
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.reload_sample_paper)) },
                                 enabled = !isLoadingSample,

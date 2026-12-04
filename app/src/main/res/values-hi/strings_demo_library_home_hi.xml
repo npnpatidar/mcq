@@ -1,0 +1,7 @@
+<resources>
+    <string name="demo_library_home_title">पेपर को पढ़ें, टेस्ट लें, या ब्राउज़ करें</string>
+    <string name="demo_library_home_body">हर पेपर कार्ड दिखाता है कि कितने कार्ड बकाया हैं और कितने नए हैं। पढ़ाई शुरू करने के लिए अध्ययन पर टैप करें, या पेपर पर काम करने के दूसरे तरीकों के लिए टेस्ट और ब्राउज़ इस्तेमाल करें।</string>
+    <string name="demo_library_home_demo_description">एनिमेशन: लाइब्रेरी का एक पेपर कार्ड 3 बकाया और 2 नए कार्ड दिखाता है, साथ में अध्ययन, टेस्ट और ब्राउज़ एक्शन हैं। एक उंगली अध्ययन पर टैप करती है, और आखिरी फ़्रेम में अध्ययन एक्शन हाइलाइट रहता है।</string>
+    <string name="demo_library_home_paper_name">सामान्य विज्ञान</string>
+    <string name="demo_library_home_paper_meta">24 प्रश्न • 30 मिनट</string>
+</resources>

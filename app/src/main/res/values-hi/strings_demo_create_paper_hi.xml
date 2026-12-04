@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: create paper / add-first-question nudge (Batch 6) — Hindi mirror.
+   Every name is paired one-for-one in values/strings_demo_create_paper.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_create_paper_title">नए पेपर में अपना पहला प्रश्न जोड़ें</string>
+
+    <!-- Plain-language copy: an empty paper shows a nudge to add the first
+         question, and tapping it opens the editor. -->
+    <string name="demo_create_paper_body">नए पेपर में अभी कोई प्रश्न नहीं होता, इसलिए आप उसे पढ़ या टेस्ट नहीं कर सकते। पेपर पर पहला प्रश्न जोड़ने का बटन दिखता है। उसे टैप करें, और संपादक खुल जाता है ताकि आप तुरंत वह प्रश्न लिख सकें।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_create_paper_demo_description">लाइव डेमो: एक खाली पेपर कार्ड दिखाता है कि इसमें अभी कोई प्रश्न नहीं है और अपना पहला प्रश्न जोड़ें बटन है। बटन टैप होता है और नया-प्रश्न संपादक खुल जाता है।</string>
+
+    <!-- Sample paper name shown on the empty paper card. -->
+    <string name="demo_create_paper_paper_name">जीव विज्ञान</string>
+
+    <!-- Question count shown under the paper name. -->
+    <string name="demo_create_paper_question_count">0 प्रश्न</string>
+
+    <!-- Placeholder text inside the question field in the editor frame. -->
+    <string name="demo_create_paper_question_placeholder">अपना प्रश्न यहाँ लिखें</string>
+
+    <!-- Small hint shown under the editor field. -->
+    <string name="demo_create_paper_editor_hint">शुरू करने के लिए अपना पहला प्रश्न लिखें और सहेजें।</string>
+</resources>

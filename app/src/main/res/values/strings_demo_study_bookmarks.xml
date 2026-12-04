@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study bookmarks (scoped). Per-demo strings live in their
+   own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in
+   values-hi/strings_demo_study_bookmarks_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_study_bookmarks_title">Study your bookmarks</string>
+
+    <!-- Plain-language copy for studying bookmarked questions from the
+         Bookmarks screen. -->
+    <string name="demo_study_bookmarks_body">Want to practise the questions you saved? On the Bookmarks screen, tap Study bookmarks to open them in Study. The session stays inside one paper, so you review that paper\'s bookmarked questions.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_study_bookmarks_demo_description">Live demo: the Bookmarks screen shows a paper scope and a Study bookmarks button. The finger taps Study bookmarks and Study opens on a bookmarked question.</string>
+
+    <!-- Paper name shown as the scope in the demo. -->
+    <string name="demo_study_bookmarks_paper_name">Sample Bank — English + हिन्दी</string>
+
+    <!-- The scene's own sample card, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_study_bookmarks_card_question">Which two statements about the states of matter are correct?</string>
+</resources>

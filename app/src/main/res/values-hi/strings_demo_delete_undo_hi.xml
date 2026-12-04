@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: per-row delete with Undo (Batch 4). Hindi copy, names and
+   format specifiers paired one-for-one with values/strings_demo_delete_undo.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_delete_undo_title">सवाल हटाएँ, Undo के साथ</string>
+
+    <!-- सरल भाषा में व्याख्या: हटाना एक टैप में नहीं होता, पहले पुष्टि होती है,
+         फिर पंक्ति हटती है और नीचे Undo का विकल्प मिलता है। -->
+    <string name="demo_delete_undo_body">सवाल एक टैप में नहीं हटता। सवाल की पंक्ति पर हटाने वाले आइकन पर टैप करें, फिर पुष्टि करें। सवाल हट जाता है, और नीचे एक संदेश दिखता है जिसमें उसे वापस लाने के लिए Undo बटन होता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_delete_undo_demo_description">सजीव डेमो: Browse में एक सवाल की पंक्ति और हटाने का आइकन। आइकन पर टैप करने पर हटाने की पुष्टि पूछी जाती है, Delete पर टैप करने पर सवाल हट जाता है और नीचे Undo बटन वाला संदेश दिखता है, फिर Undo पर टैप करने से सवाल वापस आ जाता है।</string>
+
+    <!-- डेमो हेडर में दिखने वाला छोटा पेपर शीर्षक। -->
+    <string name="demo_delete_undo_paper_title">विज्ञान</string>
+
+    <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-sci-1) से लिया गया। -->
+    <string name="demo_delete_undo_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: import file preview and report. Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_import_preview_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_import_preview_title">Check a file before you import it</string>
+
+    <!-- Plain-language copy for the import preview and report. -->
+    <string name="demo_import_preview_body">Pick a file to import and you will see a preview before anything is added. The preview shows counts and badges, such as new, duplicate, or flashcard, so you know what will happen. If the file is a large bank, the preview shows the first rows but the full file is imported. Backup ZIP files are not imported from this screen. After you tap Import, a report shows what was added or skipped.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_import_preview_demo_description">Live demo: an import preview with a large-bank notice, question counts, and badges. The finger taps Import and a completion report appears.</string>
+
+    <!-- Sample paper and category shown in the preview. -->
+    <string name="demo_import_preview_paper_name">Sample Bank — English + हिन्दी</string>
+    <string name="demo_import_preview_category_name">Science</string>
+
+    <!-- Sample questions shown in the preview rows. -->
+    <string name="demo_import_preview_question_new">The diagram shows one molecule of water. How many atoms does it contain?</string>
+    <string name="demo_import_preview_option_new">3</string>
+    <string name="demo_import_preview_question_duplicate">What is the SI unit of force, and what is its symbol?</string>
+
+    <!-- Import button labels shown in the scene. -->
+    <string name="demo_import_preview_button_label">Import 1 new question</string>
+    <string name="demo_import_preview_button_importing">Importing…</string>
+</resources>

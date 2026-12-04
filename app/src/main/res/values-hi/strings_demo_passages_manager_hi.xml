@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: passages manager. Hindi copy, names and format specifiers
+   paired one-for-one with values/strings_demo_passages_manager.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। Passages स्क्रीन के शीर्षक से मेल खाता है। -->
+    <string name="demo_passages_manager_title">परिच्छेद</string>
+
+    <!-- परिच्छेद प्रबंधक की सरल भाषा में व्याख्या: परिच्छेद क्या है और उसके
+         प्रश्नों को कैसे देखें व खोलें। -->
+    <string name="demo_passages_manager_body">एक परिच्छेद जुड़े हुए प्रश्नों को एक साथ रखता है। परिच्छेद में आप सूची को पेपर या श्रेणी के हिसाब से सीमित कर सकते हैं, किसी परिच्छेद को खोलकर उसके प्रश्न देख सकते हैं, और किसी प्रश्न पर टैप करके उसे ब्राउज़ में खोल सकते हैं।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा सकता। -->
+    <string name="demo_passages_manager_demo_description">सजीव डेमो: परिच्छेद सूची में एक परिच्छेद दिखता है। “प्रश्न दिखाएँ” बटन दबाने पर उसके सदस्य प्रश्न दिखते हैं, फिर एक प्रश्न पर टैप करने पर वह ब्राउज़ में खुलता है।</string>
+
+    <!-- दृश्य में दिखाया गया नमूना परिच्छेद (passage-1) और उसके सदस्य प्रश्न। -->
+    <string name="demo_passages_manager_passage_title">The Water Cycle</string>
+    <string name="demo_passages_manager_member_one">गद्यांश के अनुसार, जल चक्र को कौन चलाए रखता है?</string>
+    <string name="demo_passages_manager_member_two">गद्यांश की तालिका के अनुसार, चक्र के कौन-से दो चरण आकाश में होते हैं?</string>
+</resources>

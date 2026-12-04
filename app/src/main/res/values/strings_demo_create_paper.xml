@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: create paper / add-first-question nudge (Batch 6).
+   Per-demo strings live in their own file so demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_create_paper_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_create_paper_title">Add your first question to a new paper</string>
+
+    <!-- Plain-language copy: an empty paper shows a nudge to add the first
+         question, and tapping it opens the editor. -->
+    <string name="demo_create_paper_body">A new paper has no questions yet, so you can\'t study or test it. The paper shows a button to add your first question. Tap it, and the editor opens so you can write that question right away.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_create_paper_demo_description">Live demo: an empty paper card shows that it has no questions yet and an Add your first question button. The button is tapped and the new-question editor opens.</string>
+
+    <!-- Sample paper name shown on the empty paper card. -->
+    <string name="demo_create_paper_paper_name">Biology</string>
+
+    <!-- Question count shown under the paper name. -->
+    <string name="demo_create_paper_question_count">0 questions</string>
+
+    <!-- Placeholder text inside the question field in the editor frame. -->
+    <string name="demo_create_paper_question_placeholder">Type your question here</string>
+
+    <!-- Small hint shown under the editor field. -->
+    <string name="demo_create_paper_editor_hint">Write your first question and save it to get started.</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: quick capture (share-to-app). Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_quick_capture_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_quick_capture_title">Save shared text to your bank</string>
+
+    <!-- Plain-language copy for saving shared text as a card. -->
+    <string name="demo_quick_capture_body">Found something worth keeping in another app? Share the text to MCQ and the Save to bank dialog opens with that text already filled in. Adjust it if you like, then tap Save card to keep it as a flashcard in your bank.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_quick_capture_demo_description">Live demo: the Save to bank dialog is open with shared text filled in. The finger taps Save card, the dialog closes, and a confirmation shows that the card was saved.</string>
+
+    <!-- Sample shared text shown in the scene. -->
+    <string name="demo_quick_capture_shared_text">What is the SI unit of force, and what is its symbol?</string>
+</resources>

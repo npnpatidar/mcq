@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: global search → open in Browse (Batch 4). Per-demo strings
+   live in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_global_search_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_global_search_title">Search and open in Browse</string>
+
+    <!-- Plain-language copy for global search: search across all papers, then
+         tap a result to open it in Browse focused and highlighted. -->
+    <string name="demo_global_search_body">Want to find a question fast? Search across all your papers, type a word like "molecule", then tap a result to open it in Browse with that question focused and highlighted.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_global_search_demo_description">Live demo: the word molecule is typed in global search, one matching question appears, the result is tapped, and Browse opens with that question focused and highlighted.</string>
+
+    <!-- The query typed into the search field. -->
+    <string name="demo_global_search_query">molecule</string>
+
+    <!-- The result count shown under the search field (demo-only static value). -->
+    <string name="demo_global_search_result_count">1 result</string>
+
+    <!-- The matching sample question (sample_paper.json: q-sci-2). -->
+    <string name="demo_global_search_result_question">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- The paper the result belongs to. -->
+    <string name="demo_global_search_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- Label shown on the focused question in Browse. -->
+    <string name="demo_global_search_focused_label">Focused question</string>
+
+    <!-- The options for the focused question (q-sci-2). -->
+    <string name="demo_global_search_opt_a">1</string>
+    <string name="demo_global_search_opt_b">2</string>
+    <string name="demo_global_search_opt_c">3</string>
+    <string name="demo_global_search_opt_d">6</string>
+</resources>

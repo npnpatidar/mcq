@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: export paper (format picker). Per-demo strings live in their
+   own file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_export_paper_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_export_paper_title">Export a paper</string>
+
+    <!-- Plain-language copy for exporting a paper. -->
+    <string name="demo_export_paper_body">Tap Export on a paper to save it as a file. Pick a format like PDF, web page, or JSON, then tap Save. You can export a whole paper, or just a selection of its categories. Each format shows a short note so you know what it includes. Single-paper JSON and ZIP files save the questions, but not your study progress.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_export_paper_demo_description">Live demo: a paper in the library. The finger taps Export, a format chooser opens, the finger picks a format, and then taps Save.</string>
+
+    <!-- Sample context shown in the scene. -->
+    <string name="demo_export_paper_paper_name">General Science</string>
+    <string name="demo_export_paper_paper_meta">24 questions</string>
+    <string name="demo_export_paper_hint">Export the whole paper, or select categories to export only part of it.</string>
+</resources>

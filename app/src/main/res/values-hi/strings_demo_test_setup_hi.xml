@@ -1,0 +1,6 @@
+<resources>
+    <string name="demo_test_setup_title">टेस्ट सेट करें</string>
+    <string name="demo_test_setup_body">टेस्ट का प्रकार, कितने सवाल शामिल करने हैं, और समय-सीमा जैसे विकल्प चुनें। फिर टेस्ट शुरू करने के लिए Start दबाएँ।</string>
+    <string name="demo_test_setup_demo_description">एनिमेशन: एक टेस्ट सेटअप शीट में टेस्ट का प्रकार, सवालों की संख्या, और समय के विकल्प दिखते हैं। उँगली Start दबाती है। आखिरी फ़्रेम में सेटअप शीट दिखती रहती है।</string>
+    <string name="demo_test_setup_paper_name">सामान्य विज्ञान</string>
+</resources>

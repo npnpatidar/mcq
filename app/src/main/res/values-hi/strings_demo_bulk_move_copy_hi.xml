@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bulk move/copy with disclosure (Batch 4). Hindi copy, names
+   and format specifiers paired one-for-one with
+   values/strings_demo_bulk_move_copy.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_bulk_move_copy_title">सवालों को एक साथ मूव या कॉपी करें</string>
+
+    <!-- बल्क मूव/कॉपी की सरल भाषा में व्याख्या। बताता है कि सवाल चुनकर कैसे
+         दूसरी श्रेणी में ले जाएँ या कॉपी करें, और दूसरे पेपर में ले जाते समय
+         चेतावनी क्या बताती है। -->
+    <string name="demo_bulk_move_copy_body">जिन सवालों को ले जाना है उन्हें चुनें, फिर मूव दबाएँ। उन्हें वहाँ ले जाने के लिए कोई श्रेणी चुनें, या मूल सवालों को वहीं रखने के लिए कॉपी पर जाएँ। अगर आप सवाल दूसरे पेपर में ले जाते हैं, तो ऐप पहले चेतावनी देता है: हर कार्ड का शेड्यूल और समीक्षा इतिहास उसके साथ जाता है। अगर उस सवाल के लिए गंतव्य पेपर में पहले से कार्ड है, तो गंतव्य कार्ड का अपना इतिहास रखा जाता है और उस सवाल का स्रोत इतिहास वहीं छूट जाता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। असली प्रवाह (चुनना, मूव, गंतव्य चुनना, मूव की पुष्टि) और चेतावनी
+         बताता है। -->
+    <string name="demo_bulk_move_copy_demo_description">सजीव डेमो: दो सवाल चुने जाते हैं, मूव दबाया जाता है, दूसरे पेपर की चेतावनी के साथ गंतव्य चुनने वाला बॉक्स खुलता है, एक श्रेणी चुनी जाती है, और मूव होने की पुष्टि दिखती है।</string>
+
+    <!-- डेमो चयन पट्टी में दिखाई गई गिनती। %1$d संख्या है। -->
+    <plurals name="demo_bulk_move_copy_selected_count">
+        <item quantity="one">%1$d चुना गया</item>
+        <item quantity="other">%1$d चुने गए</item>
+    </plurals>
+
+    <!-- चयन सूची में दिखाए गए नमूना सवाल। -->
+    <string name="demo_bulk_move_copy_question_one">एक कार 4 घंटे में 240 km और फिर 2 घंटे में 150 km तय करती है। पूरी यात्रा की औसत चाल क्या है?</string>
+    <string name="demo_bulk_move_copy_question_two">एक समकोण त्रिभुज की माप नीचे दी गई है। कर्ण की लंबाई कितनी है?</string>
+
+    <!-- मूव डायलॉग में दिखाया गया नमूना गंतव्य पेपर (दूसरा पेपर, ताकि चेतावनी
+         दिखे)। -->
+    <string name="demo_bulk_move_copy_other_paper">अभ्यास पेपर B</string>
+
+    <!-- मूव डायलॉग में दिखाए गए नमूना गंतव्य श्रेणी नाम। -->
+    <string name="demo_bulk_move_copy_destination_algebra">बीजगणित (12)</string>
+    <string name="demo_bulk_move_copy_destination_geometry">ज्यामिति (8)</string>
+</resources>

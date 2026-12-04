@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: browse search and collapsible filters. Hindi copy, names
+   and format specifiers paired one-for-one with values/strings_demo_browse_search.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_browse_search_title">खोज और फ़िल्टर</string>
+
+    <!-- Browse खोज और समेटे जा सकने वाले फ़िल्टर की सरल भाषा में व्याख्या। -->
+    <string name="demo_browse_search_body">लंबी सूची में कोई एक प्रश्न ढूँढना है? Browse में खोज बॉक्स में कोई शब्द लिखें, और सूची केवल मिलते-जुलते प्रश्नों तक सिमट जाएगी। खोज के पास वाले तीर पर टैप करके फ़िल्टर दिखाएँ या छिपाएँ, और खोज मिटाने के लिए क्रॉस पर टैप करें ताकि पूरी सूची फिर दिखे।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए। -->
+    <string name="demo_browse_search_demo_description">सजीव डेमो: Browse में फ़िल्टर खोले जाते हैं, खोज बॉक्स में water लिखा जाता है, सूची एक मिलते-जुलते प्रश्न तक सिमट जाती है, फिर खोज मिटाने पर पूरी सूची फिर दिखती है।</string>
+
+    <!-- डेमो के अपने नमूने कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-sci-1, q-sci-2) से लिए गए। water वाला प्रश्न वही है जिस तक खोज सिमटती है। -->
+    <string name="demo_browse_search_card_other">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_browse_search_card_match">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+</resources>

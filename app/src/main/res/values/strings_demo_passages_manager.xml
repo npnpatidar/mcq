@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: passages manager. Per-demo strings live in their own file
+   so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_passages_manager_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Passages screen title. -->
+    <string name="demo_passages_manager_title">Passages</string>
+
+    <!-- Plain-language copy for the passages manager: what a passage is and
+         how to scope, inspect and open its questions. -->
+    <string name="demo_passages_manager_body">A passage keeps related questions together. In Passages you can narrow the list by paper or category, expand a passage to see its questions, and tap a question to open it in Browse.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not read. -->
+    <string name="demo_passages_manager_demo_description">Live demo: the Passages list shows a passage. The Show questions button is tapped to reveal its member questions, then a question is tapped and opens in Browse.</string>
+
+    <!-- The sample passage (passage-1) and its member questions shown in the scene. -->
+    <string name="demo_passages_manager_passage_title">The Water Cycle</string>
+    <string name="demo_passages_manager_member_one">According to the passage, what keeps the water cycle running?</string>
+    <string name="demo_passages_manager_member_two">Using the passage\'s table, which two steps of the cycle take place up in the sky?</string>
+</resources>

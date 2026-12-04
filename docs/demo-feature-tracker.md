@@ -23,29 +23,29 @@ Tracks live in-app demo scenes for MCQ features (pilot pattern: hand-written Com
 - [x] **Tricky-cards drill (leeches only)** — leeches-only route → one pass summary. *Risk:* route mode, needs leech data. (demo: `tricky_drill`, Wave 2)
 
 ## Batch 4 — Browse / Search / Bookmarks (P1/P2)
-- [ ] **Browse search + collapsible filters** — expand filters → type `water` (debounced) → narrow → clear. Sample: `q-sci-2`. *Risk:* 300ms debounce; search stays sticky.
-- [ ] **“Match in” field ticks + match pill** — untick Tags → result changes → All six; pill shows field. Sample: `q-sci-1`. *Risk:* empty set matches nothing.
-- [ ] **Global search → open in Browse** — type `molecule` → tap result → Browse focused/highlighted. Sample: `q-sci-2`. *Risk:* committed query drives snippets.
-- [ ] **Bookmark question (Browse) + Bookmarks screen** — bookmark row → Bookmarks list → open. Sample: `q-sci-1`.
-- [ ] **Category/scope filter (Browse & Search sheet)** — pick Chemistry / scope sheet paper→category. Sample: `cat-chemistry`. *Risk:* immediate-apply scope sheet.
-- [ ] **Selection mode + bulk action** — Select → pick 2 → overflow action. *Risk:* selection clears on filter/scope change.
-- [ ] **Bulk move/copy with disclosure** — Move → pick category → moved snackbar. *Risk:* cross-paper history collision warned.
-- [ ] **Per-row delete with Undo** — delete → confirm → Undo. *Risk:* never one-tap.
-- [ ] **Export/share selection** — Export → format → Save/Share. *Risk:* format caveats; system picker.
+- [x] **Browse search + collapsible filters** — expand filters → type `water` (debounced) → narrow → clear. Sample: `q-sci-2`. *Risk:* 300ms debounce; search stays sticky. (demo: `browse_search`, Wave 3)
+- [x] **“Match in” field ticks + match pill** — untick Tags → result changes → All six; pill shows field. Sample: `q-sci-1`. *Risk:* empty set matches nothing. (demo: `match_in_fields`, Wave 3)
+- [x] **Global search → open in Browse** — type `molecule` → tap result → Browse focused/highlighted. Sample: `q-sci-2`. *Risk:* committed query drives snippets. (demo: `global_search`, Wave 3)
+- [x] **Bookmark question (Browse) + Bookmarks screen** — bookmark row → Bookmarks list → open. Sample: `q-sci-1`. (demo: `bookmark_browse`, Wave 3)
+- [x] **Category/scope filter (Browse & Search sheet)** — pick Chemistry / scope sheet paper→category. Sample: `cat-chemistry`. *Risk:* immediate-apply scope sheet. (demo: `category_scope`, Wave 3)
+- [x] **Selection mode + bulk action** — Select → pick 2 → overflow action. *Risk:* selection clears on filter/scope change. (demo: `selection_bulk`, Wave 3)
+- [x] **Bulk move/copy with disclosure** — Move → pick category → moved snackbar. *Risk:* cross-paper history collision warned. (demo: `bulk_move_copy`, Wave 3)
+- [x] **Per-row delete with Undo** — delete → confirm → Undo. *Risk:* never one-tap. (demo: `delete_undo`, Wave 3)
+- [x] **Export/share selection** — Export → format → Save/Share. *Risk:* format caveats; system picker. (demo: `export_share`, Wave 3)
 
 ## Batch 5 — Browse/Search follow-ups (P2/P3)
-- [ ] **Duplicate finder / merge** — show “No duplicate questions found” or merge keeper. *Risk:* destructive/schedule meaning.
-- [ ] **Move to position / passage header reorder** — reachable range / move passage block. Sample: `passage-1`. *Risk:* clamped to passage-group edges.
-- [ ] **Study bookmarks (scoped)** — Study bookmarks → study opens. *Risk:* single-paper sitting.
+- [x] **Duplicate finder / merge** — show “No duplicate questions found” or merge keeper. *Risk:* destructive/schedule meaning. (demo: `duplicate_merge`, Wave 4)
+- [x] **Move to position / passage header reorder** — reachable range / move passage block. Sample: `passage-1`. *Risk:* clamped to passage-group edges. (demo: `move_position`, Wave 4)
+- [x] **Study bookmarks (scoped)** — Study bookmarks → study opens. *Risk:* single-paper sitting. (demo: `study_bookmarks`, Wave 4)
 
 ## Batch 6 — Library / Import / Backup / Passages (P1/P2)
-- [ ] **Library home (Study/Test/Browse + due counts)** — paper card with due/new label → tap Study. *Risk:* count dynamic; Test opens setup sheet.
-- [ ] **Test setup sheet** — Test → sheet (type/count/options) → Start. *Risk:* controls must match real sheet.
-- [ ] **Create paper / add-first-question nudge** — empty paper → Add your first question → editor. *Risk:* ensures category.
-- [ ] **Import file → preview → report** — pick file → preview badges → Import → completion actions. *Risk:* backup ZIP rejected here; large-bank notice.
-- [ ] **Export paper (format picker)** — Export → format list → Save. *Risk:* whole vs selection; content-only caveat.
-- [ ] **Quick capture (share-to-app)** — share text → Save to bank dialog → Save. *Risk:* needs external share.
-- [ ] **Passages manager** — open Passages → scope → expand members → open in Browse. Sample: `passage-1`.
+- [x] **Library home (Study/Test/Browse + due counts)** — paper card with due/new label → tap Study. *Risk:* count dynamic; Test opens setup sheet. (demo: `library_home`, Wave 4)
+- [x] **Test setup sheet** — Test → sheet (type/count/options) → Start. *Risk:* controls must match real sheet. (demo: `test_setup`, Wave 4)
+- [x] **Create paper / add-first-question nudge** — empty paper → Add your first question → editor. *Risk:* ensures category. (demo: `create_paper`, Wave 4)
+- [x] **Import file → preview → report** — pick file → preview badges → Import → completion actions. *Risk:* backup ZIP rejected here; large-bank notice. (demo: `import_preview`, Wave 4)
+- [x] **Export paper (format picker)** — Export → format list → Save. *Risk:* whole vs selection; content-only caveat. (demo: `export_paper`, Wave 4)
+- [x] **Quick capture (share-to-app)** — share text → Save to bank dialog → Save. *Risk:* needs external share. (demo: `quick_capture`, Wave 4)
+- [x] **Passages manager** — open Passages → scope → expand members → open in Browse. Sample: `passage-1`. (demo: `passages_manager`, Wave 4)
 - [ ] **Backup & restore** — show backup/restore confirm guardrails (manifest/counts/back up first). *Risk:* restore destructive — do not demo actual destructive restore.
 
 ## Batch 7 — Library follow-ups (P3)

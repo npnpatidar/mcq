@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new: the page Settings opens, which explains one release feature and
+   plays a live demo of it. Copy lives in its own file so the page can explain a
+   feature without touching the shared string catalog.
+   Every name is paired one-for-one in values-hi/strings_hi_whats_new.xml.
+-->
+<resources>
+    <!-- The Settings row that opens the page. -->
+    <string name="whats_new_settings_label">What\'s new</string>
+    <string name="whats_new_settings_help">What the latest release added, shown with a live demo of the feature.</string>
+    <string name="whats_new_open">Open the demo</string>
+
+    <!-- The page itself. Its own title, and the "new" pill beside the version. -->
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_badge">New</string>
+
+    <!-- Plain-language copy for the hidden cards of release 0.0.82: what each
+         action does, and how a hidden card comes back. Deleting says that it
+         asks first, so the copy never promises an undo that does not exist. -->
+    <string name="whats_new_hidden_cards_body">A card in the way? Open Card actions in Study and choose Bury until tomorrow, which keeps the card out of today\'s sitting and brings it back at the next study day, or Suspend, which keeps it out until you put it back. Hidden cards lists everything you have hidden, so you can bring a card back into the sitting or delete the ones you never want to see again — deleting asks first and tells you what goes with the card.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. The scene follows Study, so the session moves on to the next
+         card once the one on screen is hidden. -->
+    <string name="whats_new_hidden_cards_demo">Live demo: a card in Study, the card actions menu, Suspend chosen so the card is hidden and the session moves on to the next card, then the hidden cards list with one suspended card and one hidden until the next study day, each with restore and delete, which asks before it deletes.</string>
+
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+          (sample_paper.json: q-sci-1, q-fc-table, q-math-3) so the demo stays
+          recognisable. The real dialog names the learner's questions; a scene
+          needs a legible stand-in. The vessels card is the one the session pulls
+          next, so it is on screen and never in the hidden list. -->
+    <string name="whats_new_demo_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="whats_new_demo_card_flashcard">What is the SI unit of force, and what is its symbol?</string>
+    <string name="whats_new_demo_card_vessels">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+</resources>

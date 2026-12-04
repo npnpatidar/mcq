@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: 4-button grading with interval previews. Per-demo strings
+   live in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_grade_intervals_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_grade_intervals_title">Grade buttons with intervals</string>
+
+    <!-- Plain-language copy for the grade row: four choices, each showing when
+         the card will come back. No scheduling jargon. -->
+    <string name="demo_grade_intervals_body">After you reveal the answer, four buttons let you grade how well you remembered it: Again, Hard, Good or Easy. Under each button you see when that choice will bring the card back, so you can pick the one that fits.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_grade_intervals_demo_description">Live demo: a flashcard answer is already shown, and below it the grade buttons Again, Hard, Good and Easy each show when the card will come back. The Good button is chosen.</string>
+
+    <!-- The scene's own sample flashcard, taken from the bundled sample paper
+         (sample_paper.json: q-fc-table) so the demo stays recognisable. -->
+    <string name="demo_grade_intervals_card_question">What is the SI unit of force, and what is its symbol?</string>
+
+    <!-- Label shown above the revealed answer in the demo scene. -->
+    <string name="demo_grade_intervals_answer_label">Answer shown</string>
+
+    <!-- The revealed answer text for the sample flashcard. -->
+    <string name="demo_grade_intervals_card_answer">Force is measured in newtons, written N.</string>
+</resources>

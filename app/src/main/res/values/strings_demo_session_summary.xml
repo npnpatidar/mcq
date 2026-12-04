@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: session summary / stopped early (Batch 3). Per-demo strings
+   live in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_session_summary_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_session_summary_title">Session summary when you stop</string>
+
+    <!-- Plain-language copy for the stopped-early summary. Says what "Done for
+         now" does and what the summary shows. Mentions that recall percentage
+         is left out when a self-graded card was in the sitting, because there
+         is no honest right-or-wrong score for it. -->
+    <string name="demo_session_summary_body">Need to stop in the middle? Tap Done for now. You will see a summary of the sitting: how many cards you reviewed and how the time was spent. Tap Study again to go back to the same sitting. If a self-graded card was in the sitting, the summary leaves out the recall percentage because there is no right-or-wrong score for that kind of card.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (Done for now, summary, Study again). -->
+    <string name="demo_session_summary_demo_description">Live demo: a study sitting in progress, Done for now is tapped, and a session summary appears with cards reviewed, time spent, and a Study again button. No recall percentage is shown.</string>
+
+    <!-- Sample question text for the in-progress sitting. Kept short and
+         generic so the scene reads as a study session. -->
+    <string name="demo_session_summary_question">Which planet is known as the Red Planet?</string>
+
+    <!-- Hint shown on the sample card, to suggest the sitting is in progress. -->
+    <string name="demo_session_summary_tap_to_reveal">Tap to show the answer</string>
+
+    <!-- Sample time values for the session-time split line on the summary. Kept
+         as demo labels so the scene stays simple and predictable. -->
+    <string name="demo_session_summary_time_questions">1m 20s</string>
+    <string name="demo_session_summary_time_answers">40s</string>
+    <string name="demo_session_summary_time_total">2m 0s</string>
+</resources>

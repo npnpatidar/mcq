@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: tricky-cards drill (leeches only). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_tricky_drill_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_tricky_drill_title">Tricky cards drill</string>
+
+    <!-- Plain-language copy for the tricky-cards drill: what it shows and how
+         the pass ends. -->
+    <string name="demo_tricky_drill_body">Some cards keep tripping you up. The tricky cards drill gives you just those cards for one pass, so you can practise them on their own. When you finish the pass, you see a short summary.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_tricky_drill_demo_description">Live demo: a tricky cards drill showing a card marked as tricky, then the pass ends with a short summary that says it was one pass through your tricky cards.</string>
+
+    <!-- A sample question for the scene, taken from the bundled sample paper
+         (sample_paper.json: q-math-3) so the demo stays recognisable. -->
+    <string name="demo_tricky_drill_card_question">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+</resources>

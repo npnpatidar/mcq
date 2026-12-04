@@ -15,12 +15,12 @@ Tracks live in-app demo scenes for MCQ features (pilot pattern: hand-written Com
 - [x] **Self-graded / flashcard reveal** — Show answer → Answer shown → grade Again/Hard/Good/Easy (one tap). Sample: real `q-fc-*`. *Risk:* no Correct/Incorrect verdict; no Guess/Check. (demo: `flashcard_reveal`, Wave 1)
 
 ## Batch 3 — Study follow-ups (P2/P3)
-- [ ] **4-button grading + intervals** — revealed card shows Again/Hard/Good/Easy with interval previews. *Risk:* intervals dynamic; theme grade palette.
-- [ ] **Dwell clock pause/resume** — tap running clock → Paused → Resume. *Risk:* only unrevealed/not-on-break; band ≠ score; auto-pauses.
-- [ ] **Session summary / stopped early** — Done for now → summary + Study again. *Risk:* recall % hidden when any self-graded card.
-- [ ] **Break reminder / Take a break** — 10 reviewed → Take a break → Resume. *Risk:* hard to stage in 15s.
-- [ ] **Why-this-card labels (New / Likely to be forgotten soon / Tricky)** — reason/leech chips. *Risk:* state-driven; needs seeded state.
-- [ ] **Tricky-cards drill (leeches only)** — leeches-only route → one pass summary. *Risk:* route mode, needs leech data.
+- [x] **4-button grading + intervals** — revealed card shows Again/Hard/Good/Easy with interval previews. *Risk:* intervals dynamic; theme grade palette. (demo: `grade_intervals`, Wave 2)
+- [x] **Dwell clock pause/resume** — tap running clock → Paused → Resume. *Risk:* only unrevealed/not-on-break; band ≠ score; auto-pauses. (demo: `dwell_pause`, Wave 2)
+- [x] **Session summary / stopped early** — Done for now → summary + Study again. *Risk:* recall % hidden when any self-graded card. (demo: `session_summary`, Wave 2)
+- [x] **Break reminder / Take a break** — 10 reviewed → Take a break → Resume. *Risk:* hard to stage in 15s. (demo: `break_reminder`, Wave 2)
+- [x] **Why-this-card labels (New / Likely to be forgotten soon / Tricky)** — reason/leech chips. *Risk:* state-driven; needs seeded state. (demo: `why_this_card`, Wave 2)
+- [x] **Tricky-cards drill (leeches only)** — leeches-only route → one pass summary. *Risk:* route mode, needs leech data. (demo: `tricky_drill`, Wave 2)
 
 ## Batch 4 — Browse / Search / Bookmarks (P1/P2)
 - [ ] **Browse search + collapsible filters** — expand filters → type `water` (debounced) → narrow → clear. Sample: `q-sci-2`. *Risk:* 300ms debounce; search stays sticky.

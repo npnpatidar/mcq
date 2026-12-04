@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: break reminder (Batch 3). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_break_reminder_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_break_reminder_title">Break reminder</string>
+
+    <!-- Plain-language copy for the break reminder: after a study stretch Study
+         suggests a break, and taking it pauses the sitting until you resume. -->
+    <string name="demo_break_reminder_body">After you review 10 cards in a row, Study suggests a break. Tap Take a break to pause the sitting, or Dismiss to keep going. When you are ready, tap Resume to continue where you left off.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_break_reminder_demo_description">Live demo: after reviewing 10 cards, a break reminder appears in Study, the finger taps Take a break, and the sitting pauses with a Resume button.</string>
+
+    <!-- The scene's own sample card, a stand-in for the card on screen during
+         a study sitting. -->
+    <string name="demo_break_reminder_card_question">Which planet is known as the Red Planet?</string>
+</resources>

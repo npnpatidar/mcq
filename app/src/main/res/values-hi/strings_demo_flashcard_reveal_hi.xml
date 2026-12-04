@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: self-graded / flashcard reveal. Hindi copy, names and
+   format specifiers paired one-for-one with values/strings_demo_flashcard_reveal.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_flashcard_reveal_title">खुद आँके जाने वाले कार्ड</string>
+
+    <!-- फ़्लैशकार्ड / खुद आँके जाने वाले कार्ड की सरल भाषा में व्याख्या: सवाल
+         देखें, उत्तर दिखाएँ, फिर अपनी याद को खुद आँकें। इन कार्डों में सही/गलत
+         का फैसला नहीं होता और न ही Guess/Check होता है। -->
+    <string name="demo_flashcard_reveal_body">फ़्लैशकार्ड में जवाब आप मन में देते हैं। सवाल पढ़ें, “उत्तर दिखाएँ” पर टैप करें, फिर चुनें कि आपको कितना याद था: फिर से, कठिन, अच्छा या आसान। इन कार्डों को ऐप सही या गलत नहीं बताता, और इनमें Guess या Check नहीं होता।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_flashcard_reveal_demo_description">सजीव डेमो: एक फ़्लैशकार्ड सवाल, “उत्तर दिखाएँ” टैप करने पर उत्तर दिखता है, फिर फिर से, कठिन, अच्छा और आसान के बटन दिखते हैं और “अच्छा” चुना जाता है।</string>
+
+    <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-fc-table) से लिया गया। -->
+    <string name="demo_flashcard_reveal_card_question">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
+
+    <!-- डेमो में दिखाए गए उत्तर के ऊपर का लेबल। -->
+    <string name="demo_flashcard_reveal_answer_label">उत्तर दिखाया गया</string>
+
+    <!-- नमूने फ़्लैशकार्ड का दिखाया गया उत्तर। -->
+    <string name="demo_flashcard_reveal_card_answer">बल को न्यूटन में मापा जाता है, जिसे N लिखा जाता है।</string>
+</resources>

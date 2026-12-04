@@ -136,8 +136,8 @@ private fun WhatsNewDemoCard(card: DemoCardDef, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
-            // The feature's release version, so each card names the version it
-            // shipped in (not just the currently running build).
+            // The version label for the feature: a literal shipped version for
+            // released features, or the current build for unreleased demos.
             Text(
                 stringResource(R.string.version, card.versionLabel),
                 style = MaterialTheme.typography.labelMedium,

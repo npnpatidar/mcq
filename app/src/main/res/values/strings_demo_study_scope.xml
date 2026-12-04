@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study scope picker. Per-demo strings live in their own file
+   so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_study_scope_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Study menu label. -->
+    <string name="demo_study_scope_title">Study scope</string>
+
+    <!-- Plain-language copy: what the study scope picker lets the learner do. -->
+    <string name="demo_study_scope_body">Want to study just one kind of question? Open Study scope from the menu in Study. You can study the whole paper, only your wrong answers, only bookmarked cards, or only questions with one tag. Pick a scope, choose a tag when needed, then tap Start studying.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not read. -->
+    <string name="demo_study_scope_demo_description">Live demo: in Study, the menu opens, Study scope is chosen, the scope picker shows Whole paper, Wrong answers, By tag, and Bookmarked, By tag is selected with the states-of-matter tag, then Start studying is tapped.</string>
+
+    <!-- Sample paper name and question shown in the scene. -->
+    <string name="demo_study_scope_paper_name">Sample paper</string>
+    <string name="demo_study_scope_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_study_scope_card_hint">Pick the two answers that are true.</string>
+
+    <!-- Real tag name from the bundled sample paper, shown as a tag choice. -->
+    <string name="demo_study_scope_tag_name">states-of-matter</string>
+</resources>

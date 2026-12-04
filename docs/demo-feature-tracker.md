@@ -5,14 +5,14 @@ Tracks live in-app demo scenes for MCQ features (pilot pattern: hand-written Com
 **Status legend:** `[ ]` todo · `[~]` in progress · `[x]` done · `[-]` skipped/blocked
 
 ## Pilot
-- [x] **Hidden cards (Bury/Suspend/Hidden-cards dialog)** — Study overflow → Suspend → hidden list (restore/delete). Sample: `q-sci-1`, `q-fc-table`, `q-math-3`. Branch `feature/whats-new-demo` (uncommitted, rebased on main). *Risk:* no long-press; delete is confirm-only; count == hidden-list size.
+- [x] **Hidden cards (Bury/Suspend/Hidden-cards dialog)** — Study overflow → Suspend → hidden list (restore/delete). Sample: `q-sci-1`, `q-fc-table`, `q-math-3`. Branch `feature/whats-new-demo`. *Risk:* no long-press; delete is confirm-only; count == hidden-list size.
 
 ## Batch 2 — Study core (P1/P2)
-- [ ] **Answer + Check (Simplified)** — tap option → Check → verdict/“Next in …” → Next. Sample: `q-sci-1`. *Risk:* no 4-grade row in simplified; not “Show answer”.
-- [ ] **“I’m guessing”** — Guessing on → pick correct → Check → “Guessed right — marked Again”. Sample: `q-sci-1`. *Risk:* pre-reveal, keyed MCQ, simplified only.
-- [ ] **Study scope picker** — overflow → Study scope → Wrong answers / By tag / Bookmarked → Start studying. Sample: tag `states-of-matter`. *Risk:* By-tag needs selection; navigates to new route.
-- [ ] **Bookmark in study** — header bookmark toggle (outline→filled). Sample: `q-sci-1`. *Risk:* shared per-question state; no toast.
-- [ ] **Self-graded / flashcard reveal** — Show answer → Answer shown → grade Again/Hard/Good/Easy (one tap). Sample: real `q-fc-*`. *Risk:* no Correct/Incorrect verdict; no Guess/Check.
+- [x] **Answer + Check (Simplified)** — tap option → Check → verdict/“Next in …” → Next. Sample: `q-sci-1`. *Risk:* no 4-grade row in simplified; not “Show answer”. (demo: `study_check`, Wave 1)
+- [x] **“I’m guessing”** — Guessing on → pick correct → Check → “Guessed right — marked Again”. Sample: `q-sci-1`. *Risk:* pre-reveal, keyed MCQ, simplified only. (demo: `guessing`, Wave 1)
+- [x] **Study scope picker** — overflow → Study scope → Wrong answers / By tag / Bookmarked → Start studying. Sample: tag `states-of-matter`. *Risk:* By-tag needs selection; navigates to new route. (demo: `study_scope`, Wave 1)
+- [x] **Bookmark in study** — header bookmark toggle (outline→filled). Sample: `q-sci-1`. *Risk:* shared per-question state; no toast. (demo: `study_bookmark`, Wave 1)
+- [x] **Self-graded / flashcard reveal** — Show answer → Answer shown → grade Again/Hard/Good/Easy (one tap). Sample: real `q-fc-*`. *Risk:* no Correct/Incorrect verdict; no Guess/Check. (demo: `flashcard_reveal`, Wave 1)
 
 ## Batch 3 — Study follow-ups (P2/P3)
 - [ ] **4-button grading + intervals** — revealed card shows Again/Hard/Good/Easy with interval previews. *Risk:* intervals dynamic; theme grade palette.

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bookmark in study. Per-demo strings live in their own file
+   so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_study_bookmark_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_study_bookmark_title">Bookmark in study</string>
+
+    <!-- Plain-language copy for bookmarking a question during Study. -->
+    <string name="demo_study_bookmark_body">Want to come back to a question later? While studying, tap the bookmark icon near the top of the screen to save it. Tap the same icon again to remove the bookmark. A bookmark is saved with the question, so a question you bookmark here is also bookmarked in Test mode and on the Bookmarks screen.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_study_bookmark_demo_description">Live demo: a question in Study with an outline bookmark icon in the header. The finger taps the bookmark icon and it fills in, showing the question is bookmarked.</string>
+
+    <!-- The scene's own sample card, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_study_bookmark_card_question">Which two statements about the states of matter are correct?</string>
+</resources>

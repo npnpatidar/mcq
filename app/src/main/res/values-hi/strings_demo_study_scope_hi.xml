@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study scope picker. Hindi copy, names and format specifiers
+   paired one-for-one with values/strings_demo_study_scope.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। Study मेन्यू के लेबल से मेल खाता है। -->
+    <string name="demo_study_scope_title">पढ़ाई का दायरा</string>
+
+    <!-- सरल भाषा में कॉपी: पढ़ाई का दायरा चुनने से क्या होता है। -->
+    <string name="demo_study_scope_body">सिर्फ एक तरह के सवाल पढ़ना चाहते हैं? Study में मेन्यू से “पढ़ाई का दायरा” खोलें। आप पूरा पेपर, सिर्फ अपने गलत उत्तर, सिर्फ बुकमार्क किए गए कार्ड, या एक टैग वाले सवाल पढ़ सकते हैं। दायरा चुनें, ज़रूरत हो तो टैग चुनें, फिर “पढ़ाई शुरू करें” पर टैप करें।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा सकता। -->
+    <string name="demo_study_scope_demo_description">सजीव डेमो: Study में मेन्यू खुलता है, “पढ़ाई का दायरा” चुना जाता है, दायरा चुनने वाली सूची में पूरा पेपर, गलत उत्तर, टैग अनुसार और बुकमार्क किए गए दिखते हैं, “टैग अनुसार” चुना जाता है और states-of-matter टैग चुना जाता है, फिर “पढ़ाई शुरू करें” पर टैप होता है।</string>
+
+    <!-- दृश्य में दिखाया गया नमूना पेपर नाम और सवाल। -->
+    <string name="demo_study_scope_paper_name">नमूना पेपर</string>
+    <string name="demo_study_scope_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_study_scope_card_hint">जो दो उत्तर सही हैं, उन्हें चुनें।</string>
+
+    <!-- बंडल किए गए सैंपल पेपर का असली टैग नाम, टैग विकल्प के रूप में दिखाया गया। -->
+    <string name="demo_study_scope_tag_name">states-of-matter</string>
+</resources>

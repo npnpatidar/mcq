@@ -14,8 +14,8 @@ import com.mcqapp.R
  * can be added in parallel without editing shared chrome or other demos.
  *
  * [id] is a stable slug used for test tags (`whats_new_demo_stage_<id>`).
- * [versionLabel] is the version the feature shipped in (shown next to the
- * "New" badge); use the literal release version string for that feature.
+ * [versionLabel] is the version label shown on the card; use a literal shipped
+ * version for released features, or [BuildConfig.VERSION_NAME] for unreleased demos.
  */
 internal data class DemoCardDef(
     val id: String,
@@ -41,7 +41,47 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
         titleRes = R.string.demo_hidden_cards_title,
         bodyRes = R.string.demo_hidden_cards_body,
         demoDescriptionRes = R.string.demo_hidden_cards_demo_description,
-        versionLabel = BuildConfig.VERSION_NAME,
+        versionLabel = "0.0.82",
         demo = { active, modifier -> HiddenCardsDemo(active = active, modifier = modifier) },
+    ),
+    DemoCardDef(
+        id = "study_check",
+        titleRes = R.string.demo_study_check_title,
+        bodyRes = R.string.demo_study_check_body,
+        demoDescriptionRes = R.string.demo_study_check_demo_description,
+        versionLabel = BuildConfig.VERSION_NAME,
+        demo = { active, modifier -> StudyCheckDemo(active = active, modifier = modifier) },
+    ),
+    DemoCardDef(
+        id = "guessing",
+        titleRes = R.string.demo_guessing_title,
+        bodyRes = R.string.demo_guessing_body,
+        demoDescriptionRes = R.string.demo_guessing_demo_description,
+        versionLabel = BuildConfig.VERSION_NAME,
+        demo = { active, modifier -> GuessingDemo(active = active, modifier = modifier) },
+    ),
+    DemoCardDef(
+        id = "study_scope",
+        titleRes = R.string.demo_study_scope_title,
+        bodyRes = R.string.demo_study_scope_body,
+        demoDescriptionRes = R.string.demo_study_scope_demo_description,
+        versionLabel = BuildConfig.VERSION_NAME,
+        demo = { active, modifier -> StudyScopeDemo(active = active, modifier = modifier) },
+    ),
+    DemoCardDef(
+        id = "study_bookmark",
+        titleRes = R.string.demo_study_bookmark_title,
+        bodyRes = R.string.demo_study_bookmark_body,
+        demoDescriptionRes = R.string.demo_study_bookmark_demo_description,
+        versionLabel = BuildConfig.VERSION_NAME,
+        demo = { active, modifier -> StudyBookmarkDemo(active = active, modifier = modifier) },
+    ),
+    DemoCardDef(
+        id = "flashcard_reveal",
+        titleRes = R.string.demo_flashcard_reveal_title,
+        bodyRes = R.string.demo_flashcard_reveal_body,
+        demoDescriptionRes = R.string.demo_flashcard_reveal_demo_description,
+        versionLabel = BuildConfig.VERSION_NAME,
+        demo = { active, modifier -> FlashcardRevealDemo(active = active, modifier = modifier) },
     ),
 )

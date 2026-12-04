@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: "I'm guessing" (Batch 2). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_guessing.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Guessing toggle. -->
+    <string name="demo_guessing_title">मैं अनुमान लगा रहा हूँ</string>
+
+    <!-- Plain-language copy for the guessing feature: pre-reveal, simplified
+         keyed MCQ only. A correct guess is counted as a guess and marked Again
+         so it comes back sooner, not as a clean correct. -->
+    <string name="demo_guessing_body">उत्तर पक्का नहीं है? सरल बहुविकल्पी अभ्यास में, उत्तर देखने से पहले \"मैं अनुमान लगा रहा हूँ\" चालू करें। अगर इसके बाद आप सही उत्तर चुनकर Check दबाएँ, तो ऐप दिखाएगा कि यह सही अनुमान था, लेकिन इसे साफ़-सही मानने के बजाय Again माना जाएगा ताकि यह जल्दी फिर आए।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_guessing_demo_description">लाइव डेमो: सरल बहुविकल्पी प्रश्न में \"मैं अनुमान लगा रहा हूँ\" चालू किया जाता है, सही दो विकल्प चुने जाते हैं, जाँचें दबाया जाता है, और नतीजा दिखाता है कि यह सही अनुमान था जिसे Again माना गया ताकि वह जल्दी फिर आए।</string>
+
+    <!-- The scene's sample question and options, taken from the bundled sample
+         paper (sample_paper.json: q-sci-1). Correct options are B and C. -->
+    <string name="demo_guessing_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_guessing_opt_a">गैस का आयतन निश्चित होता है लेकिन आकार निश्चित नहीं होता।</string>
+    <string name="demo_guessing_opt_b">द्रव अपना आयतन बनाए रखता है लेकिन अपने बर्तन का आकार ले लेता है।</string>
+    <string name="demo_guessing_opt_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_guessing_opt_d">तीनों अवस्थाएँ एक समान मात्रा में संपीडित की जा सकती हैं।</string>
+
+    <!-- The "next in" line shown after a guessed-right answer, same as the real
+         simplified Study result card (demo-only static value). -->
+    <string name="demo_guessing_next_in_sample">अगला 1 दिन में</string>
+</resources>

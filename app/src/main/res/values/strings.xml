@@ -293,6 +293,8 @@
     <string name="passage_image">Passage image</string>
     <string name="passages">Passages</string>
     <string name="new_passage">New passage</string>
+    <string name="new_passage_ellipsis">New passage…</string>
+    <string name="browse_new_passage_needs_one_category">Select questions from one category to create a passage.</string>
     <string name="paper_mistakes_button">Mistakes (%1$d)</string>
     <string name="paper_study_due_new">Study (%1$d due, %2$d new)</string>
     <string name="paper_study_due">Study (%1$d due)</string>
@@ -573,6 +575,13 @@
     <string name="add_tag_button">Add</string>
     <string name="remove_tag">Remove tag %1$s</string>
     <string name="tags_comma_separated_blank_keep">Tags, comma separated (blank = keep)</string>
+    <string name="bulk_tags_mode_label">Tags</string>
+    <string name="bulk_tag_mode_replace">Replace</string>
+    <string name="bulk_tag_mode_add">Add</string>
+    <string name="bulk_tag_mode_clear">Clear</string>
+    <string name="bulk_tags_add_hint">Tags to add (comma separated)</string>
+    <string name="bulk_tags_add_help">Adds these tags and keeps existing ones. Blank = no change.</string>
+    <string name="bulk_tags_clear_help">Removes all tags from the selected questions.</string>
     <string name="text">Text</string>
     <string name="this_cannot_be_undone">This cannot be undone.</string>
     <string name="title">Title</string>

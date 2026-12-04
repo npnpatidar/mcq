@@ -174,6 +174,9 @@ internal fun MutableStateFlow<BrowseUiState>.publishIfChanged(next: BrowseUiStat
     return true
 }
 
+/** How bulk edit applies the tags field. */
+enum class BulkTagMode { REPLACE, ADD, CLEAR }
+
 /**
  * Browse's list pages through Room: opening a 250k-question paper streams a
  * window instead of materialising every ref. Filters are SQL predicates in the
@@ -1326,6 +1329,42 @@ class BrowseViewModel(
         }
     }
 
+    /**
+     * Creates a new passage in the single category shared by [ids] and assigns
+     * them to it. Fails (no-op) when the selection spans categories or the
+     * category cannot be determined.
+     */
+    fun createPassageAndAssign(
+        title: String,
+        questionIds: Set<String>,
+        onDone: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            try {
+                val questions = withContext(Dispatchers.IO) { repository.getQuestionsByIds(questionIds.toList()) }
+                val categoryId = questions.map { it.categoryId }.distinct().singleOrNull()
+                if (categoryId == null || questions.size != questionIds.size) {
+                    onDone(false)
+                    return@launch
+                }
+                val passageId = repository.savePassage(
+                    com.mcqapp.domain.Passage(
+                        id = java.util.UUID.randomUUID().toString(),
+                        categoryId = categoryId,
+                        title = title.trim(),
+                        elements = emptyList()
+                    )
+                )
+                repository.assignQuestionsToPassage(questionIds, passageId)
+                invalidateContexts()
+                onDone(true)
+            } catch (e: Exception) {
+                reportActionFailure(R.string.browse_assign_passage_failed, e)
+                onDone(false)
+            }
+        }
+    }
+
     fun unassignFromPassage(ids: Set<String>, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             try {
@@ -1642,7 +1681,8 @@ class BrowseViewModel(
         questionIds: Set<String>,
         marksText: String,
         difficulty: Difficulty?,
-        tagsText: String
+        tagsText: String,
+        tagMode: BulkTagMode = BulkTagMode.REPLACE
     ) {
         viewModelScope.launch {
             val trimmedMarks = marksText.trim()
@@ -1661,11 +1701,29 @@ class BrowseViewModel(
             // every tag although the dialog says blank fields keep existing
             // values (consolidated_bugs.md K2).
             val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                .takeIf { it.isNotEmpty() }
             try {
-                repository.bulkUpdateQuestions(questionIds, marks, difficulty, tags)
+                when (tagMode) {
+                    BulkTagMode.REPLACE -> {
+                        // Blank => keep existing (null). Non-empty => replace.
+                        repository.bulkUpdateQuestions(questionIds, marks, difficulty, tags.takeIf { it.isNotEmpty() })
+                    }
+                    BulkTagMode.ADD -> {
+                        // Add + blank => no-op for tags; still apply marks/difficulty if given.
+                        if (tags.isEmpty()) {
+                            if (marks != null || difficulty != null) {
+                                repository.bulkUpdateQuestions(questionIds, marks, difficulty, null)
+                            }
+                        } else {
+                            repository.bulkEditAddTags(questionIds, marks, difficulty, tags)
+                        }
+                    }
+                    BulkTagMode.CLEAR -> {
+                        // Clear all tags regardless of text field.
+                        repository.bulkUpdateQuestions(questionIds, marks, difficulty, emptyList())
+                    }
+                }
                 invalidateContexts()
-                Logger.i("BROWSEVM", "Bulk-edited ${questionIds.size} questions")
+                Logger.i("BROWSEVM", "Bulk-edited ${questionIds.size} questions mode=$tagMode")
             } catch (e: Exception) {
                 Logger.e("BROWSEVM", "Bulk edit failed", e)
                 reportError(R.string.edit, friendly(R.string.browse_edit_failed))

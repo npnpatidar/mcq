@@ -384,6 +384,7 @@ fun BrowseScreen(
     var bulkMarks by remember { mutableStateOf("") }
     var bulkTags by remember { mutableStateOf("") }
     var bulkDifficulty by remember { mutableStateOf<com.mcqapp.domain.Difficulty?>(null) }
+    var bulkTagMode by remember { mutableStateOf(BulkTagMode.REPLACE) }
     // Add-tag is non-destructive, so it keeps the selection; only the dialog's
     // own text is saveable (a rotation mid-typing must not lose the label).
     var showAddTagDialog by rememberSaveable { mutableStateOf(false) }
@@ -548,6 +549,7 @@ fun BrowseScreen(
                                 bulkMarks = ""
                                 bulkTags = ""
                                 bulkDifficulty = null
+                                bulkTagMode = BulkTagMode.REPLACE
                                 showBulkDialog = true
                             },
                             enabled = selectedIds.isNotEmpty()
@@ -1394,19 +1396,61 @@ fun BrowseScreen(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        androidx.compose.material3.OutlinedTextField(
-                            value = bulkTags,
-                            onValueChange = { bulkTags = it },
-                            label = { Text(stringResource(R.string.tags_comma_separated_blank_keep)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Text(stringResource(R.string.bulk_tags_mode_label), style = MaterialTheme.typography.labelLarge)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = bulkTagMode == BulkTagMode.REPLACE,
+                                onClick = { bulkTagMode = BulkTagMode.REPLACE },
+                                label = { Text(stringResource(R.string.bulk_tag_mode_replace)) }
+                            )
+                            FilterChip(
+                                selected = bulkTagMode == BulkTagMode.ADD,
+                                onClick = { bulkTagMode = BulkTagMode.ADD },
+                                label = { Text(stringResource(R.string.bulk_tag_mode_add)) }
+                            )
+                            FilterChip(
+                                selected = bulkTagMode == BulkTagMode.CLEAR,
+                                onClick = { bulkTagMode = BulkTagMode.CLEAR },
+                                label = { Text(stringResource(R.string.bulk_tag_mode_clear)) }
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        if (bulkTagMode == BulkTagMode.CLEAR) {
+                            Text(
+                                stringResource(R.string.bulk_tags_clear_help),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            if (bulkTagMode == BulkTagMode.ADD) {
+                                Text(
+                                    stringResource(R.string.bulk_tags_add_help),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            androidx.compose.material3.OutlinedTextField(
+                                value = bulkTags,
+                                onValueChange = { bulkTags = it },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (bulkTagMode == BulkTagMode.ADD) R.string.bulk_tags_add_hint
+                                            else R.string.tags_comma_separated_blank_keep
+                                        )
+                                    )
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 },
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            viewModel.bulkEdit(selectedIds, bulkMarks, bulkDifficulty, bulkTags)
+                            viewModel.bulkEdit(selectedIds, bulkMarks, bulkDifficulty, bulkTags, bulkTagMode)
                             selectedIds = emptySet()
                             selectionMode = false
                             showBulkDialog = false
@@ -1823,6 +1867,14 @@ fun BrowseScreen(
         // One reset disclosure for the whole bulk passage action, naming the
         // cards whose study schedules it will restart (or saying none will).
         if (showAssignDialog) {
+            var newPassageTitle by remember { mutableStateOf("") }
+            val selectedCategoryIds = remember(selectedIds, state.categoryContexts) {
+                state.categoryContexts.entries
+                    .filter { (_, ctx) -> ctx.refs.any { it.id in selectedIds } }
+                    .map { it.key }
+                    .toSet()
+            }
+            val canCreatePassage = selectedCategoryIds.size == 1
             AlertDialog(
                 onDismissRequest = { showAssignDialog = false },
                 title = {
@@ -1844,6 +1896,47 @@ fun BrowseScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                         if (!unassignMode) {
+                            Text(stringResource(R.string.new_passage), style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.height(4.dp))
+                            androidx.compose.material3.OutlinedTextField(
+                                value = newPassageTitle,
+                                onValueChange = { newPassageTitle = it },
+                                label = { Text(stringResource(R.string.passage_title)) },
+                                singleLine = true,
+                                enabled = canCreatePassage,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("browse-new-passage-title")
+                            )
+                            if (!canCreatePassage) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.browse_new_passage_needs_one_category),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val ids = selectedIds.toSet()
+                                    val title = newPassageTitle
+                                    viewModel.createPassageAndAssign(title, ids) { ok ->
+                                        if (ok) sendMessage(
+                                            UiMessage(assignText, UiMessageTone.Success)
+                                        )
+                                    }
+                                    selectedIds = emptySet()
+                                    selectionMode = false
+                                    showAssignDialog = false
+                                },
+                                enabled = canCreatePassage,
+                                modifier = Modifier.testTag("browse-new-passage-create")
+                            ) {
+                                Text(stringResource(R.string.new_passage_ellipsis))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            androidx.compose.material3.HorizontalDivider()
+                            Spacer(Modifier.height(8.dp))
                             allPassages.forEach { passage ->
                                 TextButton(
                                     onClick = {

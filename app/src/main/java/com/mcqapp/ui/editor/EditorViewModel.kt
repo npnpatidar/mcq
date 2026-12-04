@@ -1327,6 +1327,45 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Creates a new passage in the current category and assigns this question to it.
+     * No-op when no category is selected.
+     */
+    fun createPassageAndSelect(title: String) {
+        val s = _state.value
+        val categoryId = s.categoryId
+        if (categoryId.isBlank()) return
+        val seq = ++passagePickSeq
+        val questionIdAtPick = s.questionId
+        val paperIdAtPick = s.paperId
+        viewModelScope.launch {
+            try {
+                val passage = com.mcqapp.domain.Passage(
+                    id = java.util.UUID.randomUUID().toString(),
+                    categoryId = categoryId,
+                    title = title.trim(),
+                    elements = emptyList()
+                )
+                val id = repository.savePassage(passage)
+                val fresh = repository.getPassagesForPaper(paperIdAtPick)
+                val now = _state.value
+                if (seq != passagePickSeq ||
+                    now.questionId != questionIdAtPick || now.paperId != paperIdAtPick || now.categoryId != categoryId
+                ) {
+                    // The form moved on; refresh the list but don't clobber the user's selection.
+                    _state.update { it.copy(passages = fresh) }
+                    return@launch
+                }
+                _state.update { it.copy(passages = fresh, passageId = id, isDirty = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("EDITORVM", "Could not create passage", e)
+                _state.update { it.copy(saveError = friendly(R.string.error)) }
+            }
+        }
+    }
+
     // ---- question-body blocks ----
 
     fun addBlock(type: EditorBlockType) = updateState {

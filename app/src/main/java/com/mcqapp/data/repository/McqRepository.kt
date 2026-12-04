@@ -2018,6 +2018,17 @@ class McqRepository internal constructor(
      */
     suspend fun addTagToQuestions(questionIds: Collection<String>, tag: String): Int =
         questionStore.addTagToQuestions(questionIds, tag)
+
+    /**
+     * Bulk-edit marks/difficulty and append tags in one transaction, preserving
+     * existing tags and ignoring folded-identity duplicates.
+     */
+    suspend fun bulkEditAddTags(
+        questionIds: Collection<String>,
+        marks: Double?,
+        difficulty: com.mcqapp.domain.Difficulty?,
+        tags: List<String>
+    ): Int = questionStore.bulkEditAddTags(questionIds, marks, difficulty, tags)
     suspend fun swapQuestionOrder(firstId: String, secondId: String): Boolean =
         questionStore.swapQuestionOrder(firstId, secondId)
 

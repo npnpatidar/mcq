@@ -324,14 +324,18 @@ fun QuestionEditorScreen(
             // it carries a passage id in its DTO but has no passage list, so the
             // picker would show "No passage" for a set id whose only action
             // clears membership. Hide it; the DTO id stays untouched (M3).
+            // Also shown when a category is selected so a new passage can be
+            // created from the picker (G26).
             val passagePickerVisible =
-                (categoryPassages.isNotEmpty() || state.passageId != null) &&
+                (categoryPassages.isNotEmpty() || state.passageId != null || state.categoryId.isNotBlank()) &&
                     (!viewModel.editingFromImport || state.passages.isNotEmpty())
             if (passagePickerVisible) {
                 PassageDropdown(
                     passages = state.passages,
                     assignable = categoryPassages,
                     selectedId = state.passageId,
+                    canCreateNew = state.categoryId.isNotBlank(),
+                    onCreateNew = { viewModel.createPassageAndSelect(it) },
                     onSelect = { viewModel.updatePassage(it) }
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1157,9 +1161,13 @@ private fun PassageDropdown(
     /** The menu's choices: this category's passages. */
     assignable: List<com.mcqapp.domain.Passage>,
     selectedId: String?,
+    canCreateNew: Boolean = false,
+    onCreateNew: (String) -> Unit = {},
     onSelect: (String?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var newTitle by remember { mutableStateOf("") }
     val selectedTitle = when (selectedId) {
         null, "" -> stringResource(R.string.no_passage)
         else -> passages.firstOrNull { it.id == selectedId }?.title
@@ -1184,6 +1192,17 @@ private fun PassageDropdown(
                     expanded = false
                 }
             )
+            if (canCreateNew) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.new_passage_ellipsis)) },
+                    onClick = {
+                        expanded = false
+                        newTitle = ""
+                        showCreateDialog = true
+                    },
+                    modifier = Modifier.testTag("editor-new-passage")
+                )
+            }
             assignable.forEach { passage ->
                 DropdownMenuItem(
                     text = { Text(passage.title.ifBlank { stringResource(R.string.passage) }) },
@@ -1194,6 +1213,38 @@ private fun PassageDropdown(
                 )
             }
         }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text(stringResource(R.string.new_passage)) },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text(stringResource(R.string.passage_title)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor-new-passage-title")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCreateNew(newTitle)
+                        showCreateDialog = false
+                    },
+                    modifier = Modifier.testTag("editor-new-passage-confirm")
+                ) { Text(stringResource(R.string.add_tag_button)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

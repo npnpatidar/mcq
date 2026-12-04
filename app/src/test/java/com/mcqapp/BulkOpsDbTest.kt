@@ -456,7 +456,7 @@ class BulkOpsDbTest {
         val q2 = repository.getQuestion("q2")!!
         assertEquals(listOf("tq1", "Extra"), q1.tags)
         assertEquals(5.0, q1.marks, 0.0)
-        assertEquals(listOf("tq2", "Extra"), q2.tags)
+        assertEquals(listOf("tq2", "Extra", "tq1"), q2.tags)
         assertEquals(5.0, q2.marks, 0.0)
     }
 

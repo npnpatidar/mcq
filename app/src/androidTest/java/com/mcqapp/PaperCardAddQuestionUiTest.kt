@@ -157,7 +157,13 @@ class PaperCardAddQuestionUiTest {
         setCard(onAddQuestion = { picked.set(it) }, onAddFirstQuestion = { picked.set("FALLBACK") })
 
         compose.onNodeWithTag("paper-show-$PAPER").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("cat-actions-$SECOND").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("cat-actions-$SECOND").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("cat-add-question-$SECOND").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("cat-add-question-$SECOND").assertIsDisplayed().performClick()
         assertEquals(SECOND, picked.get())
     }

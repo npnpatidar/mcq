@@ -71,10 +71,17 @@ import java.io.FileOutputStream
  * The AI schema generator. Four small controls produce a closed JSON Schema,
  * a short prompt and a tiny example; all output is built in the pure
  * [AiSchemaGenerator] so every combination is unit-tested against LegacyParser.
+ *
+ * @param clipboardWriter test seam for the clipboard: (label, exact text).
+ * Null uses the real [ClipboardManager]; instrumentation can capture the text
+ * instead of reading a device clipboard it may not be allowed to access.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AiSchemaScreen(navController: NavController) {
+fun AiSchemaScreen(
+    navController: NavController,
+    clipboardWriter: ((String, String) -> Unit)? = null
+) {
     var kind by rememberSaveable { mutableStateOf(QuestionKind.MIXED) }
     var table by rememberSaveable { mutableStateOf(false) }
     var math by rememberSaveable { mutableStateOf(false) }
@@ -108,13 +115,16 @@ fun AiSchemaScreen(navController: NavController) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val sendMessage = LocalUiMessageSender.current
+    val writeToClipboard: (String, String) -> Unit = clipboardWriter ?: { label, text ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
     val copiedText = stringResource(R.string.ai_schema_copied)
+    val schemaCopiedText = stringResource(R.string.ai_schema_schema_copied)
+    val allCopiedText = stringResource(R.string.ai_schema_all_copied)
     val savedText = stringResource(R.string.ai_schema_saved)
     val saveFailedText = stringResource(R.string.ai_schema_save_failed)
     val shareNoAppText = stringResource(R.string.ai_schema_share_no_app)
-    val schemaLabel = stringResource(R.string.ai_schema_output_schema)
-    val promptLabel = stringResource(R.string.ai_schema_output_prompt)
-    val exampleLabel = stringResource(R.string.ai_schema_output_example)
     val shareFileName = stringResource(R.string.ai_schema_share_file_name)
 
     val saveLauncher = rememberLauncherForActivityResult(
@@ -137,18 +147,33 @@ fun AiSchemaScreen(navController: NavController) {
         }
     }
 
+    // One composition for both the shared file and Copy all: they cannot drift.
+    fun sharedText(): String {
+        val schemaLabel = resources.getString(R.string.ai_schema_output_schema)
+        val promptLabel = resources.getString(R.string.ai_schema_output_prompt)
+        val exampleLabel = resources.getString(R.string.ai_schema_output_example)
+        return "$schemaLabel\n${current.schema}\n\n$promptLabel\n${current.prompt}\n\n$exampleLabel\n${current.example}\n"
+    }
+
+    fun copySchema() {
+        writeToClipboard(resources.getString(R.string.ai_schema_output_schema), current.schema)
+        sendMessage(UiMessage(schemaCopiedText))
+    }
+
+    fun copyAll() {
+        writeToClipboard(resources.getString(R.string.ai_schema_copy_all), sharedText())
+        sendMessage(UiMessage(allCopiedText))
+    }
+
     fun copyPrompt() {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText(promptLabel, current.prompt))
+        writeToClipboard(resources.getString(R.string.ai_schema_output_prompt), current.prompt)
         sendMessage(UiMessage(copiedText))
     }
 
     fun share() {
         scope.launch(Dispatchers.IO) {
             val file = nextSharedFile(context.cacheDir, shareFileName)
-            val text = "$schemaLabel\n${current.schema}\n\n" +
-                "$promptLabel\n${current.prompt}\n\n" +
-                "$exampleLabel\n${current.example}\n"
+            val text = sharedText()
             FileOutputStream(file).use { it.write(text.toByteArray(Charsets.UTF_8)) }
             val intent = shareIntent(context, file, "text/plain")
             withContext(Dispatchers.Main) {
@@ -263,17 +288,26 @@ fun AiSchemaScreen(navController: NavController) {
                 modifier = Modifier.testTag("ai-schema-char-count")
             )
             Spacer(Modifier.height(8.dp))
-            OutputCard(schemaLabel, generated.schema, "ai-schema-output-schema")
+            OutputCard(R.string.ai_schema_output_schema, generated.schema, "ai-schema-output-schema")
             Spacer(Modifier.height(12.dp))
-            OutputCard(promptLabel, generated.prompt, "ai-schema-output-prompt")
+            OutputCard(R.string.ai_schema_output_prompt, generated.prompt, "ai-schema-output-prompt")
             Spacer(Modifier.height(12.dp))
-            OutputCard(exampleLabel, generated.example, "ai-schema-output-example")
+            OutputCard(R.string.ai_schema_output_example, generated.example, "ai-schema-output-example")
             Spacer(Modifier.height(12.dp))
-            // Three equal-width buttons in one row left Share with a sliver
-            // of space on a 320 dp phone, stacking its letters vertically.
-            // Two rows give the first pair a readable width and Share the
-            // whole line; labels, callbacks and tags are unchanged.
+            // Five actions on a 320 dp phone need two readable pairs and a
+            // full-width Share; cramming them into fewer rows stacked a label
+            // into one letter per line. Equal weights keep both pairs horizontal.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = ::copySchema,
+                        modifier = Modifier.weight(1f).testTag("ai-schema-copy-schema")
+                    ) { Text(stringResource(R.string.ai_schema_copy_schema)) }
+                    OutlinedButton(
+                        onClick = ::copyAll,
+                        modifier = Modifier.weight(1f).testTag("ai-schema-copy-all")
+                    ) { Text(stringResource(R.string.ai_schema_copy_all)) }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = ::copyPrompt,
@@ -313,10 +347,10 @@ private fun ControlCard(
 }
 
 @Composable
-private fun OutputCard(title: String, text: String, tag: String) {
+private fun OutputCard(@StringRes titleRes: Int, text: String, tag: String) {
     Card(modifier = Modifier.fillMaxWidth().testTag(tag)) {
         Column(Modifier.padding(12.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(6.dp))
             Text(
                 text = text,

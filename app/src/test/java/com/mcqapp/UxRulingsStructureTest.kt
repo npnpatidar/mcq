@@ -58,9 +58,11 @@ class UxRulingsStructureTest {
 
     @Test
     fun bothNewStringSetsAreCompleteAndIsolated() {
-        val en = strings("values/strings_daily_goal.xml") + strings("values/strings_ai_schema.xml")
+        val en = strings("values/strings_daily_goal.xml") + strings("values/strings_ai_schema.xml") +
+            strings("values/strings_ai_schema_copy.xml")
         val hi = strings("values-hi/strings_hi_daily_goal.xml") +
-            strings("values-hi/strings_hi_ai_schema.xml")
+            strings("values-hi/strings_hi_ai_schema.xml") +
+            strings("values-hi/strings_ai_schema_copy_hi.xml")
         val core = strings("values/strings.xml")
         assertTrue("English copy missing: ${expectedDaily - en}", expectedDaily.all { it in en })
         assertTrue("Hindi copy missing: ${expectedDaily - hi}", expectedDaily.all { it in hi })
@@ -140,8 +142,8 @@ class UxRulingsStructureTest {
             "ai-schema-containers", "ai-schema-include-papers",
             "ai-schema-include-categories", "ai-schema-include-passages",
             "ai-schema-char-count", "ai-schema-output-schema", "ai-schema-output-prompt",
-            "ai-schema-output-example", "ai-schema-copy-prompt", "ai-schema-save",
-            "ai-schema-share"
+            "ai-schema-output-example", "ai-schema-copy-schema", "ai-schema-copy-all",
+            "ai-schema-copy-prompt", "ai-schema-save", "ai-schema-share"
         ).forEach { tag -> assertTrue("missing hook $tag", screen.contains(tag)) }
         assertTrue("Copy prompt uses the clipboard", "ClipboardManager" in screen)
         assertTrue("Save uses a SAF document", "CreateDocument" in screen)
@@ -162,22 +164,45 @@ class UxRulingsStructureTest {
     @Test
     fun aiSchemaActionsUseTwoFullWidthRowsOnNarrowPhones() {
         val screen = source("java/com/mcqapp/ui/settings/AiSchemaScreen.kt")
-        val at = screen.indexOf("ai-schema-copy-prompt")
-        assertTrue("Copy prompt action missing", at >= 0)
+        val at = screen.indexOf("ai-schema-copy-schema")
+        assertTrue("Copy schema action missing", at >= 0)
         val actions = screen.substring(
             screen.lastIndexOf("Column(", at),
             screen.indexOf("ai-schema-share", at) + 120
         )
         assertTrue("the actions need their own column", actions.startsWith("Column("))
-        assertTrue("Copy prompt and Save schema share the first row", actions.contains("Row("))
+        // Two pairs of equal-width buttons keep all five labels horizontal at
+        // 320 dp; Share still owns the full last line.
+        listOf(
+            "ai-schema-copy-schema", "ai-schema-copy-all",
+            "ai-schema-copy-prompt", "ai-schema-save"
+        ).forEach { tag -> assertTrue("$tag missing from the action column", tag in actions) }
         assertTrue(
-            "both first-row buttons must split the width",
-            Regex("""weight\(1f\)""").findAll(actions).count() == 2
+            "both pairs must split the width",
+            Regex("""weight\(1f\)""").findAll(actions).count() == 4
         )
         assertTrue("Share must span its own row", actions.contains("fillMaxWidth()"))
         assertTrue(
             "Share stays the last action",
             actions.indexOf("ai-schema-share") > actions.indexOf("ai-schema-save")
+        )
+    }
+
+    @Test
+    fun aiSchemaCopyStringsAreCompleteInBothLocales() {
+        val en = strings("values/strings_ai_schema_copy.xml")
+        val hi = strings("values-hi/strings_ai_schema_copy_hi.xml")
+        val expected = setOf(
+            "ai_schema_copy_schema", "ai_schema_copy_all",
+            "ai_schema_schema_copied", "ai_schema_all_copied"
+        )
+        assertTrue("English copy missing: ${expected - en}", expected.all { it in en })
+        assertEquals("both locales declare the same keys", en, hi)
+        val older = strings("values/strings_ai_schema.xml") +
+            strings("values-hi/strings_hi_ai_schema.xml") + strings("values/strings.xml")
+        assertFalse(
+            "the new copy must stay in its own pair of files",
+            (expected intersect older).isNotEmpty()
         )
     }
 
@@ -194,7 +219,8 @@ class UxRulingsStructureTest {
         "ai_schema_passage", "ai_schema_passage_none", "ai_schema_passage_text",
         "ai_schema_passage_rich", "ai_schema_wrapper", "ai_schema_wrapper_full",
         "ai_schema_wrapper_paperless", "ai_schema_output_schema", "ai_schema_output_prompt",
-        "ai_schema_output_example", "ai_schema_size", "ai_schema_copy_prompt", "ai_schema_save",
+        "ai_schema_output_example", "ai_schema_size", "ai_schema_copy_prompt",
+        "ai_schema_copy_schema", "ai_schema_copy_all", "ai_schema_save",
         "ai_schema_share", "ai_schema_copied", "ai_schema_saved", "ai_schema_save_failed",
         "ai_schema_share_no_app", "ai_schema_share_file_name"
     )

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_schema_copy_schema">Copy schema</string>
+    <string name="ai_schema_copy_all">Copy all</string>
+    <string name="ai_schema_schema_copied">Schema copied</string>
+    <string name="ai_schema_all_copied">Everything copied</string>
+</resources>

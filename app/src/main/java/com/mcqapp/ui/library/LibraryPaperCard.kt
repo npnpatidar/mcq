@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
@@ -192,6 +193,11 @@ internal fun PaperCard(
     // Every category is navigable in the card too; showMoreIds bounds only the
     // >6 siblings, it must never fold a branch out of existence.
     val allCategoryIds = remember(paper.categories) { CategoryTreePager.allIds(paper.categories) }
+    // The one-tap Add uses the first category in paper order — the same default
+    // the empty-paper path picks — rather than sending the learner through the
+    // category menu. A paper that somehow has questions but no category still
+    // has a way in: the empty-paper callback creates the default branch.
+    val addQuestionCategoryId = paper.categories.firstOrNull()?.id
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -373,6 +379,25 @@ internal fun PaperCard(
                     Icon(Icons.Default.FactCheck, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_test))
+                }
+                // Add is the other primary verb on a card: the learner sees it
+                // next to Test instead of hunting for it in a category's ⋮ menu.
+                // The category menu item stays for category-specific adds.
+                if (paper.totalQuestions > 0) {
+                    Button(
+                        onClick = {
+                            if (addQuestionCategoryId != null) {
+                                onAddQuestion(addQuestionCategoryId)
+                            } else {
+                                onAddFirstQuestion()
+                            }
+                        },
+                        modifier = Modifier.testTag("paper-add-question-${paper.id}")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.add_question))
+                    }
                 }
                 if (leechCount > 0) {
                     // Used to run the identical handler as "Study", so the

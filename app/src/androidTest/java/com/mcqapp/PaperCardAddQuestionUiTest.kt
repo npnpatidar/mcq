@@ -156,7 +156,7 @@ class PaperCardAddQuestionUiTest {
         val picked = AtomicReference<String?>(null)
         setCard(onAddQuestion = { picked.set(it) }, onAddFirstQuestion = { picked.set("FALLBACK") })
 
-        compose.onNodeWithTag("paper-show-$PAPER").performClick()
+        compose.onNodeWithTag("paper-manage-$PAPER").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("cat-actions-$SECOND").fetchSemanticsNodes().isNotEmpty()
         }

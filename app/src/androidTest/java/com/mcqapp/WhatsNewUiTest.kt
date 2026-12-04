@@ -84,6 +84,9 @@ class WhatsNewUiTest {
         waitForTag("whats_new_page")
     }
 
+    private val hiddenCardsStageTag = "whats_new_demo_stage_hidden_cards"
+    private val hiddenCardsVersionTag = "whats_new_version_hidden_cards"
+
     @Test
     fun theSettingsRowOpensTheWhatsNewPage() {
         openSettings()
@@ -93,14 +96,12 @@ class WhatsNewUiTest {
         // composed while the page is on top.
         compose.onNodeWithTag("whats_new_title")
             .assertTextEquals(app.getString(R.string.whats_new_title))
-        compose.onNodeWithTag("whats_new_version")
+        compose.onNodeWithTag(hiddenCardsVersionTag)
             .assertTextEquals(app.getString(R.string.version, BuildConfig.VERSION_NAME))
-        compose.onNodeWithText(app.getString(R.string.whats_new_hidden_cards_body))
+        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_body))
             .performScrollTo()
             .assertIsDisplayed()
-        // The feature title reuses the Study menu's own label, so the page and
-        // the app name the feature the same way.
-        compose.onNodeWithText(app.getString(R.string.suspend_action_open_list))
+        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_title))
             .assertIsDisplayed()
     }
 
@@ -108,11 +109,17 @@ class WhatsNewUiTest {
     fun theDemoStageIsPresentAndSpeaksItsWrittenDescription() {
         openSettings()
         openWhatsNew()
-        compose.onNodeWithTag("whats_new_demo_stage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(hiddenCardsStageTag).performScrollTo().assertIsDisplayed()
         // What TalkBack reads instead of the animation. The stage clears its
         // scene's semantics, so this description is the only way in.
-        compose.onNodeWithContentDescription(app.getString(R.string.whats_new_hidden_cards_demo))
+        compose.onNodeWithContentDescription(app.getString(R.string.demo_hidden_cards_demo_description))
             .assertIsDisplayed()
+        // Negative: an unknown demo id has no stage.
+        assertTrue(
+            "unknown demo stage tag must not exist",
+            compose.onAllNodesWithTag("whats_new_demo_stage_does_not_exist")
+                .fetchSemanticsNodes().isEmpty()
+        )
     }
 
     /**
@@ -124,7 +131,7 @@ class WhatsNewUiTest {
     fun backFromThePageReturnsToSettingsAndHidesTheDemoStage() {
         openSettings()
         openWhatsNew()
-        compose.onNodeWithTag("whats_new_demo_stage").assertExists()
+        compose.onNodeWithTag(hiddenCardsStageTag).assertExists()
 
         val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -143,11 +150,11 @@ class WhatsNewUiTest {
         compose.onNodeWithTag("settings-section-appearance").performScrollTo().assertIsDisplayed()
         assertTrue(
             "the demo stage must not outlive the page",
-            compose.onAllNodesWithTag("whats_new_demo_stage").fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithTag(hiddenCardsStageTag).fetchSemanticsNodes().isEmpty()
         )
         assertTrue(
             "the demo description must go with the page",
-            compose.onAllNodesWithContentDescription(app.getString(R.string.whats_new_hidden_cards_demo))
+            compose.onAllNodesWithContentDescription(app.getString(R.string.demo_hidden_cards_demo_description))
                 .fetchSemanticsNodes().isEmpty()
         )
     }

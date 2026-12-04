@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,37 +34,42 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.mcqapp.BuildConfig
 import com.mcqapp.R
 
-private const val TAG_PAGE = "whats_new_page"
-private const val TAG_TITLE = "whats_new_title"
-private const val TAG_VERSION = "whats_new_version"
-private const val TAG_STAGE = "whats_new_demo_stage"
+internal const val WHATS_NEW_PAGE_TAG = "whats_new_page"
+internal const val WHATS_NEW_TITLE_TAG = "whats_new_title"
+
+/** Stable test tag for a demo card's stage. */
+internal fun whatsNewDemoStageTag(cardId: String): String = "whats_new_demo_stage_$cardId"
+
+/** Stable test tag for a demo card's version label. */
+internal fun whatsNewVersionTag(cardId: String): String = "whats_new_version_$cardId"
 
 /** How tall the demo stage is: a scene, not a screen, so it stays a band. */
 private val STAGE_HEIGHT = 240.dp
 
 /**
- * The What's new page: one release feature, said in plain language, with a
- * live demo of it playing underneath.
+ * The What's new page: release features, each said in plain language with a
+ * live demo playing underneath.
  *
- * The page is stateless — there is nothing to load, and the demo is a scene the
- * composable plays itself — so it takes only the way back, like the other small
- * helper screens under Settings.
+ * Cards come from [demoCards] so new demos can be added in parallel (one demo
+ * file + one per-demo string pair + one registry entry) without editing this
+ * screen or other demos.
  *
- * The stage carries the written description instead of its scene's semantics:
+ * The page is stateless — there is nothing to load, and each demo is a scene
+ * the composable plays itself — so it takes only the way back, like the other
+ * small helper screens under Settings.
+ *
+ * Each stage carries the written description instead of its scene's semantics:
  * the animation cannot be read, so TalkBack gets the words. Leaving the page
- * disposes the scene and its script with it, which stops the loop.
+ * disposes the scenes and their scripts with it, which stops the loops.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = Modifier) {
-    // Read here, outside the stage: the stage's own semantics are cleared, and
-    // a description has to come from somewhere a screen reader can see.
-    val demoDescription = stringResource(R.string.whats_new_hidden_cards_demo)
+    val cards = demoCards()
     Scaffold(
-        modifier = modifier.testTag(TAG_PAGE),
+        modifier = modifier.testTag(WHATS_NEW_PAGE_TAG),
         topBar = {
             TopAppBar(
                 title = {
@@ -72,7 +78,7 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                         // Tagged, not searched for by text: the Settings row that
                         // opens this page carries the same words, and both screens
                         // are composed while this one is on top.
-                        modifier = Modifier.testTag(TAG_TITLE)
+                        modifier = Modifier.testTag(WHATS_NEW_TITLE_TAG)
                     )
                 },
                 navigationIcon = {
@@ -94,56 +100,71 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // The "new" pill, in the app's own pill shape and the theme's
-                // tokens, so it follows the palette the learner picked.
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.whats_new_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+            cards.forEachIndexed { index, card ->
+                if (index > 0) {
+                    HorizontalDivider()
                 }
-                // The running build's version, read the same way the About
-                // section reads it, so the page can never name a version the
-                // installed app is not.
+                WhatsNewDemoCard(card = card)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WhatsNewDemoCard(card: DemoCardDef, modifier: Modifier = Modifier) {
+    // Read here, outside the stage: the stage's own semantics are cleared, and
+    // a description has to come from somewhere a screen reader can see.
+    val demoDescription = stringResource(card.demoDescriptionRes)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // The "new" pill, in the app's own pill shape and the theme's
+            // tokens, so it follows the palette the learner picked.
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shape = RoundedCornerShape(6.dp)
+            ) {
                 Text(
-                    stringResource(R.string.version, BuildConfig.VERSION_NAME),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag(TAG_VERSION)
+                    stringResource(R.string.whats_new_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
-            // The feature's title reuses the Study menu's own label, so the page
-            // and the app name the feature the same way.
+            // The feature's release version, so each card names the version it
+            // shipped in (not just the currently running build).
             Text(
-                stringResource(R.string.suspend_action_open_list),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold
+                stringResource(R.string.version, card.versionLabel),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(whatsNewVersionTag(card.id))
             )
-            Text(
-                stringResource(R.string.whats_new_hidden_cards_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(STAGE_HEIGHT)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .testTag(TAG_STAGE)
-                    .clearAndSetSemantics { contentDescription = demoDescription }
-            ) {
-                HiddenCardsDemo(active = true)
-            }
+        }
+        Text(
+            stringResource(card.titleRes),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            stringResource(card.bodyRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(STAGE_HEIGHT)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .testTag(whatsNewDemoStageTag(card.id))
+                .clearAndSetSemantics { contentDescription = demoDescription }
+        ) {
+            card.demo(true, Modifier)
         }
     }
 }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: hidden cards (release 0.0.82). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_hidden_cards_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Study menu label. -->
+    <string name="demo_hidden_cards_title">Hidden cards</string>
+
+    <!-- Plain-language copy for the hidden cards of release 0.0.82: what each
+         action does, and how a hidden card comes back. Deleting says that it
+         asks first, so the copy never promises an undo that does not exist. -->
+    <string name="demo_hidden_cards_body">A card in the way? Open Card actions in Study and choose Bury until tomorrow, which keeps the card out of today\'s sitting and brings it back at the next study day, or Suspend, which keeps it out until you put it back. Hidden cards lists everything you have hidden, so you can bring a card back into the sitting or delete the ones you never want to see again — deleting asks first and tells you what goes with the card.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. The scene follows Study, so the session moves on to the next
+         card once the one on screen is hidden. -->
+    <string name="demo_hidden_cards_demo_description">Live demo: a card in Study, the card actions menu, Suspend chosen so the card is hidden and the session moves on to the next card, then the hidden cards list with one suspended card and one hidden until the next study day, each with restore and delete, which asks before it deletes.</string>
+
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+          (sample_paper.json: q-sci-1, q-fc-table, q-math-3) so the demo stays
+          recognisable. The real dialog names the learner's questions; a scene
+          needs a legible stand-in. The vessels card is the one the session pulls
+          next, so it is on screen and never in the hidden list. -->
+    <string name="demo_hidden_cards_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_hidden_cards_card_flashcard">What is the SI unit of force, and what is its symbol?</string>
+    <string name="demo_hidden_cards_card_vessels">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+</resources>

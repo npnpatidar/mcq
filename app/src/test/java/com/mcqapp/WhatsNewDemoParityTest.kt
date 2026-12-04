@@ -54,12 +54,29 @@ class WhatsNewDemoParityTest {
         // An animation cannot be read, so the stage clears the scene's
         // semantics and carries the written description instead.
         assertTrue(
-            "the page must resolve the demo's description",
-            screen.contains("R.string.whats_new_hidden_cards_demo")
+            "the page must resolve the card's demo description",
+            screen.contains("card.demoDescriptionRes")
         )
         assertTrue(
             "the stage must clear the scene's semantics for the description",
             screen.contains("clearAndSetSemantics { contentDescription = demoDescription")
+        )
+    }
+
+    @Test
+    fun theRegistryWiresTheHiddenCardsDemo() {
+        val registry = source("DemoRegistry.kt")
+        assertTrue(
+            "registry must register the hidden-cards demo id",
+            registry.contains("id = \"hidden_cards\"")
+        )
+        assertTrue(
+            "registry must wire the hidden-cards description",
+            registry.contains("R.string.demo_hidden_cards_demo_description")
+        )
+        assertTrue(
+            "registry must render the HiddenCardsDemo scene",
+            registry.contains("HiddenCardsDemo(active = active, modifier = modifier)")
         )
     }
 }

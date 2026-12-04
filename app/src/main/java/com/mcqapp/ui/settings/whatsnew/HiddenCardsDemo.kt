@@ -58,8 +58,8 @@ private data class DemoCard(@StringRes val textRes: Int, val suspended: Boolean)
  * flashcard that is already buried when the pass starts.
  */
 private val DEMO_CARDS = listOf(
-    DemoCard(R.string.whats_new_demo_card_question, suspended = true),
-    DemoCard(R.string.whats_new_demo_card_flashcard, suspended = false)
+    DemoCard(R.string.demo_hidden_cards_card_question, suspended = true),
+    DemoCard(R.string.demo_hidden_cards_card_flashcard, suspended = false)
 )
 
 /**
@@ -118,7 +118,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
     // after a card action (`StudyViewModel.actOnCurrent` calls `pullCard()`),
     // so the card on screen changes instead of the card going dim.
     var onScreenRes by remember {
-        mutableIntStateOf(R.string.whats_new_demo_card_question)
+        mutableIntStateOf(R.string.demo_hidden_cards_card_question)
     }
     val cards = remember { DEMO_CARDS }
 
@@ -128,7 +128,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             hiddenCount = 2
             menuOpen = false
             dialogOpen = true
-            onScreenRes = R.string.whats_new_demo_card_vessels
+            onScreenRes = R.string.demo_hidden_cards_card_vessels
             finger.hide()
         },
         script = {
@@ -142,7 +142,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             hiddenCount = 1
             menuOpen = false
             dialogOpen = false
-            onScreenRes = R.string.whats_new_demo_card_question
+            onScreenRes = R.string.demo_hidden_cards_card_question
             finger.hide()
             delay(700)
             // 1. The overflow in the Study header holds the card actions.
@@ -158,7 +158,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_SUSPEND))
             finger.tap()
             menuOpen = false
-            onScreenRes = R.string.whats_new_demo_card_vessels
+            onScreenRes = R.string.demo_hidden_cards_card_vessels
             hiddenCount = 2
             delay(1600)
             // 3. The same menu opens the hidden-cards dialog.

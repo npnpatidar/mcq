@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_schema_copy_schema">स्कीमा कॉपी करें</string>
+    <string name="ai_schema_copy_all">सब कॉपी करें</string>
+    <string name="ai_schema_schema_copied">स्कीमा कॉपी हो गया</string>
+    <string name="ai_schema_all_copied">सब कॉपी हो गया</string>
+</resources>

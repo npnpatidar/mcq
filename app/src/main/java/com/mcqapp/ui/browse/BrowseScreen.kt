@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -210,6 +211,14 @@ fun BrowseScreen(
     val mergeText = stringResource(R.string.duplicates_merge_history)
     val deleteOthersText = stringResource(R.string.duplicates_delete_others)
     val deletedOneText = stringResource(R.string.browse_single_deleted)
+    // Where a one-tap Add lands. A single selected category filter wins;
+    // "all categories" or a multi-category filter falls back to the paper's
+    // first category, the same default the Library uses for a new paper.
+    val addQuestionCategoryId = remember(filterState.categoryFilterIds, state.paper) {
+        val selected = filterState.categoryFilterIds
+        if (selected.size == 1) selected.first()
+        else state.paper?.categories?.firstOrNull()?.id.orEmpty()
+    }
 
     val error by viewModel.error.collectAsStateWithLifecycle()
     val moveAffectedCount by viewModel.moveAffectedCount.collectAsStateWithLifecycle()
@@ -573,6 +582,29 @@ fun BrowseScreen(
                             enabled = selectedIds.isNotEmpty()
                         ) { Text(stringResource(R.string.delete)) }
                     } else {
+                        // Labelled for TalkBack by its content description.
+                        // An icon-only button keeps Duplicates and Select fully
+                        // reachable at 320 dp; a visible "Add question" label
+                        // would leave the title almost no room beside them.
+                        // Hidden when the paper has no category to land in.
+                        if (addQuestionCategoryId.isNotBlank()) {
+                            IconButton(
+                                onClick = {
+                                    com.mcqapp.ui.editor.EditorSession.clear()
+                                    navController.navigate(
+                                        com.mcqapp.ui.navigation.editorRoute(
+                                            "", paperId, addQuestionCategoryId
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.testTag("browse-add-question")
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.add_question)
+                                )
+                            }
+                        }
                         TextButton(onClick = {
                             showDuplicatesDialog = true
                             viewModel.loadDuplicates()

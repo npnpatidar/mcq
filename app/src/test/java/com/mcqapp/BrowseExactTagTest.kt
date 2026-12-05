@@ -95,7 +95,9 @@ class BrowseExactTagTest {
 
         val s = scope(tag = " Algebra ")
         assertEquals("algebra", TagNormalizer.fold(" Algebra "))
-        assertEquals("algebra", s.tagFolded)
+        assertEquals(1, s.tagCount)
+        assertEquals(",algebra,", s.tagFoldedCsv)
+        assertEquals(0, s.tagMatchAnd)
         val expected = listOf("q1", "q2", "q3")
         assertEquals(expected, pagedOrder(s))
         assertEquals(expected, repository.browseFilteredIds(s))

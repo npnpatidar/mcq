@@ -60,7 +60,9 @@ class BrowseViewModelFactory(
     private val application: Application,
     private val paperId: String,
     private val initialCategoryFilterIds: List<String> = emptyList(),
-    private val initialTagFolded: String = ""
+    private val initialTagFolded: String = "",
+    private val initialTagFoldeds: List<String> = emptyList(),
+    private val initialTagMatchMode: com.mcqapp.ui.browse.TagMatchMode = com.mcqapp.ui.browse.TagMatchMode.OR
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -68,7 +70,9 @@ class BrowseViewModelFactory(
             application,
             paperId,
             initialCategoryFilterIds,
-            initialTagFolded
+            initialTagFolded,
+            initialTagFoldeds,
+            initialTagMatchMode
         ) as T
     }
 }

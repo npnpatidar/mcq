@@ -248,6 +248,14 @@ enum class MatchField(val code: Int) {
         val All: Set<MatchField> = entries.toSet()
 
         /**
+         * Fresh-search default: question text and the correct option. A narrower
+         * default than [All] keeps the first results focused on what the learner
+         * asked for; "All six" still selects every field. Shared by Search and
+         * Browse so the two surfaces never drift.
+         */
+        val Default: Set<MatchField> = setOf(QUESTION_TEXT, CORRECT_OPTION)
+
+        /**
          * The value the SQL writes when nothing matched: a blank query, a row
          * that is not a search result at all, or a row the prefilter kept only
          * through its fragment arm where the whole-query `LIKE` the CASE tests

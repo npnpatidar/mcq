@@ -517,7 +517,7 @@ class FlashcardRowsCopyTest {
         assertEquals(
             "the chip's no-answer predicate is the one that requires options",
             5,
-            daos.lines().count { it.contains("AND (:noAnswer = 0 OR (NOT EXISTS") }
+            daos.lines().count { it.contains("OR (:noAnswer = 1 AND (NOT EXISTS") }
         )
     }
 }

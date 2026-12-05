@@ -16,7 +16,6 @@ import com.mcqapp.data.repository.McqRepository
 import com.mcqapp.data.repository.RemovedBookmarks
 import com.mcqapp.data.repository.SearchCount
 import com.mcqapp.data.repository.SearchScopeFilter
-import com.mcqapp.data.repository.searchCount
 import com.mcqapp.data.repository.searchCountBounded
 import com.mcqapp.data.repository.bookmarkedCountOf
 import com.mcqapp.data.repository.searchIds
@@ -42,13 +41,14 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import com.mcqapp.util.Logger
 import kotlinx.coroutines.CancellationException
@@ -57,11 +57,12 @@ import kotlinx.coroutines.launch
 data class SearchUiState(
     val query: String = "",
     /**
-     * Where the term is allowed to come from: the six "match in" ticks. All six
-     * by default, which is the behaviour before the choice existed. An empty
-     * set is a real choice — it matches nothing — never "all".
+     * Where the term is allowed to come from: the six "match in" ticks. Fresh
+     * default is [MatchField.Default] (question text + correct option); "All six"
+     * still selects every field. An empty set is a real choice — it matches
+     * nothing — never "all".
      */
-    val matchFields: Set<MatchField> = MatchField.All,
+    val matchFields: Set<MatchField> = MatchField.Default,
     /** Empty = All papers; otherwise exactly one paper id. */
     val paperFilterIds: Set<String> = emptySet(),
     /**
@@ -225,29 +226,135 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     /**
+     * The newest request [committed] has produced, kept as a value the bulk
+     * action can read. `committed` itself is a shared flow: reaching into a
+     * replay cache is a cache read rather than a contract, and the action has
+     * to be able to name the set it is about to write even before the shared
+     * resolution below has answered for it (see [launchBulkBookmark]).
+     */
+    private val lastCommitted: StateFlow<SearchRequest?> = committed
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Bumped after every successful bookmark write — bulk or per-row — so the
+     * shared resolution re-resolves for the request that produced the visible
+     * rows: a write changes which of them are bookmarked, and therefore whether
+     * the mirror action is offered. Deriving the resolution from the epoch
+     * instead of writing the numbers is what keeps one walk authoritative.
+     */
+    private val bookmarkEpoch = MutableStateFlow(0L)
+
+    /**
+     * ONE resolution of a committed request: the request it was resolved for,
+     * how many questions the result set holds, and how many of them are already
+     * bookmarked. Carrying the request is what makes the numbers checkable — a
+     * resolution that did not name its request could not be told apart from a
+     * newer one, and every number on the screen has to be tested against it
+     * before it is published.
+     */
+    private data class ResolvedSearch(
+        val request: SearchRequest,
+        val total: Int,
+        val bookmarked: Int
+    )
+
+    /**
+     * The ONE resolution of the committed request — the single declaration
+     * every number the Search screen shows is read from.
+     *
+     * The header count and the bulk action's count used to be TWO independent
+     * walks of the same committed flow: the header resolved each committed
+     * request sequentially (a `transform`, so it lagged behind a narrowed
+     * request) while the summary resolved only the newest one (`mapLatest`).
+     * The screen could therefore paint a header count for one request beside a
+     * bulk count for another, and the bulk action — which read the newest
+     * request out of a replay cache — could promise fewer rows than it
+     * bookmarked. Both displayed numbers now come from here: [resultCount]
+     * waits for this resolution to reach the request it is showing before
+     * publishing an exact total, and [bulkSummary] publishes only while these
+     * numbers are still the current request's. The bulk action itself does
+     * not read this resolution: at tap time [launchBulkBookmark] takes the
+     * NEWEST committed request via [lastCommitted] and re-walks `searchIds`
+     * for the write. Any outward mismatch with the label is therefore
+     * bounded — to the window between a request committing and the label
+     * recomposing, plus database changes between the resolution walk and
+     * the launch walk — rather than eliminated. That is acceptable because
+     * BookmarkAll is idempotent and ClearAll keeps its Undo snapshot.
+     *
+     * `mapLatest` cancels a superseded walk, every bookmark write bumps
+     * [bookmarkEpoch] rather than poking the numbers (so a write that lands
+     * during a walk cannot leave a stale count behind), and
+     * `stateIn(..., WhileSubscribed(5000), null)` shares one resolution while a
+     * screen observes it. A failure is caught per-request INSIDE the
+     * `mapLatest` transform instead: `CancellationException` is rethrown (so
+     * a superseded walk still cancels), any other exception is logged and
+     * yields null for that request only. The flow therefore stays alive —
+     * the next committed request or epoch bump re-resolves, and a waiter
+     * accepts that next generation — instead of a trailing `catch`
+     * completing the upstream and parking `resolved` on null for the
+     * screen's lifetime
+     * (https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/state-in.html).
+     */
+    private val resolved: StateFlow<ResolvedSearch?> = combine(committed, bookmarkEpoch) { request, _ -> request }
+        .mapLatest<SearchRequest, ResolvedSearch?> { request ->
+            try {
+                summaryOf(request)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SEARCHVM", "search resolution failed", e)
+                null
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            null
+        )
+
+    /**
      * The header count for the committed request: a bounded "N+" first so a
      * broad query shows something immediately, then the exact total. Null only
      * before the first committed request resolves.
+     *
+     * The bounded pass runs under `flatMapLatest` (returning a `flow { }`
+     * builder, which — unlike `mapLatest` — has a `FlowCollector` receiver
+     * for `emit`) for the same reason the shared resolution does: a request
+     * that arrives mid-walk cancels the walk that was running, so a lower
+     * bound can never belong to an older request. The
+     * EXACT number is not walked a second time — it is read from [resolved]
+     * once that resolution is for this same request, which is what makes the
+     * header's count and the bulk label's count one number by construction.
      */
     val resultCount: StateFlow<SearchCount?> = committed
-        .transform { request ->
+        .flatMapLatest { request ->
             if (request.query.isBlank()) {
-                emit(SearchCount(0, true))
+                flowOf(SearchCount(0, true))
             } else {
-                val bounded = repository.searchCountBounded(
-                    request.query, request.scope, request.filter, request.matchFields
-                )
-                emit(bounded)
-                if (!bounded.exact) {
-                    emit(
-                        SearchCount(
-                            repository.searchCount(
-                                request.query, request.scope, request.filter,
-                                request.matchFields
-                            ),
-                            true
-                        )
+                flow {
+                    // One window, exactly the bound the header has always had: it
+                    // keeps a broad query non-blocking, and `flatMapLatest` above
+                    // keeps the number from describing an older request.
+                    val bounded = repository.searchCountBounded(
+                        request.query, request.scope, request.filter, request.matchFields
                     )
+                    emit(bounded)
+                    if (!bounded.exact) {
+                        // The exact total comes from the shared resolution, never
+                        // from a second walk of the same request; waiting for that
+                        // resolution to be THIS request's is what pins the number
+                        // to the request the label describes. The predicate
+                        // excludes null, so `first {}` cannot return null: it
+                        // suspends until a successful resolution for this
+                        // request arrives (a per-request failure in [resolved]
+                        // emits null for that generation and the flow stays
+                        // alive for the next) or `flatMapLatest` cancels this
+                        // collection when a newer request supersedes it. Until
+                        // then the bounded "N+" stays on screen — honest,
+                        // because it never claims to be exact.
+                        val settled = resolved.first { it != null && it.request == request }
+                        if (settled != null) emit(SearchCount(settled.total, true))
+                    }
                 }
             }
         }
@@ -305,36 +412,44 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private var lastRemovedBookmarks: RemovedBookmarks? = null
 
     /**
-     * Bumped after every successful bookmark write — bulk or per-row — so the
-     * summary re-resolves for the request that produced the visible rows: a
-     * write changes which of them are bookmarked, and therefore whether the
-     * mirror action is offered.
-     */
-    private val bookmarkEpoch = MutableStateFlow(0L)
-
-    /**
      * How many questions the committed result set holds, and how many of them
-     * are already bookmarked — both over the WHOLE set, resolved from the same
-     * committed request the list is showing. The bulk action's count is therefore
-     * the header's number, and the "Clear all bookmarks" mirror is offered only
-     * when the whole set really is bookmarked.
+     * are already bookmarked — read from the ONE shared resolution
+     * ([resolved]), never walked again here.
      *
-     * DERIVED, not written: this is a `combine` of exactly the two things it
-     * describes — the committed request (still debounced by 300 ms, so the
-     * debounce is unchanged) and [bookmarkEpoch]. `mapLatest` resolves the ids
-     * for the request current when a previous walk finishes, cancelling a
-     * superseded one, and `stateIn(..., WhileSubscribed(5000), empty)` shares one
-     * resolution while a screen observes it. There is no guarded write to race:
-     * the numbers always describe the request the collector is reading. An
-     * upstream failure emits an empty summary instead of terminating the
-     * sharing coroutine and freezing the last numbers in place
+     * The numbers are published only while the resolution still belongs to the
+     * CURRENT committed request. While a newer request resolves, the summary is
+     * the empty one rather than the previous set's numbers: the label goes away
+     * — and with it the action, which is not composed for an empty total —
+     * instead of counting a result set the screen has stopped showing. That is
+     * the half of the old two-flows shape that could not be guaranteed: a
+     * resolution for an older request can no longer be published under a newer
+     * list, and the total the label shows is the same [ResolvedSearch.total]
+     * the header's exact count reads. [launchBulkBookmark] does not read it:
+     * at tap time it takes the newest committed request via [lastCommitted]
+     * and re-walks `searchIds` for the write, so its set can differ from the
+     * label's only within the bounded window described on [resolved] —
+     * commit-to-recomposition, plus database changes between the two walks.
+     * BookmarkAll is idempotent and ClearAll keeps its Undo snapshot, so
+     * that bounded difference is recoverable rather than destructive.
+     *
+     * DERIVED, not written: `stateIn(..., WhileSubscribed(5000), empty)` shares
+     * the derivation while a screen observes it, and the catch keeps the sharing
+     * coroutine alive exactly as Browse's twin does — a `stateIn` whose upstream
+     * threw freezes its last value on screen forever
      * (https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/state-in.html).
      */
     val bulkSummary: StateFlow<BulkBookmarkSummary> = combine(
         committed,
-        bookmarkEpoch
-    ) { request, _ -> request }
-        .mapLatest { request -> summaryOf(request) }
+        resolved
+    ) { request, resolution ->
+        val settled = resolution?.takeIf { it.request == request }
+        if (settled == null) {
+            // Still resolving (or an upstream failure): no set to count.
+            BulkBookmarkSummary()
+        } else {
+            BulkBookmarkSummary(settled.total, settled.bookmarked)
+        }
+    }
         .catch { emit(BulkBookmarkSummary()) }
         .stateIn(
             viewModelScope,
@@ -342,12 +457,18 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             BulkBookmarkSummary()
         )
 
-    private suspend fun summaryOf(request: SearchRequest): BulkBookmarkSummary {
-        if (request.query.isBlank()) return BulkBookmarkSummary()
+    /**
+     * The one walk behind [resolved]: every id of this request's result set, in
+     * the order the list shows them, its size, and how many of it are already
+     * bookmarked. A blank query is a prompt to type, not a result set, so it
+     * resolves to the empty summary instead of walking the bank.
+     */
+    private suspend fun summaryOf(request: SearchRequest): ResolvedSearch {
+        if (request.query.isBlank()) return ResolvedSearch(request, 0, 0)
         val ids = repository.searchIds(
             request.query, request.scope, request.filter, request.matchFields
         )
-        return BulkBookmarkSummary(ids.size, repository.bookmarkedCountOf(ids))
+        return ResolvedSearch(request, ids.size, repository.bookmarkedCountOf(ids))
     }
 
     /** Every bookmark writer bumps the epoch; the summary re-resolves itself. */
@@ -356,9 +477,14 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Bookmark the WHOLE current result set, not only the loaded page: the ids
-     * are resolved from the same committed request the list is showing, so the
-     * action can never bookmark fewer — or more — than the header counts.
+     * Bookmark the WHOLE result set at tap time, not only the loaded page:
+     * [launchBulkBookmark] takes the newest committed request via
+     * [lastCommitted] and re-walks `searchIds` for the write. That set can
+     * differ from what the header and label currently show only within a
+     * bounded window — a request that committed after the label last
+     * recomposed, or database changes between the resolution walk and the
+     * launch walk. BookmarkAll is idempotent (and ClearAll, its mirror,
+     * keeps its Undo snapshot), so re-running or undoing covers that window.
      */
     fun bookmarkAll(onDone: (Int) -> Unit = {}) {
         launchBulkBookmark(onDone, bookmarked = true) { ids ->
@@ -411,9 +537,12 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         body: suspend (List<String>) -> Int
     ) {
         if (_bulkBookmarkRunning.value) return
-        // The COMMITTED request, not the live field: the ids must be the ones
-        // the visible results were produced for.
-        val request = committed.replayCache.lastOrNull() ?: return
+        // The newest COMMITTED request at tap time, not the live field and
+        // not [resolved] (gating on the resolution would hang or abort the
+        // action before it answers). Read from [lastCommitted]'s value,
+        // never a SharedFlow replay cache; the write then re-walks searchIds
+        // for that request inside the launch below.
+        val request = lastCommitted.value ?: return
         viewModelScope.launch {
             _bulkBookmarkRunning.value = true
             try {

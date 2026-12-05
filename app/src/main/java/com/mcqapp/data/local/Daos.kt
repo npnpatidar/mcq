@@ -946,14 +946,17 @@ interface QuestionDao {
             "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
             "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
             "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
-            "AND (:noAnswer = 0 OR (NOT EXISTS " +
+            "AND (" +
+            "(:noAnswer = 0 AND :noExplanation = 0 AND :uncategorized = 0) " +
+            "OR (:noAnswer = 1 AND (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
-            "AND (:noExplanation = 0 OR questions.explanation IS NULL " +
+            "OR (:noExplanation = 1 AND (questions.explanation IS NULL " +
             "OR TRIM(questions.explanation) IN " +
-            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]')) " +
-            "AND (:uncategorized = 0 OR questions.categoryId = '' " +
-            "OR categories.title = 'Uncategorized') " +
+            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]'))) " +
+            "OR (:uncategorized = 1 AND (questions.categoryId = '' " +
+            "OR categories.title = 'Uncategorized'))" +
+            ") " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
             // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
@@ -963,9 +966,12 @@ interface QuestionDao {
             // the paper, and an empty folded tag keeps the old behaviour.
             // All five browse statements carry the identical predicate, so
             // page, count, Select all and the editor cursor cannot disagree.
-            "AND (:tagFolded = '' OR EXISTS " +
-            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
-            "AND qt.tagFolded = :tagFolded)) " +
+            "AND (:tagCount = 0 OR (" +
+            "(:tagMatchAnd = 0 AND EXISTS (SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0)) " +
+            "OR (:tagMatchAnd = 1 AND (SELECT COUNT(DISTINCT qt.tagFolded) FROM question_tags qt " +
+            "WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0) = :tagCount))) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid"
     )
@@ -983,7 +989,9 @@ interface QuestionDao {
         matchBack: Int,
         matchTags: Int,
         matchPassage: Int,
-        tagFolded: String
+        tagFoldedCsv: String,
+        tagMatchAnd: Int,
+        tagCount: Int
     ): PagingSource<Int, QuestionRef>
 
     /**
@@ -1124,14 +1132,17 @@ interface QuestionDao {
             "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
             "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
             "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
-            "AND (:noAnswer = 0 OR (NOT EXISTS " +
+            "AND (" +
+            "(:noAnswer = 0 AND :noExplanation = 0 AND :uncategorized = 0) " +
+            "OR (:noAnswer = 1 AND (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
-            "AND (:noExplanation = 0 OR questions.explanation IS NULL " +
+            "OR (:noExplanation = 1 AND (questions.explanation IS NULL " +
             "OR TRIM(questions.explanation) IN " +
-            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]')) " +
-            "AND (:uncategorized = 0 OR questions.categoryId = '' " +
-            "OR categories.title = 'Uncategorized') " +
+            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]'))) " +
+            "OR (:uncategorized = 1 AND (questions.categoryId = '' " +
+            "OR categories.title = 'Uncategorized'))" +
+            ") " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
             // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
@@ -1141,9 +1152,12 @@ interface QuestionDao {
             // the paper, and an empty folded tag keeps the old behaviour.
             // All five browse statements carry the identical predicate, so
             // page, count, Select all and the editor cursor cannot disagree.
-            "AND (:tagFolded = '' OR EXISTS " +
-            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
-            "AND qt.tagFolded = :tagFolded))"
+            "AND (:tagCount = 0 OR (" +
+            "(:tagMatchAnd = 0 AND EXISTS (SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0)) " +
+            "OR (:tagMatchAnd = 1 AND (SELECT COUNT(DISTINCT qt.tagFolded) FROM question_tags qt " +
+            "WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0) = :tagCount)))"
     )
     suspend fun countBrowseIds(
         paperId: String,
@@ -1159,7 +1173,9 @@ interface QuestionDao {
         matchBack: Int,
         matchTags: Int,
         matchPassage: Int,
-        tagFolded: String
+        tagFoldedCsv: String,
+        tagMatchAnd: Int,
+        tagCount: Int
     ): Int
 
     /**
@@ -1190,14 +1206,17 @@ interface QuestionDao {
             "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
             "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
             "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
-            "AND (:noAnswer = 0 OR (NOT EXISTS " +
+            "AND (" +
+            "(:noAnswer = 0 AND :noExplanation = 0 AND :uncategorized = 0) " +
+            "OR (:noAnswer = 1 AND (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
-            "AND (:noExplanation = 0 OR questions.explanation IS NULL " +
+            "OR (:noExplanation = 1 AND (questions.explanation IS NULL " +
             "OR TRIM(questions.explanation) IN " +
-            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]')) " +
-            "AND (:uncategorized = 0 OR questions.categoryId = '' " +
-            "OR categories.title = 'Uncategorized') " +
+            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]'))) " +
+            "OR (:uncategorized = 1 AND (questions.categoryId = '' " +
+            "OR categories.title = 'Uncategorized'))" +
+            ") " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
             // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
@@ -1207,9 +1226,12 @@ interface QuestionDao {
             // the paper, and an empty folded tag keeps the old behaviour.
             // All five browse statements carry the identical predicate, so
             // page, count, Select all and the editor cursor cannot disagree.
-            "AND (:tagFolded = '' OR EXISTS " +
-            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
-            "AND qt.tagFolded = :tagFolded)) " +
+            "AND (:tagCount = 0 OR (" +
+            "(:tagMatchAnd = 0 AND EXISTS (SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0)) " +
+            "OR (:tagMatchAnd = 1 AND (SELECT COUNT(DISTINCT qt.tagFolded) FROM question_tags qt " +
+            "WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0) = :tagCount))) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid LIMIT 1 OFFSET :offset"
     )
@@ -1228,7 +1250,9 @@ interface QuestionDao {
         matchBack: Int,
         matchTags: Int,
         matchPassage: Int,
-        tagFolded: String
+        tagFoldedCsv: String,
+        tagMatchAnd: Int,
+        tagCount: Int
     ): String?
 
     /**
@@ -1260,14 +1284,17 @@ interface QuestionDao {
             "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
             "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
             "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
-            "AND (:noAnswer = 0 OR (NOT EXISTS " +
+            "AND (" +
+            "(:noAnswer = 0 AND :noExplanation = 0 AND :uncategorized = 0) " +
+            "OR (:noAnswer = 1 AND (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
-            "AND (:noExplanation = 0 OR questions.explanation IS NULL " +
+            "OR (:noExplanation = 1 AND (questions.explanation IS NULL " +
             "OR TRIM(questions.explanation) IN " +
-            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]')) " +
-            "AND (:uncategorized = 0 OR questions.categoryId = '' " +
-            "OR categories.title = 'Uncategorized') " +
+            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]'))) " +
+            "OR (:uncategorized = 1 AND (questions.categoryId = '' " +
+            "OR categories.title = 'Uncategorized'))" +
+            ") " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
             // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
@@ -1277,9 +1304,12 @@ interface QuestionDao {
             // the paper, and an empty folded tag keeps the old behaviour.
             // All five browse statements carry the identical predicate, so
             // page, count, Select all and the editor cursor cannot disagree.
-            "AND (:tagFolded = '' OR EXISTS " +
-            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
-            "AND qt.tagFolded = :tagFolded)) " +
+            "AND (:tagCount = 0 OR (" +
+            "(:tagMatchAnd = 0 AND EXISTS (SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0)) " +
+            "OR (:tagMatchAnd = 1 AND (SELECT COUNT(DISTINCT qt.tagFolded) FROM question_tags qt " +
+            "WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0) = :tagCount))) " +
             "ORDER BY categories.sortOrder, categories.title, " +
             "questions.sortOrder, questions.rowid"
     )
@@ -1297,7 +1327,9 @@ interface QuestionDao {
         matchBack: Int,
         matchTags: Int,
         matchPassage: Int,
-        tagFolded: String
+        tagFoldedCsv: String,
+        tagMatchAnd: Int,
+        tagCount: Int
     ): List<String>
 
     /**
@@ -1329,14 +1361,17 @@ interface QuestionDao {
             "OR (:matchTags = 1 AND questions.tagsFolded LIKE '%' || :query || '%' ESCAPE '\\') " +
             "OR (:matchPassage = 1 AND questions.passageId IN (SELECT id FROM passages " +
             "WHERE searchTextFolded LIKE '%' || :query || '%' ESCAPE '\\'))) " +
-            "AND (:noAnswer = 0 OR (NOT EXISTS " +
+            "AND (" +
+            "(:noAnswer = 0 AND :noExplanation = 0 AND :uncategorized = 0) " +
+            "OR (:noAnswer = 1 AND (NOT EXISTS " +
             "(SELECT 1 FROM correct_answers ca WHERE ca.questionId = questions.id) " +
             "AND EXISTS (SELECT 1 FROM options o WHERE o.questionId = questions.id))) " +
-            "AND (:noExplanation = 0 OR questions.explanation IS NULL " +
+            "OR (:noExplanation = 1 AND (questions.explanation IS NULL " +
             "OR TRIM(questions.explanation) IN " +
-            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]')) " +
-            "AND (:uncategorized = 0 OR questions.categoryId = '' " +
-            "OR categories.title = 'Uncategorized') " +
+            "('', '[]', '[{\"type\":\"text\",\"content\":\"\"}]'))) " +
+            "OR (:uncategorized = 1 AND (questions.categoryId = '' " +
+            "OR categories.title = 'Uncategorized'))" +
+            ") " +
             "AND (:categoryFilter = 0 OR " +
             "INSTR(:categoryFilterRowIdCsv, ',' || CAST(categories.rowid AS TEXT) || ',') > 0) " +
             // Exact folded tag identity, NOT a LIKE on the CSV: `java` must
@@ -1346,9 +1381,12 @@ interface QuestionDao {
             // the paper, and an empty folded tag keeps the old behaviour.
             // All five browse statements carry the identical predicate, so
             // page, count, Select all and the editor cursor cannot disagree.
-            "AND (:tagFolded = '' OR EXISTS " +
-            "(SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
-            "AND qt.tagFolded = :tagFolded)) " +
+            "AND (:tagCount = 0 OR (" +
+            "(:tagMatchAnd = 0 AND EXISTS (SELECT 1 FROM question_tags qt WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0)) " +
+            "OR (:tagMatchAnd = 1 AND (SELECT COUNT(DISTINCT qt.tagFolded) FROM question_tags qt " +
+            "WHERE qt.questionId = questions.id " +
+            "AND INSTR(:tagFoldedCsv, ',' || qt.tagFolded || ',') > 0) = :tagCount))) " +
             "AND (categories.sortOrder, categories.title, questions.sortOrder, questions.rowid) " +
             "< (anchorCategory.sortOrder, anchorCategory.title, anchor.sortOrder, anchor.rowid)"
     )
@@ -1367,7 +1405,9 @@ interface QuestionDao {
         matchBack: Int,
         matchTags: Int,
         matchPassage: Int,
-        tagFolded: String
+        tagFoldedCsv: String,
+        tagMatchAnd: Int,
+        tagCount: Int
     ): Int
 
     @Query(

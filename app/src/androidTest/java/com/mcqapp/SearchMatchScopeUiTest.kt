@@ -41,12 +41,12 @@ import org.junit.runner.RunWith
  *
  * What the tests prove:
  *
- * - [defaultsReproduceTodaysHits] — with every chip ticked (the state a fresh
- *   screen opens in) the hits are exactly the set the un-parameterised
- *   predicates returned, so a question about another topic whose only link to a
- *   word is a distractor is still found — it is simply labelled.
+ * - [defaultsReproduceTodaysHits] — a fresh screen defaults to Question text +
+ *   Correct option; selecting "All six" reproduces the un-parameterised
+ *   predicate's full hit set, so a question about another topic whose only link
+ *   to a word is a distractor is still found — it is simply labelled.
  * - [eachResultSaysWhereItMatched] — including the option-only hit, which is the
- *   owner's whole point.
+ *   owner's whole point (with all six fields selected).
  * - [browseRowsCarryTheirMatchPill] — the same labels on Browse rows.
  * - [untickingOptionsRemovesAnOptionOnlyHitAndKeepsAStemHit] — the filter
  *   narrows, it does not reorder.
@@ -198,6 +198,10 @@ class SearchMatchScopeUiTest {
                 navController = rememberNavController()
             )
         }
+    }
+
+    private fun expandBrowseFilters() {
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
     }
 
     private fun typeWord() {
@@ -385,6 +389,9 @@ class SearchMatchScopeUiTest {
     fun defaultsReproduceTodaysHits() {
         openSearch()
         typeWord()
+        // Fresh default is Question text + Correct option. Select "All six" to
+        // reproduce the un-parameterised predicate's full hit set.
+        untickChip(R.string.search_match_all_six)
 
         // Every place the word sits is still found with all six chips on: the
         // option-only distractor, the stem, the back, the tag, the card's back.
@@ -403,6 +410,9 @@ class SearchMatchScopeUiTest {
     fun eachResultSaysWhereItMatched() {
         openSearch()
         typeWord()
+        // Fresh default is Question text + Correct option; select "All six" so
+        // every field's label is exercised.
+        untickChip(R.string.search_match_all_six)
 
         // The option-only distractor reads as an option hit, not as a question
         // about the word — the owner's whole point.
@@ -419,6 +429,8 @@ class SearchMatchScopeUiTest {
     fun aFlashcardsBackIsCalledAnAnswerNotAnExplanation() {
         openSearch()
         typeWord()
+        // Default excludes explanation/answer; select all six to reach back hits.
+        untickChip(R.string.search_match_all_six)
 
         // The card found through its back is labelled with the answer (its back
         // IS its answer), while the MCQ found through its back is labelled with
@@ -433,6 +445,8 @@ class SearchMatchScopeUiTest {
     fun untickingOptionsRemovesAnOptionOnlyHitAndKeepsAStemHit() {
         openSearch()
         typeWord()
+        // Default excludes options; select all six so the option-only hit is present.
+        untickChip(R.string.search_match_all_six)
         assertRowPill(stemOfOptionOnly, R.string.match_in_option)
 
         untickChip(R.string.search_match_options)
@@ -448,6 +462,10 @@ class SearchMatchScopeUiTest {
         openSearch()
         typeWord()
         waitForListRows("search-list")
+
+        // Default is partial (Question text + Correct option); select all six so
+        // unticking every field below actually clears every field.
+        untickChip(R.string.search_match_all_six)
 
         listOf(
             R.string.search_match_question_text,
@@ -479,13 +497,14 @@ class SearchMatchScopeUiTest {
     @Test
     fun theSearchChipsAreOneSidewaysScrollingStrip() {
         openSearch()
-        waitForText(text(R.string.search_match_in))
+        // The strip is settled once its first chip is on screen; the chips name
+        // their own fields, so no "Match in" heading precedes them.
+        waitForText(text(R.string.search_match_all_six))
 
         val strip = compose.onNodeWithTag("search-match-chips")
-        // "Match in" leads the strip; the reset chip and the six fields follow,
-        // and the strip scrolls to whichever of them starts off-screen.
+        // "All six" leads the strip and the six fields follow it, and the strip
+        // scrolls to whichever of them starts off-screen.
         val labels = listOf(
-            R.string.search_match_in,
             R.string.search_match_all_six
         ) + fieldLabels
 
@@ -503,17 +522,23 @@ class SearchMatchScopeUiTest {
             tops.values.distinct().size
         )
         // TalkBack still names the field and its ticked state after the change.
+        // Fresh default is Question text + Correct option.
+        val defaultOn = setOf(
+            R.string.search_match_question_text,
+            R.string.search_match_correct_option
+        )
         fieldLabels.forEach { labelRes ->
-            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = labelRes in defaultOn)
         }
     }
 
     // --- "All six" toggles -----------------------------------------------
 
     /**
-     * "All six" is a toggle: with all six ticked it DESELECTS every field, and
-     * a second tap ticks all six again. The owner asked for the deselect; the
-     * restore is what makes the deselect recoverable without six taps.
+     * "All six" is a toggle: from the partial default the first tap selects all
+     * six; with all six ticked it DESELECTS every field, and a second tap ticks
+     * all six again. The owner asked for the deselect; the restore is what makes
+     * the deselect recoverable without six taps.
      *
      * Both halves are asserted on the ROWS' behaviour (an empty selection
      * matches nothing, then everything is matched again) and on each chip's
@@ -526,18 +551,23 @@ class SearchMatchScopeUiTest {
         typeWord()
         waitForListRows("search-list")
 
+        // Fresh default is partial (Question text + Correct option). First tap
+        // selects all six.
         untickChip(R.string.search_match_all_six)
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+        }
 
-        // Every field now announces "not ticked"…
+        // Second tap deselects every field.
+        untickChip(R.string.search_match_all_six)
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = false)
         }
-        // …and with nothing allowed to match, the search finds nothing.
+        // With nothing allowed to match, the search finds nothing.
         waitForText(text(R.string.no_matches))
 
+        // Third tap restores all six, and the results return.
         untickChip(R.string.search_match_all_six)
-
-        // The second tap ticks all six back, and the results return.
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
         }
@@ -563,9 +593,8 @@ class SearchMatchScopeUiTest {
         typeWord()
         waitForListRows("search-list")
 
-        // Narrow the selection first, so "All six" is tapped from a PARTIAL set:
-        // it must still select all six (the reset), never toggle them off.
-        untickChip(R.string.search_match_options)
+        // Fresh default is partial (Question text + Correct option), so "All six"
+        // must select all six (the reset), never toggle them off.
         untickChip(R.string.search_match_all_six)
 
         fieldLabels.forEach { labelRes ->
@@ -579,9 +608,15 @@ class SearchMatchScopeUiTest {
     fun theBrowseSurfaceCarriesTheSameControlAndLabels() {
         openBrowse()
         typeWord()
+        expandBrowseFilters()
 
         // The same six chips, with the same copy, beside the search box.
-        waitForText(text(R.string.search_match_in))
+        waitForText(text(R.string.search_match_all_six))
+        // Fresh default is Question text + Correct option (not all six).
+        val defaultOn = setOf(
+            R.string.search_match_question_text,
+            R.string.search_match_correct_option
+        )
         fieldLabels.forEach { res ->
             val label = text(res)
             // The strip scrolls sideways, and on a 320 dp phone only the first
@@ -590,12 +625,18 @@ class SearchMatchScopeUiTest {
             // list), so this is a real scroll to an existing node.
             compose.onNodeWithTag("browse-match-chips").performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed()
-            // Same ticked state as a fresh screen: every field is on, and the
-            // chip says so in its description rather than by colour alone. The
-            // full "label, ticked" phrase is compared, not the bare word — "not
-            // ticked" contains "ticked" too.
+            assertChipAnnouncesTicked("browse-match-chips", res, ticked = res in defaultOn)
+        }
+
+        // Select all six to reproduce the full-filter behaviour.
+        untickBrowseChip(R.string.search_match_all_six)
+        fieldLabels.forEach { res ->
             assertChipAnnouncesTicked("browse-match-chips", res, ticked = true)
         }
+
+        // Collapse the tall filter panel so lazy rows are composed/visible.
+        expandBrowseFilters()
+
         // And the filter behaves: the first rows of the paper are still listed
         // under the query. Only the first two are read by text — with the bulk
         // action above the list on a 320 dp screen the back hit is row 3, below
@@ -620,6 +661,13 @@ class SearchMatchScopeUiTest {
     fun browseRowsCarryTheirMatchPill() {
         openBrowse()
         typeWord()
+        expandBrowseFilters()
+        // Default is partial (Question text + Correct option); select all six so
+        // option-only and stem hits are both in scope.
+        untickBrowseChip(R.string.search_match_all_six)
+
+        // Collapse the tall filter panel so lazy rows are composed/visible.
+        expandBrowseFilters()
 
         // The wrong-option hit is labelled by where it actually matched, not by
         // the question's topic.
@@ -632,14 +680,27 @@ class SearchMatchScopeUiTest {
     fun untickingOnBrowseRemovesOnlyThatField() {
         openBrowse()
         typeWord()
+
+        // Match-in chips are inside the collapsible filter area.
+        expandBrowseFilters()
+        // Default is partial (Question text + Correct option); select all six so
+        // the option-only distractor is in scope before we untick its field.
+        untickBrowseChip(R.string.search_match_all_six)
+
+        // Collapse so the rows are composed/visible on the small viewport.
+        expandBrowseFilters()
         // The option-only distractor is row 2 unfiltered (row 1 is the control,
         // which this query removes) and row 1 once the query applies, so it is
         // in the first viewport either way — a settled signal with no scrolling.
         waitForText(stemOfOptionOnly)
 
-        // The chips are a horizontally scrolling strip above the list, so
-        // scroll to the chip before tapping it.
+        // Re-expand to interact with chips, then untick the option field.
+        expandBrowseFilters()
+        // The chips are a horizontally scrolling strip, so scroll to the chip before tapping it.
         untickBrowseChip(R.string.search_match_options)
+
+        // Collapse again so surviving rows are composed/visible.
+        expandBrowseFilters()
 
         // The option-only distractor is composed until it is removed; its
         // disappearance is the visible, settling signal.
@@ -662,19 +723,34 @@ class SearchMatchScopeUiTest {
         openBrowse()
         typeWord()
         waitForGone(stemOfControlRow)
+        expandBrowseFilters()
 
+        // Default is partial (Question text + Correct option); select all six first
+        // so the toggle-under-test starts from the all-selected state.
         untickBrowseChip(R.string.search_match_all_six)
-
-        fieldLabels.forEach { labelRes ->
-            assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = false)
-        }
-        waitForText(text(R.string.no_questions_match_this_filter))
-
-        untickBrowseChip(R.string.search_match_all_six)
-
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = true)
         }
+
+        // Second tap deselects every field.
+        untickBrowseChip(R.string.search_match_all_six)
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = false)
+        }
+
+        // Collapse the tall filter panel so the empty-state message is visible.
+        expandBrowseFilters()
+        waitForText(text(R.string.no_questions_match_this_filter))
+
+        // Re-expand to restore all six.
+        expandBrowseFilters()
+        untickBrowseChip(R.string.search_match_all_six)
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = true)
+        }
+
+        // Collapse again so result rows are composed/visible.
+        expandBrowseFilters()
         waitForGone(text(R.string.no_questions_match_this_filter))
         waitForText(stemOfStemHit)
     }
@@ -726,9 +802,7 @@ class SearchMatchScopeUiTest {
         typeWord()
         // The query removes it: "Tejaji" appears in none of the control row's
         // six searchable fields (stem, options, correct option, explanation,
-        // tags, passage), so its disappearance is a genuine filter signal. The
-        // option-only row cannot serve here — "Tejaji" is literally one of its
-        // wrong options, so it must SURVIVE the query, not leave.
+        // tags, passage), so its disappearance is a genuine filter signal.
         waitForGone(stemOfControlRow)
 
         compose.onNodeWithContentDescription(app.getString(R.string.clear_search)).performClick()
@@ -748,7 +822,9 @@ class SearchMatchScopeUiTest {
             compose.onAllNodesWithText(text(R.string.search_match_options))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        assertChipAnnouncesTicked("search-match-chips", R.string.search_match_options, ticked = true)
+        // Fresh default is Question text + Correct option.
+        assertChipAnnouncesTicked("search-match-chips", R.string.search_match_question_text, ticked = true)
+        assertChipAnnouncesTicked("search-match-chips", R.string.search_match_options, ticked = false)
     }
 
     private companion object {

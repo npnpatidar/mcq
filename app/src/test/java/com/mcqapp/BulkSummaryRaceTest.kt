@@ -8,9 +8,7 @@ import com.mcqapp.data.repository.setBookmarked
 import com.mcqapp.domain.MatchField
 import com.mcqapp.domain.Question
 import com.mcqapp.domain.QuestionOption
-import com.mcqapp.ui.browse.BrowseFilterState
 import com.mcqapp.ui.browse.BrowseViewModel
-import com.mcqapp.ui.search.SearchRequest
 import com.mcqapp.ui.search.SearchViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,12 +30,18 @@ import org.robolectric.annotation.Config
 /**
  * The derived bulk summary on both search surfaces.
  *
- * [SearchViewModel.bulkSummary] and [BrowseViewModel.bulkSummary] are a
- * `combine` of the committed request/filter and a bookmark epoch, resolved with
- * `mapLatest` and shared through `stateIn(..., WhileSubscribed(5000), empty)`.
- * There is no guarded write and no request tag: every successful bookmark write
- * bumps the epoch, and the summary re-walks the ids for the state live when the
- * walk runs, so a superseded request cannot linger in the numbers.
+ * On Browse, [BrowseViewModel.bulkSummary] is a `combine` of the filter and a
+ * bookmark epoch, resolved with `mapLatest` and shared through
+ * `stateIn(..., WhileSubscribed(5000), empty)`. On Search both published
+ * numbers come from the ONE shared `resolved` resolution — a `combine` of the
+ * committed request and the epoch, resolved with `mapLatest` and shared the
+ * same way — which carries the request it resolved, so
+ * [SearchViewModel.resultCount] waits for its own request's resolution before
+ * publishing an exact total and [SearchViewModel.bulkSummary] publishes only
+ * while the resolution still belongs to the current committed request. There
+ * is no guarded write: every successful bookmark write bumps the epoch, and
+ * the numbers re-walk for the request live when the walk runs, so a
+ * superseded request cannot linger in the numbers.
  *
  * These tests pin that contract in both directions (a live total, a stale
  * request left behind, a blank query emptying the summary) and the writes that
@@ -47,10 +52,27 @@ import org.robolectric.annotation.Config
  * [aBulkClearDropsTheRowFlagsAndUndoPutsThemBack] pins the other half of a bulk
  * write: the row BOOKMARK FLAGS the rows render, which a clear must empty and an
  * Undo must refill.
+ *
+ * [aBroadSettledCountAndANarrowedTokenNeverDisagree] pins the settled >200
+ * half of the Search contract behaviourally: both the broad seed (240) and
+ * the narrowed set (210) exceed one bounded 200-hit window, so a bounded
+ * `(200, false)` pass cannot settle either request as exact — the exact
+ * total can only arrive via the shared resolution. It checks the settled
+ * broad state (`exact == seed size == bulk total`) and, while narrowing
+ * settles, the invariant at quiescent reads for that >200 narrow set, where
+ * both numbers being the shared resolution's total makes consistency hold
+ * by construction. It does not deterministically catch the pre-fix mid-walk
+ * race: the structural pin in `SearchResolutionFlowStructureTest` (one
+ * `resolved`, no second walk feeding either number) is the deterministic
+ * pre-fix-fail pin for that wiring.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestMcqApplication::class)
 class BulkSummaryRaceTest {
+
+    /** Names a wedge instead of letting the worker sit until the task timeout. */
+    @get:Rule
+    val watchdog = HangWatchdogRule(seconds = 120)
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val repository get() = (app as McqApplication).repository
@@ -70,6 +92,15 @@ class BulkSummaryRaceTest {
     /** True once the per-test collector has actually subscribed. */
     @Volatile
     private var summarySubscribed = false
+
+    /**
+     * True once the per-test `resultCount` collector has actually subscribed.
+     * `resultCount` is also `stateIn(..., WhileSubscribed, ...)`, so its value
+     * is a cached null until this collector starts its upstream — the same
+     * vacuous-read trap as [summarySubscribed], one flow over.
+     */
+    @Volatile
+    private var resultCountSubscribed = false
 
     @After
     fun unsubscribe() {
@@ -145,6 +176,89 @@ class BulkSummaryRaceTest {
         viewModel.selectMatchFields(setOf(MatchField.OPTIONS))
         awaitMatchFields(setOf(MatchField.OPTIONS))
         assertTrue(awaitTotal(0))
+    }
+
+    /**
+     * The settled >200 half of the one-shared-resolution contract, at sizes
+     * the bounded first pass cannot settle. The bounded pass is ONE 200-hit
+     * window (SearchStore's `SEARCH_COUNT_WINDOW` / `SEARCH_BOUNDED_WINDOWS`),
+     * so BOTH the broad seed ([BROAD_ROWS]) and the narrowed set
+     * ([NARROW_ROWS], deliberately also > 200) can only reach an exact header
+     * total through the shared resolution — a bounded `(200, false)` pass
+     * settles neither. The narrow set must exceed the window for the same
+     * reason: at <= 200 rows the header's exact number would come from its
+     * own bounded walk while the bulk number comes from `resolved`'s
+     * independent walk, and the two could still momentarily disagree.
+     *
+     * Settle the broad request first: exact == seed size == bulk total, all
+     * read off the one resolution. Then narrow the token (240 ->
+     * [NARROW_ROWS]) and poll the invariant at every quiescent read:
+     * `bulkSummary.total == 0 || (resultCount.exact &&
+     * resultCount.lowerBound == bulkSummary.total)`. The zero arm is the
+     * still-resolving window, where the label (and with it the action) is
+     * gone rather than counting the previous set; the other arm is the
+     * settled state, where the two numbers must be the same number — for a
+     * >200 narrow set, consistency at those quiescent reads holds by
+     * construction, because both numbers are the one shared resolution's
+     * total. This test does NOT deterministically pin the pre-fix mid-walk
+     * race (the settled-first choreography would likely pass on the old
+     * shape too); `SearchResolutionFlowStructureTest` is the deterministic
+     * pre-fix-fail pin for that wiring.
+     */
+    @Test
+    fun aBroadSettledCountAndANarrowedTokenNeverDisagree() = runBlocking {
+        repeat(BROAD_ROWS) { i ->
+            val narrow = i < NARROW_ROWS
+            repository.saveQuestion(
+                Question(
+                    id = "$PAPER-broad$i",
+                    categoryId = CAT,
+                    text = if (narrow) {
+                        "BROADTOKEN NARROWTOKEN row $i"
+                    } else {
+                        "BROADTOKEN row $i"
+                    },
+                    options = listOf(
+                        QuestionOption("$PAPER-broad$i-a", "Alpha"),
+                        QuestionOption("$PAPER-broad$i-b", "Beta")
+                    ),
+                    correctOptionIds = setOf("$PAPER-broad$i-a")
+                )
+            )
+        }
+        // As in seed(): re-saving keeps bookmark rows, and this class shares
+        // its paper across methods, so start the broad set unbookmarked
+        // rather than relying on method order.
+        repository.setBookmarked(broadIds(), false)
+
+        val viewModel = remember(SearchViewModel(app))
+        viewModel.updateQuery("BROADTOKEN")
+
+        assertTrue(
+            "the broad request must settle with exact == bulk == $BROAD_ROWS",
+            awaitSummary {
+                val count = searchViewModel().resultCount.value
+                count != null && count.exact && count.lowerBound == BROAD_ROWS &&
+                    summaryOf(lastViewModel).total == BROAD_ROWS
+            }
+        )
+        assertEquals(BROAD_ROWS, viewModel.resultCount.value?.lowerBound)
+        assertEquals(BROAD_ROWS, viewModel.bulkSummary.value.total)
+
+        // Narrow after the broad request has settled: poll the invariant at
+        // quiescent reads while the narrowed (>200) request resolves.
+        viewModel.updateQuery("NARROWTOKEN")
+        assertTrue(
+            "the narrowed request must settle at $NARROW_ROWS with no invariant " +
+                "violation (violation: $narrowInvariantViolation)",
+            awaitNarrowedInvariantHolds()
+        )
+        assertTrue(
+            "invariant violated while narrowing: $narrowInvariantViolation",
+            narrowInvariantViolation == null
+        )
+        assertEquals(NARROW_ROWS, viewModel.resultCount.value?.lowerBound)
+        assertEquals(NARROW_ROWS, viewModel.bulkSummary.value.total)
     }
 
     // --- Browse ------------------------------------------------------------
@@ -288,6 +402,55 @@ class BulkSummaryRaceTest {
     /** The seeded result set's ids, in seed order. */
     private fun rowIds(): List<String> = (0 until ROWS).map { i -> "$PAPER-q$i" }
 
+    /** The broad seed's ids, in seed order (the first [NARROW_ROWS] also match the narrow token). */
+    private fun broadIds(): List<String> = (0 until BROAD_ROWS).map { i -> "$PAPER-broad$i" }
+
+    /** First violation of the narrowing invariant, with the values that broke it. */
+    private var narrowInvariantViolation: String? = null
+
+    /**
+     * Polls the narrowing invariant until the narrowed request settles, using
+     * [awaitSummary]'s shape for the same reasons: the looper is idled (and
+     * its clock advanced past the debounce) BEFORE either flow is read, so a
+     * read never catches a half-drained main queue mid-delivery — the two
+     * StateFlow values are read at a quiescent point and either both describe
+     * the old request, both are in the still-resolving window (bulk total 0),
+     * or both describe the narrowed one. Because the narrow set also exceeds
+     * one 200-hit window, its exact total likewise cannot come from the
+     * bounded pass alone, so at those quiescent reads the invariant holds by
+     * construction on the shared-resolution shape.
+     *
+     * Returns true only once the narrowed set has settled AND no quiescent
+     * read broke the invariant; a single broken read fails the test even if
+     * the flows later agree. This is a settled/quiescent-read pin, not a
+     * deterministic catch of the pre-fix mid-walk race — that pin is
+     * structural (`SearchResolutionFlowStructureTest`).
+     */
+    private fun awaitNarrowedInvariantHolds(): Boolean {
+        repeat(POLL_ITERATIONS) {
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idle()
+            looper.idleFor(java.time.Duration.ofMillis(POLL_ADVANCE_MS))
+            if (summarySubscribed && resultCountSubscribed) {
+                val viewModel = searchViewModel()
+                val total = viewModel.bulkSummary.value.total
+                val count = viewModel.resultCount.value
+                val holds = total == 0 ||
+                    (count != null && count.exact && count.lowerBound == total)
+                if (!holds && narrowInvariantViolation == null) {
+                    narrowInvariantViolation = "bulkSummary.total=$total, resultCount=$count"
+                }
+                if (total == NARROW_ROWS && count != null && count.exact &&
+                    count.lowerBound == NARROW_ROWS
+                ) {
+                    return narrowInvariantViolation == null
+                }
+            }
+            Thread.sleep(POLL_SLEEP_MS)
+        }
+        return false
+    }
+
     /**
      * Idles the main looper until [predicate] holds, or gives up after a generous
      * budget. The shape is the suite's own (SessionLoadFailureTest.awaitCondition):
@@ -373,13 +536,21 @@ class BulkSummaryRaceTest {
 
     /**
      * Remembers the VM under test so the wait helpers can poll it, and starts
-     * the subscription its derived summary needs to run at all.
+     * the subscriptions its derived summary (and, on Search, its header count)
+     * need to run at all.
      */
     private fun <T : Any> remember(vm: T): T {
         lastViewModel = vm
         when (vm) {
-            is SearchViewModel -> subscriptions.launch {
-                vm.bulkSummary.collect { summarySubscribed = true }
+            is SearchViewModel -> {
+                subscriptions.launch {
+                    vm.bulkSummary.collect { summarySubscribed = true }
+                }
+                // resultCount is WhileSubscribed too: without this collector
+                // its value stays the initial null for the whole test.
+                subscriptions.launch {
+                    vm.resultCount.collect { resultCountSubscribed = true }
+                }
             }
             is BrowseViewModel -> subscriptions.launch {
                 vm.bulkSummary.collect { summarySubscribed = true }
@@ -392,6 +563,22 @@ class BulkSummaryRaceTest {
         const val PAPER = "race-paper"
         const val CAT = "race-cat"
         const val ROWS = 3
+
+        /**
+         * The broad seed: comfortably past the one-window (200) bounded pass,
+         * so the bounded count is necessarily non-exact and the exact total
+         * can only arrive via the shared resolution.
+         */
+        const val BROAD_ROWS = 240
+
+        /**
+         * How many of the broad rows the narrow token also matches.
+         * Deliberately > 200, like [BROAD_ROWS]: at <= 200 the header's exact
+         * number would come from its own bounded walk rather than the shared
+         * resolution, so the settled narrow expectation (210) would not pin
+         * the shared-resolution contract.
+         */
+        const val NARROW_ROWS = 210
 
         /**
          * The bounded poll's budget. Sized for a loaded CI runner rather than for

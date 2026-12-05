@@ -155,8 +155,7 @@
     </plurals>
     <string name="search_text_or_tags">पाठ, टैग, विकल्प, स्पष्टीकरण, पैसेज खोजें</string>
     <string name="search_text_tags_options">पाठ, टैग, विकल्प, स्पष्टीकरण, पैसेज खोजें</string>
-    <!-- "Match in" filter chips and per-result match labels (both search surfaces). -->
-    <string name="search_match_in">मिलान किसमें</string>
+    <!-- Match-field filter chips and per-result match labels (both search surfaces). -->
     <string name="search_match_all_six">सभी छह</string>
     <string name="search_match_question_text">प्रश्न का पाठ</string>
     <string name="search_match_options">सभी विकल्प</string>

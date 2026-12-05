@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -337,7 +339,11 @@ fun BookmarksScreen(
                                 if (items.itemCount > 0) items[0]?.paperId else null
                             val studyPaperId = state.filterPaperId ?: firstPagedPaperId
                             if (studyPaperId != null) {
-                                TextButton(
+                                // Icon-only, matching Browse's top bar: a
+                                // visible label beside Share left the scoped
+                                // count row cramped on a 320 dp phone. The
+                                // same string still names it for TalkBack.
+                                IconButton(
                                     onClick = {
                                         navController.navigate(
                                             com.mcqapp.ui.navigation.studyRoute(
@@ -348,12 +354,29 @@ fun BookmarksScreen(
                                         )
                                     },
                                     modifier = Modifier.testTag("bookmarks-study")
-                                ) { Text(stringResource(R.string.bookmarks_study)) }
+                                ) {
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.bookmarks_study)
+                                    )
+                                }
                             }
-                            TextButton(onClick = {
-                                selectionMode = true
-                                selectedIds = emptySet()
-                            }) { Text(stringResource(R.string.bookmarks_select)) }
+                            // A checklist reads as "pick rows" — the same icon
+                            // Browse's Select action uses, so the two screens
+                            // stay consistent. The Select string travels as the
+                            // icon's content description.
+                            IconButton(
+                                onClick = {
+                                    selectionMode = true
+                                    selectedIds = emptySet()
+                                },
+                                modifier = Modifier.testTag("bookmarks-select")
+                            ) {
+                                Icon(
+                                    Icons.Default.Checklist,
+                                    contentDescription = stringResource(R.string.bookmarks_select)
+                                )
+                            }
                             IconButton(onClick = { viewModel.openFormatDialog() }) {
                                 Icon(Icons.Default.Share, contentDescription = stringResource(R.string.export_bookmarks))
                             }

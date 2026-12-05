@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -188,7 +187,7 @@ class BrowseAddQuestionUiTest {
         compose.waitUntil(20_000) {
             compose.onAllNodesWithTag("browse-add-question").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText(app.getString(R.string.select)).performClick()
+        compose.onNodeWithTag("browse-select").performClick()
 
         compose.onNodeWithTag("browse-select-overflow").assertIsDisplayed()
         compose.onNodeWithTag("browse-select-all").assertIsDisplayed()

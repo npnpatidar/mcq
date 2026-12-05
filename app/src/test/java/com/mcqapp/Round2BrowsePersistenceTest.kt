@@ -4,6 +4,7 @@ import com.mcqapp.data.repository.BrowseListFilter
 import com.mcqapp.domain.MatchField
 import com.mcqapp.ui.browse.BrowseFilterSnapshot
 import com.mcqapp.ui.browse.BrowseFilterState
+import com.mcqapp.ui.browse.TagMatchMode
 import com.mcqapp.ui.browse.planBrowseFilterRestore
 import com.mcqapp.ui.browse.restoreBrowseFilters
 import org.junit.Assert.assertEquals
@@ -21,21 +22,23 @@ class Round2BrowsePersistenceTest {
 
     private val routeSeeded = BrowseFilterState(
         query = "",
-        filter = BrowseListFilter.ALL,
+        cardFilters = emptySet(),
         categoryFilterIds = setOf("from-route")
     )
 
     @Test
     fun savedChipsAreRestoredAfterProcessDeath() {
-        val saved = BrowseFilterSnapshot(
-            query = "biology",
-            filter = BrowseListFilter.NO_ANSWER,
-            categoryFilterIds = setOf("saved-a", "saved-b"),
-            matchFields = MatchField.All
+        val saved = BrowseFilterSnapshot.of(
+            BrowseFilterState(
+                query = "biology",
+                cardFilters = setOf(BrowseListFilter.NO_ANSWER),
+                categoryFilterIds = setOf("saved-a", "saved-b"),
+                matchFields = MatchField.All
+            )
         )
         val restored = restoreBrowseFilters(saved, routeSeeded)
         assertEquals("biology", restored.query)
-        assertEquals(BrowseListFilter.NO_ANSWER, restored.filter)
+        assertEquals(setOf(BrowseListFilter.NO_ANSWER), restored.cardFilters)
         assertEquals(setOf("saved-a", "saved-b"), restored.categoryFilterIds)
     }
 
@@ -47,17 +50,23 @@ class Round2BrowsePersistenceTest {
 
     @Test
     fun anExplicitlyClearedSnapshotWinsOverTheSeed() {
-        // The user really did clear the chips: saved-empty is a real state and
-        // must not be mistaken for "nothing saved" and re-seeded from the route.
-        val saved = BrowseFilterSnapshot("", BrowseListFilter.ALL, emptySet(), MatchField.All)
+        val saved = BrowseFilterSnapshot.of(BrowseFilterState())
         val restored = restoreBrowseFilters(saved, routeSeeded)
         assertEquals(emptySet<String>(), restored.categoryFilterIds)
         assertEquals("", restored.query)
+        assertEquals(emptySet<BrowseListFilter>(), restored.cardFilters)
     }
 
     @Test
     fun snapshotOfStateRoundTripsEveryField() {
-        val state = BrowseFilterState("q", BrowseListFilter.NO_EXPLANATION, setOf("c"))
+        val state = BrowseFilterState(
+            query = "q",
+            cardFilters = setOf(BrowseListFilter.NO_EXPLANATION),
+            categoryFilterIds = setOf("c"),
+            matchFields = setOf(MatchField.OPTIONS),
+            tagFoldeds = setOf("tag1", "tag2"),
+            tagMatchMode = TagMatchMode.AND
+        )
         assertEquals(state, restoreBrowseFilters(BrowseFilterSnapshot.of(state), routeSeeded))
     }
 
@@ -65,7 +74,7 @@ class Round2BrowsePersistenceTest {
     fun theMatchInTicksSurviveProcessDeathToo() {
         val state = BrowseFilterState(
             query = "q",
-            filter = BrowseListFilter.NO_EXPLANATION,
+            cardFilters = setOf(BrowseListFilter.NO_EXPLANATION),
             categoryFilterIds = setOf("c"),
             matchFields = setOf(MatchField.OPTIONS)
         )
@@ -79,7 +88,7 @@ class Round2BrowsePersistenceTest {
         val saved = BrowseFilterSnapshot.of(
             BrowseFilterState(matchFields = setOf(MatchField.TAGS))
         )
-        val fresh = BrowseFilterState() // the default: all six on
+        val fresh = BrowseFilterState(matchFields = MatchField.All)
 
         val plan = planBrowseFilterRestore(saved, fresh)
 
@@ -87,32 +96,32 @@ class Round2BrowsePersistenceTest {
         assertTrue("a changed tick is a planned change", plan.hasChanges)
     }
 
-    private val savedChips = BrowseFilterSnapshot(
-        "biology", BrowseListFilter.NO_ANSWER, setOf("saved-a"), MatchField.All
+    private val savedChips = BrowseFilterSnapshot.of(
+        BrowseFilterState(
+            query = "biology",
+            cardFilters = setOf(BrowseListFilter.NO_ANSWER),
+            categoryFilterIds = setOf("saved-a"),
+            matchFields = MatchField.All
+        )
     )
 
     @Test
     fun processDeathAppliesSavedChipsToAFreshViewModel() {
-        // New VM, recreated from the route ⇒ only the seed, while the saved
-        // snapshot came back from saved state. Every field must be written.
         val freshVm = routeSeeded
         val plan = planBrowseFilterRestore(savedChips, freshVm)
         assertTrue(plan.hasChanges)
         assertEquals("biology", plan.query)
-        assertEquals(BrowseListFilter.NO_ANSWER, plan.filter)
+        assertEquals(setOf(BrowseListFilter.NO_ANSWER), plan.cardFilters)
         assertEquals(setOf("saved-a"), plan.categoryFilterIds)
     }
 
     @Test
     fun rotationWithTheSameViewModelAppliesNothing() {
-        // The VM survived and already holds the filters; the per-composition
-        // guard replays once but must not write equal values (which would
-        // rebuild the pager) nor lose the snapshot.
         val survivingVm = restoreBrowseFilters(savedChips, routeSeeded)
         val plan = planBrowseFilterRestore(savedChips, survivingVm)
         assertFalse(plan.hasChanges)
         assertNull(plan.query)
-        assertNull(plan.filter)
+        assertNull(plan.cardFilters)
         assertNull(plan.categoryFilterIds)
         assertEquals(savedChips, BrowseFilterSnapshot.of(survivingVm))
     }
@@ -124,40 +133,37 @@ class Round2BrowsePersistenceTest {
         assertEquals(routeSeeded, restoreBrowseFilters(null, routeSeeded))
     }
 
-    /** The exact tag is part of the same saved-state contract as the chips. */
     @Test
     fun theExactTagSurvivesProcessDeathAndIsPlannedOnARestore() {
-        val state = BrowseFilterState(query = "q", tagFolded = "café")
+        val state = BrowseFilterState(query = "q", tagFoldeds = setOf("café"))
         val saved = BrowseFilterSnapshot.of(state)
         val fresh = BrowseFilterState(categoryFilterIds = setOf("from-route"))
 
-        assertEquals("café", restoreBrowseFilters(saved, fresh).tagFolded)
+        assertEquals(setOf("café"), restoreBrowseFilters(saved, fresh).tagFoldeds)
         val plan = planBrowseFilterRestore(saved, fresh)
-        assertEquals("café", plan.tagFolded)
+        assertEquals(setOf("café"), plan.tagFoldeds)
         assertTrue("a changed tag is a planned change", plan.hasChanges)
     }
 
     @Test
     fun anExplicitlyClearedTagWinsOverASeededTag() {
-        // Empty is a real saved state: the learner cleared the tag filter, so
-        // process death must not re-apply the deep link's tag.
-        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFolded = ""))
-        val seeded = BrowseFilterState(tagFolded = "from-route")
+        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFoldeds = emptySet()))
+        val seeded = BrowseFilterState(tagFoldeds = setOf("from-route"))
 
-        assertEquals("", restoreBrowseFilters(saved, seeded).tagFolded)
+        assertEquals(emptySet<String>(), restoreBrowseFilters(saved, seeded).tagFoldeds)
         val plan = planBrowseFilterRestore(saved, seeded)
-        assertEquals("", plan.tagFolded)
+        assertEquals(emptySet<String>(), plan.tagFoldeds)
         assertTrue("clearing the tag is a planned change", plan.hasChanges)
     }
 
     @Test
     fun aRotationWithTheSameTagAppliesNothing() {
-        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFolded = "algebra"))
+        val saved = BrowseFilterSnapshot.of(BrowseFilterState(tagFoldeds = setOf("algebra")))
         val surviving = restoreBrowseFilters(saved, routeSeeded)
         val plan = planBrowseFilterRestore(saved, surviving)
 
         assertFalse(plan.hasChanges)
-        assertNull(plan.tagFolded)
+        assertNull(plan.tagFoldeds)
         assertEquals(saved, BrowseFilterSnapshot.of(surviving))
     }
 }

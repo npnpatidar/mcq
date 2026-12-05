@@ -87,33 +87,41 @@ class SearchScopeSheetStructureTest {
      * belongs in both call sites: a strip measured with an infinite max width
      * lays out on one line (~48 dp) and scrolls sideways.
      *
-     * The strip is a SIBLING of each screen's list, not a row inside it: the
-     * shared chips call sits above the list's own lazy column, so the strip's
-     * scroll node lives outside the list's scroll region.
+     * The strip is never a row inside list items. Search keeps it as a
+     * sibling above the list's lazy column, so the strip's scroll node lives
+     * outside the list's scroll region. Browse places it inside the
+     * collapsible filter area (the filtersExpanded block) in the sticky
+     * header, so it appears with the other filters rather than as a permanent
+     * top-level sibling above the list.
      */
     @Test
     fun bothSurfacesPutTheMatchInChipsInOneHorizontallyScrollingStrip() {
-        listOf(
-            "src/main/java/com/mcqapp/ui/search/SearchScreen.kt" to "search-match-chips",
-            "src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt" to "browse-match-chips"
-        ).forEach { (path, tag) ->
-            val source = File(path).readText()
-            assertTrue(
-                "$path must measure the chips with an infinite max width",
-                "horizontalScroll(rememberScrollState())" in source
-            )
-            assertTrue("$path must tag its strip $tag", "\"$tag\"" in source)
-            assertTrue(
-                "$path must keep its shared chips call inside that strip",
-                "MatchInFilterChips(" in source
-            )
-            // The strip is a SIBLING above the list, never a row inside it: the
-            // shared chips call must come before the list's own lazy column.
-            assertTrue(
-                "$path must place the strip above the list, not inside it",
-                source.indexOf("MatchInFilterChips(") < source.indexOf("LazyColumn(")
-            )
-        }
+        val search = File("src/main/java/com/mcqapp/ui/search/SearchScreen.kt").readText()
+        assertTrue(
+            "Search must measure the chips with an infinite max width",
+            "horizontalScroll(rememberScrollState())" in search
+        )
+        assertTrue("Search must tag its strip search-match-chips", "\"search-match-chips\"" in search)
+        assertTrue("Search must keep its shared chips call inside that strip", "MatchInFilterChips(" in search)
+        assertTrue(
+            "Search must place the strip above the list, not inside it",
+            search.indexOf("MatchInFilterChips(") < search.indexOf("LazyColumn(")
+        )
+
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        assertTrue(
+            "Browse must measure the chips with an infinite max width",
+            "horizontalScroll(rememberScrollState())" in browse
+        )
+        assertTrue("Browse must tag its strip browse-match-chips", "\"browse-match-chips\"" in browse)
+        assertTrue("Browse must keep its shared chips call inside that strip", "MatchInFilterChips(" in browse)
+        val expandedBlock = browse.indexOf("if (filtersExpanded) {")
+        val matchIn = browse.indexOf("MatchInFilterChips(")
+        assertTrue("Browse must have a collapsible filter area", expandedBlock >= 0)
+        assertTrue(
+            "Browse must place the match-in strip inside the collapsible filter area, not as a top-level sibling above the list",
+            expandedBlock in 0 until matchIn
+        )
     }
 
     /**
@@ -270,6 +278,67 @@ class SearchScopeSheetStructureTest {
         assertTrue("rows scroll", ".verticalScroll(rememberScrollState())" in sheet)
     }
 
+    /**
+     * The owner's follow-up on the 0.0.84 filter area: the tag strip now sits
+     * BETWEEN the card filters and the category dropdown, and the redundant
+     * "Match in" heading is gone from the shared chips row (it cost width the
+     * chips need on a 320 dp phone, and the field names say the same thing).
+     *
+     * Both facts are pure SOURCE ORDER / SOURCE PRESENCE facts, so they are
+     * pinned here rather than on the CI emulator: a re-order regression would
+     * put the tags back under the category dropdown, and a re-added heading
+     * would put the shared row back to needing a label it never had in the
+     * owner's copy. The old shape fails every assertion below.
+     */
+    @Test
+    fun tagStripSitsAboveTheCategoryDropdownAndTheMatchInHeadingIsGone() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        val filters = browse.substringAfter("if (filtersExpanded) {")
+        val matchInAt = filters.indexOf("\"browse-match-chips\"")
+        val cardFiltersAt = filters.indexOf("\"browse-filter-strip\"")
+        val tagsAt = filters.indexOf("\"browse-tag-chips\"")
+        val categoryAt = filters.indexOf("\"browse-category-filter\"")
+        listOf(matchInAt, cardFiltersAt, tagsAt, categoryAt).forEach {
+            assertTrue("the collapsible filter area must hold every strip", it >= 0)
+        }
+        assertTrue(
+            "the tag strip must sit between the card filter strip and the category dropdown",
+            cardFiltersAt < tagsAt && tagsAt < categoryAt
+        )
+        assertTrue(
+            "the match-in chips stay above the card filters",
+            matchInAt < cardFiltersAt
+        )
+
+        val controls = File("src/main/java/com/mcqapp/ui/common/MatchInControls.kt").readText()
+        assertTrue(
+            "the shared chips row must no longer render the \"Match in\" heading",
+            "R.string.search_match_in" !in controls
+        )
+        // The removed label was a Text BEFORE the first chip, so a row that
+        // renders any Text before its first FilterChip has a heading again.
+        val chipsRow = controls.substringAfter("fun MatchInFilterChips(").substringAfter("FlowRow(")
+        assertTrue(
+            "the chips row must go straight to the All-six chip, not to a heading",
+            chipsRow.indexOf("FilterChip(") in 0 until chipsRow.indexOf("Text(")
+        )
+
+        listOf(
+            "src/main/res/values/strings.xml",
+            "src/main/res/values-hi/strings_hi_4.xml"
+        ).forEach { path ->
+            val xml = File(path).readText()
+            assertTrue(
+                "$path must not define search_match_in",
+                "name=\"search_match_in\"" !in xml
+            )
+            assertTrue(
+                "$path must still define the chip labels it kept",
+                "name=\"search_match_all_six\"" in xml
+            )
+        }
+    }
+
     @Test
     fun newStringsAreDefinedInBothLocales() {
         val en = File("src/main/res/values/strings_search_scope.xml").readText()
@@ -288,5 +357,127 @@ class SearchScopeSheetStructureTest {
             assertTrue("plural other missing", "quantity=\"other\"" in xml)
             assertTrue("format arguments missing", "%1\$s" in xml && "%2\$d" in xml)
         }
+    }
+
+    private fun stringValue(xml: String, name: String): String? =
+        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1)
+
+    /**
+     * The Browse top bar's Duplicates action is icon-only. A labelled
+     * TextButton beside Add question and Select left the paper title with no
+     * room on a 320 dp phone, so the label is gone — but an icon without a
+     * spoken name says nothing to TalkBack, so the same string now travels as
+     * the icon's content description.
+     *
+     * The top bar is the region between `topBar = {` and the Scaffold body's
+     * first `) { padding ->`, the way `TopBarIconActionsGuardTest` reads it.
+     * The finder dialog below keeps the same string as its visible title, so
+     * the dialog half of the old shape is still correct and is pinned too: it
+     * is the one place the string must still be rendered as text. Every
+     * top-bar assertion below fails on the old labelled-button shape.
+     */
+    @Test
+    fun theBrowseDuplicatesActionIsIconOnlyButStillNamedAndStillOpensTheFinder() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        assertTrue("the duplicate finder dialog is gone", "if (showDuplicatesDialog) {" in browse)
+        assertTrue(
+            "the duplicates dialog lost its visible title",
+            "title = { Text(stringResource(R.string.duplicates_title)) }" in browse
+        )
+        val topBarAt = browse.indexOf("topBar = {")
+        assertTrue("Browse needs a top bar", topBarAt >= 0)
+        // Everything between the top bar and the Scaffold body is the top bar;
+        // the duplicate finder dialog below keeps its own visible title.
+        val topBar = browse.substring(topBarAt, browse.indexOf(") { padding ->", topBarAt))
+        assertTrue(
+            "the top-bar duplicates action must still open the finder",
+            "showDuplicatesDialog = true" in topBar && "viewModel.loadDuplicates()" in topBar
+        )
+        assertTrue(
+            "the top-bar duplicates action needs a stable test tag for the UI tests",
+            "Modifier.testTag(\"browse-duplicates\")" in topBar
+        )
+        assertTrue(
+            "the top-bar duplicates action is a labelled TextButton again",
+            "Text(stringResource(R.string.duplicates_title))" !in topBar
+        )
+        assertTrue(
+            "an icon-only action must still be named for TalkBack",
+            "contentDescription = stringResource(R.string.duplicates_title)" in topBar
+        )
+    }
+
+    /**
+     * The Browse top bar's Select action is icon-only, exactly the way the
+     * Duplicates action above it already is: a labelled TextButton beside Add
+     * question and Duplicates left the paper title with no room on a 320 dp
+     * phone. A checklist reads as "pick rows", and the same Select string now
+     * travels as the icon's content description, so TalkBack still names the
+     * action. The click target is unchanged — it drops range mode and enters
+     * selection mode.
+     *
+     * The top bar is the region between `topBar = {` and the Scaffold body's
+     * first `) { padding ->`, the way `TopBarIconActionsGuardTest` reads it.
+     * The manage-mode Select all action keeps its own tag and its own string,
+     * so a Select regression must not be able to hide behind that sibling.
+     * Every assertion below fails on the old labelled-button shape.
+     */
+    @Test
+    fun theBrowseSelectActionIsIconOnlyButStillNamedAndStillEntersSelectionMode() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        val topBarAt = browse.indexOf("topBar = {")
+        assertTrue("Browse needs a top bar", topBarAt >= 0)
+        // Everything between the top bar and the Scaffold body is the top bar;
+        // the duplicate finder dialog below keeps its own visible title.
+        val topBar = browse.substring(topBarAt, browse.indexOf(") { padding ->", topBarAt))
+        assertTrue(
+            "the top-bar select action needs a stable test tag for the UI tests",
+            "Modifier.testTag(\"browse-select\")" in topBar
+        )
+        assertTrue(
+            "the top-bar select action is a labelled TextButton again",
+            "Text(stringResource(R.string.select))" !in topBar
+        )
+        assertTrue(
+            "an icon-only action must still be named for TalkBack",
+            "contentDescription = stringResource(R.string.select)" in topBar
+        )
+        assertTrue(
+            "the top-bar select action must still enter selection mode out of range mode",
+            "rangeMode = false" in topBar && "selectionMode = true" in topBar
+        )
+        assertTrue(
+            "the manage-mode Select all action keeps its own tag and its own name",
+            "Modifier.testTag(\"browse-select-all\")" in topBar &&
+                "contentDescription = stringResource(R.string.select_all)" in topBar
+        )
+    }
+
+    /**
+     * The bookmarks screen's row said "Study bookmarks" / "बुकमार्क पढ़ें" on a
+     * screen that is already bookmarks. The shorter label gives the row its
+     * width back. The resource key is unchanged (tests and the screen refer to
+     * it by id), so this pins the VALUE, and the redundant wording of both
+     * locales going away.
+     */
+    @Test
+    fun theBookmarksStudyLabelDropsTheRedundantWordInBothLocales() {
+        val en = File("src/main/res/values/strings_library_scale.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_library_scale_hi.xml").readText()
+        listOf(en, hi).forEach { xml ->
+            val study = stringValue(xml, "bookmarks_study")
+            assertTrue("bookmarks_study must stay defined in both locales", study != null)
+            assertTrue("the short label must not be blank", study!!.isNotBlank())
+        }
+        assertEquals(
+            "the English bookmark Study label",
+            "Study",
+            stringValue(en, "bookmarks_study")
+        )
+        assertEquals(
+            "the Hindi bookmark Study label",
+            "पढ़ें",
+            stringValue(hi, "bookmarks_study")
+        )
     }
 }

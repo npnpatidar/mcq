@@ -87,33 +87,41 @@ class SearchScopeSheetStructureTest {
      * belongs in both call sites: a strip measured with an infinite max width
      * lays out on one line (~48 dp) and scrolls sideways.
      *
-     * The strip is a SIBLING of each screen's list, not a row inside it: the
-     * shared chips call sits above the list's own lazy column, so the strip's
-     * scroll node lives outside the list's scroll region.
+     * The strip is never a row inside list items. Search keeps it as a
+     * sibling above the list's lazy column, so the strip's scroll node lives
+     * outside the list's scroll region. Browse places it inside the
+     * collapsible filter area (the filtersExpanded block) in the sticky
+     * header, so it appears with the other filters rather than as a permanent
+     * top-level sibling above the list.
      */
     @Test
     fun bothSurfacesPutTheMatchInChipsInOneHorizontallyScrollingStrip() {
-        listOf(
-            "src/main/java/com/mcqapp/ui/search/SearchScreen.kt" to "search-match-chips",
-            "src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt" to "browse-match-chips"
-        ).forEach { (path, tag) ->
-            val source = File(path).readText()
-            assertTrue(
-                "$path must measure the chips with an infinite max width",
-                "horizontalScroll(rememberScrollState())" in source
-            )
-            assertTrue("$path must tag its strip $tag", "\"$tag\"" in source)
-            assertTrue(
-                "$path must keep its shared chips call inside that strip",
-                "MatchInFilterChips(" in source
-            )
-            // The strip is a SIBLING above the list, never a row inside it: the
-            // shared chips call must come before the list's own lazy column.
-            assertTrue(
-                "$path must place the strip above the list, not inside it",
-                source.indexOf("MatchInFilterChips(") < source.indexOf("LazyColumn(")
-            )
-        }
+        val search = File("src/main/java/com/mcqapp/ui/search/SearchScreen.kt").readText()
+        assertTrue(
+            "Search must measure the chips with an infinite max width",
+            "horizontalScroll(rememberScrollState())" in search
+        )
+        assertTrue("Search must tag its strip search-match-chips", "\"search-match-chips\"" in search)
+        assertTrue("Search must keep its shared chips call inside that strip", "MatchInFilterChips(" in search)
+        assertTrue(
+            "Search must place the strip above the list, not inside it",
+            search.indexOf("MatchInFilterChips(") < search.indexOf("LazyColumn(")
+        )
+
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        assertTrue(
+            "Browse must measure the chips with an infinite max width",
+            "horizontalScroll(rememberScrollState())" in browse
+        )
+        assertTrue("Browse must tag its strip browse-match-chips", "\"browse-match-chips\"" in browse)
+        assertTrue("Browse must keep its shared chips call inside that strip", "MatchInFilterChips(" in browse)
+        val expandedBlock = browse.indexOf("if (filtersExpanded) {")
+        val matchIn = browse.indexOf("MatchInFilterChips(")
+        assertTrue("Browse must have a collapsible filter area", expandedBlock >= 0)
+        assertTrue(
+            "Browse must place the match-in strip inside the collapsible filter area, not as a top-level sibling above the list",
+            expandedBlock in 0 until matchIn
+        )
     }
 
     /**

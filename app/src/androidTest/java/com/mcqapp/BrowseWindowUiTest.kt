@@ -136,9 +136,8 @@ class BrowseWindowUiTest {
     /**
      * Match-field chips re-scope Browse's SQL, so changing one while rows are
      * ticked must leave selection mode — otherwise the bulk actions would apply
-     * to ids no longer in the result set. The chips sit in the always-visible
-     * `browse-match-chips` strip, so they are tappable without expanding the
-     * collapsible filter panel.
+     * to ids no longer in the result set. Match-in chips live inside the
+     * collapsible filter area, so expand it first.
      */
     @Test
     fun untickingAMatchFieldLeavesSelectionMode() {
@@ -156,6 +155,8 @@ class BrowseWindowUiTest {
         }
         compose.onNodeWithTag("browse-select-overflow").assertIsDisplayed()
 
+        // Expand filters (match-in chips are inside the collapsible area).
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
         // The "Match in" chips are live during selection mode (that is the point
         // of the regression): untick one field and watch the selection go away.
         // The chips scroll sideways, so scroll the strip to the chip before

@@ -17,7 +17,7 @@ internal const val TEST_ROUTE_TEMPLATE =
     "test?paperId={paperId}&categories={categories}&mistakes={mistakes}&drillCount={drillCount}&drillMinutes={drillMinutes}&minutes={minutes}&type={type}&count={count}&exclusion={exclusion}&breadth={breadth}&variant={variant}"
 
 internal const val BROWSE_ROUTE_TEMPLATE =
-    "browse/{paperId}?focus={focus}&categories={categories}&tag={tag}"
+    "browse/{paperId}?focus={focus}&categories={categories}&tag={tag}&tags={tags}&tagMode={tagMode}"
 
 internal const val STUDY_ROUTE_TEMPLATE =
     "study/{paperId}?categories={categories}&leechesOnly={leechesOnly}&tag={tag}&mistakes={mistakes}&bookmarks={bookmarks}"
@@ -43,7 +43,11 @@ internal fun browseRouteArguments() = listOf(
     navArgument("focus") { type = NavType.StringType; defaultValue = "" },
     navArgument("categories") { type = NavType.StringType; defaultValue = "" },
     // Folded tag identity; absent on older links, which leaves Browse unfiltered.
-    navArgument("tag") { type = NavType.StringType; defaultValue = "" }
+    navArgument("tag") { type = NavType.StringType; defaultValue = "" },
+    // CSV of folded tags (multi-select). Backward compat: `tag` still works.
+    navArgument("tags") { type = NavType.StringType; defaultValue = "" },
+    // OR/AND for multi-tag matching.
+    navArgument("tagMode") { type = NavType.StringType; defaultValue = "OR" }
 )
 
 /** Arguments for [STUDY_ROUTE_TEMPLATE]. */
@@ -208,23 +212,31 @@ fun browseRoute(
     paperId: String,
     focusQuestionId: String? = null,
     categoryIds: List<String> = emptyList(),
-    tag: String = ""
+    tag: String = "",
+    tags: List<String> = emptyList(),
+    tagMode: String = "OR"
 ): String = browseRouteWith(
     encode = ::encode,
     paperId = paperId,
     focusQuestionId = focusQuestionId,
     categoryIds = categoryIds,
-    tag = tag
+    tag = tag,
+    tags = tags,
+    tagMode = tagMode
 )
 
 /** The byte-identical Browse route built with a pure encoder (Tags actions). */
 internal fun browseRoutePure(
     paperId: String,
-    tag: String = ""
+    tag: String = "",
+    tags: List<String> = emptyList(),
+    tagMode: String = "OR"
 ): String = browseRouteWith(
     encode = ::encodeUriValue,
     paperId = paperId,
-    tag = tag
+    tag = tag,
+    tags = tags,
+    tagMode = tagMode
 )
 
 /** One construction for both encoders; no existing caller's URL shape changes. */
@@ -233,13 +245,26 @@ private fun browseRouteWith(
     paperId: String,
     focusQuestionId: String? = null,
     categoryIds: List<String> = emptyList(),
-    tag: String
+    tag: String = "",
+    tags: List<String> = emptyList(),
+    tagMode: String = "OR"
 ): String {
-    val tagValue = browseTagRouteValue(tag)
+    val single = browseTagRouteValue(tag)
+    val foldedTags = (tags + listOf(tag))
+        .map { com.mcqapp.domain.TagNormalizer.fold(it) }
+        .filter { it.isNotEmpty() }
+        .distinct()
     val params = buildList {
         if (focusQuestionId != null) add("focus=${encode(focusQuestionId)}")
         if (categoryIds.isNotEmpty()) add("categories=${encodeCategoryListWith(categoryIds, encode)}")
-        if (tagValue.isNotEmpty()) add("tag=$tagValue")
+        if (foldedTags.size == 1) {
+            add("tag=${browseTagEscape(foldedTags.first())}")
+        } else if (foldedTags.size > 1) {
+            add("tags=${encode(foldedTags.joinToString(","))}")
+            if (tagMode.equals("AND", ignoreCase = true)) add("tagMode=AND")
+        } else if (single.isNotEmpty()) {
+            add("tag=$single")
+        }
     }
     return "browse/${encode(paperId)}" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
 }

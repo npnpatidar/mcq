@@ -473,7 +473,9 @@ class SearchMatchKindDbTest {
             matchBack = flags.back,
             matchTags = flags.tags,
             matchPassage = flags.passage,
-            tagFolded = ""
+            tagFoldedCsv = "",
+            tagMatchAnd = 0,
+            tagCount = 0
         )
         val result = source.load(
             androidx.paging.PagingSource.LoadParams.Refresh<Int>(null, 200, false)
@@ -590,28 +592,28 @@ class SearchMatchKindDbTest {
             uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
             matchQuestionText = flags.questionText, matchOptions = flags.options,
             matchCorrectOption = flags.correctOption, matchBack = flags.back,
-            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+            matchTags = flags.tags, matchPassage = flags.passage, tagFoldedCsv = "", tagMatchAnd = 0, tagCount = 0
         )
         val ids = dao.browseIdsByCategories(
             paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
             uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
             matchQuestionText = flags.questionText, matchOptions = flags.options,
             matchCorrectOption = flags.correctOption, matchBack = flags.back,
-            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+            matchTags = flags.tags, matchPassage = flags.passage, tagFoldedCsv = "", tagMatchAnd = 0, tagCount = 0
         )
         val firstId = dao.browseIdAtIndex(
             offset = 0, paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
             uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
             matchQuestionText = flags.questionText, matchOptions = flags.options,
             matchCorrectOption = flags.correctOption, matchBack = flags.back,
-            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+            matchTags = flags.tags, matchPassage = flags.passage, tagFoldedCsv = "", tagMatchAnd = 0, tagCount = 0
         )
         val indexOfFirst = if (firstId == null) -1 else dao.browseIndexBefore(
             anchorId = firstId, paperId = PAPER, query = q, noAnswer = 0, noExplanation = 0,
             uncategorized = 0, categoryFilter = 0, categoryFilterRowIdCsv = ",",
             matchQuestionText = flags.questionText, matchOptions = flags.options,
             matchCorrectOption = flags.correctOption, matchBack = flags.back,
-            matchTags = flags.tags, matchPassage = flags.passage, tagFolded = ""
+            matchTags = flags.tags, matchPassage = flags.passage, tagFoldedCsv = "", tagMatchAnd = 0, tagCount = 0
         )
         return BrowseIdPaths(count, ids, firstId, indexOfFirst)
     }

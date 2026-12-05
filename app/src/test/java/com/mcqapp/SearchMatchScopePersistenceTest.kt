@@ -31,10 +31,18 @@ class SearchMatchScopePersistenceTest {
     }
 
     @Test
-    fun anAllSixSelectionIsTheDefaultAndRoundTrips() {
+    fun anAllSixSelectionRoundTrips() {
         val restored = SearchMatchSnapshot(MatchField.All).fields
 
         assertEquals(MatchField.All, restored)
+    }
+
+    @Test
+    fun freshDefaultIsQuestionTextAndCorrectOption() {
+        assertEquals(
+            setOf(MatchField.QUESTION_TEXT, MatchField.CORRECT_OPTION),
+            MatchField.Default
+        )
     }
 
     @Test

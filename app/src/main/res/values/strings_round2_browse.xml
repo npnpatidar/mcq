@@ -26,6 +26,8 @@
     <!-- Exact tag filter: a second axis over the whole result set. -->
     <string name="r2_browse_tag_all">All tags</string>
     <string name="r2_browse_tag_active">Tag: %1$s</string>
+    <string name="r2_browse_tag_mode_or">Match any tag</string>
+    <string name="r2_browse_tag_mode_and">Match all tags</string>
     <!-- Chip label: a tag's display spelling with its scope count. -->
     <string name="r2_browse_tag_chip">%1$s (%2$d)</string>
     <!-- TalkBack for a tag chip: the tag name and its on/off state, so the

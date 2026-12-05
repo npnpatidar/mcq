@@ -1776,40 +1776,70 @@ class McqRepository internal constructor(
         val matchFields: MatchFieldFlags =
             MatchFieldFlags(),
         /**
-         * The exact folded tag this scope is narrowed to; blank means no tag
-         * axis. Callers fold the raw label before building a scope (the
-         * ViewModel at its filter boundary, [of] for a raw `tag` argument);
-         * [com.mcqapp.domain.TagNormalizer.fold] is idempotent, so both paths
-         * name the same identity the tag index stores.
+         * Exact folded tags as a CSV (",a,b,") for INSTR matching; empty when no
+         * tag axis is active.
          */
-        val tagFolded: String = ""
+        val tagFoldedCsv: String = "",
+        /** 1 when multiple tags must all match (AND), 0 for OR/none. */
+        val tagMatchAnd: Int = 0,
+        /** Number of selected tags; 0 means no tag axis. */
+        val tagCount: Int = 0
     ) {
         companion object {
+            /** Backward-compatible overload for single-filter callers. */
             fun of(
                 paperId: String,
                 query: String,
                 filter: BrowseListFilter,
                 categoryFilterIds: Set<String>?,
-                matchFields: Set<MatchField> =
-                    MatchField.All,
+                matchFields: Set<MatchField> = MatchField.All,
                 tag: String = ""
-            ): BrowseScope = BrowseScope(
+            ): BrowseScope = of(
                 paperId = paperId,
-                // Folded like the search prefilter: the browse queries match
-                // a Kotlin-lowercased value against the Kotlin-folded
-                // columns, so a non-ASCII literal (`CAFÉ` vs `café`) folds
-                // the way the in-memory authority folds instead of the way
-                // SQL's A-Z case-folding folds.
-                query = com.mcqapp.domain.QuestionSearch
-                    .escapeLike(query.trim().lowercase()),
-                noAnswer = if (filter == BrowseListFilter.NO_ANSWER) 1 else 0,
-                noExplanation = if (filter == BrowseListFilter.NO_EXPLANATION) 1 else 0,
-                uncategorized = if (filter == BrowseListFilter.UNCATEGORIZED) 1 else 0,
-                categoryFilter = if (categoryFilterIds.isNullOrEmpty()) 0 else 1,
+                query = query,
+                cardFilters = if (filter == BrowseListFilter.ALL) emptySet() else setOf(filter),
                 categoryFilterIds = categoryFilterIds,
-                matchFields = MatchFieldFlags.of(matchFields),
-                tagFolded = com.mcqapp.domain.TagNormalizer.fold(tag)
+                matchFields = matchFields,
+                tagFoldeds = if (tag.isBlank()) emptySet() else setOf(tag),
+                tagMatchAnd = false
             )
+
+            fun of(
+                paperId: String,
+                query: String,
+                cardFilters: Set<BrowseListFilter>,
+                categoryFilterIds: Set<String>?,
+                matchFields: Set<MatchField> =
+                    MatchField.Default,
+                tagFoldeds: Set<String> = emptySet(),
+                tagMatchAnd: Boolean = false
+            ): BrowseScope {
+                val specific = cardFilters.filterNot { it == BrowseListFilter.ALL }.toSet()
+                val foldedTags = tagFoldeds
+                    .map { com.mcqapp.domain.TagNormalizer.fold(it) }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                val tagCsv = if (foldedTags.isEmpty()) "" else foldedTags.joinToString(",", ",", ",")
+                return BrowseScope(
+                    paperId = paperId,
+                    // Folded like the search prefilter: the browse queries match
+                    // a Kotlin-lowercased value against the Kotlin-folded
+                    // columns, so a non-ASCII literal (`CAFÉ` vs `café`) folds
+                    // the way the in-memory authority folds instead of the way
+                    // SQL's A-Z case-folding folds.
+                    query = com.mcqapp.domain.QuestionSearch
+                        .escapeLike(query.trim().lowercase()),
+                    noAnswer = if (BrowseListFilter.NO_ANSWER in specific) 1 else 0,
+                    noExplanation = if (BrowseListFilter.NO_EXPLANATION in specific) 1 else 0,
+                    uncategorized = if (BrowseListFilter.UNCATEGORIZED in specific) 1 else 0,
+                    categoryFilter = if (categoryFilterIds.isNullOrEmpty()) 0 else 1,
+                    categoryFilterIds = categoryFilterIds,
+                    matchFields = MatchFieldFlags.of(matchFields),
+                    tagFoldedCsv = tagCsv,
+                    tagMatchAnd = if (tagMatchAnd && foldedTags.size > 1) 1 else 0,
+                    tagCount = foldedTags.size
+                )
+            }
         }
     }
 
@@ -1883,7 +1913,9 @@ class McqRepository internal constructor(
             matchBack = scope.matchFields.back,
             matchTags = scope.matchFields.tags,
             matchPassage = scope.matchFields.passage,
-            tagFolded = scope.tagFolded
+            tagFoldedCsv = scope.tagFoldedCsv,
+            tagMatchAnd = scope.tagMatchAnd,
+            tagCount = scope.tagCount
         )
 
     /** One category's refs in order. Reorder math works per category. */
@@ -1906,7 +1938,8 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
+            scope.matchFields.tags, scope.matchFields.passage,
+            scope.tagFoldedCsv, scope.tagMatchAnd, scope.tagCount
         )
 
     /**
@@ -1919,7 +1952,8 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
+            scope.matchFields.tags, scope.matchFields.passage,
+            scope.tagFoldedCsv, scope.tagMatchAnd, scope.tagCount
         )
 
     /** The id at one position in the scope, for the editor's Prev/Next. */
@@ -1929,7 +1963,8 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
+            scope.matchFields.tags, scope.matchFields.passage,
+            scope.tagFoldedCsv, scope.tagMatchAnd, scope.tagCount
         )
 
     /** The anchor's index in the scope, for the editor's "N of M". */
@@ -1939,7 +1974,8 @@ class McqRepository internal constructor(
             scope.uncategorized, scope.categoryFilter, categoryRowIdCsv(scope),
             scope.matchFields.questionText, scope.matchFields.options,
             scope.matchFields.correctOption, scope.matchFields.back,
-            scope.matchFields.tags, scope.matchFields.passage, scope.tagFolded
+            scope.matchFields.tags, scope.matchFields.passage,
+            scope.tagFoldedCsv, scope.tagMatchAnd, scope.tagCount
         )
     suspend fun getQuestion(questionId: String): Question? = questionStore.getQuestion(questionId)
     suspend fun getQuestionsByIds(ids: List<String>): List<Question> =

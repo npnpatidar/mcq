@@ -312,13 +312,20 @@ fun McqNavHost(repository: McqRepository) {
                 entry.arguments?.getString("categories").orEmpty()
             )
             val tag = entry.arguments?.getString("tag").orEmpty()
-            Logger.i("NAV", "browse screen: paperId=$paperId, focus='$focus', categories=${categories.size}, tag='$tag'")
+            val tags = entry.arguments?.getString("tags").orEmpty()
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            val tagMode = entry.arguments?.getString("tagMode").orEmpty()
+            Logger.i("NAV", "browse screen: paperId=$paperId, focus='$focus', categories=${categories.size}, tag='$tag', tags=${tags.size}")
             BrowseScreen(
                 repository = repository,
                 paperId = paperId,
                 focusQuestionId = focus,
                 initialCategoryIds = categories,
                 initialTagFolded = tag,
+                initialTagFoldeds = tags,
+                initialTagMatchMode = tagMode,
                 navController = navController
             )
         }

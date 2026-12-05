@@ -57,11 +57,12 @@ import kotlinx.coroutines.launch
 data class SearchUiState(
     val query: String = "",
     /**
-     * Where the term is allowed to come from: the six "match in" ticks. All six
-     * by default, which is the behaviour before the choice existed. An empty
-     * set is a real choice — it matches nothing — never "all".
+     * Where the term is allowed to come from: the six "match in" ticks. Fresh
+     * default is [MatchField.Default] (question text + correct option); "All six"
+     * still selects every field. An empty set is a real choice — it matches
+     * nothing — never "all".
      */
-    val matchFields: Set<MatchField> = MatchField.All,
+    val matchFields: Set<MatchField> = MatchField.Default,
     /** Empty = All papers; otherwise exactly one paper id. */
     val paperFilterIds: Set<String> = emptySet(),
     /**

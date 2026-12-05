@@ -183,6 +183,10 @@ class SearchBulkBookmarkUiTest {
         compose.onNode(hasSetTextAction()).performTextInput(word)
     }
 
+    private fun expandBrowseFilters() {
+        compose.onNodeWithTag("browse-filter-toggle").performClick()
+    }
+
     /**
      * Taps one match-in chip on Browse. The six chips sit in a single
      * horizontally scrolling strip, so on a narrow phone the later chips start
@@ -522,6 +526,8 @@ class SearchBulkBookmarkUiTest {
         typeWord()
         waitForGone("CONTROLROW")
 
+        // Match-in chips are inside the collapsible filter area.
+        expandBrowseFilters()
         // Scroll the chip strip to the chip before tapping: later chips start
         // off-screen on a narrow phone and would swallow the click.
         tapBrowseChip(R.string.search_match_question_text)

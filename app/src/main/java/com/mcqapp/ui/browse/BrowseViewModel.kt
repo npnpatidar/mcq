@@ -121,10 +121,18 @@ data class BrowseUiState(
     val contextsVersion: Long = 0L
 )
 
+/** How multiple selected tags combine. */
+enum class TagMatchMode { OR, AND }
+
 /** The list's live filter, read by the screen for its move-enable contract. */
 data class BrowseFilterState(
     val query: String = "",
-    val filter: BrowseListFilter = BrowseListFilter.ALL,
+    /**
+     * Card filter chips. Empty = no restriction ("All"). Non-empty values are
+     * specific restrictive filters combined as OR. [BrowseListFilter.ALL] is
+     * never stored here.
+     */
+    val cardFilters: Set<BrowseListFilter> = emptySet(),
     /**
      * The category filter as chosen: the root ids, not their expanded subtrees
      * (one id from the dropdown, several from a ticked card). Empty = all.
@@ -132,19 +140,22 @@ data class BrowseFilterState(
     val categoryFilterIds: Set<String> = emptySet(),
     /**
      * Where the term is allowed to come from: the six "match in" ticks, the same
-     * six and the same copy the global Search screen shows. All six by default,
-     * which is the behaviour before the choice existed; an empty set matches
-     * nothing and is never a synonym for "all".
+     * six and the same copy the global Search screen shows. Fresh default is
+     * [MatchField.Default] (question text + correct option); "All six" selects
+     * every field. An empty set matches nothing and is never a synonym for "all".
      */
-    val matchFields: Set<MatchField> = MatchField.All,
+    val matchFields: Set<MatchField> = MatchField.Default,
     /**
-     * An EXACT tag, folded by [com.mcqapp.domain.TagNormalizer.fold]. Blank (the
-     * default) means no tag axis at all, so every old caller and link keeps the
-     * unfiltered list. Unlike the search term's tag LIKE, this narrows the
-     * whole result set by folded identity, independent of the other fields.
+     * Exact folded tags. Empty = no tag axis. Multiple tags combine by
+     * [tagMatchMode].
      */
-    val tagFolded: String = ""
-)
+    val tagFoldeds: Set<String> = emptySet(),
+    /** How multiple selected tags combine; default OR. */
+    val tagMatchMode: TagMatchMode = TagMatchMode.OR
+) {
+    /** True when no restrictive card filter is applied. */
+    val hasNoCardFilter: Boolean get() = cardFilters.isEmpty()
+}
 
 private data class BrowseFilterRequest(
     val state: BrowseFilterState = BrowseFilterState(),
@@ -195,6 +206,10 @@ class BrowseViewModel(
     initialCategoryFilterIds: List<String> = emptyList(),
     /** Folded tag seeded by a deep link (a later Tags screen's "Browse these"). */
     initialTagFolded: String = "",
+    /** Multiple folded tags seeded by deep link/navigation. */
+    initialTagFoldeds: List<String> = emptyList(),
+    /** Match mode for [initialTagFoldeds]. */
+    initialTagMatchMode: TagMatchMode = TagMatchMode.OR,
     /**
      * Where the per-window reads *and their domain mapping* run. Room already
      * leaves Main for its own query, but its continuation came back on Main,
@@ -291,7 +306,11 @@ class BrowseViewModel(
     // one place, not two lines that had to stay in sync by vigilance alone.
     private val initialFilterState = BrowseFilterState(
         categoryFilterIds = initialCategoryFilterIds.toSet(),
-        tagFolded = com.mcqapp.domain.TagNormalizer.fold(initialTagFolded)
+        tagFoldeds = (initialTagFoldeds + listOf(initialTagFolded))
+            .map { com.mcqapp.domain.TagNormalizer.fold(it) }
+            .filter { it.isNotEmpty() }
+            .toSet(),
+        tagMatchMode = initialTagMatchMode
     )
 
     private val filters = MutableStateFlow(BrowseFilterRequest(state = initialFilterState))
@@ -390,10 +409,11 @@ class BrowseViewModel(
         McqRepository.BrowseScope.of(
             paperId = paperId,
             query = state.query,
-            filter = state.filter,
+            cardFilters = state.cardFilters,
             categoryFilterIds = subtreeIds(state.categoryFilterIds),
             matchFields = state.matchFields,
-            tag = state.tagFolded
+            tagFoldeds = state.tagFoldeds,
+            tagMatchAnd = state.tagMatchMode == TagMatchMode.AND
         )
 
     private fun currentScope(): McqRepository.BrowseScope = scopeFor(filters.value.state)
@@ -448,8 +468,33 @@ class BrowseViewModel(
         filters.update { it.copy(state = it.state.copy(query = query)) }
     }
 
-    fun updateFilter(filter: BrowseListFilter) {
-        filters.update { it.copy(state = it.state.copy(filter = filter)) }
+    /**
+     * Toggle one restrictive card filter. "All" (no restriction) is represented
+     * by an empty set and is handled by [clearCardFilters]. Toggling a specific
+     * chip adds/removes it; multiple selected chips combine as OR.
+     */
+    fun toggleCardFilter(filter: BrowseListFilter) {
+        if (filter == BrowseListFilter.ALL) {
+            clearCardFilters()
+            return
+        }
+        filters.update { request ->
+            val next = request.state.cardFilters.toMutableSet().apply {
+                if (!add(filter)) remove(filter)
+            }
+            request.copy(state = request.state.copy(cardFilters = next))
+        }
+    }
+
+    /** Master reset: no restrictive card filter. */
+    fun clearCardFilters() {
+        filters.update { it.copy(state = it.state.copy(cardFilters = emptySet())) }
+    }
+
+    /** Restores a whole card-filter set (process death / restore). */
+    fun setCardFilters(selected: Set<BrowseListFilter>) {
+        val cleaned = selected.filterNot { it == BrowseListFilter.ALL }.toSet()
+        filters.update { it.copy(state = it.state.copy(cardFilters = cleaned)) }
     }
 
     /**
@@ -640,16 +685,50 @@ class BrowseViewModel(
     }
 
     /**
-     * Pick one exact tag or clear it with a blank/null value. The fold is here,
-     * not at the chip or the route: whatever spelling reaches this method (a
-     * typed label, a route, a saved snapshot) becomes the same index identity.
+     * Toggle one exact tag (folded identity). Fold happens here so any caller
+     * (chip, route, restore) lands on the same index identity.
      */
-    fun updateTagFilter(tag: String?) {
-        val folded = com.mcqapp.domain.TagNormalizer.fold(tag.orEmpty())
+    fun toggleTagFilter(tag: String) {
+        val folded = com.mcqapp.domain.TagNormalizer.fold(tag)
+        if (folded.isEmpty()) return
         filters.update { request ->
-            if (request.state.tagFolded == folded) request
-            else request.copy(state = request.state.copy(tagFolded = folded))
+            val next = request.state.tagFoldeds.toMutableSet().apply {
+                if (!add(folded)) remove(folded)
+            }
+            request.copy(state = request.state.copy(tagFoldeds = next))
         }
+    }
+
+    /** Select all available tags, or clear them if all are already selected. */
+    fun toggleAllTags(availableFolded: List<String>) {
+        val all = availableFolded.map { com.mcqapp.domain.TagNormalizer.fold(it) }
+            .filter { it.isNotEmpty() }.toSet()
+        filters.update { request ->
+            val next = if (all.isNotEmpty() && request.state.tagFoldeds.containsAll(all) &&
+                request.state.tagFoldeds.size == all.size
+            ) {
+                emptySet()
+            } else {
+                all
+            }
+            request.copy(state = request.state.copy(tagFoldeds = next))
+        }
+    }
+
+    /** Clears tag selection (keeps match mode). */
+    fun clearTagFilters() {
+        filters.update { it.copy(state = it.state.copy(tagFoldeds = emptySet())) }
+    }
+
+    fun setTagMatchMode(mode: TagMatchMode) {
+        filters.update { it.copy(state = it.state.copy(tagMatchMode = mode)) }
+    }
+
+    /** Restore whole tag filter state (process death / deep link). */
+    fun setTagFilters(tags: Set<String>, mode: TagMatchMode = TagMatchMode.OR) {
+        val folded = tags.map { com.mcqapp.domain.TagNormalizer.fold(it) }
+            .filter { it.isNotEmpty() }.toSet()
+        filters.update { it.copy(state = it.state.copy(tagFoldeds = folded, tagMatchMode = mode)) }
     }
 
     /**

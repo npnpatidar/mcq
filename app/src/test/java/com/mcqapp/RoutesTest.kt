@@ -187,6 +187,27 @@ class RoutesTest {
     }
 
     @Test
+    fun theBrowseRouteCarriesMultipleTagsAndMode() {
+        // Multiple tags emit tags= (folded CSV) and tagMode=AND; default OR omits tagMode.
+        val andRoute = browseRoute("paper-1", tags = listOf(" Algebra ", "Geometry"), tagMode = "AND")
+        assertEquals("browse/paper-1?tags=algebra%2Cgeometry&tagMode=AND", andRoute)
+
+        val orRoute = browseRoute("paper-1", tags = listOf("Algebra", "Geometry"))
+        assertEquals("browse/paper-1?tags=algebra%2Cgeometry", orRoute)
+        assertFalse(orRoute.contains("tagMode="))
+
+        // Single tag keeps backward-compat tag= (no tags=/tagMode=).
+        val single = browseRoute("paper-1", tags = listOf("Algebra"))
+        assertEquals("browse/paper-1?tag=algebra", single)
+        assertFalse(single.contains("tags="))
+        assertFalse(single.contains("tagMode="))
+
+        // Existing single-tag param still works and is folded/escaped.
+        val legacy = browseRoute("paper-1", tag = "  Algebra  ")
+        assertEquals("browse/paper-1?tag=algebra", legacy)
+    }
+
+    @Test
     fun drillParametersAreCarried() {
         val route = testRoute("p1", drillCount = 10, drillMinutes = 5)
         assertEquals("10", route.substringAfter("drillCount=").substringBefore("&"))

@@ -380,25 +380,6 @@ internal fun PaperCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_test))
                 }
-                // Add is the other primary verb on a card: the learner sees it
-                // next to Test instead of hunting for it in a category's ⋮ menu.
-                // The category menu item stays for category-specific adds.
-                if (paper.totalQuestions > 0) {
-                    Button(
-                        onClick = {
-                            if (addQuestionCategoryId != null) {
-                                onAddQuestion(addQuestionCategoryId)
-                            } else {
-                                onAddFirstQuestion()
-                            }
-                        },
-                        modifier = Modifier.testTag("paper-add-question-${paper.id}")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.add_question))
-                    }
-                }
                 if (leechCount > 0) {
                     // Used to run the identical handler as "Study", so the
                     // label promised the tricky questions and delivered the
@@ -428,6 +409,25 @@ internal fun PaperCard(
                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_browse))
+                }
+                // Add is a compact icon action placed after Browse. The category
+                // menu item stays for category-specific adds.
+                if (paper.totalQuestions > 0) {
+                    IconButton(
+                        onClick = {
+                            if (addQuestionCategoryId != null) {
+                                onAddQuestion(addQuestionCategoryId)
+                            } else {
+                                onAddFirstQuestion()
+                            }
+                        },
+                        modifier = Modifier.testTag("paper-add-question-${paper.id}")
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.add_question)
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onAddCategory,

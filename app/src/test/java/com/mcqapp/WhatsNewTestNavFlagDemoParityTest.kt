@@ -85,6 +85,27 @@ class WhatsNewTestNavFlagDemoParityTest {
     }
 
     @Test
+    fun theReportAnsweredLinePassesAllFiveArguments() {
+        // R.string.report_answered_line is "Answered %1$d of %2$d · %3$d correct
+        // · %4$d wrong · %5$d skipped" (en and hi), so every call in the scene
+        // must pass all five arguments — with only two, opening the demo crashed
+        // with MissingFormatArgumentException for %3$d. Pure-JVM tests cannot
+        // format Android resources, so this guards the call by source parity:
+        // both call sites (submit confirmation and summary) must pass
+        // answeredCount, questionCount, correctCount, wrongCount, skippedCount.
+        val scene = source("TestNavFlagDemo.kt")
+        val normalized = scene.replace(Regex("\\s+"), " ")
+        val call =
+            "R.string.report_answered_line, answeredCount, questionCount, " +
+                "correctCount, wrongCount, skippedCount"
+        assertEquals(
+            "both report_answered_line calls must pass all 5 arguments",
+            2,
+            normalized.split(call).size - 1
+        )
+    }
+
+    @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_test_nav_flag.xml")
         val hi = stringKeys("src/main/res/values-hi/strings_demo_test_nav_flag_hi.xml")

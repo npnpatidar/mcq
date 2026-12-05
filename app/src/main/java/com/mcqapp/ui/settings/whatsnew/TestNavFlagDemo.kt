@@ -217,8 +217,15 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            val answeredCount = listOf(q1Selected, q2Selected).count { it != null }
+            // Same staged answers as TestInProgress: the script selects the
+            // correct option for each question (Q1 "C", Q2 "A").
+            val correctCount = listOf(q1Selected == "C", q2Selected == "A").count { it }
             SummaryFrame(
-                answeredCount = listOf(q1Selected, q2Selected).count { it != null },
+                answeredCount = answeredCount,
+                correctCount = correctCount,
+                wrongCount = answeredCount - correctCount,
+                skippedCount = 2 - answeredCount,
                 flaggedCount = if (q1Flagged) 1 else 0,
                 modifier = Modifier.fillMaxSize()
             )
@@ -242,6 +249,11 @@ private fun TestInProgress(
 ) {
     val questionCount = 2
     val answeredCount = listOf(q1Selected, q2Selected).count { it != null }
+    // The script selects the correct option for each question (Q1 "C" is 11
+    // players, Q2 "A" is Mercury-first), so a selection counts as correct here.
+    val correctCount = listOf(q1Selected == "C", q2Selected == "A").count { it }
+    val wrongCount = answeredCount - correctCount
+    val skippedCount = questionCount - answeredCount
     val isLast = currentIndex == questionCount - 1
     val currentFlagged = if (currentIndex == 0) q1Flagged else false
     val currentSelected = if (currentIndex == 0) q1Selected else q2Selected
@@ -409,6 +421,9 @@ private fun TestInProgress(
             SubmitConfirmCard(
                 answeredCount = answeredCount,
                 questionCount = questionCount,
+                correctCount = correctCount,
+                wrongCount = wrongCount,
+                skippedCount = skippedCount,
                 flaggedCount = if (q1Flagged) 1 else 0,
                 targets = targets,
                 modifier = Modifier
@@ -633,6 +648,9 @@ private fun PaletteCell(
 private fun SubmitConfirmCard(
     answeredCount: Int,
     questionCount: Int,
+    correctCount: Int,
+    wrongCount: Int,
+    skippedCount: Int,
     flaggedCount: Int,
     targets: DemoTargets,
     modifier: Modifier = Modifier
@@ -652,7 +670,14 @@ private fun SubmitConfirmCard(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.report_answered_line, answeredCount, questionCount),
+                text = stringResource(
+                    R.string.report_answered_line,
+                    answeredCount,
+                    questionCount,
+                    correctCount,
+                    wrongCount,
+                    skippedCount
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -698,6 +723,9 @@ private fun SubmitConfirmCard(
 @Composable
 private fun SummaryFrame(
     answeredCount: Int,
+    correctCount: Int,
+    wrongCount: Int,
+    skippedCount: Int,
     flaggedCount: Int,
     modifier: Modifier = Modifier
 ) {
@@ -726,12 +754,19 @@ private fun SummaryFrame(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.report_answered_line, answeredCount, questionCount),
+                    text = stringResource(
+                        R.string.report_answered_line,
+                        answeredCount,
+                        questionCount,
+                        correctCount,
+                        wrongCount,
+                        skippedCount
+                    ),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = stringResource(R.string.correct) + ": $answeredCount",
+                    text = stringResource(R.string.correct) + ": $correctCount",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

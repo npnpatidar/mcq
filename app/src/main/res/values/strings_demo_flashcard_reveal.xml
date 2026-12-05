@@ -27,4 +27,10 @@
 
     <!-- The revealed answer text for the sample flashcard. -->
     <string name="demo_flashcard_reveal_card_answer">Force is measured in newtons, written N.</string>
+
+    <!-- Paper title shown in the demo's fake Study top bar. -->
+    <string name="demo_flashcard_reveal_paper_title">Science basics</string>
+
+    <!-- Scope line shown under the paper title in the demo. -->
+    <string name="demo_flashcard_reveal_scope">Whole paper</string>
 </resources>

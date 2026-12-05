@@ -15,9 +15,21 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_tricky_drill_demo_description">Live demo: a tricky cards drill showing a card marked as tricky, then the pass ends with a short summary that says it was one pass through your tricky cards.</string>
+    <string name="demo_tricky_drill_demo_description">Live demo: a tricky cards drill on the study screen. A tricky card is answered, the app shows it is flagged as tricky, and the one pass ends with a short summary.</string>
+
+    <!-- Paper title shown in the demo's study top bar. -->
+    <string name="demo_tricky_drill_paper_title">General Science</string>
 
     <!-- A sample question for the scene, taken from the bundled sample paper
          (sample_paper.json: q-math-3) so the demo stays recognisable. -->
     <string name="demo_tricky_drill_card_question">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+
+    <!-- The four options for the sample question (q-math-3). -->
+    <string name="demo_tricky_drill_option_a">60 km/h</string>
+    <string name="demo_tricky_drill_option_b">65 km/h</string>
+    <string name="demo_tricky_drill_option_c">70 km/h</string>
+    <string name="demo_tricky_drill_option_d">75 km/h</string>
+
+    <!-- The "next in" interval shown on the result card after checking. -->
+    <string name="demo_tricky_drill_interval">4 days</string>
 </resources>

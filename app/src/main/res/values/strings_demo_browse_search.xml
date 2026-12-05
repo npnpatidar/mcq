@@ -16,11 +16,23 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_browse_search_demo_description">Live demo: in Browse, the filters are opened, the word water is typed in the search box, the list narrows to one matching question, then the search is cleared to show the full list again.</string>
+    <string name="demo_browse_search_demo_description">Live demo: on the Browse screen, the full question list is shown, the filters are opened, the word water is typed in the search box, the list narrows to one matching question, then the search is cleared to show the full list again.</string>
 
     <!-- The scene's own sample cards, taken from the bundled sample paper
          (sample_paper.json: q-sci-1, q-sci-2) so the demo stays recognisable.
          The water question is the one the search narrows to. -->
     <string name="demo_browse_search_card_other">Which two statements about the states of matter are correct?</string>
     <string name="demo_browse_search_card_match">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Options for the q-sci-1 sample row (states of matter). -->
+    <string name="demo_browse_search_q1_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_browse_search_q1_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_browse_search_q1_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_browse_search_q1_d">All three states are compressible to the same degree.</string>
+
+    <!-- Options for the q-sci-2 sample row (water molecule). -->
+    <string name="demo_browse_search_q2_a">1</string>
+    <string name="demo_browse_search_q2_b">2</string>
+    <string name="demo_browse_search_q2_c">3</string>
+    <string name="demo_browse_search_q2_d">6</string>
 </resources>

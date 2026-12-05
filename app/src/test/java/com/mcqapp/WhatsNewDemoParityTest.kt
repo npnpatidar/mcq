@@ -79,4 +79,24 @@ class WhatsNewDemoParityTest {
             registry.contains("HiddenCardsDemo(active = active, modifier = modifier)")
         )
     }
+
+    @Test
+    fun theRegistryGroupsDemosByCategory() {
+        val registry = source("DemoRegistry.kt")
+        assertTrue("registry must declare DemoCategory", registry.contains("enum class DemoCategory"))
+        assertTrue("registry must attach a category to each card", registry.contains("val category: DemoCategory"))
+        assertTrue("registry must expose grouped sections", registry.contains("fun demoSections()"))
+        assertTrue("registry must include a Study category", registry.contains("DemoCategory.STUDY"))
+        assertTrue("registry must include a Browse category", registry.contains("DemoCategory.BROWSE"))
+    }
+
+    @Test
+    fun theScreenUsesVerticalSectionsAndHorizontalDemos() {
+        val screen = source("WhatsNewScreen.kt")
+        assertTrue("screen must render sections vertically", screen.contains("LazyColumn"))
+        assertTrue("screen must page demos horizontally within a section", screen.contains("HorizontalPager"))
+        assertTrue("screen must group by demoSections()", screen.contains("demoSections()"))
+        assertTrue("screen must size sections to the viewport height", screen.contains("height(sectionHeight)"))
+        assertTrue("stage must fill remaining space for full-screen feel", screen.contains(".weight(1f)"))
+    }
 }

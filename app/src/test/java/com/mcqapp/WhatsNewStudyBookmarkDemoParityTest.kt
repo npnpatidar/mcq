@@ -70,7 +70,13 @@ class WhatsNewStudyBookmarkDemoParityTest {
             "demo_study_bookmark_title",
             "demo_study_bookmark_body",
             "demo_study_bookmark_demo_description",
-            "demo_study_bookmark_card_question"
+            "demo_study_bookmark_paper_title",
+            "demo_study_bookmark_scope",
+            "demo_study_bookmark_card_question",
+            "demo_study_bookmark_option_a",
+            "demo_study_bookmark_option_b",
+            "demo_study_bookmark_option_c",
+            "demo_study_bookmark_option_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

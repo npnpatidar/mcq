@@ -54,6 +54,28 @@ class WhatsNewMatchInFieldsDemoParityTest {
     }
 
     @Test
+    fun theSceneLooksLikeTheRealSearchScreen() {
+        val scene = source()
+        // The demo is the main Search screen in context, not a popup snippet.
+        assertTrue(
+            "the scene must show the real Search screen title",
+            scene.contains("R.string.search_all_papers")
+        )
+        assertTrue(
+            "the scene must show the real search field label",
+            scene.contains("R.string.search_text_or_tags")
+        )
+        assertTrue(
+            "the scene must show the real scope entry point",
+            scene.contains("R.string.search_filter_all_papers")
+        )
+        // Real screen icons: back, clear query, and bookmark on the result row.
+        assertTrue("the scene must show the back icon", scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertTrue("the scene must show the clear-search icon", scene.contains("Icons.Default.Close"))
+        assertTrue("the scene must show a bookmark icon", scene.contains("Icons.Default.BookmarkBorder"))
+    }
+
+    @Test
     fun theSceneShowsAMatchPillAndReactsToTags() {
         val scene = source()
         // The result is labelled with the real match-kind pill for a tag hit.
@@ -74,6 +96,11 @@ class WhatsNewMatchInFieldsDemoParityTest {
         assertTrue(
             "the Tags chip must be a demo target",
             scene.contains("demoTarget(targets, TARGET_TAGS)")
+        )
+        // The script restores the full selection via the All-six chip.
+        assertTrue(
+            "the All-six chip must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_ALL)")
         )
     }
 
@@ -100,7 +127,8 @@ class WhatsNewMatchInFieldsDemoParityTest {
             "demo_match_in_fields_body",
             "demo_match_in_fields_demo_description",
             "demo_match_in_fields_query",
-            "demo_match_in_fields_card_question"
+            "demo_match_in_fields_card_question",
+            "demo_match_in_fields_paper"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

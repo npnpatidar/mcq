@@ -1,11 +1,14 @@
 <resources>
     <string name="demo_category_scope_title">Filter Browse by category</string>
     <string name="demo_category_scope_body">Narrow Browse to one category. Open the category filter, pick a category, and the list updates right away to show only questions in that category.</string>
-    <string name="demo_category_scope_demo_description">Animation: in Browse, the category filter is opened, Chemistry is picked, and the list shows only the Chemistry questions. The last frame leaves Chemistry selected.</string>
+    <string name="demo_category_scope_demo_description">Animation: on the main Browse screen, the category filter is opened, Chemistry is picked from the list, and the question list filters to show only the Chemistry questions. The last frame leaves Chemistry selected on the Browse screen.</string>
+    <string name="demo_category_scope_paper_title">Sample paper</string>
     <string name="demo_category_scope_sheet_title">Choose a category</string>
     <string name="demo_category_scope_category_chemistry">Chemistry</string>
     <string name="demo_category_scope_category_physics">Physics</string>
+    <string name="demo_category_scope_category_biology">Biology</string>
     <string name="demo_category_scope_q1">The spectrum runs from violet down to red. Which formula links the energy of a single photon to its frequency?</string>
     <string name="demo_category_scope_q2">Which of these chemical equations are balanced?</string>
     <string name="demo_category_scope_q3">Use the table to answer: which element has the atomic number 17?</string>
+    <string name="demo_category_scope_q4">Which part of the cell controls its activities and contains genetic material?</string>
 </resources>

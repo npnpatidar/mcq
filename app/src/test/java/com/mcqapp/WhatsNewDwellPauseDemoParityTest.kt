@@ -55,7 +55,11 @@ class WhatsNewDwellPauseDemoParityTest {
             "demo_dwell_pause_body",
             "demo_dwell_pause_demo_description",
             "demo_dwell_pause_paper_title",
-            "demo_dwell_pause_card_question"
+            "demo_dwell_pause_card_question",
+            "demo_dwell_pause_option_a",
+            "demo_dwell_pause_option_b",
+            "demo_dwell_pause_option_c",
+            "demo_dwell_pause_option_d"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

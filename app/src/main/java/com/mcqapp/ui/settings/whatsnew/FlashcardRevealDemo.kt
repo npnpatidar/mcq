@@ -9,13 +9,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,112 +77,255 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
             finger.hide()
         },
         script = {
-            // Reset so every pass starts on the unanswered card.
+            // Reset so every pass starts on the unanswered card, on the main
+            // Study screen.
             revealed = false
             selectedGrade = null
             finger.hide()
-            delay(700)
-            // 1. Reveal the answer.
+            delay(1100)
+            // 1. Read the question, then reveal the answer.
             finger.show(targets.center(TARGET_SHOW_ANSWER) + Offset(0f, 120f))
+            delay(300)
             finger.moveTo(targets.center(TARGET_SHOW_ANSWER))
             finger.tap()
             revealed = true
-            delay(1200)
+            delay(1600)
             // 2. Grade the recall as Good.
             finger.moveTo(targets.center(TARGET_GRADE_GOOD))
             finger.tap()
             selectedGrade = ReviewGrade.GOOD
-            delay(1400)
+            delay(1800)
             finger.hide()
-            delay(500)
+            delay(700)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            DemoStudyHeader()
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.demo_flashcard_reveal_card_question),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+                Spacer(Modifier.height(12.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
-                    if (revealed) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = stringResource(R.string.demo_flashcard_reveal_answer_label),
+                            text = stringResource(R.string.new_question),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
+                            color = MaterialTheme.colorScheme.tertiary
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = stringResource(R.string.demo_flashcard_reveal_card_answer),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
+                            text = stringResource(R.string.demo_flashcard_reveal_card_question),
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (revealed) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.demo_flashcard_reveal_answer_label),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.r2_study_answer_heading),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.demo_flashcard_reveal_card_answer),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
-            if (!revealed) {
-                Button(
-                    onClick = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .demoTarget(targets, TARGET_SHOW_ANSWER)
-                ) {
-                    Text(stringResource(R.string.show_answer))
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.how_well_did_you_recall_it),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DemoGradeButton(
-                        grade = ReviewGrade.AGAIN,
-                        selected = selectedGrade == ReviewGrade.AGAIN,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DemoGradeButton(
-                        grade = ReviewGrade.HARD,
-                        selected = selectedGrade == ReviewGrade.HARD,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DemoGradeButton(
-                        grade = ReviewGrade.GOOD,
-                        selected = selectedGrade == ReviewGrade.GOOD,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                if (!revealed) {
+                    Button(
+                        onClick = {},
                         modifier = Modifier
-                            .weight(1f)
-                            .demoTarget(targets, TARGET_GRADE_GOOD)
+                            .fillMaxWidth()
+                            .demoTarget(targets, TARGET_SHOW_ANSWER)
+                    ) {
+                        Text(stringResource(R.string.show_answer))
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.how_well_did_you_recall_it),
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    DemoGradeButton(
-                        grade = ReviewGrade.EASY,
-                        selected = selectedGrade == ReviewGrade.EASY,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DemoGradeButton(
+                            grade = ReviewGrade.AGAIN,
+                            selected = selectedGrade == ReviewGrade.AGAIN,
+                            preview = "<1m",
+                            modifier = Modifier.weight(1f)
+                        )
+                        DemoGradeButton(
+                            grade = ReviewGrade.HARD,
+                            selected = selectedGrade == ReviewGrade.HARD,
+                            preview = "2d",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DemoGradeButton(
+                            grade = ReviewGrade.GOOD,
+                            selected = selectedGrade == ReviewGrade.GOOD,
+                            preview = "4d",
+                            modifier = Modifier
+                                .weight(1f)
+                                .demoTarget(targets, TARGET_GRADE_GOOD)
+                        )
+                        DemoGradeButton(
+                            grade = ReviewGrade.EASY,
+                            selected = selectedGrade == ReviewGrade.EASY,
+                            preview = "7d",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
         finger.Draw()
+    }
+}
+
+/**
+ * A faithful, static slice of the Study top bar: back, paper title, overflow
+ * actions, bookmark and "Done for now", plus the session/clock stats row. It is
+ * visual only; the real screen owns the behaviour.
+ */
+@Composable
+private fun DemoStudyHeader(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.demo_flashcard_reveal_paper_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.demo_flashcard_reveal_scope),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = null
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.done_for_now))
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 4.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.reviewed_this_session, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pluralStringResource(R.plurals.session_elapsed_minutes, 0, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "0:00",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.r2_study_clock_state,
+                            stringResource(R.string.r2_study_pause),
+                            stringResource(R.string.r2_study_band_neutral)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -183,6 +338,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
 private fun DemoGradeButton(
     grade: ReviewGrade,
     selected: Boolean,
+    preview: String,
     modifier: Modifier = Modifier
 ) {
     val palette = gradePaletteFor(grade, MaterialTheme.colorScheme)
@@ -196,12 +352,20 @@ private fun DemoGradeButton(
         ),
         contentPadding = ButtonDefaults.ContentPadding
     ) {
-        Text(
-            text = stringResource(studyGradeLabelRes(grade)),
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(studyGradeLabelRes(grade)),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = preview,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

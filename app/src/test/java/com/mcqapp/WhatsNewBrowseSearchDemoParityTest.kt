@@ -56,6 +56,26 @@ class WhatsNewBrowseSearchDemoParityTest {
             "the filter row must show the No answer filter",
             scene.contains("R.string.r2_browse_filter_no_answer")
         )
+        assertTrue(
+            "the filter row must show the No explanation filter",
+            scene.contains("R.string.r2_browse_filter_no_explanation")
+        )
+        assertTrue(
+            "the filter row must show the Uncategorized filter",
+            scene.contains("R.string.uncategorized")
+        )
+    }
+
+    @Test
+    fun theSceneStartsOnTheMainBrowseScreen() {
+        val scene = source()
+        // The initial state is the normal Browse screen: full list, filters
+        // tucked away, no query typed yet.
+        assertTrue("the scene must draw a Browse top bar title", scene.contains("R.string.browse_title"))
+        assertTrue("the scene must draw a back action", scene.contains("R.string.back"))
+        assertTrue("the script must start with filters collapsed", scene.contains("filtersExpanded = false"))
+        assertTrue("the script must start with an empty query", scene.contains("query = \"\""))
+        assertTrue("the script must type the query progressively", scene.contains("substring(0, i)"))
     }
 
     @Test
@@ -91,6 +111,14 @@ class WhatsNewBrowseSearchDemoParityTest {
             "demo_browse_search_card_match",
             "demo_browse_search_card_other",
             "demo_browse_search_demo_description",
+            "demo_browse_search_q1_a",
+            "demo_browse_search_q1_b",
+            "demo_browse_search_q1_c",
+            "demo_browse_search_q1_d",
+            "demo_browse_search_q2_a",
+            "demo_browse_search_q2_b",
+            "demo_browse_search_q2_c",
+            "demo_browse_search_q2_d",
             "demo_browse_search_title"
         )
         assertEquals("the demo string set must be the known keys", expected, en)

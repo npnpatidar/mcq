@@ -98,10 +98,11 @@ class WhatsNewUiTest {
         // Hidden-cards demo is pinned to its shipped release version, not the current build.
         compose.onNodeWithTag(hiddenCardsVersionTag)
             .assertTextEquals(app.getString(R.string.version, "0.0.82"))
-        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_body))
+        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_title))
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_title))
+        compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_body))
+            .performScrollTo()
             .assertIsDisplayed()
     }
 

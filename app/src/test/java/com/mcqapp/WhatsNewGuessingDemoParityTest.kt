@@ -54,6 +54,23 @@ class WhatsNewGuessingDemoParityTest {
     }
 
     @Test
+    fun theSceneShowsTheMainStudyScreenChrome() {
+        val scene = demo()
+        // The demo starts on the main Study screen, not a popup-first view.
+        assertTrue(scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertTrue(scene.contains("Icons.Default.MoreVert"))
+        assertTrue(scene.contains("Icons.Default.BookmarkBorder"))
+        assertTrue(scene.contains("Icons.Default.Timer"))
+        assertTrue(scene.contains("R.string.done_for_now"))
+        assertTrue(scene.contains("R.string.reviewed_this_session"))
+        assertTrue(scene.contains("R.string.r2_study_clock_state"))
+        assertTrue(scene.contains("R.string.demo_guessing_paper_title"))
+        // Post-check footer keeps the real simplified actions visible.
+        assertTrue(scene.contains("R.string.change_grade"))
+        assertTrue(scene.contains("R.string.next"))
+    }
+
+    @Test
     fun theSceneUsesTheRealSampleQuestion() {
         val scene = demo()
         assertTrue(scene.contains("R.string.demo_guessing_question"))

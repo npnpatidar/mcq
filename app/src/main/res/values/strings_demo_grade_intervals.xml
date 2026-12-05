@@ -11,11 +11,11 @@
 
     <!-- Plain-language copy for the grade row: four choices, each showing when
          the card will come back. No scheduling jargon. -->
-    <string name="demo_grade_intervals_body">After you reveal the answer, four buttons let you grade how well you remembered it: Again, Hard, Good or Easy. Under each button you see when that choice will bring the card back, so you can pick the one that fits.</string>
+    <string name="demo_grade_intervals_body">On the Study screen, you reveal the answer and then grade how well you remembered it: Again, Hard, Good or Easy. Under each button you see when that choice will bring the card back, so you can pick the one that fits before moving on.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_grade_intervals_demo_description">Live demo: a flashcard answer is already shown, and below it the grade buttons Again, Hard, Good and Easy each show when the card will come back. The Good button is chosen.</string>
+    <string name="demo_grade_intervals_demo_description">Live demo: the main Study screen shows a flashcard. The answer is revealed, then the grade buttons Again, Hard, Good and Easy appear with a time under each one showing when the card will come back. The Good button is chosen.</string>
 
     <!-- The scene's own sample flashcard, taken from the bundled sample paper
          (sample_paper.json: q-fc-table) so the demo stays recognisable. -->

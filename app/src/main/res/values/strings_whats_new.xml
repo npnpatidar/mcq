@@ -15,4 +15,11 @@
     <!-- The page itself. Its own title, and the "new" pill beside the version. -->
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_badge">New</string>
+    <!-- Category section titles on the What\'s new page. -->
+    <string name="whats_new_category_study">Study</string>
+    <string name="whats_new_category_browse">Browse</string>
+    <string name="whats_new_category_library">Library</string>
+    <string name="whats_new_category_editor">Editor</string>
+    <string name="whats_new_category_test">Test</string>
+    <string name="whats_new_category_progress_settings">Progress &amp; settings</string>
 </resources>

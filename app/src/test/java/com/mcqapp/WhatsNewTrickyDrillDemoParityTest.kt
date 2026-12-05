@@ -31,14 +31,15 @@ class WhatsNewTrickyDrillDemoParityTest {
         // The drill is labelled as tricky, the same concept the real study/test
         // surfaces use for leech cards.
         assertTrue(
-            "the drill label must use the real tricky type string",
+            "the drill scope must use the real tricky type string",
             scene.contains("R.string.test_setup_type_tricky")
         )
+        // The card is a leech: the real chip and the real "flagged as tricky"
+        // notice both appear.
         assertTrue(
-            "the drill must show the tricky count using the real plural",
-            scene.contains("R.plurals.counts_tricky")
+            "the leech chip must use the real 'keep missing this one' string",
+            scene.contains("R.string.you_keep_missing_this_one")
         )
-        // The card is marked tricky with the same notice Study shows.
         assertTrue(
             "the marked-tricky notice must use Study's real leech notice string",
             scene.contains("R.string.study_polish_leech_notice")
@@ -55,6 +56,39 @@ class WhatsNewTrickyDrillDemoParityTest {
         assertTrue(
             "the summary must use the real one-pass drill note",
             scene.contains("R.string.study_polish_drill_one_pass")
+        )
+    }
+
+    @Test
+    fun theSceneShowsMainStudyChrome() {
+        val scene = source()
+        // The initial screen is the main Study screen in tricky-drill context,
+        // so it carries the real study chrome (not a disconnected snippet).
+        assertTrue("top bar must show back", scene.contains("R.string.back"))
+        assertTrue("top bar must show Done for now", scene.contains("R.string.done_for_now"))
+        assertTrue("top bar must show bookmark action", scene.contains("R.string.bookmark_question"))
+        assertTrue("top bar must show card actions", scene.contains("R.string.suspend_card_actions"))
+        assertTrue(
+            "stats row must show reviewed-this-session",
+            scene.contains("R.string.reviewed_this_session")
+        )
+        assertTrue(
+            "stats row must show the question clock",
+            scene.contains("R.string.question_clock")
+        )
+        assertTrue(
+            "stats row must show the clock state",
+            scene.contains("R.string.r2_study_clock_state")
+        )
+        assertTrue("footer must use Check", scene.contains("R.string.check"))
+        assertTrue("footer must use Next", scene.contains("R.string.next"))
+        assertTrue(
+            "result must use the real verdict string",
+            scene.contains("R.string.r2_study_verdict_correct")
+        )
+        assertTrue(
+            "result must use the real next-in string",
+            scene.contains("R.string.study_next_in")
         )
     }
 
@@ -81,7 +115,13 @@ class WhatsNewTrickyDrillDemoParityTest {
             "demo_tricky_drill_title",
             "demo_tricky_drill_body",
             "demo_tricky_drill_demo_description",
-            "demo_tricky_drill_card_question"
+            "demo_tricky_drill_paper_title",
+            "demo_tricky_drill_card_question",
+            "demo_tricky_drill_option_a",
+            "demo_tricky_drill_option_b",
+            "demo_tricky_drill_option_c",
+            "demo_tricky_drill_option_d",
+            "demo_tricky_drill_interval"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

@@ -67,6 +67,7 @@ class WhatsNewGlobalSearchDemoParityTest {
             "demo_global_search_result_count",
             "demo_global_search_result_question",
             "demo_global_search_paper_title",
+            "demo_global_search_browse_subtitle",
             "demo_global_search_focused_label",
             "demo_global_search_opt_a",
             "demo_global_search_opt_b",

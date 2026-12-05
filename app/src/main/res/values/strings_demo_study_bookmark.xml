@@ -14,9 +14,19 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_study_bookmark_demo_description">Live demo: a question in Study with an outline bookmark icon in the header. The finger taps the bookmark icon and it fills in, showing the question is bookmarked.</string>
+    <string name="demo_study_bookmark_demo_description">Live demo: the main Study screen shows a question with its full header. The finger taps the outline bookmark icon in the header and it fills in, showing the question is bookmarked.</string>
 
-    <!-- The scene's own sample card, taken from the bundled sample paper
-         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <!-- The scene's own sample paper and scope, matching the bundled sample
+         (sample_paper.json) so the demo stays recognisable. -->
+    <string name="demo_study_bookmark_paper_title">Sample Bank — English + हिन्दी</string>
+    <string name="demo_study_bookmark_scope">Science</string>
+
+    <!-- The scene's own sample card (sample_paper.json: q-sci-1). -->
     <string name="demo_study_bookmark_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- The four options of q-sci-1, in order. -->
+    <string name="demo_study_bookmark_option_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_study_bookmark_option_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_study_bookmark_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_study_bookmark_option_d">All three states are compressible to the same degree.</string>
 </resources>

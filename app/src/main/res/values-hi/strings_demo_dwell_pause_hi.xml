@@ -13,7 +13,7 @@
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
          सकता। -->
-    <string name="demo_dwell_pause_demo_description">सजीव डेमो: Study में एक कार्ड जिस पर चलता हुआ समय दिख रहा है, समय पर टैप करने से वह रुक जाता है, फिर टैप करने से फिर चलता है, और फिर रोकने पर रुकी हुई स्थिति दिखती है।</string>
+    <string name="demo_dwell_pause_demo_description">सजीव डेमो: मुख्य Study स्क्रीन पर एक कार्ड दिखता है जिस पर समय चल रहा है, समय पर टैप करने से वह रुक जाता है, फिर टैप करने से फिर चलता है, और फिर रोकने पर रुकी हुई स्थिति दिखती है।</string>
 
     <!-- डेमो हेडर में दिखने वाला छोटा पेपर शीर्षक। -->
     <string name="demo_dwell_pause_paper_title">विज्ञान</string>
@@ -21,4 +21,10 @@
     <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
          q-sci-1) से लिया गया। -->
     <string name="demo_dwell_pause_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+
+    <!-- नमूना कार्ड के विकल्प (q-sci-1), ताकि दृश्य असली Study स्क्रीन जैसा लगे। -->
+    <string name="demo_dwell_pause_option_a">गैस का आयतन निश्चित होता है लेकिन आकार निश्चित नहीं होता।</string>
+    <string name="demo_dwell_pause_option_b">द्रव अपना आयतन बनाए रखता है लेकिन अपने पात्र का आकार ले लेता है।</string>
+    <string name="demo_dwell_pause_option_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_dwell_pause_option_d">तीनों अवस्थाएँ समान मात्रा में संपीड्य हैं।</string>
 </resources>

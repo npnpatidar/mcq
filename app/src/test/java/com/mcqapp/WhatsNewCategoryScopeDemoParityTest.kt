@@ -41,6 +41,15 @@ class WhatsNewCategoryScopeDemoParityTest {
             "the scene must use the real Browse search label",
             scene.contains("R.string.search_text_tags_options")
         )
+        // The top bar actions match the real Browse screen.
+        assertTrue(
+            "the scene must use the real Duplicates action label",
+            scene.contains("R.string.duplicates_title")
+        )
+        assertTrue(
+            "the scene must use the real Select action label",
+            scene.contains("R.string.select")
+        )
     }
 
     @Test
@@ -55,6 +64,24 @@ class WhatsNewCategoryScopeDemoParityTest {
             scene.contains("demoTarget(targets, TARGET_CHEMISTRY)")
         )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
+    }
+
+    @Test
+    fun scriptStartsOnMainBrowseScreenThenFilters() {
+        val scene = source("CategoryScopeDemo.kt")
+        // The loop resets to the unfiltered main Browse screen (no popup open).
+        val script = scene.substringAfter("script = {", "").substringBefore("finalFrame")
+        assertTrue("script must reset to closed menu", script.contains("menuOpen = false"))
+        assertTrue(
+            "script must start unfiltered (All categories)",
+            script.contains("selectedCategoryRes = null")
+        )
+        // Then it opens the menu and picks Chemistry.
+        val openIndex = script.indexOf("menuOpen = true")
+        val pickIndex = script.indexOf("selectedCategoryRes = R.string.demo_category_scope_category_chemistry")
+        assertTrue("script must open the category menu", openIndex >= 0)
+        assertTrue("script must pick Chemistry", pickIndex >= 0)
+        assertTrue("Chemistry must be picked after the menu opens", pickIndex > openIndex)
     }
 
     @Test

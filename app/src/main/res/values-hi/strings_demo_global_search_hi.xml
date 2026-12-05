@@ -29,6 +29,9 @@
     <!-- The paper the result belongs to. -->
     <string name="demo_global_search_paper_title">Sample Bank — English + हिन्दी</string>
 
+    <!-- Small subtitle line shown in the Browse view (nitty-gritty context). -->
+    <string name="demo_global_search_browse_subtitle">1 सवाल</string>
+
     <!-- Label shown on the focused question in Browse. -->
     <string name="demo_global_search_focused_label">फ़ोकस किया गया सवाल</string>
 

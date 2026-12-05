@@ -51,6 +51,34 @@ class WhatsNewStudyBookmarksDemoParityTest {
     }
 
     @Test
+    fun theSceneStartsOnTheMainBookmarksScreen() {
+        val scene = source()
+        // The initial phase is the Bookmarks screen, not mid-flow.
+        assertTrue(
+            "the script must start on the bookmarks screen",
+            scene.contains("phase = StudyBookmarksPhase.BOOKMARKS")
+        )
+        // The main Bookmarks screen shows its real top-bar actions.
+        assertTrue(
+            "the bookmarks screen must show the real Select action",
+            scene.contains("R.string.bookmarks_select")
+        )
+        assertTrue(
+            "the bookmarks screen must show the real share/export action",
+            scene.contains("R.string.export_bookmarks")
+        )
+        // The scope is shown (one paper) and the list shows bookmarked rows.
+        assertTrue(
+            "the bookmarks screen must show the paper scope",
+            scene.contains("demo_study_bookmarks_paper_name")
+        )
+        assertTrue(
+            "the bookmarks screen must show the remove-bookmark affordance",
+            scene.contains("R.string.remove_bookmark")
+        )
+    }
+
+    @Test
     fun theSceneEndsOnStudy() {
         val scene = source()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
@@ -79,7 +107,10 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "demo_study_bookmarks_body",
             "demo_study_bookmarks_demo_description",
             "demo_study_bookmarks_paper_name",
-            "demo_study_bookmarks_card_question"
+            "demo_study_bookmarks_card_question",
+            "demo_study_bookmarks_option_a",
+            "demo_study_bookmarks_option_b",
+            "demo_study_bookmarks_option_c"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

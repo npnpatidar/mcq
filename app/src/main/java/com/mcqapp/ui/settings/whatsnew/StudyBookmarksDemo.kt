@@ -12,9 +12,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,13 +53,16 @@ private enum class StudyBookmarksPhase { BOOKMARKS, STUDY }
  * sitting stays inside one paper (a study session's grades belong to one
  * paper), so the action studies that paper's bookmarked questions.
  *
- * The scene shows the Bookmarks screen with a paper scope and the real
- * "Study bookmarks" action ([R.string.bookmarks_study]). Tapping it opens Study
- * on a bookmarked question. The final frame rests on Study, the result of that
- * action. Everything is drawn with the app's own composables and theme tokens,
- * so it reads in light and dark, at every text size and in both languages. The
- * stage it sits in clears the semantics and carries the written description
- * instead, because an animation cannot be read.
+ * The scene shows the real Bookmarks screen layout: top bar with the back
+ * arrow, the "Bookmarks" title, and the actions (the real "Study bookmarks"
+ * button [R.string.bookmarks_study], "Select", and share) - then the scope
+ * trigger showing the chosen paper, then the bookmarked-question list. Tapping
+ * "Study bookmarks" opens Study on a bookmarked question from that paper. The
+ * final frame rests on Study, the result of that action. Everything is drawn
+ * with the app's own composables and theme tokens, so it reads in light and
+ * dark, at every text size and in both languages. The stage it sits in clears
+ * the semantics and carries the written description instead, because an
+ * animation cannot be read.
  */
 @Composable
 internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -71,18 +79,21 @@ internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.hide()
         },
         script = {
+            // 1. Start on the main Bookmarks screen so the context is clear.
             phase = StudyBookmarksPhase.BOOKMARKS
             finger.hide()
-            delay(700)
-            // 1. On the Bookmarks screen, move to the "Study bookmarks" action.
+            delay(900)
+            // 2. Move to the real "Study bookmarks" action in the top bar.
             finger.show(targets.center(TARGET_STUDY_BOOKMARKS) + Offset(0f, 140f))
+            delay(300)
             finger.moveTo(targets.center(TARGET_STUDY_BOOKMARKS))
+            delay(150)
             finger.tap()
-            // 2. Study opens on the bookmarked questions for this paper.
+            // 3. Study opens on the bookmarked questions for this paper.
             phase = StudyBookmarksPhase.STUDY
-            delay(2200)
+            delay(2600)
             finger.hide()
-            delay(600)
+            delay(700)
         }
     )
 
@@ -95,21 +106,28 @@ internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) 
     }
 }
 
-/** The Bookmarks screen: a scoped list with the "Study bookmarks" action. */
+/** The main Bookmarks screen: top bar, scope trigger, and the bookmarked list. */
 @Composable
 private fun BookmarksScopePhase(targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar, like Bookmarks: title with the "Study bookmarks" action.
+        // Top bar, faithful to BookmarksScreen: back, title, and actions.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back)
+                )
+            }
             Text(
                 text = stringResource(R.string.bookmarks),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             TextButton(
@@ -118,19 +136,28 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
             ) {
                 Text(stringResource(R.string.bookmarks_study))
             }
+            TextButton(onClick = {}) {
+                Text(stringResource(R.string.bookmarks_select))
+            }
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = stringResource(R.string.export_bookmarks)
+                )
+            }
         }
 
-        // The scope: this sitting is for one paper's bookmarks.
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.padding(horizontal = 12.dp)
+        // The scope trigger: this sitting is for one paper's bookmarks (real
+        // ScopeTrigger shows the paper title when scoped with no category).
+        Button(
+            onClick = {},
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
         ) {
             Text(
                 text = stringResource(R.string.demo_study_bookmarks_paper_name),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -138,16 +165,35 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
 
         Spacer(Modifier.height(8.dp))
 
-        // A bookmarked question in this scope, for context.
-        Card(
+        // The bookmarked-question list for this paper.
+        BookmarkedRow(
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        BookmarkedRow(
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
+}
+
+/** One bookmarked question row, faithful to the Bookmarks list card. */
+@Composable
+private fun BookmarkedRow(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.demo_study_bookmarks_card_question),
                     style = MaterialTheme.typography.bodyMedium,
@@ -161,7 +207,17 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
                         stringResource(R.string.demo_study_bookmarks_paper_name)
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.BookmarkRemove,
+                    contentDescription = stringResource(R.string.remove_bookmark),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -172,23 +228,26 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
 @Composable
 private fun StudyBookmarksStudyPhase() {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Study top bar context.
+        // Study top bar context: back, title, and the paper scope.
         Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Column {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.study),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = stringResource(R.string.demo_study_bookmarks_paper_name),
@@ -198,6 +257,13 @@ private fun StudyBookmarksStudyPhase() {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            // The question is bookmarked; Study shows its bookmark state.
+            Icon(
+                imageVector = Icons.Default.Bookmark,
+                contentDescription = stringResource(R.string.remove_bookmark),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
         }
 
         // The bookmarked question shown in Study.
@@ -205,31 +271,74 @@ private fun StudyBookmarksStudyPhase() {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             )
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(R.string.demo_study_bookmarks_card_question),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(12.dp))
-                // A quiet cue that this is the study view (answer area).
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        R.string.bookmark_provenance,
+                        stringResource(R.string.demo_study_bookmarks_paper_name)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(16.dp))
+                // Answer options, like the real Study view.
+                StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_a)
+                Spacer(Modifier.height(8.dp))
+                StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_b)
+                Spacer(Modifier.height(8.dp))
+                StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_c)
+                Spacer(Modifier.height(20.dp))
+                // The check action, like the real Study view.
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = stringResource(R.string.show_answer),
+                        text = stringResource(R.string.check),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                     )
                 }
             }
+        }
+    }
+}
+
+/** A simple option row, so the Study card reads like a real MCQ. */
+@Composable
+private fun StudyOptionRow(textRes: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                shape = MaterialTheme.shapes.extraSmall,
+                modifier = Modifier.size(18.dp)
+            ) {}
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(textRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

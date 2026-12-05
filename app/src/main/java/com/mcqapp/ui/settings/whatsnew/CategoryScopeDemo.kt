@@ -1,5 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,11 +11,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -40,16 +50,17 @@ import kotlinx.coroutines.delay
 /** The category scope control in the Browse filter area. */
 private const val TARGET_SCOPE_CONTROL = "browse-scope-control"
 
-/** The Chemistry option inside the scope sheet. */
+/** The Chemistry option inside the scope menu. */
 private const val TARGET_CHEMISTRY = "browse-scope-chemistry"
 
 /**
  * Category/scope filtering in Browse, played as a scene a script loops through.
  *
  * Browse can be narrowed to one category. The learner opens the category scope
- * control, picks a category from the scope sheet, and the list updates right
- * away. This pass shows that real flow with the sample "Chemistry" category:
- * open the scope control, pick Chemistry, and see the list filtered to it.
+ * control, picks a category from the scope menu, and the list updates right
+ * away. This pass shows that real flow on the main Browse screen with the
+ * sample "Chemistry" category: the full Browse screen is visible first, then
+ * the scope control opens, Chemistry is picked, and the list filters to it.
  *
  * The final frame leaves Chemistry selected with the filtered results visible,
  * so a parked stage still shows the end state of the feature.
@@ -63,8 +74,8 @@ private const val TARGET_CHEMISTRY = "browse-scope-chemistry"
 internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    // Whether the scope sheet is open.
-    var sheetOpen by remember { mutableStateOf(false) }
+    // Whether the scope menu is open.
+    var menuOpen by remember { mutableStateOf(false) }
     // The selected category; null means "All categories".
     var selectedCategoryRes by remember { mutableStateOf<Int?>(null) }
 
@@ -72,74 +83,88 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
         active = active,
         finalFrame = {
             // The explanatory frame: Chemistry is selected and the filtered list
-            // is visible, so a parked stage shows the result of the choice.
-            sheetOpen = false
+            // is visible on the main Browse screen, so a parked stage shows the
+            // result of the choice.
+            menuOpen = false
             selectedCategoryRes = R.string.demo_category_scope_category_chemistry
             finger.hide()
         },
         script = {
-            // Reset so every loop starts from the unfiltered Browse view.
-            sheetOpen = false
+            // Reset so every loop starts from the unfiltered main Browse screen.
+            menuOpen = false
             selectedCategoryRes = null
             finger.hide()
-            delay(700)
-            // 1. Move to the category scope control and open the scope sheet.
+            delay(900)
+            // 1. Move to the category scope control on the Browse screen.
             finger.show(targets.center(TARGET_SCOPE_CONTROL) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_SCOPE_CONTROL))
+            delay(350)
+            // 2. Open the scope menu.
             finger.tap()
-            sheetOpen = true
-            delay(900)
-            // 2. Pick Chemistry. The sheet applies the choice immediately.
+            menuOpen = true
+            delay(1000)
+            // 3. Move to Chemistry and pick it. The list filters immediately.
             finger.moveTo(targets.center(TARGET_CHEMISTRY))
+            delay(300)
             finger.tap()
             selectedCategoryRes = R.string.demo_category_scope_category_chemistry
-            sheetOpen = false
+            menuOpen = false
             delay(1800)
+            // Hold the filtered result so the viewer can read it.
             finger.hide()
-            delay(500)
+            delay(900)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            BrowseFilterHeader(
-                selectedCategoryRes = selectedCategoryRes,
-                sheetOpen = sheetOpen,
-                targets = targets,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            // The question list: filtered to Chemistry once a category is chosen.
-            val items = if (selectedCategoryRes == null) {
-                listOf(
-                    R.string.demo_category_scope_q1 to R.string.demo_category_scope_category_physics,
-                    R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
-                    R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
-                )
-            } else {
-                listOf(
-                    R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
-                    R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
-                )
-            }
-            items.forEach { (questionRes, categoryRes) ->
-                QuestionRow(
-                    question = stringResource(questionRes),
-                    category = stringResource(categoryRes),
+        Column(modifier = Modifier.fillMaxSize()) {
+            BrowseTopBar()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                BrowseFilterHeader(
+                    selectedCategoryRes = selectedCategoryRes,
+                    menuOpen = menuOpen,
+                    targets = targets,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
+                // The question list: filtered to Chemistry once a category is chosen.
+                val items = if (selectedCategoryRes == null) {
+                    listOf(
+                        R.string.demo_category_scope_q1 to R.string.demo_category_scope_category_physics,
+                        R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
+                        R.string.demo_category_scope_q4 to R.string.demo_category_scope_category_biology,
+                        R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
+                    )
+                } else {
+                    listOf(
+                        R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
+                        R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
+                    )
+                }
+                items.forEach { (questionRes, categoryRes) ->
+                    QuestionRow(
+                        question = stringResource(questionRes),
+                        category = stringResource(categoryRes),
+                        index = items.indexOf(questionRes to categoryRes) + 1,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
             }
         }
 
-        if (sheetOpen) {
-            ScopeSheet(
+        if (menuOpen) {
+            ScopeMenu(
                 selectedCategoryRes = selectedCategoryRes,
                 targets = targets,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.TopStart)
+                    .padding(start = 8.dp, end = 8.dp, top = 214.dp)
                     .fillMaxWidth()
-                    .padding(10.dp)
             )
         }
 
@@ -147,32 +172,102 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The Browse filter area with the category scope control. */
+/** A compact stand-in for Browse's top app bar. */
+@Composable
+private fun BrowseTopBar() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.demo_category_scope_paper_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = stringResource(R.string.add_question),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.duplicates_title),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.select),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1
+        )
+    }
+}
+
+/** The Browse filter area with search, filter chips and the category scope control. */
 @Composable
 private fun BrowseFilterHeader(
     selectedCategoryRes: Int?,
-    sheetOpen: Boolean,
+    menuOpen: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        OutlinedTextField(
-            value = "",
-            onValueChange = {},
-            readOnly = true,
-            label = {
-                Text(
-                    stringResource(R.string.search_text_tags_options),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        // Search field row with the filter toggle, like the real Browse screen.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = "",
+                onValueChange = {},
+                readOnly = true,
+                label = {
+                    Text(
+                        stringResource(R.string.search_text_tags_options),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowUp,
+                contentDescription = stringResource(R.string.r2_browse_hide_filters),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        // Filter chips row (All / No answer / No explanation / Uncategorized).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FakeChip(label = stringResource(R.string.r2_browse_filter_all), selected = true)
+            FakeChip(label = stringResource(R.string.r2_browse_filter_no_answer), selected = false)
+            FakeChip(label = stringResource(R.string.uncategorized), selected = false)
+        }
         Spacer(Modifier.height(8.dp))
         // The real Browse category filter is a dropdown field labelled "Category".
-        // Tapping it opens the scope picker where a category can be chosen.
+        // Tapping it opens the scope menu where a category can be chosen.
         OutlinedTextField(
             value = if (selectedCategoryRes == null) {
                 stringResource(R.string.all_categories)
@@ -184,7 +279,7 @@ private fun BrowseFilterHeader(
             label = { Text(stringResource(R.string.category)) },
             trailingIcon = {
                 Icon(
-                    if (sheetOpen) Icons.Default.KeyboardArrowUp
+                    if (menuOpen) Icons.Default.KeyboardArrowUp
                     else Icons.Default.KeyboardArrowDown,
                     contentDescription = null
                 )
@@ -196,9 +291,45 @@ private fun BrowseFilterHeader(
     }
 }
 
-/** A small scope sheet listing categories to filter by. */
+/** A small chip stand-in for the Browse filter strip. */
 @Composable
-private fun ScopeSheet(
+private fun FakeChip(label: String, selected: Boolean) {
+    val shape = RoundedCornerShape(8.dp)
+    val container = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val border = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
+    val content = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(container)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** A small scope menu listing categories to filter by. */
+@Composable
+private fun ScopeMenu(
     selectedCategoryRes: Int?,
     targets: DemoTargets,
     modifier: Modifier = Modifier
@@ -213,7 +344,7 @@ private fun ScopeSheet(
     ) {
         Column(
             modifier = Modifier
-                .padding(vertical = 8.dp)
+                .padding(vertical = 6.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
@@ -240,11 +371,16 @@ private fun ScopeSheet(
                     .fillMaxWidth()
                     .demoTarget(targets, TARGET_CHEMISTRY)
             )
+            ScopeOption(
+                label = stringResource(R.string.demo_category_scope_category_biology),
+                selected = false,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
-/** One selectable category row inside the scope sheet. */
+/** One selectable category row inside the scope menu. */
 @Composable
 private fun ScopeOption(label: String, selected: Boolean, modifier: Modifier = Modifier) {
     val container = if (selected) {
@@ -272,21 +408,48 @@ private fun ScopeOption(label: String, selected: Boolean, modifier: Modifier = M
 
 /** A compact question row standing in for a Browse result card. */
 @Composable
-private fun QuestionRow(question: String, category: String, modifier: Modifier = Modifier) {
+private fun QuestionRow(
+    question: String,
+    category: String,
+    index: Int,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = question,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = stringResource(R.string.editor_index, index),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(end = 8.dp, top = 2.dp)
+                )
+                Text(
+                    text = question,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.BookmarkBorder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

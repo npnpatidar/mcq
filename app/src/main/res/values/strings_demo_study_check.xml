@@ -16,7 +16,11 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. Names the real flow (pick, Check, verdict, Next). -->
-    <string name="demo_study_check_demo_description">Live demo: a question with several options, two options are selected, Check is tapped, a Correct result appears with when the card comes back next, then Next moves on.</string>
+    <string name="demo_study_check_demo_description">Live demo: on the Study screen, a question with several options, two options are selected, Check is tapped, a Correct result appears with when the card comes back next, then Next moves on.</string>
+
+    <!-- Stand-in paper title and scope shown in the demo's fake study top bar. -->
+    <string name="demo_study_check_paper_title">Class 6 Science</string>
+    <string name="demo_study_check_scope">All categories</string>
 
     <!-- Sample question and options from the bundled sample paper (q-sci-1,
          states of matter). The demo needs a legible stand-in. -->

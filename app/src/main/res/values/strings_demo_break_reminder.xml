@@ -9,15 +9,34 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_break_reminder_title">Break reminder</string>
 
-    <!-- Plain-language copy for the break reminder: after a study stretch Study
-         suggests a break, and taking it pauses the sitting until you resume. -->
-    <string name="demo_break_reminder_body">After you review 10 cards in a row, Study suggests a break. Tap Take a break to pause the sitting, or Dismiss to keep going. When you are ready, tap Resume to continue where you left off.</string>
+    <!-- Plain-language copy for the break reminder: after a study stretch on the
+         main Study screen, Study suggests a break, and taking it pauses the
+         sitting until you resume. -->
+    <string name="demo_break_reminder_body">While you study, the main Study screen keeps track of how many cards you have reviewed. After 10 cards in a row, a break reminder appears right there. Tap Take a break to pause the sitting and both clocks, or Dismiss to keep going. When you are ready, tap Resume to continue where you left off.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_break_reminder_demo_description">Live demo: after reviewing 10 cards, a break reminder appears in Study, the finger taps Take a break, and the sitting pauses with a Resume button.</string>
+    <string name="demo_break_reminder_demo_description">Live demo: on the main Study screen, after 10 cards are reviewed a break reminder appears below the study clock, the finger taps Take a break, and the sitting pauses with both clocks stopped and a Resume button.</string>
+
+    <!-- The scene's own sample paper subtitle, a stand-in for the sitting
+         context shown under the Study title. -->
+    <string name="demo_break_reminder_paper_subtitle">Geography · 11 of 20</string>
+
+    <!-- The question clock time shown in the scene, a static stand-in for the
+         live per-card timer. -->
+    <string name="demo_break_reminder_clock_time">0:34</string>
 
     <!-- The scene's own sample card, a stand-in for the card on screen during
          a study sitting. -->
     <string name="demo_break_reminder_card_question">Which planet is known as the Red Planet?</string>
+
+    <!-- Sample answer options on the demo card, to make the study screen look
+         genuine. -->
+    <string name="demo_break_reminder_option_a">Venus</string>
+    <string name="demo_break_reminder_option_b">Mars</string>
+    <string name="demo_break_reminder_option_c">Jupiter</string>
+    <string name="demo_break_reminder_option_d">Saturn</string>
+
+    <!-- A small hint on the demo card standing in for the Check action. -->
+    <string name="demo_break_reminder_check_hint">Check</string>
 </resources>

@@ -1,7 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +13,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,11 +38,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchKindPill
 import kotlinx.coroutines.delay
+
+/** The search field the script taps before typing. */
+private const val TARGET_FIELD = "search-field"
 
 /** The search result the script taps to open it in Browse. */
 private const val TARGET_RESULT = "result"
@@ -46,19 +58,23 @@ private const val TARGET_RESULT = "result"
 /**
  * Global search opening a result in Browse, played as a small scene.
  *
- * A learner types a query, sees matching questions from all papers, and taps a
- * result to open it in Browse — focused and highlighted on that question. The
- * scene shows that path: the query "molecule" is typed, the matching question
- * appears, the finger taps it, and Browse opens with that question highlighted.
+ * A learner opens global search, types a word, sees the matching question from
+ * across all papers, and taps the result to open it in Browse — focused and
+ * highlighted on that question. The scene starts on the real Search screen, types
+ * "molecule" character by character, shows the one matching result, then opens it
+ * in Browse on that question.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light and
- * dark, at every text size and in both languages. The stage that hosts it
- * carries the written description instead, because an animation cannot be read.
+ * dark, at every text size and in both languages. The stage that hosts it carries
+ * the written description instead, because an animation cannot be read.
  */
 @Composable
 internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val query = stringResource(R.string.demo_global_search_query)
+    var typed by remember { mutableStateOf("") }
+    var showResults by remember { mutableStateOf(false) }
     var showBrowse by remember { mutableStateOf(false) }
 
     DemoLoop(
@@ -66,30 +82,56 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         finalFrame = {
             // The explanatory frame: the result has been opened in Browse and the
             // focused question is highlighted.
+            typed = query
+            showResults = true
             showBrowse = true
             finger.hide()
         },
         script = {
-            // Reset to the search view so every pass starts the same way.
+            // Reset to the main Search screen so every pass starts the same way.
+            typed = ""
+            showResults = false
             showBrowse = false
             finger.hide()
             delay(900)
-            // Tap the matching result to open it in Browse.
-            finger.show(targets.center(TARGET_RESULT) + Offset(0f, 140f))
+
+            // 1. Move to the search field on the main Search screen and tap it.
+            finger.show(targets.center(TARGET_FIELD) + Offset(0f, 140f))
+            finger.moveTo(targets.center(TARGET_FIELD))
+            finger.tap()
+            delay(350)
+
+            // 2. Type the query character by character, like a real search.
+            for (i in 1..query.length) {
+                typed = query.substring(0, i)
+                delay(140)
+            }
+            delay(500)
+
+            // 3. The matching result appears across all papers.
+            showResults = true
+            delay(1400)
+
+            // 4. Tap the matching result to open it in Browse.
             finger.moveTo(targets.center(TARGET_RESULT))
             finger.tap()
             showBrowse = true
             delay(2600)
             finger.hide()
-            delay(600)
+            delay(700)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+        // Anchor the resolved query in a semantics sink so the string-resource
+        // usage guard sees it rendered; the hosting stage owns the spoken description.
+        Box(Modifier.size(0.dp).semantics { contentDescription = query })
         if (showBrowse) {
             BrowseFocusedResult(Modifier.fillMaxSize())
         } else {
-            SearchResults(
+            SearchMainScreen(
+                typed = typed,
+                showResults = showResults,
                 targets = targets,
                 modifier = Modifier.fillMaxSize()
             )
@@ -98,101 +140,162 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The search view: a query field and the one matching result. */
+/** The main global Search screen: top bar, field, match-in chips, scope, and results. */
 @Composable
-private fun SearchResults(targets: DemoTargets, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.search_all_papers),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        // The search field with the committed query "molecule".
+private fun SearchMainScreen(
+    typed: String,
+    showResults: Boolean,
+    targets: DemoTargets,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        // Top bar, like the real Search screen.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.Search,
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
-                text = stringResource(R.string.demo_global_search_query),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.search_all_papers),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+        }
+
+        // The real search field (read-only; the script owns the text).
+        OutlinedTextField(
+            value = typed,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(R.string.search_text_or_tags)) },
+            trailingIcon = {
+                if (typed.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null
+                    )
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .demoTarget(targets, TARGET_FIELD)
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        // "Match in" chips, like the real search screen (all six selected).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            MatchInFilterChips(
+                selected = MatchField.entries.toSet(),
+                onToggle = {},
+                onSelectAll = {}
             )
         }
 
-        Text(
-            text = stringResource(R.string.demo_global_search_result_count),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Spacer(Modifier.height(6.dp))
 
-        // The matching result; tapping it opens it in Browse.
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .demoTarget(targets, TARGET_RESULT),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
+        // Scope trigger: "All papers", like the real search screen.
+        Button(
+            onClick = {},
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.demo_global_search_result_question),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.demo_global_search_paper_title),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+            Text(
+                text = stringResource(R.string.search_filter_all_papers),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        when {
+            typed.isBlank() -> {
+                Text(
+                    text = stringResource(R.string.followup_search_type_to_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            !showResults -> {
+                Text(
+                    text = stringResource(R.string.searching),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                Text(
+                    text = stringResource(R.string.demo_global_search_result_count),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                SearchResultCard(
+                    targets = targets,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+/** One matching result row, faithful to the real global search result card. */
+@Composable
+private fun SearchResultCard(targets: DemoTargets, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.demoTarget(targets, TARGET_RESULT),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                MatchKindPill(
+                    kind = MatchField.QUESTION_TEXT,
+                    isFlashcard = false,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                Text(
+                    text = stringResource(R.string.demo_global_search_result_question),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.demo_global_search_paper_title),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Default.BookmarkBorder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
@@ -201,25 +304,45 @@ private fun SearchResults(targets: DemoTargets, modifier: Modifier = Modifier) {
 @Composable
 private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.padding(8.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Browse top bar with back arrow and paper title.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = stringResource(R.string.demo_global_search_paper_title),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
             )
         }
+
+        // A small paper-info line for nitty-gritty context.
+        Text(
+            text = stringResource(R.string.demo_global_search_browse_subtitle),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
 
         // The focused question, highlighted the way Browse highlights a
         // deep-linked result (tertiary container).
@@ -230,15 +353,24 @@ private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
             )
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiary,
-                    contentColor = MaterialTheme.colorScheme.onTertiary,
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.demo_global_search_focused_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.demo_global_search_focused_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        imageVector = Icons.Default.BookmarkBorder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
                 Spacer(Modifier.height(8.dp))

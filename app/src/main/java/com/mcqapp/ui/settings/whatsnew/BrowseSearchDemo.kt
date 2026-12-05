@@ -14,14 +14,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
@@ -51,28 +57,56 @@ private const val TARGET_CLEAR = "clear"
 private const val DEMO_QUERY = "water"
 
 /**
- * One result row in the scene: the question text it shows, and whether it is
- * the card the search narrows to.
+ * One result row in the scene: the real question text, its option lines, and
+ * which option ids are correct. The data mirrors the bundled sample paper
+ * (q-sci-1, q-sci-2) so the scene reads like the real Browse list.
  */
-private data class DemoResult(@StringRes val textRes: Int, val matchesWater: Boolean)
+private data class BrowseSearchOption(val label: String, @StringRes val textRes: Int, val correct: Boolean)
+
+private data class DemoResult(
+    val index: Int,
+    @StringRes val textRes: Int,
+    val matchesWater: Boolean,
+    val options: List<BrowseSearchOption>
+)
 
 private val DEMO_RESULTS = listOf(
-    DemoResult(R.string.demo_browse_search_card_other, matchesWater = false),
-    DemoResult(R.string.demo_browse_search_card_match, matchesWater = true)
+    DemoResult(
+        index = 1,
+        textRes = R.string.demo_browse_search_card_other,
+        matchesWater = false,
+        options = listOf(
+            BrowseSearchOption("A", R.string.demo_browse_search_q1_a, correct = false),
+            BrowseSearchOption("B", R.string.demo_browse_search_q1_b, correct = true),
+            BrowseSearchOption("C", R.string.demo_browse_search_q1_c, correct = true),
+            BrowseSearchOption("D", R.string.demo_browse_search_q1_d, correct = false)
+        )
+    ),
+    DemoResult(
+        index = 2,
+        textRes = R.string.demo_browse_search_card_match,
+        matchesWater = true,
+        options = listOf(
+            BrowseSearchOption("A", R.string.demo_browse_search_q2_a, correct = false),
+            BrowseSearchOption("B", R.string.demo_browse_search_q2_b, correct = false),
+            BrowseSearchOption("C", R.string.demo_browse_search_q2_c, correct = true),
+            BrowseSearchOption("D", R.string.demo_browse_search_q2_d, correct = false)
+        )
+    )
 )
 
 /**
  * The Browse search-and-filters feature, played as a scene a script loops
- * through. It follows what a learner does in Browse: open the filters, type a
- * word to narrow the list, and clear the search to see everything again. The
- * search field stays where it is the whole time, the same way Browse keeps it
- * sticky above the list.
+ * through. It follows what a learner does in Browse: start on the normal
+ * Browse screen, open the filters, type a word to narrow the list, and clear
+ * the search to see everything again. The search field stays where it is the
+ * whole time, the same way Browse keeps it sticky above the list.
  *
- * The scene shows the idea, not a live Browse screen: the field, the toggle and
- * the result cards are drawn here, and the script changes their state. The
- * finger never dispatches a touch. A real search in Browse waits a moment
- * before it filters; the scene shows the typed word and the narrowed result
- * right away so the change is easy to follow.
+ * The scene shows the idea, not a live Browse screen: the top bar, the field,
+ * the filter row and the result cards are drawn here, and the script changes
+ * their state. The finger never dispatches a touch. A real search in Browse
+ * waits a moment before it filters; the scene shows the typed word and the
+ * narrowed result so the change is easy to follow.
  *
  * Everything is drawn from the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -100,93 +134,144 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         },
         script = {
             // One pass. The state is reset at the top so a restart of the loop
-            // is identical to its first run.
+            // is identical to its first run: the normal Browse screen, full list
+            // visible, filters tucked away.
             filtersExpanded = false
             query = ""
             finger.hide()
-            delay(700)
+            delay(1200)
             // 1. Open the filters beside the search field.
             finger.show(targets.center(TARGET_FILTER) + Offset(0f, 140f))
+            delay(300)
             finger.moveTo(targets.center(TARGET_FILTER))
             finger.tap()
             filtersExpanded = true
-            delay(900)
+            delay(1200)
             // 2. Tap the search field and type a word. The list narrows to the
             // question that contains it.
             finger.moveTo(targets.center(TARGET_SEARCH))
             finger.tap()
-            query = DEMO_QUERY
-            delay(1800)
+            delay(350)
+            for (i in 1..DEMO_QUERY.length) {
+                query = DEMO_QUERY.substring(0, i)
+                delay(180)
+            }
+            delay(1600)
             // 3. Clear the search. The full list comes back.
             finger.moveTo(targets.center(TARGET_CLEAR))
             finger.tap()
             query = ""
             delay(1400)
             finger.hide()
-            delay(500)
+            delay(700)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            // The search row, kept above the results the way Browse keeps it
-            // sticky: the field takes the space, the filter toggle sits beside it.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxSize()) {
+            // The top bar, like the real Browse screen: back, then the title.
+            FakeBrowseTopBar()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                FakeSearchField(
-                    query = query,
-                    targets = targets,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .demoTarget(targets, TARGET_FILTER),
-                    contentAlignment = Alignment.Center
+                // The search row, kept above the results the way Browse keeps it
+                // sticky: the field takes the space, the filter toggle sits beside it.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        if (filtersExpanded) Icons.Default.KeyboardArrowUp
-                        else Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(
-                            if (filtersExpanded) R.string.r2_browse_hide_filters
-                            else R.string.r2_browse_show_filters
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    FakeSearchField(
+                        query = query,
+                        targets = targets,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .demoTarget(targets, TARGET_FILTER),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (filtersExpanded) Icons.Default.KeyboardArrowUp
+                            else Icons.Default.KeyboardArrowDown,
+                            contentDescription = stringResource(
+                                if (filtersExpanded) R.string.r2_browse_hide_filters
+                                else R.string.r2_browse_show_filters
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-            }
 
-            if (filtersExpanded) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FakeFilterChip(label = stringResource(R.string.r2_browse_filter_all), selected = true)
-                    FakeFilterChip(label = stringResource(R.string.r2_browse_filter_no_answer), selected = false)
+                // The filter chips row, shown when expanded, like Browse.
+                if (filtersExpanded) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FakeFilterChip(
+                            label = stringResource(R.string.r2_browse_filter_all),
+                            selected = true
+                        )
+                        FakeFilterChip(
+                            label = stringResource(R.string.r2_browse_filter_no_answer),
+                            selected = false
+                        )
+                        FakeFilterChip(
+                            label = stringResource(R.string.r2_browse_filter_no_explanation),
+                            selected = false
+                        )
+                        FakeFilterChip(
+                            label = stringResource(R.string.uncategorized),
+                            selected = false
+                        )
+                    }
                 }
-            }
 
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
 
-            visible.forEach { result ->
-                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(
-                        text = stringResource(result.textRes),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(10.dp)
-                    )
+                visible.forEach { result ->
+                    FakeQuestionRow(result = result)
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
 
         finger.Draw()
+    }
+}
+
+/** A drawn stand-in for Browse's top app bar: back arrow and the screen title. */
+@Composable
+private fun FakeBrowseTopBar() {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = stringResource(R.string.browse_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -204,19 +289,19 @@ private fun FakeSearchField(
     val shape = RoundedCornerShape(4.dp)
     Row(
         modifier = modifier
-            .height(48.dp)
+            .height(56.dp)
             .clip(shape)
             .border(1.dp, MaterialTheme.colorScheme.outline, shape)
             .background(MaterialTheme.colorScheme.surface)
             .demoTarget(targets, TARGET_SEARCH)
-            .padding(horizontal = 12.dp),
+            .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val label = stringResource(R.string.search_text_tags_options)
         val showingQuery = query.isNotBlank()
         Text(
             text = if (showingQuery) query else label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = if (showingQuery) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -225,21 +310,24 @@ private fun FakeSearchField(
         )
         if (showingQuery) {
             Box(
-                modifier = Modifier.size(24.dp).demoTarget(targets, TARGET_CLEAR),
+                modifier = Modifier
+                    .size(40.dp)
+                    .demoTarget(targets, TARGET_CLEAR),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Close,
                     contentDescription = stringResource(R.string.clear_search),
-                    modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        } else {
+            Spacer(Modifier.width(8.dp))
         }
     }
 }
 
-/** A small, touchless stand-in for a Browse filter chip. */
+/** A small stand-in for a filter chip: selected chips are tinted, others outlined. */
 @Composable
 private fun FakeFilterChip(label: String, selected: Boolean) {
     val shape = RoundedCornerShape(8.dp)
@@ -247,13 +335,71 @@ private fun FakeFilterChip(label: String, selected: Boolean) {
     else MaterialTheme.colorScheme.surface
     val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
+    val border = if (selected) MaterialTheme.colorScheme.secondaryContainer
+    else MaterialTheme.colorScheme.outline
     Box(
         modifier = Modifier
             .clip(shape)
             .background(container)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape)
+            .border(1.dp, border, shape)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = content, maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * A drawn stand-in for one Browse question row: index, question text and its
+ * options with a correct/other marker, like the real list shows.
+ */
+@Composable
+private fun FakeQuestionRow(result: DemoResult) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = stringResource(R.string.editor_index, result.index),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text(
+                    text = stringResource(result.textRes),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            result.options.forEach { option ->
+                Row(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = if (option.correct) "✓" else "○",
+                        color = if (option.correct) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (option.correct) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.width(20.dp)
+                    )
+                    Text(
+                        text = stringResource(option.textRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     }
 }

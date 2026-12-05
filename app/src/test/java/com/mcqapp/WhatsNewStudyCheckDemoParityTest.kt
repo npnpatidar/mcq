@@ -47,6 +47,19 @@ class WhatsNewStudyCheckDemoParityTest {
     }
 
     @Test
+    fun sceneLooksLikeMainStudyScreen() {
+        val scene = demoSource()
+        // The demo must open on the main Study screen, not a popup/result-only card.
+        assertTrue("scene must show the study top bar back action", scene.contains("R.string.back"))
+        assertTrue("scene must show the Done for now action", scene.contains("R.string.done_for_now"))
+        assertTrue("scene must show the bookmark control", scene.contains("R.string.bookmark_question"))
+        assertTrue("scene must show session reviewed count", scene.contains("R.string.reviewed_this_session"))
+        assertTrue("scene must show the question clock", scene.contains("R.string.question_clock"))
+        assertTrue("scene must show the paper title stand-in", scene.contains("R.string.demo_study_check_paper_title"))
+        assertTrue("scene must show the scope stand-in", scene.contains("R.string.demo_study_check_scope"))
+    }
+
+    @Test
     fun demoStringKeysExistInBothLocales() {
         val en = enStrings()
         val hi = hiStrings()
@@ -54,6 +67,8 @@ class WhatsNewStudyCheckDemoParityTest {
             "demo_study_check_title",
             "demo_study_check_body",
             "demo_study_check_demo_description",
+            "demo_study_check_paper_title",
+            "demo_study_check_scope",
             "demo_study_check_question",
             "demo_study_check_option_a",
             "demo_study_check_option_b",

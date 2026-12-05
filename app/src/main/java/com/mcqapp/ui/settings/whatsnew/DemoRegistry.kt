@@ -6,6 +6,22 @@ import androidx.compose.ui.Modifier
 import com.mcqapp.BuildConfig
 import com.mcqapp.R
 
+/** Feature area a demo belongs to. Used to group demos into browsable sections. */
+internal enum class DemoCategory(@StringRes val titleRes: Int) {
+    STUDY(R.string.whats_new_category_study),
+    BROWSE(R.string.whats_new_category_browse),
+    LIBRARY(R.string.whats_new_category_library),
+    EDITOR(R.string.whats_new_category_editor),
+    TEST(R.string.whats_new_category_test),
+    PROGRESS_SETTINGS(R.string.whats_new_category_progress_settings),
+}
+
+/** One section: a category and the demos that belong to it, in display order. */
+internal data class DemoSection(
+    val category: DemoCategory,
+    val demos: List<DemoCardDef>,
+)
+
 /**
  * One feature demo card on the What's new page.
  *
@@ -19,6 +35,7 @@ import com.mcqapp.R
  */
 internal data class DemoCardDef(
     val id: String,
+    val category: DemoCategory,
     @StringRes val titleRes: Int,
     @StringRes val bodyRes: Int,
     @StringRes val demoDescriptionRes: Int,
@@ -38,6 +55,7 @@ internal data class DemoCardDef(
 internal fun demoCards(): List<DemoCardDef> = listOf(
     DemoCardDef(
         id = "hidden_cards",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_hidden_cards_title,
         bodyRes = R.string.demo_hidden_cards_body,
         demoDescriptionRes = R.string.demo_hidden_cards_demo_description,
@@ -46,6 +64,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "study_check",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_study_check_title,
         bodyRes = R.string.demo_study_check_body,
         demoDescriptionRes = R.string.demo_study_check_demo_description,
@@ -54,6 +73,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "guessing",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_guessing_title,
         bodyRes = R.string.demo_guessing_body,
         demoDescriptionRes = R.string.demo_guessing_demo_description,
@@ -62,6 +82,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "study_scope",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_study_scope_title,
         bodyRes = R.string.demo_study_scope_body,
         demoDescriptionRes = R.string.demo_study_scope_demo_description,
@@ -70,6 +91,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "study_bookmark",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_study_bookmark_title,
         bodyRes = R.string.demo_study_bookmark_body,
         demoDescriptionRes = R.string.demo_study_bookmark_demo_description,
@@ -78,6 +100,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "flashcard_reveal",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_flashcard_reveal_title,
         bodyRes = R.string.demo_flashcard_reveal_body,
         demoDescriptionRes = R.string.demo_flashcard_reveal_demo_description,
@@ -86,6 +109,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "grade_intervals",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_grade_intervals_title,
         bodyRes = R.string.demo_grade_intervals_body,
         demoDescriptionRes = R.string.demo_grade_intervals_demo_description,
@@ -94,6 +118,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "dwell_pause",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_dwell_pause_title,
         bodyRes = R.string.demo_dwell_pause_body,
         demoDescriptionRes = R.string.demo_dwell_pause_demo_description,
@@ -102,6 +127,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "session_summary",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_session_summary_title,
         bodyRes = R.string.demo_session_summary_body,
         demoDescriptionRes = R.string.demo_session_summary_demo_description,
@@ -110,6 +136,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "break_reminder",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_break_reminder_title,
         bodyRes = R.string.demo_break_reminder_body,
         demoDescriptionRes = R.string.demo_break_reminder_demo_description,
@@ -118,6 +145,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "why_this_card",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_why_this_card_title,
         bodyRes = R.string.demo_why_this_card_body,
         demoDescriptionRes = R.string.demo_why_this_card_demo_description,
@@ -126,6 +154,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "tricky_drill",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_tricky_drill_title,
         bodyRes = R.string.demo_tricky_drill_body,
         demoDescriptionRes = R.string.demo_tricky_drill_demo_description,
@@ -134,6 +163,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "browse_search",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_browse_search_title,
         bodyRes = R.string.demo_browse_search_body,
         demoDescriptionRes = R.string.demo_browse_search_demo_description,
@@ -142,6 +172,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "match_in_fields",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_match_in_fields_title,
         bodyRes = R.string.demo_match_in_fields_body,
         demoDescriptionRes = R.string.demo_match_in_fields_demo_description,
@@ -150,6 +181,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "global_search",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_global_search_title,
         bodyRes = R.string.demo_global_search_body,
         demoDescriptionRes = R.string.demo_global_search_demo_description,
@@ -158,6 +190,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "bookmark_browse",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_bookmark_browse_title,
         bodyRes = R.string.demo_bookmark_browse_body,
         demoDescriptionRes = R.string.demo_bookmark_browse_demo_description,
@@ -166,6 +199,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "category_scope",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_category_scope_title,
         bodyRes = R.string.demo_category_scope_body,
         demoDescriptionRes = R.string.demo_category_scope_demo_description,
@@ -174,6 +208,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "selection_bulk",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_selection_bulk_title,
         bodyRes = R.string.demo_selection_bulk_body,
         demoDescriptionRes = R.string.demo_selection_bulk_demo_description,
@@ -182,6 +217,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "bulk_move_copy",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_bulk_move_copy_title,
         bodyRes = R.string.demo_bulk_move_copy_body,
         demoDescriptionRes = R.string.demo_bulk_move_copy_demo_description,
@@ -190,6 +226,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "delete_undo",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_delete_undo_title,
         bodyRes = R.string.demo_delete_undo_body,
         demoDescriptionRes = R.string.demo_delete_undo_demo_description,
@@ -198,6 +235,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "export_share",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_export_share_title,
         bodyRes = R.string.demo_export_share_body,
         demoDescriptionRes = R.string.demo_export_share_demo_description,
@@ -206,6 +244,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "duplicate_merge",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_duplicate_merge_title,
         bodyRes = R.string.demo_duplicate_merge_body,
         demoDescriptionRes = R.string.demo_duplicate_merge_demo_description,
@@ -214,6 +253,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "move_position",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_move_position_title,
         bodyRes = R.string.demo_move_position_body,
         demoDescriptionRes = R.string.demo_move_position_demo_description,
@@ -222,6 +262,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "study_bookmarks",
+        category = DemoCategory.STUDY,
         titleRes = R.string.demo_study_bookmarks_title,
         bodyRes = R.string.demo_study_bookmarks_body,
         demoDescriptionRes = R.string.demo_study_bookmarks_demo_description,
@@ -230,6 +271,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "library_home",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_library_home_title,
         bodyRes = R.string.demo_library_home_body,
         demoDescriptionRes = R.string.demo_library_home_demo_description,
@@ -238,6 +280,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "test_setup",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_test_setup_title,
         bodyRes = R.string.demo_test_setup_body,
         demoDescriptionRes = R.string.demo_test_setup_demo_description,
@@ -246,6 +289,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "create_paper",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_create_paper_title,
         bodyRes = R.string.demo_create_paper_body,
         demoDescriptionRes = R.string.demo_create_paper_demo_description,
@@ -254,6 +298,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "import_preview",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_import_preview_title,
         bodyRes = R.string.demo_import_preview_body,
         demoDescriptionRes = R.string.demo_import_preview_demo_description,
@@ -262,6 +307,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "export_paper",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_export_paper_title,
         bodyRes = R.string.demo_export_paper_body,
         demoDescriptionRes = R.string.demo_export_paper_demo_description,
@@ -270,6 +316,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "quick_capture",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_quick_capture_title,
         bodyRes = R.string.demo_quick_capture_body,
         demoDescriptionRes = R.string.demo_quick_capture_demo_description,
@@ -278,6 +325,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "passages_manager",
+        category = DemoCategory.BROWSE,
         titleRes = R.string.demo_passages_manager_title,
         bodyRes = R.string.demo_passages_manager_body,
         demoDescriptionRes = R.string.demo_passages_manager_demo_description,
@@ -286,6 +334,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "backup_restore",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_backup_restore_title,
         bodyRes = R.string.demo_backup_restore_body,
         demoDescriptionRes = R.string.demo_backup_restore_demo_description,
@@ -294,6 +343,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "welcome_chooser",
+        category = DemoCategory.LIBRARY,
         titleRes = R.string.demo_welcome_chooser_title,
         bodyRes = R.string.demo_welcome_chooser_body,
         demoDescriptionRes = R.string.demo_welcome_chooser_demo_description,
@@ -302,6 +352,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "new_mcq",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_new_mcq_title,
         bodyRes = R.string.demo_new_mcq_body,
         demoDescriptionRes = R.string.demo_new_mcq_demo_description,
@@ -310,6 +361,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "card_type_switch",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_card_type_switch_title,
         bodyRes = R.string.demo_card_type_switch_body,
         demoDescriptionRes = R.string.demo_card_type_switch_demo_description,
@@ -318,6 +370,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "tags_difficulty",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_tags_difficulty_title,
         bodyRes = R.string.demo_tags_difficulty_body,
         demoDescriptionRes = R.string.demo_tags_difficulty_demo_description,
@@ -326,6 +379,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "rich_blocks",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_rich_blocks_title,
         bodyRes = R.string.demo_rich_blocks_body,
         demoDescriptionRes = R.string.demo_rich_blocks_demo_description,
@@ -334,6 +388,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "unsaved_guard",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_unsaved_guard_title,
         bodyRes = R.string.demo_unsaved_guard_body,
         demoDescriptionRes = R.string.demo_unsaved_guard_demo_description,
@@ -342,6 +397,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "editor_queue",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_editor_queue_title,
         bodyRes = R.string.demo_editor_queue_body,
         demoDescriptionRes = R.string.demo_editor_queue_demo_description,
@@ -350,6 +406,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "ai_schema",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_ai_schema_title,
         bodyRes = R.string.demo_ai_schema_body,
         demoDescriptionRes = R.string.demo_ai_schema_demo_description,
@@ -358,6 +415,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "rich_table_cell",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_rich_table_cell_title,
         bodyRes = R.string.demo_rich_table_cell_body,
         demoDescriptionRes = R.string.demo_rich_table_cell_demo_description,
@@ -366,6 +424,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "image_pick",
+        category = DemoCategory.EDITOR,
         titleRes = R.string.demo_image_pick_title,
         bodyRes = R.string.demo_image_pick_body,
         demoDescriptionRes = R.string.demo_image_pick_demo_description,
@@ -374,6 +433,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "test_nav_flag",
+        category = DemoCategory.TEST,
         titleRes = R.string.demo_test_nav_flag_title,
         bodyRes = R.string.demo_test_nav_flag_body,
         demoDescriptionRes = R.string.demo_test_nav_flag_demo_description,
@@ -382,6 +442,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "result_review",
+        category = DemoCategory.TEST,
         titleRes = R.string.demo_result_review_title,
         bodyRes = R.string.demo_result_review_body,
         demoDescriptionRes = R.string.demo_result_review_demo_description,
@@ -390,6 +451,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "daily_goal",
+        category = DemoCategory.PROGRESS_SETTINGS,
         titleRes = R.string.demo_daily_goal_title,
         bodyRes = R.string.demo_daily_goal_body,
         demoDescriptionRes = R.string.demo_daily_goal_demo_description,
@@ -398,6 +460,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "practice_reveal",
+        category = DemoCategory.TEST,
         titleRes = R.string.demo_practice_reveal_title,
         bodyRes = R.string.demo_practice_reveal_body,
         demoDescriptionRes = R.string.demo_practice_reveal_demo_description,
@@ -406,6 +469,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "strict_jump_grid",
+        category = DemoCategory.TEST,
         titleRes = R.string.demo_strict_jump_grid_title,
         bodyRes = R.string.demo_strict_jump_grid_body,
         demoDescriptionRes = R.string.demo_strict_jump_grid_demo_description,
@@ -414,6 +478,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "history_trends",
+        category = DemoCategory.PROGRESS_SETTINGS,
         titleRes = R.string.demo_history_trends_title,
         bodyRes = R.string.demo_history_trends_body,
         demoDescriptionRes = R.string.demo_history_trends_demo_description,
@@ -422,6 +487,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "stats_drilldown",
+        category = DemoCategory.PROGRESS_SETTINGS,
         titleRes = R.string.demo_stats_drilldown_title,
         bodyRes = R.string.demo_stats_drilldown_body,
         demoDescriptionRes = R.string.demo_stats_drilldown_demo_description,
@@ -430,6 +496,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "appearance_settings",
+        category = DemoCategory.PROGRESS_SETTINGS,
         titleRes = R.string.demo_appearance_settings_title,
         bodyRes = R.string.demo_appearance_settings_body,
         demoDescriptionRes = R.string.demo_appearance_settings_demo_description,
@@ -438,6 +505,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "timed_warning",
+        category = DemoCategory.TEST,
         titleRes = R.string.demo_timed_warning_title,
         bodyRes = R.string.demo_timed_warning_body,
         demoDescriptionRes = R.string.demo_timed_warning_demo_description,
@@ -446,6 +514,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
     ),
     DemoCardDef(
         id = "fsrs_reset_guard",
+        category = DemoCategory.PROGRESS_SETTINGS,
         titleRes = R.string.demo_fsrs_reset_guard_title,
         bodyRes = R.string.demo_fsrs_reset_guard_body,
         demoDescriptionRes = R.string.demo_fsrs_reset_guard_demo_description,
@@ -453,3 +522,12 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
         demo = { active, modifier -> FsrsResetGuardDemo(active = active, modifier = modifier) },
     ),
 )
+
+/** Demos grouped by category in display order, preserving per-category demo order. */
+internal fun demoSections(): List<DemoSection> {
+    val byCategory = demoCards().groupBy { it.category }
+    return DemoCategory.entries.mapNotNull { category ->
+        val demos = byCategory[category].orEmpty()
+        if (demos.isEmpty()) null else DemoSection(category = category, demos = demos)
+    }
+}

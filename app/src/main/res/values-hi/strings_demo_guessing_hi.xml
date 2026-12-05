@@ -9,6 +9,9 @@
     <!-- Feature title shown on the what's-new card. Matches the Guessing toggle. -->
     <string name="demo_guessing_title">मैं अनुमान लगा रहा हूँ</string>
 
+    <!-- Paper title shown in the demo's fake Study top bar. -->
+    <string name="demo_guessing_paper_title">नमूना पेपर</string>
+
     <!-- Plain-language copy for the guessing feature: pre-reveal, simplified
          keyed MCQ only. A correct guess is counted as a guess and marked Again
          so it comes back sooner, not as a clean correct. -->

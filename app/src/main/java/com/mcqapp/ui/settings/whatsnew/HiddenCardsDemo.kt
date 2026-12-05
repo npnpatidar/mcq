@@ -74,7 +74,7 @@ private data class DemoHiddenCard(
 private data class HiddenCardsOption(val key: String, @StringRes val textRes: Int)
 
 /** The question on screen: its stem and the options the Study card shows. */
-private data class DemoQuestion(
+private data class HiddenCardsQuestion(
     @StringRes val textRes: Int,
     val options: List<HiddenCardsOption>
 )
@@ -93,8 +93,8 @@ private val VESSELS_OPTIONS = listOf(
     HiddenCardsOption("D", R.string.demo_hidden_cards_vessels_d)
 )
 
-private val DEMO_QUESTION = DemoQuestion(R.string.demo_hidden_cards_card_question, QUESTION_OPTIONS)
-private val DEMO_VESSELS = DemoQuestion(R.string.demo_hidden_cards_card_vessels, VESSELS_OPTIONS)
+private val DEMO_QUESTION = HiddenCardsQuestion(R.string.demo_hidden_cards_card_question, QUESTION_OPTIONS)
+private val DEMO_VESSELS = HiddenCardsQuestion(R.string.demo_hidden_cards_card_vessels, VESSELS_OPTIONS)
 
 /**
  * The hidden-cards feature, played as a scene that follows the real Study

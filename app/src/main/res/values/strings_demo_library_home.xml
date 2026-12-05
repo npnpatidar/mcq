@@ -1,7 +1,9 @@
 <resources>
-    <string name="demo_library_home_title">Study, test, or browse a paper</string>
-    <string name="demo_library_home_body">Each paper card shows how many cards are due and new. Tap Study to start studying, or use Test and Browse for other ways to work through the paper.</string>
-    <string name="demo_library_home_demo_description">Animation: a library paper card shows 3 due and 2 new cards with Study, Test, and Browse actions. A finger taps Study, and the last frame leaves the Study action highlighted.</string>
+    <string name="demo_library_home_title">Your library home</string>
+    <string name="demo_library_home_body">Your papers live on the Library screen. Open a paper to study or browse it, tap + to add a new paper, and use the menu to import questions.</string>
+    <string name="demo_library_home_demo_description">Animation: the Library home shows paper cards with Study, Test, and Browse actions. A finger taps Study on a paper, taps Browse, taps the + button to add a paper, then opens the menu and taps Import. The last frame leaves the Study action highlighted.</string>
     <string name="demo_library_home_paper_name">General Science</string>
     <string name="demo_library_home_paper_meta">24 questions • 30 min</string>
+    <string name="demo_library_home_paper_name_2">Indian History</string>
+    <string name="demo_library_home_paper_meta_2">18 questions • 20 min</string>
 </resources>

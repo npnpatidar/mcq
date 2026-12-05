@@ -50,6 +50,18 @@ class WhatsNewLibraryHomeDemoParityTest {
             "Study action must be a demo target",
             scene.contains("demoTarget(targets, TARGET_STUDY)")
         )
+        assertTrue(
+            "Add FAB must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_ADD)")
+        )
+        assertTrue(
+            "Import action must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_IMPORT)")
+        )
+        assertTrue(
+            "Import must use the real label",
+            scene.contains("R.string.import_questions")
+        )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
     }
 

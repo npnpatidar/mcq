@@ -12,10 +12,10 @@ import java.io.File
  *
  * The scene redraws the import preview/report flow out of its own composables,
  * and nothing structural pins that redraw to what actually ships. These read
- * the source instead and anchor on stable strings: the real import screen
- * labels, notice, badges, and report lines the real flow renders. The string
- * files are also checked for one-for-one en/hi key parity so the demo never
- * ships a missing translation.
+ * the source instead and anchor on stable strings: the real library and import
+ * screen labels, notice, badges, and report lines the real flow renders. The
+ * string files are also checked for one-for-one en/hi key parity so the demo
+ * never ships a missing translation.
  */
 class WhatsNewImportPreviewDemoParityTest {
 
@@ -27,6 +27,19 @@ class WhatsNewImportPreviewDemoParityTest {
             .findAll(File(path).readText())
             .map { it.groupValues[1] }
             .toSet()
+
+    @Test
+    fun theSceneStartsFromTheLibraryAndUsesTheRealImportEntryPoint() {
+        val scene = source()
+        // The flow starts on the main Library screen and enters import from the
+        // menu/drawer, like the real app.
+        assertTrue("the scene must show the Library top bar title", scene.contains("R.string.mcq_app"))
+        assertTrue("the scene must show the menu action", scene.contains("R.string.open_menu"))
+        assertTrue("the scene must show the drawer menu label", scene.contains("R.string.menu"))
+        assertTrue("the scene must show the Import action", scene.contains("R.string.import_questions"))
+        assertTrue("the scene must model the drawer opening", scene.contains("drawerOpen = true"))
+        assertTrue("the scene must move from library to the preview screen", scene.contains("showPreview = true"))
+    }
 
     @Test
     fun theSceneUsesTheRealImportPreviewCopyAndBadges() {
@@ -94,7 +107,12 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_title",
             "demo_import_preview_body",
             "demo_import_preview_demo_description",
+            "demo_import_preview_library_paper_name",
+            "demo_import_preview_library_paper_meta",
+            "demo_import_preview_library_paper_name_two",
+            "demo_import_preview_library_paper_meta_two",
             "demo_import_preview_paper_name",
+            "demo_import_preview_description",
             "demo_import_preview_category_name",
             "demo_import_preview_question_new",
             "demo_import_preview_option_new",

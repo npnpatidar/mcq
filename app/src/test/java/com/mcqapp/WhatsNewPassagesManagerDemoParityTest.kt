@@ -8,10 +8,10 @@ import java.io.File
 /**
  * Parity guards for the passages-manager what's-new demo.
  *
- * The scene redraws the Passages screen out of its own composables, and
- * nothing structural pins that redraw to what actually ships. These read the
- * source and anchor on the stable string names the real Passages screen uses,
- * plus the en/hi key parity for the demo's own strings.
+ * The scene redraws real screens out of its own composables, and nothing
+ * structural pins that redraw to what actually ships. These read the source
+ * and anchor on the stable string names the real Library, Passages and editor
+ * screens use, plus the en/hi key parity for the demo's own strings.
  */
 class WhatsNewPassagesManagerDemoParityTest {
 
@@ -25,15 +25,23 @@ class WhatsNewPassagesManagerDemoParityTest {
             .toSet()
 
     @Test
-    fun theSceneUsesTheRealPassagesLabels() {
+    fun theSceneStartsAtLibraryAndUsesRealLabels() {
         val scene = source("PassagesManagerDemo.kt")
-        // The real Passages screen title and scope trigger.
-        assertTrue("the scene must use the real Passages title", scene.contains("R.string.passages"))
+        // Starts on the Library screen and reaches Passages through the menu.
+        assertTrue("the scene must use the real Library title", scene.contains("R.string.mcq_app"))
+        assertTrue("the scene must use the real menu label", scene.contains("R.string.menu"))
+        assertTrue("the scene must use the real open-menu description", scene.contains("R.string.open_menu"))
+        assertTrue("the scene must use the real Passages label", scene.contains("R.string.passages"))
+    }
+
+    @Test
+    fun theSceneUsesTheRealPassagesManagerLabels() {
+        val scene = source("PassagesManagerDemo.kt")
+        // The real Passages screen scope trigger and row labels.
         assertTrue(
             "the scene must use the real All papers scope label",
             scene.contains("R.string.search_filter_all_papers")
         )
-        // The real member-count and expand/collapse labels on a passage row.
         assertTrue(
             "the scene must use the real passage member count label",
             scene.contains("R.string.passage_member_count")
@@ -46,25 +54,28 @@ class WhatsNewPassagesManagerDemoParityTest {
             "the scene must use the real hide-questions label",
             scene.contains("R.string.hide_passage_questions")
         )
-        // The member row mirrors the real list (index) and opens into Browse.
         assertTrue("the scene must use the real editor index label", scene.contains("R.string.editor_index"))
-        assertTrue("the scene must use the real Browse label", scene.contains("R.string.browse"))
-        assertTrue(
-            "the scene must use the real in-passage label",
-            scene.contains("R.string.in_passage_label")
-        )
+        // The real add/open-passage controls.
+        assertTrue("the scene must use the real new-passage label", scene.contains("R.string.new_passage"))
+        assertTrue("the scene must use the real passage-title label", scene.contains("R.string.passage_title"))
+        assertTrue("the scene must use the real save label", scene.contains("R.string.save"))
     }
 
     @Test
-    fun theSceneTargetsTheExpandControlAndAMember() {
+    fun theSceneTargetsTheMenuPassagesExpandAndAddActions() {
         val scene = source("PassagesManagerDemo.kt")
+        assertTrue("menu must be a demo target", scene.contains("demoTarget(targets, TARGET_MENU)"))
+        assertTrue(
+            "Passages drawer row must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_PASSAGES_DRAWER)")
+        )
         assertTrue(
             "show-questions control must be a demo target",
             scene.contains("demoTarget(targets, TARGET_SHOW_QUESTIONS)")
         )
         assertTrue(
-            "a member row must be a demo target",
-            scene.contains("demoTarget(targets, TARGET_MEMBER)")
+            "add-passage FAB must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_ADD_PASSAGE)")
         )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
     }

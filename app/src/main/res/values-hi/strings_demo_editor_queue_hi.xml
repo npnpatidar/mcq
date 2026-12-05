@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-   What's new demo: editor queue Prev/Next navigation (Batch 8). Per-demo
+   What's new demo: editor queue Prev/Next navigation. Per-demo
    strings live in their own file so future demo cards can be added in parallel
    without touching shared what's-new chrome or other demos.
    Every name is paired one-for-one in values/strings_demo_editor_queue.xml.
@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_editor_queue_demo_description">लाइव डेमो: एडिटर 5 में से 2 सवाल दिखाता है, साथ में Prev और Next बटन हैं। Next टैप किया जाता है और एडिटर 5 में से 3 सवाल पर चला जाता है।</string>
+    <string name="demo_editor_queue_demo_description">लाइव डेमो: मुख्य सवाल एडिटर 5 में से 2 सवाल पर खुलता है, जिसमें पूरे एडिटर के फ़ील्ड और विकल्प दिखते हैं। Next टैप किया जाता है, बदलाव सेव होता है, और एडिटर 5 में से 3 सवाल पर, फिर 5 में से 4 सवाल पर चला जाता है।</string>
 
     <!-- Paper name shown under the editor bar. -->
     <string name="demo_editor_queue_paper_name">विज्ञान क्विज़</string>
@@ -36,4 +36,17 @@
     <string name="demo_editor_queue_q3_opt_b">6</string>
     <string name="demo_editor_queue_q3_opt_c">7</string>
     <string name="demo_editor_queue_q3_opt_d">8</string>
+
+    <!-- The next question after tapping Next again (position 4 of 5). -->
+    <string name="demo_editor_queue_question_four">पृथ्वी का सबसे बड़ा महासागर कौन सा है?</string>
+    <string name="demo_editor_queue_q4_opt_a">प्रशांत महासागर</string>
+    <string name="demo_editor_queue_q4_opt_b">अटलांटिक महासागर</string>
+    <string name="demo_editor_queue_q4_opt_c">हिंद महासागर</string>
+    <string name="demo_editor_queue_q4_opt_d">आर्कटिक महासागर</string>
+
+    <!-- Difficulty value shown in the editor demo. -->
+    <string name="demo_editor_queue_difficulty_value">मध्यम</string>
+
+    <!-- Short explanation shown in the editor demo. -->
+    <string name="demo_editor_queue_explanation">एक सही उत्तर चुनें।</string>
 </resources>

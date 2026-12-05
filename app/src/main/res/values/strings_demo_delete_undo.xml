@@ -9,18 +9,24 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_delete_undo_title">Delete a question with Undo</string>
 
-    <!-- Plain-language copy: delete is never one tap, confirm comes first,
-         then the row is removed and a snackbar offers Undo. -->
-    <string name="demo_delete_undo_body">Deleting a question is never one tap. Tap the delete icon on a question row, then confirm. The question is removed, and a message at the bottom gives you an Undo button to bring it back.</string>
+    <!-- Plain-language copy: starts on the Browse list; delete is never one
+         tap, confirm comes first, then the row is removed and a snackbar offers
+         Undo. -->
+    <string name="demo_delete_undo_body">On the Browse list, deleting a question is never one tap. Tap the delete icon on a question row, then confirm. The question is removed, and a message at the bottom gives you an Undo button to bring it back.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_delete_undo_demo_description">Live demo: a question row in Browse with a delete icon. The delete icon is tapped, a confirmation asks to delete the question, Delete is tapped, a message at the bottom appears with an Undo button, and then Undo is tapped to bring the question back.</string>
+    <string name="demo_delete_undo_demo_description">Live demo: the Browse screen showing a list of questions. The delete icon on a question row is tapped, a confirmation asks to delete the question, Delete is tapped, the question disappears and a message at the bottom appears with an Undo button, and then Undo is tapped to bring the question back.</string>
 
     <!-- Small paper title shown in the demo header, to look like Browse. -->
     <string name="demo_delete_undo_paper_title">Science</string>
 
-    <!-- The scene's own sample card, taken from the bundled sample paper
-         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+         (sample_paper.json) so the demo stays recognisable. -->
     <string name="demo_delete_undo_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_delete_undo_card_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Short explanation line shown under a question row, for a genuine
+         Browse look. -->
+    <string name="demo_delete_undo_explanation">A gas spreads to fill its container; a solid keeps its shape.</string>
 </resources>

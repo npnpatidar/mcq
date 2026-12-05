@@ -62,6 +62,24 @@ class WhatsNewHistoryTrendsDemoParityTest {
     }
 
     @Test
+    fun theSceneStartsOnMainHistoryScreenAndHighlightsTrendThenScrolls() {
+        val scene = demo()
+        // Full-screen main History chrome: back + title + stats icon, like the real screen.
+        assertTrue("must show back icon", scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertTrue("must show stats icon", scene.contains("Icons.Default.QueryStats"))
+        // Starts on the main History view (not the scoped study cue).
+        assertTrue("initial state shows history overview", scene.contains("HistoryOverview("))
+        // Trend is a real target that gets highlighted.
+        assertTrue("trend must be a demo target", scene.contains("demoTarget(targets, TARGET_TREND)"))
+        assertTrue("trend must be highlighted", scene.contains("trendHighlighted = true"))
+        // Scrolls down to reveal weaker areas.
+        assertTrue("scene must simulate scroll", scene.contains("scrollStep"))
+        assertTrue("scene must animate scroll offset", scene.contains("animateDpAsState"))
+        // Shows the history/attempts list too.
+        assertTrue("attempts section must use real attempts label", scene.contains("R.string.attempts"))
+    }
+
+    @Test
     fun demoStringsHaveOneToOneEnHiParity() {
         val en = stringNames("src/main/res/values/strings_demo_history_trends.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_history_trends_hi.xml")
@@ -75,10 +93,15 @@ class WhatsNewHistoryTrendsDemoParityTest {
             "demo_history_trends_trend_meta",
             "demo_history_trends_trend_latest",
             "demo_history_trends_trend_avg",
+            "demo_history_trends_trend_delta",
             "demo_history_trends_weakest_category",
             "demo_history_trends_weakest_meta",
             "demo_history_trends_hardest_question",
             "demo_history_trends_hardest_meta",
+            "demo_history_trends_attempt_title",
+            "demo_history_trends_attempt_meta",
+            "demo_history_trends_attempt_date",
+            "demo_history_trends_attempt_score",
             "demo_history_trends_study_scope",
             "demo_history_trends_study_paper",
             "demo_history_trends_study_cue"

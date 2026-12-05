@@ -9,12 +9,18 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_image_pick_title">Add an image to a question</string>
 
-    <!-- Plain-language copy for picking an image in the editor. -->
-    <string name="demo_image_pick_body">Need to add a picture to a question? In the editor, tap Pick next to the image field and choose one from your device. A preview appears right away so you can check it before you save.</string>
+    <!-- Plain-language copy for inserting an image in the editor. -->
+    <string name="demo_image_pick_body">Need a picture in a question? In the editor, tap Add block, choose Image, then tap Pick next to the image field. A preview appears right away so you can check it before you save.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_image_pick_demo_description">Live demo: an image field in the editor shows a Pick button. The finger taps Pick, and an image preview placeholder appears below the field.</string>
+    <string name="demo_image_pick_demo_description">Live demo: the main question editor screen shows a question and an Add block button. The finger opens the block menu, chooses Image, and an image block appears. The finger then taps Pick on the image block and a preview placeholder appears below the field.</string>
+
+    <!-- Sample question text shown in the editor. -->
+    <string name="demo_image_pick_question_text">Label the parts of the plant cell shown.</string>
+
+    <!-- Sample category shown in the editor. -->
+    <string name="demo_image_pick_category">Biology</string>
 
     <!-- Sample file name shown in the image field after picking. -->
     <string name="demo_image_pick_sample_name">cell-diagram.jpg</string>

@@ -36,19 +36,39 @@ class WhatsNewStrictJumpGridDemoParityTest {
     }
 
     @Test
+    fun theSceneIsAFullStrictTestScreen() {
+        val scene = demo()
+        // Full test-screen chrome, not a snippet.
+        assertTrue("back affordance", scene.contains("R.string.back"))
+        assertTrue("timer", scene.contains("R.string.r2_test_time_remaining"))
+        assertTrue("save and exit", scene.contains("R.string.test_ux_save_and_exit"))
+        assertTrue("bookmark icon", scene.contains("R.string.bookmark_question"))
+        assertTrue("question progress", scene.contains("R.string.question_progress_text"))
+        assertTrue("strict exam label", scene.contains("R.string.strict_exam_aids_hidden_until_submit"))
+        assertTrue("previous", scene.contains("R.string.previous"))
+        assertTrue("next", scene.contains("R.string.next"))
+        // Starts on the main test screen (grid closed, question shown).
+        assertTrue("initial state shows question 5", scene.contains("var currentNumber by remember { mutableIntStateOf(5) }"))
+        assertTrue("grid starts closed", scene.contains("var showGrid by remember { mutableStateOf(false) }"))
+    }
+
+    @Test
     fun theSceneShowsANeutralGridWithNoFeedbackColours() {
         val scene = demo()
         // Every cell uses the same neutral surface, like strict mode.
         assertTrue(scene.contains("MaterialTheme.colorScheme.surfaceVariant"))
         assertTrue(scene.contains("MaterialTheme.colorScheme.onSurfaceVariant"))
-        // No answered/flagged verdict colours — the whole point of the feature.
+        // No answered/flagged verdict colours in the grid — the whole point.
         assertFalse(
             "strict-mode jump grid must not use verdict feedback colours",
             scene.contains("verdictColors()")
         )
-        assertFalse(scene.contains("primaryContainer"))
-        assertFalse(scene.contains("errorContainer"))
-        assertFalse(scene.contains("tertiaryContainer"))
+        assertFalse("no correct/answered feedback colour", scene.contains("correctContainer"))
+        assertFalse("no wrong feedback colour", scene.contains("wrongContainer"))
+        assertFalse("no tricky/flagged feedback colour", scene.contains("trickyContainer"))
+        // The grid cells themselves must not carry status styling.
+        // Grid labels are plain numbers only.
+        assertTrue("grid shows question numbers", scene.contains("(number).toString()"))
     }
 
     @Test
@@ -58,9 +78,12 @@ class WhatsNewStrictJumpGridDemoParityTest {
         assertTrue("final frame must show the grid", scene.contains("finalFrame"))
         assertTrue("final frame must end with the finger hidden", scene.contains("finger.hide()"))
         assertTrue(scene.contains("demoTarget(targets, TARGET_TOGGLE)"))
-        // The script opens the grid.
+        // The script opens the grid, jumps to a question, and returns.
         assertTrue(scene.contains("showGrid = true"))
         assertTrue(scene.contains("showGrid = false"))
+        assertTrue("must jump to an allowed question", scene.contains("currentNumber = 9"))
+        assertTrue("must show jumping back", scene.contains("currentNumber = 5"))
+        assertTrue("must target a grid cell", scene.contains("demoTarget(targets, TARGET_CELL_9)"))
     }
 
     @Test
@@ -73,7 +96,17 @@ class WhatsNewStrictJumpGridDemoParityTest {
             "demo_strict_jump_grid_title",
             "demo_strict_jump_grid_body",
             "demo_strict_jump_grid_demo_description",
-            "demo_strict_jump_grid_question"
+            "demo_strict_jump_grid_paper_title",
+            "demo_strict_jump_grid_question",
+            "demo_strict_jump_grid_q5_a",
+            "demo_strict_jump_grid_q5_b",
+            "demo_strict_jump_grid_q5_c",
+            "demo_strict_jump_grid_q5_d",
+            "demo_strict_jump_grid_q9",
+            "demo_strict_jump_grid_q9_a",
+            "demo_strict_jump_grid_q9_b",
+            "demo_strict_jump_grid_q9_c",
+            "demo_strict_jump_grid_q9_d"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
     }

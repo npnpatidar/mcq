@@ -15,11 +15,26 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_unsaved_guard_demo_description">Live demo: an edited question on the editor screen, Back tapped, and a dialog asking to save, discard, or cancel the unsaved changes.</string>
+    <string name="demo_unsaved_guard_demo_description">Live demo: on the main question editor screen, a question is edited, Back is tapped, and a dialog asks to save, discard, or cancel the unsaved changes.</string>
 
     <!-- The edited question text shown in the demo scene. -->
     <string name="demo_unsaved_guard_question_text">What is the boiling point of water at sea level?</string>
 
     <!-- Small hint under the field to make the "edited" state obvious. -->
     <string name="demo_unsaved_guard_edited_hint">You changed this question but have not saved it yet.</string>
+
+    <!-- Category field label shown in the editor mock. -->
+    <string name="demo_unsaved_guard_category_label">Category</string>
+
+    <!-- Category value shown in the editor mock. -->
+    <string name="demo_unsaved_guard_category_value">Science</string>
+
+    <!-- First option shown in the editor mock. -->
+    <string name="demo_unsaved_guard_option_a">100 °C</string>
+
+    <!-- Second option shown in the editor mock. -->
+    <string name="demo_unsaved_guard_option_b">90 °C</string>
+
+    <!-- Difficulty value shown in the editor mock. -->
+    <string name="demo_unsaved_guard_difficulty_value">Easy</string>
 </resources>

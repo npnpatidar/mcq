@@ -34,12 +34,30 @@ class WhatsNewUnsavedGuardDemoParityTest {
         assertTrue(scene.contains("R.string.save"))
         assertTrue(scene.contains("R.string.cancel"))
         assertTrue(scene.contains("R.string.discard"))
-        // The scene is anchored in the editor (back affordance + editor title).
+    }
+
+    @Test
+    fun theSceneStartsOnTheMainEditorScreen() {
+        val scene = source("UnsavedGuardDemo.kt")
+        // The scene is anchored in the real editor: back affordance, editor
+        // title, queue position, and the main editor sections/actions.
         assertTrue(scene.contains("R.string.back"))
-        assertTrue(scene.contains("R.string.edit_question"))
+        assertTrue(scene.contains("R.string.edit_question_title"))
         assertTrue(scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
-        // The finger must target the back control, and the dialog must be shown.
+        assertTrue(scene.contains("R.string.editor_queue_position"))
+        assertTrue(scene.contains("R.string.prev"))
+        assertTrue(scene.contains("R.string.next"))
+        assertTrue(scene.contains("R.string.question"))
+        assertTrue(scene.contains("R.string.options"))
+        assertTrue(scene.contains("R.string.r2_editor_card_type_multiple_choice"))
+        assertTrue(scene.contains("R.string.add_option"))
+        assertTrue(scene.contains("R.string.difficulty"))
+        assertTrue(scene.contains("R.string.delete_question"))
+        // The finger must target the edited question and the back control, and
+        // the dialog must be shown as the guard.
         assertTrue(scene.contains("demoTarget(targets, TARGET_BACK)"))
+        assertTrue(scene.contains("demoTarget(targets, TARGET_QUESTION)"))
+        assertTrue(scene.contains("demoTarget(targets, TARGET_DIALOG)"))
         assertTrue(scene.contains("showLeaveDialog"))
     }
 
@@ -59,7 +77,12 @@ class WhatsNewUnsavedGuardDemoParityTest {
             "demo_unsaved_guard_body",
             "demo_unsaved_guard_demo_description",
             "demo_unsaved_guard_question_text",
-            "demo_unsaved_guard_edited_hint"
+            "demo_unsaved_guard_edited_hint",
+            "demo_unsaved_guard_category_label",
+            "demo_unsaved_guard_category_value",
+            "demo_unsaved_guard_option_a",
+            "demo_unsaved_guard_option_b",
+            "demo_unsaved_guard_difficulty_value"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

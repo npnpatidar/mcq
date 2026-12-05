@@ -12,5 +12,5 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_fsrs_reset_guard_demo_description">Live demo: the study schedule settings area is shown with a fitted result and a Restore defaults button. The finger taps Restore defaults, and a confirmation dialog opens warning that your fitted weights will be discarded. No reset is performed.</string>
+    <string name="demo_fsrs_reset_guard_demo_description">Live demo: the main Settings screen is shown. The finger scrolls down through the Study section to the study-schedule area, where a fitted result and a Restore defaults button are visible. The finger taps Restore defaults, and a confirmation dialog opens warning that your fitted weights will be discarded. No reset is performed.</string>
 </resources>

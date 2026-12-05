@@ -8,14 +8,21 @@
     <string name="demo_import_preview_title">इम्पोर्ट से पहले फ़ाइल जाँचें</string>
 
     <!-- इम्पोर्ट पूर्वावलोकन और रिपोर्ट की सरल भाषा में व्याख्या। -->
-    <string name="demo_import_preview_body">इम्पोर्ट करने के लिए फ़ाइल चुनें और कुछ भी जोड़ने से पहले आपको पूर्वावलोकन दिखेगा। पूर्वावलोकन में गिनती और बैज दिखते हैं, जैसे नया, डुप्लिकेट या फ़्लैशकार्ड, ताकि आपको पता रहे क्या होगा। अगर फ़ाइल बड़ा बैंक है, तो पूर्वावलोकन में पहली पंक्तियाँ दिखती हैं, लेकिन पूरी फ़ाइल इम्पोर्ट होती है। बैकअप ZIP फ़ाइलें इस स्क्रीन से इम्पोर्ट नहीं होतीं। Import पर टैप करने के बाद, रिपोर्ट दिखाती है कि क्या जोड़ा गया और क्या छोड़ा गया।</string>
+    <string name="demo_import_preview_body">Library से शुरू करें और मेन्यू से Import खोलें। फ़ाइल चुनें और कुछ भी जोड़ने से पहले आपको पूर्वावलोकन दिखेगा। पूर्वावलोकन में पेपर का विवरण, गिनती और बैज दिखते हैं, जैसे नया, डुप्लिकेट या फ़्लैशकार्ड, ताकि आपको पता रहे क्या होगा। अगर फ़ाइल बड़ा बैंक है, तो पूर्वावलोकन में पहली पंक्तियाँ दिखती हैं, लेकिन पूरी फ़ाइल इम्पोर्ट होती है। Import पर टैप करने के बाद, रिपोर्ट दिखाती है कि क्या जोड़ा गया और क्या छोड़ा गया।</string>
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
          जा सकता। -->
-    <string name="demo_import_preview_demo_description">सजीव डेमो: बड़े बैंक की सूचना, प्रश्नों की गिनती और बैज वाला इम्पोर्ट पूर्वावलोकन। उँगली Import पर टैप करती है और पूरा होने की रिपोर्ट दिखती है।</string>
+    <string name="demo_import_preview_demo_description">सजीव डेमो: Library स्क्रीन से मेन्यू खुलता है, Import पर टैप होता है, और पेपर विवरण, बड़े बैंक की सूचना, प्रश्नों की गिनती और बैज वाला फ़ाइल पूर्वावलोकन स्क्रीन दिखता है। उँगली Import पर टैप करती है और पूरा होने की रिपोर्ट दिखती है।</string>
 
-    <!-- पूर्वावलोकन में दिखाया गया नमूना पेपर और श्रेणी। -->
+    <!-- Library स्क्रीन पर दिखाए गए नमूना पेपर। -->
+    <string name="demo_import_preview_library_paper_name">General Science</string>
+    <string name="demo_import_preview_library_paper_meta">20 प्रश्न · 2 श्रेणियाँ</string>
+    <string name="demo_import_preview_library_paper_name_two">History basics</string>
+    <string name="demo_import_preview_library_paper_meta_two">15 प्रश्न · 1 श्रेणी</string>
+
+    <!-- पूर्वावलोकन में दिखाया गया नमूना पेपर विवरण। -->
     <string name="demo_import_preview_paper_name">Sample Bank — English + हिन्दी</string>
+    <string name="demo_import_preview_description">Imported practice set</string>
     <string name="demo_import_preview_category_name">Science</string>
 
     <!-- पूर्वावलोकन पंक्तियों में दिखाए गए नमूना प्रश्न। -->

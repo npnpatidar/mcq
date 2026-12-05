@@ -1,5 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
     <string name="demo_welcome_chooser_title">Choose how to start</string>
     <string name="demo_welcome_chooser_body">On a genuine first run, pick how to begin: try the sample paper, create your own, or import a bank you already have.</string>
-    <string name="demo_welcome_chooser_demo_description">Animation: a first-run welcome chooser shows three options — Try the sample, Create a paper, and Import a bank. A finger moves to Try the sample and taps it, and the last frame leaves the chooser on screen with Try the sample highlighted.</string>
+    <string name="demo_welcome_chooser_demo_description">Animation: on the empty Library screen a first-run welcome chooser appears with three options — Try the sample, Create a paper, and Import a bank. A finger points to Create a paper, then Import a bank, then moves to Try the sample and taps it. The chooser closes and the sample paper loads into the library. The last frame leaves the first-run screen with the chooser open and Try the sample highlighted.</string>
+    <string name="demo_welcome_chooser_sample_name">Sample paper</string>
+    <string name="demo_welcome_chooser_sample_meta">10 questions · Ready to study</string>
 </resources>

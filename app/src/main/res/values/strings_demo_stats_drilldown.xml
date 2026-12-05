@@ -9,16 +9,25 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_stats_drilldown_title">Drill into your stats</string>
 
-    <!-- Plain-language copy: pick a scope, switch tabs, tap a bar to open the
-         card behind it, and see that sections appear only when there is data. -->
-    <string name="demo_stats_drilldown_body">In Statistics, pick one paper or All papers at the top, then switch tabs such as Retention to see how you are doing. Tap a bar to open the card behind it and see that card\u2019s memory and review history. Each section appears only when there is data to show.</string>
+    <!-- Plain-language copy: start on Progress/Stats, pick a scope, switch tabs,
+         tap a category row to open the card behind it, and see the details. -->
+    <string name="demo_stats_drilldown_body">Start on the Progress screen to see your stats at a glance. Pick one paper, switch to the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_stats_drilldown_demo_description">Live demo: Statistics is narrowed to one paper, the Retention tab opens, a weak bar is tapped, and the details for that card appear.</string>
+    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Progress tab, a paper is selected, the Retention tab shows category rows, a weak category row is tapped, and the details for that card appear.</string>
 
     <!-- The paper name shown on the scope chip in the scene. -->
     <string name="demo_stats_drilldown_paper_name">Science \u2014 Class 6</string>
+
+    <!-- A stronger category row in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_strong">Living things</string>
+
+    <!-- The weak category row the finger taps in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_weak">Matter and materials</string>
+
+    <!-- Another category row in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_mid">Earth and space</string>
 
     <!-- The sample question shown in the card details sheet. -->
     <string name="demo_stats_drilldown_card_question">Which two statements about the states of matter are correct?</string>

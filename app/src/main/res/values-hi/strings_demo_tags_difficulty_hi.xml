@@ -14,8 +14,20 @@
     <string name="demo_tags_difficulty_body">सवाल संपादित करते समय आप एक-एक करके टैग जोड़ सकते हैं। टैग लिखें और उसे चिप बनाने के लिए जोड़ें दबाएँ; ऐप उसे साफ़ कर देता है और एक ही टैग दो बार नहीं रखता। आप उसी फ़ॉर्म में सवाल की कठिनाई और अंक भी सेट कर सकते हैं।</string>
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
-         सकता। असली प्रवाह (टैग चिप जोड़ना, फिर कठिनाई और अंक बदलना) बताता है। -->
-    <string name="demo_tags_difficulty_demo_description">सजीव डेमो: एक टैग लिखा जाता है और चिप के रूप में जोड़ा जाता है, फिर संपादक में कठिनाई और अंक बदले जाते हैं।</string>
+         सकता। असली प्रवाह (संपादक पर शुरू, टैग क्षेत्र तक स्क्रॉल, टैग चिप
+         जोड़ना, फिर कठिनाई और अंक बदलना) बताता है। -->
+    <string name="demo_tags_difficulty_demo_description">सजीव डेमो: सवाल संपादक में स्क्रीन टैग क्षेत्र तक स्क्रॉल करती है, एक टैग लिखा जाता है और चिप के रूप में जोड़ा जाता है, फिर कठिनाई और अंक बदले जाते हैं।</string>
+
+    <!-- संपादक डेमो में दिखाया गया नमूना सवाल। -->
+    <string name="demo_tags_difficulty_question_text">2x + 3 = 7 में x का मान क्या है?</string>
+
+    <!-- संपादक डेमो में दिखाए गए नमूना विकल्प। -->
+    <string name="demo_tags_difficulty_option_a">1</string>
+    <string name="demo_tags_difficulty_option_b">2</string>
+    <string name="demo_tags_difficulty_option_c">3</string>
+
+    <!-- संपादक डेमो में दिखाया गया छोटा स्पष्टीकरण। -->
+    <string name="demo_tags_difficulty_explanation">3 घटाएँ, फिर 2 से भाग दें।</string>
 
     <!-- जोड़ने से पहले Add tag फ़ील्ड में लिखा गया टैग। -->
     <string name="demo_tags_difficulty_tag_draft">Algebra</string>

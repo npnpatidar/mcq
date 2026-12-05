@@ -9,25 +9,25 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_bulk_move_copy_title">Move or copy questions in bulk</string>
 
-    <!-- Plain-language copy for bulk move/copy. Says how to select questions,
-         move or copy them to another category, and what the cross-paper warning
-         tells you before you confirm. -->
-    <string name="demo_bulk_move_copy_body">Select the questions you want to move, then tap Move. Choose a destination category to move them there, or switch to Copy to keep the originals where they are. If you move questions to another paper, the app warns you first: each card\'s schedule and review history move with it. If the destination paper already has a card for that question, the destination card keeps its own history and the source history for that question is left behind.</string>
+    <!-- Plain-language copy for bulk move/copy. Says how to start from Browse,
+         select questions, use the Move action, choose Move or Copy, pick a
+         destination paper and category, and what the cross-paper warning tells
+         you before you confirm. -->
+    <string name="demo_bulk_move_copy_body">In Browse, tap Select, then pick the questions you want to move. Tap Move to open the move dialog. You can switch between Move and Copy, then choose the destination paper and the category inside it. If you move questions to another paper, the app warns you first: each card\'s schedule and review history move with it. If the destination paper already has a card for that question, the destination card keeps its own history and the source history for that question is left behind.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. Names the real flow (select, Move, destination picker, moved
-         confirmation) and the disclosure. -->
-    <string name="demo_bulk_move_copy_demo_description">Live demo: two questions are selected, Move is tapped, a destination picker opens with a cross-paper warning, a destination category is chosen, and a moved confirmation appears.</string>
+         read. Names the real flow (Browse list, Select, pick questions, Move,
+         choose Move/Copy, pick destination paper, pick category, confirmation)
+         and the disclosure. -->
+    <string name="demo_bulk_move_copy_demo_description">Live demo: the Browse list opens, Select is tapped, two questions are picked, Move is opened, Copy and Move are shown, a different destination paper is chosen, the cross-paper warning appears, a destination category is picked, and a moved confirmation appears.</string>
 
-    <!-- Selection count shown in the demo selection bar. %1$d is the number. -->
-    <plurals name="demo_bulk_move_copy_selected_count">
-        <item quantity="one">%1$d selected</item>
-        <item quantity="other">%1$d selected</item>
-    </plurals>
+    <!-- Paper title shown in the demo Browse top bar (the source paper). -->
+    <string name="demo_bulk_move_copy_source_paper">Sample Bank — English + हिन्दी</string>
 
-    <!-- Sample question rows shown in the selection list. -->
-    <string name="demo_bulk_move_copy_question_one">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
-    <string name="demo_bulk_move_copy_question_two">A right-angled triangle has the measurements below. What is the length of the hypotenuse?</string>
+    <!-- Sample question rows shown in the selection list (real sample q-sci-1
+         and q-sci-2 from the bundled sample paper). -->
+    <string name="demo_bulk_move_copy_question_one">Which two statements about the states of matter are correct?</string>
+    <string name="demo_bulk_move_copy_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
 
     <!-- Sample destination paper name shown in the move dialog (a different
          paper, so the cross-paper disclosure is visible). -->

@@ -6,13 +6,13 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Parity guards for the create-paper / add-first-question what's-new demo.
+ * Parity guards for the create-a-new-paper what's-new demo.
  *
- * The scene redraws the empty-paper nudge and the editor it opens out of its
- * own composables, and nothing structural pins that redraw to what actually
- * ships. These read the source and the string resources instead and anchor on
- * stable names: the real string ids the nudge and editor use, and the demo-
- * target id the script taps.
+ * The scene redraws the library screen and the New paper dialog out of its own
+ * composables, and nothing structural pins that redraw to what actually ships.
+ * These read the source and the string resources instead and anchor on stable
+ * names: the real string ids the library and dialog use, the demo-target ids
+ * the script taps, and the final frame that a parked stage leaves behind.
  */
 class WhatsNewCreatePaperDemoParityTest {
 
@@ -25,36 +25,54 @@ class WhatsNewCreatePaperDemoParityTest {
         Regex("""<string name="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.toList()
 
     @Test
-    fun theSceneUsesTheRealAddFirstQuestionStrings() {
+    fun theSceneUsesTheRealLibraryAndNewPaperStrings() {
         val scene = source("CreatePaperDemo.kt")
-        // The flow the scene shows is the real library nudge: an empty paper
-        // explains it has no questions yet and offers the add-first-question
-        // button that opens the new-question editor.
-        assertTrue(scene.contains("R.string.of_empty_paper_hint"))
-        assertTrue(scene.contains("R.string.of_add_first_question"))
-        assertTrue(scene.contains("R.string.new_question_title"))
-        assertTrue(scene.contains("R.string.question"))
+        // The flow starts on the real Library screen and opens the real New
+        // paper dialog, so the demo must speak the same strings as the app.
+        assertTrue(scene.contains("R.string.mcq_app"))
+        assertTrue(scene.contains("R.string.open_menu"))
+        assertTrue(scene.contains("R.string.library_more_actions"))
+        assertTrue(scene.contains("R.string.new_paper"))
+        assertTrue(scene.contains("R.string.title"))
+        assertTrue(scene.contains("R.string.description"))
+        assertTrue(scene.contains("R.string.duration_minutes_0_untimed"))
+        assertTrue(scene.contains("R.string.negative_marking_e_g_0_33"))
+        assertTrue(scene.contains("R.string.save"))
+        assertTrue(scene.contains("R.string.cancel"))
     }
 
     @Test
-    fun theSceneTargetsTheAddFirstQuestionButton() {
+    fun theSceneStartsOnTheLibraryAndTargetsTheAddAndSaveActions() {
         val scene = source("CreatePaperDemo.kt")
-        // The script taps the add-first-question button — the action the
-        // feature teaches.
+        // The script must tap the add-paper FAB, then the name field, then Save.
         assertTrue(
-            "add-first-question button must be a demo target",
-            scene.contains("demoTarget(targets, TARGET_ADD_FIRST)")
+            "add-paper FAB must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_FAB)")
         )
+        assertTrue(
+            "name field must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_NAME_FIELD)")
+        )
+        assertTrue(
+            "save action must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_SAVE)")
+        )
+        // The flow opens the New paper dialog during the script.
+        assertTrue("script must open the dialog", scene.contains("dialogOpen = true"))
     }
 
     @Test
-    fun theFinalFrameShowsTheEditorOpen() {
+    fun theFinalFrameShowsTheCreatedPaperOnTheLibrary() {
         val scene = source("CreatePaperDemo.kt")
-        // The parked/explanatory frame must leave the editor visible, not the
-        // empty paper card.
+        // The parked/explanatory frame must leave the library visible with the
+        // new paper created, not stuck mid-dialog.
         assertTrue(
-            "final frame must show the editor open",
-            scene.contains("editorOpen = true")
+            "final frame must close the dialog",
+            scene.contains("dialogOpen = false")
+        )
+        assertTrue(
+            "final frame must show the created paper",
+            scene.contains("paperCreated = true")
         )
         assertTrue(
             "final frame must hide the finger",

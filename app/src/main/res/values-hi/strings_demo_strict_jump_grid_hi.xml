@@ -15,8 +15,22 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_strict_jump_grid_demo_description">लाइव डेमो: सख्त परीक्षा मोड में प्रश्न पर जाएँ दबाया जाता है और नंबर वाला प्रश्न ग्रिड खुलता है। हर सेल एक जैसा तटस्थ रंग का है, बिना हल किए या फ़्लैग किए की कोई प्रतिक्रिया।</string>
+    <string name="demo_strict_jump_grid_demo_description">लाइव डेमो: सख्त परीक्षा की टेस्ट स्क्रीन पर, प्रश्न पर जाएँ दबाया जाता है और नंबर वाला प्रश्न ग्रिड खुलता है। हर सेल एक जैसा तटस्थ रंग का है। एक प्रश्न चुनकर वहाँ जाया जाता है, एक उत्तर चुना जाता है, फिर ग्रिड दोबारा खोलकर दूसरे प्रश्न पर जाया जाता है — बिना हल किए या फ़्लैग किए की किसी प्रतिक्रिया के।</string>
 
-    <!-- A short stand-in question shown behind the closed grid. -->
-    <string name="demo_strict_jump_grid_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <!-- Mock paper title shown in the demo top bar. -->
+    <string name="demo_strict_jump_grid_paper_title">भौतिकी · मॉक टेस्ट</string>
+
+    <!-- Question 5 (initial screen): stem and options. -->
+    <string name="demo_strict_jump_grid_question">कमरे के तापमान पर कौन-सी धातु तरल होती है?</string>
+    <string name="demo_strict_jump_grid_q5_a">लोहा</string>
+    <string name="demo_strict_jump_grid_q5_b">पारा</string>
+    <string name="demo_strict_jump_grid_q5_c">ताँबा</string>
+    <string name="demo_strict_jump_grid_q5_d">एल्युमिनियम</string>
+
+    <!-- Question 9 (jump target): stem and options. -->
+    <string name="demo_strict_jump_grid_q9">विद्युत धारा की SI इकाई क्या है?</string>
+    <string name="demo_strict_jump_grid_q9_a">एम्पीयर</string>
+    <string name="demo_strict_jump_grid_q9_b">वोल्ट</string>
+    <string name="demo_strict_jump_grid_q9_c">ओम</string>
+    <string name="demo_strict_jump_grid_q9_d">वाट</string>
 </resources>

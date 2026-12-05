@@ -1,6 +1,8 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +14,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -28,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
-/** The delete icon on the question row the learner taps first. */
+/** The delete icon on the first question row the learner taps. */
 private const val TARGET_DELETE = "delete-row"
 
 /** The Delete button in the confirmation dialog. */
@@ -51,11 +62,13 @@ private const val TARGET_UNDO = "undo-action"
  * never one tap: the learner taps the delete icon on the row, confirms in a
  * dialog, the question is removed, and a snackbar offers Undo to bring it back.
  *
- * The scene follows that real path. It shows the confirm step, then the deleted
- * state with the Undo snackbar, and then taps Undo to restore the row. The
- * final frame holds the Undo snackbar over the deleted row, so a parked stage
- * still shows both the confirmation result and the way back. The finger is
- * theatre and never dispatches a touch; the script drives the scene's own state.
+ * The scene starts on the main Browse screen (top bar, search row, and a list
+ * of questions) so the starting point is the real screen. It then shows the
+ * confirm step, the deleted state with the Undo snackbar, and finally taps Undo
+ * to restore the row. The final frame holds the Undo snackbar over the list with
+ * the row removed, so a parked stage still shows both the result and the way
+ * back. The finger is theatre and never dispatches a touch; the script drives
+ * the scene's own state.
  */
 @Composable
 internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -76,51 +89,60 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.hide()
         },
         script = {
-            // Reset so every pass starts with the row present and nothing open.
+            // Reset so every pass starts on the main Browse list with nothing open.
             showConfirm = false
             deleted = false
             snackbarVisible = false
             finger.hide()
-            delay(700)
-            // 1. Tap the delete icon on the row. Deleting is never one tap.
-            finger.show(targets.center(TARGET_DELETE) + Offset(0f, 140f))
+            delay(900)
+            // 1. Move to the delete icon on the first question row.
+            finger.show(targets.center(TARGET_DELETE) + Offset(0f, 160f))
+            delay(200)
             finger.moveTo(targets.center(TARGET_DELETE))
+            delay(150)
+            // 2. Tap delete — a confirmation dialog appears (never one tap).
             finger.tap()
             showConfirm = true
             delay(1200)
-            // 2. Confirm the delete in the dialog.
+            // 3. Move to Delete in the dialog and confirm.
             finger.moveTo(targets.center(TARGET_CONFIRM_DELETE))
+            delay(150)
             finger.tap()
             showConfirm = false
             deleted = true
             snackbarVisible = true
             delay(1400)
-            // 3. Tap Undo to bring the question back.
+            // 4. The question is gone; tap Undo on the snackbar to bring it back.
             finger.moveTo(targets.center(TARGET_UNDO))
+            delay(150)
             finger.tap()
             deleted = false
             snackbarVisible = false
-            delay(1200)
+            delay(1400)
+            // Hold the restored list so the ending is clear.
             finger.hide()
-            delay(500)
+            delay(700)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = stringResource(R.string.demo_delete_undo_paper_title),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            DemoBrowseTopBar()
+            DemoSearchRow()
             if (!deleted) {
-                QuestionRow(targets = targets)
-            } else {
-                // The row is gone after delete; keep the space calm and empty.
-                Spacer(modifier = Modifier.weight(1f))
+                DemoBrowseQuestionCard(
+                    index = 1,
+                    questionRes = R.string.demo_delete_undo_card_question,
+                    targets = targets,
+                    deleteTargetName = TARGET_DELETE
+                )
             }
+            DemoBrowseQuestionCard(
+                index = if (deleted) 1 else 2,
+                questionRes = R.string.demo_delete_undo_card_question_two,
+                targets = targets,
+                deleteTargetName = null
+            )
         }
 
         // The confirmation dialog. Drawn inside the scene (not a real window)
@@ -150,42 +172,215 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A simplified Browse question row with a delete icon, the tap target. */
+/** Top bar mirroring Browse's normal (non-selection) mode. */
 @Composable
-private fun QuestionRow(targets: DemoTargets) {
+private fun DemoBrowseTopBar() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, end = 2.dp, top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(10.dp)
+        )
+        Text(
+            text = stringResource(R.string.demo_delete_undo_paper_title),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            Icons.Default.Add,
+            contentDescription = stringResource(R.string.add_question),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+        TextButton(onClick = {}) {
+            Text(stringResource(R.string.duplicates_title))
+        }
+        TextButton(onClick = {}) {
+            Text(stringResource(R.string.select))
+        }
+    }
+}
+
+/** A small stand-in for Browse's search row, giving the normal-list context. */
+@Composable
+private fun DemoSearchRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val shape = RoundedCornerShape(6.dp)
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp)
+                .clip(shape)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.search_text_tags_options),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            Icons.Default.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.r2_browse_show_filters),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(6.dp)
+        )
+    }
+}
+
+/** A Browse-style question card with the action row, like a real list row. */
+@Composable
+private fun DemoBrowseQuestionCard(
+    index: Int,
+    @StringRes questionRes: Int,
+    targets: DemoTargets,
+    deleteTargetName: String?
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = stringResource(R.string.demo_delete_undo_card_question),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.width(4.dp))
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .demoTarget(targets, TARGET_DELETE),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(
+                    text = stringResource(R.string.editor_index, index),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(end = 8.dp, top = 2.dp)
+                )
+                Text(
+                    text = stringResource(questionRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            DemoOptionRow(label = "A", correct = false)
+            DemoOptionRow(label = "B", correct = true)
+            DemoOptionRow(label = "C", correct = true)
+            DemoOptionRow(label = "D", correct = false)
+
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Icon(
+                    Icons.Default.Lightbulb,
+                    contentDescription = stringResource(R.string.explanation),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.demo_delete_undo_explanation),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    Icons.Default.KeyboardArrowUp,
+                    contentDescription = stringResource(R.string.move_up),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.move_down),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.edit_question),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.browse_move_to_position),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+                Icon(
+                    Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(R.string.browse_add_bookmark),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+                val deleteModifier = if (deleteTargetName != null) {
+                    Modifier
+                        .padding(6.dp)
+                        .size(20.dp)
+                        .demoTarget(targets, TARGET_DELETE)
+                } else {
+                    Modifier.padding(6.dp).size(20.dp)
+                }
+                Icon(
+                    Icons.Default.Delete,
                     contentDescription = stringResource(R.string.delete_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = deleteModifier
                 )
             }
         }
+    }
+}
+
+/** One option line with a correct/incorrect marker, like Browse shows. */
+@Composable
+private fun DemoOptionRow(label: String, correct: Boolean) {
+    val color = if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (correct) "✓" else "○",
+            color = color,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (correct) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.width(20.dp)
+        )
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
@@ -238,8 +433,8 @@ private fun UndoSnackbar(targets: DemoTargets, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = MaterialTheme.shapes.small,
-        shadowElevation = 4.dp
+        shape = MaterialTheme.shapes.extraSmall,
+        shadowElevation = 6.dp
     ) {
         Row(
             modifier = Modifier
@@ -250,9 +445,7 @@ private fun UndoSnackbar(targets: DemoTargets, modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(R.string.browse_single_deleted),
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.weight(1f)
             )
             TextButton(
                 onClick = {},
@@ -260,8 +453,7 @@ private fun UndoSnackbar(targets: DemoTargets, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = stringResource(R.string.undo),
-                    color = MaterialTheme.colorScheme.inversePrimary,
-                    fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.inversePrimary
                 )
             }
         }

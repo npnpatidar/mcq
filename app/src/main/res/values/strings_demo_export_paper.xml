@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_export_paper_demo_description">Live demo: a paper in the library. The finger taps Export, a format chooser opens, the finger picks a format, and then taps Save.</string>
+    <string name="demo_export_paper_demo_description">Live demo: the Library screen shows a paper card. The finger taps Export, the format chooser opens, the finger picks a format, chooses PDF, then taps Save.</string>
 
     <!-- Sample context shown in the scene. -->
     <string name="demo_export_paper_paper_name">General Science</string>

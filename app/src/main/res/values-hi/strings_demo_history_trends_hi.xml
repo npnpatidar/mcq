@@ -16,13 +16,14 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_history_trends_demo_description">लाइव डेमो: इतिहास में रुझान, सबसे कमज़ोर श्रेणियाँ, और सबसे कठिन प्रश्न दिखते हैं। सबसे कमज़ोर श्रेणी वाली पंक्ति पर टैप किया जाता है, और पढ़ाई सिर्फ उसी श्रेणी के लिए खुलती है।</string>
+    <string name="demo_history_trends_demo_description">लाइव डेमो: मुख्य इतिहास स्क्रीन पर रुझान और प्रयासों की सूची दिखती है। एक रुझान हाइलाइट होता है, फिर सूची नीचे स्क्रॉल होकर सबसे कमज़ोर श्रेणियाँ और सबसे कठिन प्रश्न दिखाती है। सबसे कमज़ोर श्रेणी वाली पंक्ति पर टैप किया जाता है, और पढ़ाई सिर्फ उसी श्रेणी के लिए खुलती है।</string>
 
     <!-- Sample trend row. -->
     <string name="demo_history_trends_trend_title">सैंपल पेपर</string>
-    <string name="demo_history_trends_trend_meta">टेस्ट · 3 प्रयास</string>
-    <string name="demo_history_trends_trend_latest">नवीनतम 72%</string>
-    <string name="demo_history_trends_trend_avg">औसत 65%</string>
+    <string name="demo_history_trends_trend_meta">टेस्ट · 3 प्रयास · पूरा पेपर</string>
+    <string name="demo_history_trends_trend_latest">72%</string>
+    <string name="demo_history_trends_trend_avg">सबसे अच्छा 72% · औसत 65%</string>
+    <string name="demo_history_trends_trend_delta">▲ +12 पहले प्रयास से</string>
 
     <!-- Sample weakest category row. -->
     <string name="demo_history_trends_weakest_category">बीजगणित</string>
@@ -31,6 +32,12 @@
     <!-- Sample hardest question row. -->
     <string name="demo_history_trends_hardest_question">प्रकाश-संश्लेषण के लिए कौन-सी गैस ज़रूरी है?</string>
     <string name="demo_history_trends_hardest_meta">70% गलत · 10% छोड़े गए · 10 प्रयास</string>
+
+    <!-- Sample attempt row (resume an attempt). -->
+    <string name="demo_history_trends_attempt_title">सैंपल पेपर</string>
+    <string name="demo_history_trends_attempt_meta">पूरा पेपर · तय</string>
+    <string name="demo_history_trends_attempt_date">05 Dec 2026, 10:30</string>
+    <string name="demo_history_trends_attempt_score">18/25</string>
 
     <!-- The scoped Study view shown after tapping the weakest row. -->
     <string name="demo_history_trends_study_scope">बीजगणित</string>

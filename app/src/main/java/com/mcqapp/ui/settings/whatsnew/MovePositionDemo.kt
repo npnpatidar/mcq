@@ -13,14 +13,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,10 +50,13 @@ import kotlinx.coroutines.delay
 /** The move-to-position action on the question row the learner taps. */
 private const val TARGET_MOVE_TO_POSITION = "move-to-position"
 
+/** The position field in the move-to-position dialog. */
+private const val TARGET_POSITION_FIELD = "position-field"
+
 /** The Apply button in the move-to-position dialog. */
 private const val TARGET_CONFIRM_MOVE = "confirm-move"
 
-/** A small row model for the demo: a stable id, a position label, and text. */
+/** A small row model for the demo: a stable id and its question text. */
 private data class MoveDemoRow(val id: String, val labelRes: Int)
 
 /** The starting order: question 3 is last, so moving it to position 1 is visible. */
@@ -63,15 +74,16 @@ private val MOVED_ORDER = listOf(
 )
 
 /**
- * Move a question to an exact position in Browse, played as a scene. In a
- * passage group (sample "The Water Cycle", passage-1) the learner taps the
- * move-to-position action on a question, enters a reachable position in the
- * dialog, and confirms. The question moves to that position; the reachable range
- * keeps the move inside the group. The passage header's own up/down arrows
- * reorder the whole passage block (shown on the header for context).
+ * Move a question to an exact position in Browse, played as a scene. The scene
+ * starts on the main Browse screen (full list) showing a passage group with its
+ * questions. The learner taps the real move-to-position row action on a
+ * question, enters a reachable position in the dialog, and taps Apply. The
+ * question moves to that position; the reachable range keeps the move inside the
+ * group. The passage header's own up/down arrows reorder the whole passage block
+ * (shown on the header for context, like the real screen).
  *
- * The scene shows the real dialog (title, reachable range, position field,
- * Apply/Cancel) and ends with the question at its moved position. The final
+ * The scene shows the real dialog shape (title, reachable range, position field,
+ * Cancel/Apply) and ends with the question at its moved position. The final
  * frame holds the reordered list so the outcome is readable at rest. The finger
  * is theatre and never dispatches a touch; the script drives the scene's own
  * state.
@@ -82,45 +94,61 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var rows by remember { mutableStateOf(START_ORDER) }
     var showDialog by remember { mutableStateOf(false) }
-    var positionText by remember { mutableStateOf("1") }
+    var positionText by remember { mutableStateOf("") }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the move is done, so the list shows the
-            // question at its new position and the dialog is closed.
+            // The explanatory frame: the move is done, so the Browse list shows
+            // the question at its new position and the dialog is closed.
             rows = MOVED_ORDER
             showDialog = false
             positionText = "1"
             finger.hide()
         },
         script = {
-            // Reset so every pass starts at the original order.
+            // 1. Start on the main Browse screen (full list), original order.
             rows = START_ORDER
             showDialog = false
-            positionText = "1"
+            positionText = ""
             finger.hide()
-            delay(700)
-            // 1. Tap move-to-position on the last question (position 3).
+            delay(900)
+            // 2. Move to the move-to-position action on the last question (q3).
             finger.show(targets.center(TARGET_MOVE_TO_POSITION) + Offset(0f, 140f))
+            delay(300)
             finger.moveTo(targets.center(TARGET_MOVE_TO_POSITION))
+            delay(200)
+            // 3. Tap it to open the move-to-position dialog.
             finger.tap()
             showDialog = true
+            positionText = ""
+            delay(900)
+            // 4. Move to the position field and enter position 1.
+            finger.moveTo(targets.center(TARGET_POSITION_FIELD))
+            delay(200)
+            finger.tap()
             positionText = "1"
-            delay(1400)
-            // 2. Confirm the move to position 1.
+            delay(900)
+            // 5. Move to Apply and confirm the move.
             finger.moveTo(targets.center(TARGET_CONFIRM_MOVE))
+            delay(200)
             finger.tap()
             showDialog = false
             rows = MOVED_ORDER
-            delay(1400)
+            delay(1600)
+            // 6. Hold the reordered list so the result is readable.
             finger.hide()
-            delay(600)
+            delay(700)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
+            BrowseTopBar()
+            BrowseSearchField()
+            Spacer(Modifier.height(6.dp))
+            // The passage group as it appears in Browse: a header plus its
+            // member question rows in order.
             PassageHeader()
             rows.forEachIndexed { index, row ->
                 QuestionRow(
@@ -153,12 +181,87 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/** A genuine-looking Browse top bar (back, title, add, overflow). */
+@Composable
+private fun BrowseTopBar() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .padding(8.dp)
+                .size(24.dp)
+        )
+        Text(
+            text = stringResource(R.string.browse),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(8.dp)
+                .size(24.dp)
+        )
+        Icon(
+            imageVector = Icons.Default.MoreVert,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(8.dp)
+                .size(24.dp)
+        )
+    }
+}
+
+/** Browse's search field (visual only in the demo). */
+@Composable
+private fun BrowseSearchField() {
+    OutlinedTextField(
+        value = "",
+        onValueChange = {},
+        readOnly = true,
+        label = {
+            Text(
+                text = stringResource(R.string.search_text_tags_options),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(imageVector = Icons.Default.Search, contentDescription = null)
+        },
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+            disabledBorderColor = MaterialTheme.colorScheme.outline,
+            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        enabled = false
+    )
+}
+
 /** A passage header, mirroring Browse's passage block header with reorder arrows. */
 @Composable
 private fun PassageHeader() {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
             modifier = Modifier
@@ -175,15 +278,22 @@ private fun PassageHeader() {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            // Edit icon shown for context (passage header is editable in Browse).
+            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.edit_passage)
+                )
+            }
             // Passage header reorder arrows (context): the whole block moves as a
             // unit. Shown but not interactive in this demo.
-            IconButton(onClick = {}, enabled = false, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.Default.KeyboardArrowUp,
                     contentDescription = stringResource(R.string.move_passage_up)
                 )
             }
-            IconButton(onClick = {}, enabled = false, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
                 Icon(
                     Icons.Default.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.move_passage_down)
@@ -193,7 +303,7 @@ private fun PassageHeader() {
     }
 }
 
-/** A simplified Browse question row with its position and a move-to-position action. */
+/** A simplified Browse question row with its position and action icons. */
 @Composable
 private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
     Card(
@@ -202,44 +312,82 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
             .padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = position.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(20.dp)
-            )
-            Text(
-                text = stringResource(textRes),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            // The real move-to-position affordance (same icon/content description
-            // as Browse's row action).
-            val iconModifier = if (targets != null) {
-                Modifier.demoTarget(targets, TARGET_MOVE_TO_POSITION)
-            } else {
-                Modifier
-            }
-            Box(modifier = iconModifier.size(40.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.browse_move_to_position),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = position.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .width(24.dp)
+                        .padding(top = 1.dp)
                 )
+                Text(
+                    text = stringResource(textRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+            // The real row action icons (reorder, edit, move-to-position,
+            // bookmark, delete) so the move action sits in genuine context.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.move_up)
+                    )
+                }
+                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.move_down)
+                    )
+                }
+                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_question)
+                    )
+                }
+                // The real move-to-position affordance (same icon/content
+                // description as Browse's row action).
+                val moveModifier = if (targets != null) {
+                    Modifier.size(48.dp).demoTarget(targets, TARGET_MOVE_TO_POSITION)
+                } else {
+                    Modifier.size(48.dp)
+                }
+                IconButton(onClick = {}, modifier = moveModifier) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.browse_move_to_position)
+                    )
+                }
+                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.browse_add_bookmark)
+                    )
+                }
+                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.delete_question)
+                    )
+                }
             }
         }
     }
 }
 
-/** The move-to-position dialog, mirroring Browse's real dialog. */
+/** The move-to-position dialog, mirroring Browse's real AlertDialog. */
 @Composable
 private fun MoveToPositionDialog(
     targets: DemoTargets,
@@ -250,31 +398,32 @@ private fun MoveToPositionDialog(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)) {
+        Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)) {
             Text(
                 text = stringResource(R.string.browse_move_to_position_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.headlineSmall
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = rangeText,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = positionText,
                 onValueChange = onPositionChange,
                 label = { Text(rangeText) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_POSITION_FIELD)
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {}) {
                     Text(stringResource(R.string.cancel))

@@ -39,15 +39,37 @@ class WhatsNewEditorQueueDemoParityTest {
     }
 
     @Test
+    fun theSceneShowsAFullEditorForm() {
+        val scene = demo()
+        // The demo must look like the main editor screen, not a cropped snippet.
+        assertTrue("must show question label", scene.contains("R.string.question"))
+        assertTrue("must show options section", scene.contains("R.string.options"))
+        assertTrue("must show correct-answer hint", scene.contains("R.string.tick_the_correct_answer_s"))
+        assertTrue("must show add option", scene.contains("R.string.add_option"))
+        assertTrue("must show difficulty", scene.contains("R.string.difficulty"))
+        assertTrue("must show marks", scene.contains("R.string.marks_default_1"))
+        assertTrue("must show explanation", scene.contains("R.string.explanation"))
+        assertTrue("must show save action", scene.contains("R.string.save"))
+        assertTrue("must show delete action", scene.contains("R.string.delete_question"))
+        assertTrue("must show category context", scene.contains("R.string.category"))
+        assertTrue("must show passage context", scene.contains("R.string.passage"))
+        assertTrue("must show no-passage context", scene.contains("R.string.no_passage"))
+    }
+
+    @Test
     fun theSceneScriptsNextToMoveToTheNextQuestion() {
         val scene = demo()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
-        // Starts on question 2 of 5 and moves to question 3 of 5.
+        // Starts on question 2 of 5 and moves through the queue.
         assertTrue("script must start at queue index 1 (2 of 5)", scene.contains("index = 1"))
         assertTrue("tapping Next must advance to queue index 2 (3 of 5)", scene.contains("index = 2"))
+        assertTrue("script must continue to queue index 3 (4 of 5)", scene.contains("index = 3"))
         // The finger lands on the Next control.
         assertTrue("Next must be a demo target", scene.contains("demoTarget(targets, TARGET_NEXT)"))
         assertTrue("script must move the finger to Next", scene.contains("targets.center(TARGET_NEXT)"))
+        // Shows save/move feedback.
+        assertTrue("must show moving/saving progress", scene.contains("R.string.moving_progress"))
+        assertTrue("must show saved feedback", scene.contains("R.string.saved"))
         // Final frame shows the next question.
         assertTrue("final frame must show the next question", scene.contains("finalFrame"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
@@ -74,7 +96,14 @@ class WhatsNewEditorQueueDemoParityTest {
             "demo_editor_queue_q3_opt_a",
             "demo_editor_queue_q3_opt_b",
             "demo_editor_queue_q3_opt_c",
-            "demo_editor_queue_q3_opt_d"
+            "demo_editor_queue_q3_opt_d",
+            "demo_editor_queue_question_four",
+            "demo_editor_queue_q4_opt_a",
+            "demo_editor_queue_q4_opt_b",
+            "demo_editor_queue_q4_opt_c",
+            "demo_editor_queue_q4_opt_d",
+            "demo_editor_queue_difficulty_value",
+            "demo_editor_queue_explanation"
         )
         assertEquals("demo string key set must match the known keys", required, en)
     }

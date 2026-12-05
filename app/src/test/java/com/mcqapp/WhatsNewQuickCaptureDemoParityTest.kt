@@ -60,6 +60,29 @@ class WhatsNewQuickCaptureDemoParityTest {
     }
 
     @Test
+    fun theSceneStartsFromTheMainLibraryAndUsesTheRealQuickCaptureFlow() {
+        val scene = source()
+        // Starts on the main Library screen and reaches Quick capture from the
+        // real top-bar overflow menu entry point.
+        assertTrue("the scene must start on the Library screen", scene.contains("R.string.mcq_app"))
+        assertTrue("the scene must use the real overflow-menu entry point", scene.contains("R.string.library_more_actions"))
+        assertTrue("the scene must use the real Quick capture menu action", scene.contains("R.string.quick_capture_action"))
+        assertTrue("the scene must target the overflow menu", scene.contains("demoTarget(targets, TARGET_MORE)"))
+        assertTrue("the scene must target the menu item", scene.contains("demoTarget(targets, TARGET_MENU_ITEM)"))
+        // The real dialog fields are filled as part of the capture flow.
+        assertTrue("the scene must show the back field", scene.contains("R.string.of_quick_capture_back"))
+        assertTrue("the scene must show the tag field", scene.contains("R.string.of_quick_capture_tag"))
+        assertTrue("the scene must show the paper field", scene.contains("R.string.of_quick_capture_paper"))
+        assertTrue("the scene must show the category field", scene.contains("R.string.of_quick_capture_category"))
+        // The flow opens the menu, opens the dialog, fills it, and saves.
+        assertTrue(scene.contains("menuOpen = true"))
+        assertTrue(scene.contains("dialogOpen = true"))
+        assertTrue(scene.contains("fullFront.substring(0, (fullFront.length * frontFraction).toInt())"))
+        assertTrue(scene.contains("fullBack.substring(0, (fullBack.length * backFraction).toInt())"))
+        assertTrue(scene.contains("fullTag.substring(0, (fullTag.length * tagFraction).toInt())"))
+    }
+
+    @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_quick_capture.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_quick_capture_hi.xml")
@@ -67,7 +90,13 @@ class WhatsNewQuickCaptureDemoParityTest {
             "demo_quick_capture_title",
             "demo_quick_capture_body",
             "demo_quick_capture_demo_description",
-            "demo_quick_capture_shared_text"
+            "demo_quick_capture_paper_name",
+            "demo_quick_capture_paper_meta",
+            "demo_quick_capture_paper_name_2",
+            "demo_quick_capture_paper_meta_2",
+            "demo_quick_capture_front_value",
+            "demo_quick_capture_back_value",
+            "demo_quick_capture_tag_value"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

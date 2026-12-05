@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -39,11 +53,14 @@ import com.mcqapp.R
 import com.mcqapp.data.export.ExportFormat
 import kotlinx.coroutines.delay
 
-/** The Export action on the paper. */
+/** The Export action on the paper card. */
 private const val TARGET_EXPORT = "export"
 
 /** The format row the finger picks in the chooser. */
 private const val TARGET_FORMAT = "format-pdf"
+
+/** An alternate format row, so the demo shows a real choice being made. */
+private const val TARGET_FORMAT_HTML = "format-html-quiz"
 
 /** The Save action in the chooser. */
 private const val TARGET_SAVE = "save"
@@ -51,13 +68,13 @@ private const val TARGET_SAVE = "save"
 /**
  * The export-paper feature, played as a scene a script loops through.
  *
- * From the library, a learner taps Export on a paper, picks a format in the
- * in-app chooser, then saves the file. The chooser shows each format's note
- * (including the content-only caveat where it applies) so the learner knows
- * what the export includes. A whole paper can be exported, or a selection of
- * its categories. This scene shows the whole-paper flow: tap Export on a
- * paper, the format picker opens, a format is chosen, and Save is tapped. The
- * real system picker is never shown.
+ * From the main Library screen, a learner taps Export on a paper, picks a
+ * format in the in-app chooser, then saves the file. The chooser shows each
+ * format's note (including the content-only caveat where it applies) so the
+ * learner knows what the export includes. A whole paper can be exported, or a
+ * selection of its categories. This scene shows the whole-paper flow: the full
+ * Library screen with a paper card, tap Export, the format picker opens, a
+ * format is chosen, and Save is tapped. The real system picker is never shown.
  *
  * The scene uses the same strings and format metadata the real export dialog
  * uses, drawn with the app's theme tokens so it reads in light and dark, at
@@ -65,6 +82,7 @@ private const val TARGET_SAVE = "save"
  * semantics and carries the written description instead, because an animation
  * cannot be read.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
@@ -76,7 +94,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
     // two without, so the chooser reads like the real one without crowding the
     // phone screen.
     val formats = remember {
-        listOf(ExportFormat.JSON_INLINE, ExportFormat.PDF, ExportFormat.HTML_QUIZ)
+        listOf(ExportFormat.JSON_INLINE, ExportFormat.HTML_QUIZ, ExportFormat.PDF)
     }
 
     DemoLoop(
@@ -93,19 +111,24 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
             selectedFormat = ExportFormat.JSON_INLINE
             finger.hide()
             delay(700)
-            // 1. Tap Export on the paper.
+            // 1. On the Library screen, move to Export on the paper card.
             finger.show(targets.center(TARGET_EXPORT) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_EXPORT))
             finger.tap()
             // 2. The format picker opens.
             dialogOpen = true
-            delay(1000)
-            // 3. Choose a format.
+            delay(900)
+            // 3. Pick a format to see its note.
+            finger.moveTo(targets.center(TARGET_FORMAT_HTML))
+            finger.tap()
+            selectedFormat = ExportFormat.HTML_QUIZ
+            delay(900)
+            // 4. Choose PDF.
             finger.moveTo(targets.center(TARGET_FORMAT))
             finger.tap()
             selectedFormat = ExportFormat.PDF
             delay(900)
-            // 4. Tap Save. No system picker is shown in this demo.
+            // 5. Tap Save. No system picker is shown in this demo.
             finger.moveTo(targets.center(TARGET_SAVE))
             finger.tap()
             delay(700)
@@ -115,52 +138,157 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+        // The main Library screen (full-screen, genuine layout).
         Column(modifier = Modifier.fillMaxSize()) {
-            // A paper row, like the library list.
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
+            // Top app bar, like LibraryScreen.
+            Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.demo_export_paper_paper_name),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.demo_export_paper_paper_meta),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.List,
+                            contentDescription = stringResource(R.string.open_menu)
                         )
                     }
-                    IconButton(
-                        onClick = {},
-                        modifier = Modifier.demoTarget(targets, TARGET_EXPORT)
-                    ) {
+                    Text(
+                        text = stringResource(R.string.mcq_app),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 4.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Default.FileDownload,
-                            contentDescription = stringResource(R.string.export),
-                            tint = MaterialTheme.colorScheme.primary
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.library_more_actions)
                         )
                     }
                 }
             }
+            HorizontalDivider()
 
-            Text(
-                text = stringResource(R.string.demo_export_paper_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+            // Paper card, modelled on the real library card.
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.demo_export_paper_paper_name),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append(stringResource(R.string.demo_export_paper_paper_meta))
+                                    append(" • ")
+                                    append(stringResource(R.string.r2_lib_minutes, 30))
+                                    append(" • ")
+                                    append(stringResource(R.string.r2_lib_negative, 0.25))
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Visibility,
+                                contentDescription = stringResource(R.string.show_categories)
+                            )
+                        }
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Tune,
+                                contentDescription = stringResource(R.string.manage)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {},
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.paper_study_due_new, 3, 2))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(onClick = {}) {
+                            Icon(Icons.Default.FactCheck, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.of_test))
+                        }
+                        Button(onClick = {}) {
+                            Icon(Icons.Default.Add, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.add_question))
+                        }
+                        Box(
+                            modifier = Modifier.demoTarget(targets, TARGET_EXPORT).size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.FileDownload,
+                                contentDescription = stringResource(R.string.export),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Button(onClick = {}) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.of_browse))
+                        }
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.CreateNewFolder,
+                                contentDescription = stringResource(R.string.add_category)
+                            )
+                        }
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.edit_paper)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            // Decorative FAB, like the Library's "New paper" action.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                FloatingActionButton(onClick = {}) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_paper))
+                }
+            }
         }
 
         if (dialogOpen) {
@@ -174,13 +302,13 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 24.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Text(
                         text = stringResource(R.string.r2_lib_export_format_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -198,15 +326,15 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                         val descriptionWithNote = format.descriptionWithCaveat { id ->
                             if (id == format.contentOnlyNoteRes) caveat else baseDescription
                         }
-                        val rowModifier = if (format == ExportFormat.PDF) {
-                            Modifier
-                                .fillMaxWidth()
-                                .demoTarget(targets, TARGET_FORMAT)
-                        } else {
-                            Modifier.fillMaxWidth()
+                        val rowModifier = when (format) {
+                            ExportFormat.PDF ->
+                                Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT)
+                            ExportFormat.HTML_QUIZ ->
+                                Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT_HTML)
+                            else -> Modifier.fillMaxWidth()
                         }
                         Row(
-                            modifier = rowModifier.padding(vertical = 4.dp),
+                            modifier = rowModifier.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             RadioButton(
@@ -231,12 +359,21 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
 
                     Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.demo_export_paper_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
                     // Save/Share actions, as in the real export dialog. No system
                     // picker is shown in this demo.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
+                        TextButton(onClick = {}) {
+                            Text(stringResource(R.string.cancel))
+                        }
                         TextButton(
                             onClick = {},
                             modifier = Modifier.demoTarget(targets, TARGET_SAVE)

@@ -10,14 +10,21 @@
     <string name="demo_import_preview_title">Check a file before you import it</string>
 
     <!-- Plain-language copy for the import preview and report. -->
-    <string name="demo_import_preview_body">Pick a file to import and you will see a preview before anything is added. The preview shows counts and badges, such as new, duplicate, or flashcard, so you know what will happen. If the file is a large bank, the preview shows the first rows but the full file is imported. Backup ZIP files are not imported from this screen. After you tap Import, a report shows what was added or skipped.</string>
+    <string name="demo_import_preview_body">Start from the Library and open Import from the menu. Pick a file and you will see a preview before anything is added. The preview shows the paper details, counts, and badges such as new, duplicate, or flashcard, so you know what will happen. If the file is a large bank, the preview shows the first rows but the full file is imported. After you tap Import, a report shows what was added or skipped.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_import_preview_demo_description">Live demo: an import preview with a large-bank notice, question counts, and badges. The finger taps Import and a completion report appears.</string>
+    <string name="demo_import_preview_demo_description">Live demo: from the Library screen the menu opens, Import is tapped, and a file preview screen appears with paper details, a large-bank notice, question counts, and badges. The finger taps Import and a completion report appears.</string>
 
-    <!-- Sample paper and category shown in the preview. -->
+    <!-- Sample papers shown on the Library screen. -->
+    <string name="demo_import_preview_library_paper_name">General Science</string>
+    <string name="demo_import_preview_library_paper_meta">20 questions · 2 categories</string>
+    <string name="demo_import_preview_library_paper_name_two">History basics</string>
+    <string name="demo_import_preview_library_paper_meta_two">15 questions · 1 category</string>
+
+    <!-- Sample paper details shown in the preview. -->
     <string name="demo_import_preview_paper_name">Sample Bank — English + हिन्दी</string>
+    <string name="demo_import_preview_description">Imported practice set</string>
     <string name="demo_import_preview_category_name">Science</string>
 
     <!-- Sample questions shown in the preview rows. -->

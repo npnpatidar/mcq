@@ -52,6 +52,22 @@ class WhatsNewWelcomeChooserDemoParityTest {
     }
 
     @Test
+    fun theSceneShowsTheFullLibraryFirstRunEntry() {
+        val scene = source("WelcomeChooserDemo.kt")
+        // The demo must open on the real first-run library entry, not a bare
+        // dialog snippet: the library top bar and empty state anchor it.
+        assertTrue("the scene must show the library title", scene.contains("R.string.mcq_app"))
+        assertTrue(
+            "the scene must show the empty-library state",
+            scene.contains("R.string.no_papers_yet")
+        )
+        assertTrue(
+            "the scene must show the load-sample shortcut from the empty state",
+            scene.contains("R.string.load_sample_paper")
+        )
+    }
+
+    @Test
     fun theSceneTargetsTheSampleOption() {
         val scene = source("WelcomeChooserDemo.kt")
         assertTrue(
@@ -71,6 +87,14 @@ class WhatsNewWelcomeChooserDemoParityTest {
         assertTrue(
             "expected demo_welcome_chooser description",
             en.contains("demo_welcome_chooser_demo_description")
+        )
+        assertTrue(
+            "expected demo_welcome_chooser sample name",
+            en.contains("demo_welcome_chooser_sample_name")
+        )
+        assertTrue(
+            "expected demo_welcome_chooser sample meta",
+            en.contains("demo_welcome_chooser_sample_meta")
         )
     }
 }

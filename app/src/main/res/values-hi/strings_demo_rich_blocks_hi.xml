@@ -1,6 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
-    <string name="demo_rich_blocks_title">सूत्र, रसायन विज्ञान और तालिका ब्लॉक</string>
-    <string name="demo_rich_blocks_body">संपादक में सूत्र, रसायन संरचना या तालिका जोड़ें और उसका पूर्वावलोकन देखें।</string>
-    <string name="demo_rich_blocks_demo_description">लाइव डेमो: संपादक में \"ब्लॉक जोड़ें\" मेनू खुलता है, जिसमें टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्प दिखते हैं। सूत्र चुना जाता है और नीचे सूत्र ब्लॉक का पूर्वावलोकन दिखता है।</string>
-    <string name="demo_rich_blocks_formula_preview">A = \u03C0r\u00B2</string>
+    <string name="demo_rich_blocks_title">संपादक में रिच ब्लॉक</string>
+    <string name="demo_rich_blocks_body">प्रश्न संपादक के अंदर ही तालिका, सूत्र, चित्र या रसायन विज्ञान ब्लॉक जोड़ें।</string>
+    <string name="demo_rich_blocks_demo_description">लाइव डेमो: मुख्य प्रश्न संपादक स्क्रीन दिखाई जाती है। \"ब्लॉक जोड़ें\" बटन दबाया जाता है, टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्पों वाला ब्लॉक मेनू खुलता है, तालिका चुनी जाती है, और संपादक में पूर्वावलोकन के साथ एक तालिका ब्लॉक जुड़ जाता है।</string>
+    <string name="demo_rich_blocks_category">विज्ञान</string>
+    <string name="demo_rich_blocks_question_text">ग्रहों की उनके व्यास के आधार पर तुलना करें।</string>
+    <string name="demo_rich_blocks_table_header_a">ग्रह</string>
+    <string name="demo_rich_blocks_table_header_b">व्यास (km)</string>
+    <string name="demo_rich_blocks_table_row1_a">पृथ्वी</string>
+    <string name="demo_rich_blocks_table_row1_b">12,742</string>
+    <string name="demo_rich_blocks_table_row2_a">मंगल</string>
+    <string name="demo_rich_blocks_table_row2_b">6,779</string>
 </resources>

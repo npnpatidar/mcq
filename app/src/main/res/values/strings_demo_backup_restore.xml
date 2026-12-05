@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_backup_restore_demo_description">Live demo: the Backup and restore area is shown. The finger taps Restore backup, and a confirmation dialog opens showing the backup file, what the backup contains, what your current library contains, a note about settings, and a Back up current library first button. No restore is performed.</string>
+    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives. The finger opens the Backup &amp; data section, taps Backup (zip), then taps Restore backup. A confirmation dialog opens showing the backup file, what the backup contains, what your current library contains, a note about settings, and a Back up current library first button. No backup or restore is performed.</string>
 
     <!-- Sample backup file name shown in the confirmation dialog. -->
     <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>

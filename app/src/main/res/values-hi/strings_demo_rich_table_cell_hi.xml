@@ -6,4 +6,5 @@
     <string name="demo_rich_table_cell_col_structure">संरचना</string>
     <string name="demo_rich_table_cell_water">जल</string>
     <string name="demo_rich_table_cell_cell_text">जल</string>
+    <string name="demo_rich_table_cell_question_text">यौगिक के लिए तालिका पूरी करें।</string>
 </resources>

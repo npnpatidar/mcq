@@ -8,11 +8,11 @@
     <string name="demo_ai_schema_title">AI प्रश्न स्कीमा बनाएँ</string>
 
     <!-- Plain-language copy for the AI schema generator. -->
-    <string name="demo_ai_schema_body">प्रश्न लिखने में AI से मदद चाहिए? प्रश्न प्रकार या गणित जैसे जो विकल्प चाहिए उन्हें चालू करें। स्क्रीन एक तैयार स्कीमा, एक प्रॉम्प्ट और एक उदाहरण बनाती है, जो आपके विकल्प बदलने पर अपने-आप अपडेट होते हैं। जब सब सही लगे, तो उसे कॉपी करें या सेव करें और AI के साथ साझा करें।</string>
+    <string name="demo_ai_schema_body">प्रश्न लिखने में AI से मदद चाहिए? Settings से AI question schemas खोलें। प्रश्न प्रकार और जो सामग्री चाहिए, जैसे गणित, चुनें। स्क्रीन एक तैयार स्कीमा, एक प्रॉम्प्ट और एक उदाहरण बनाती है, जो आपके विकल्प बदलने पर अपने-आप अपडेट होते हैं। जब सब सही लगे, तो उसे कॉपी करें या सेव करें और AI के साथ साझा करें।</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_ai_schema_demo_description">लाइव डेमो: AI स्कीमा स्क्रीन पर प्रश्न प्रकार और सामग्री टॉगल के साथ स्कीमा झलक दिखती है। उँगली Math विकल्प चालू करती है, झलक अपडेट होती है, और Copy schema तथा Save बटन दिखते हैं।</string>
+    <string name="demo_ai_schema_demo_description">लाइव डेमो: Settings स्क्रीन पर AI question schemas सेक्शन दिखता है। उँगली सेक्शन खोलती है और Open generator पर टैप करती है। स्कीमा स्क्रीन पर वह Math विकल्प चालू करती है, झलक और आकार अपडेट होते हैं, फिर वह Copy schema पर टैप करती है।</string>
 
     <!-- Short schema preview before Math is turned on. -->
     <string name="demo_ai_schema_preview_without_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;]\n}</string>

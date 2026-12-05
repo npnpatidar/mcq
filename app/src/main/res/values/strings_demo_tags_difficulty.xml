@@ -15,9 +15,20 @@
     <string name="demo_tags_difficulty_body">When you edit a question, you can add tags one at a time. Type a tag and tap Add to turn it into a chip; the app tidies it up and won\'t keep the same tag twice. You can also set the question\'s difficulty and marks in the same form.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. Names the real flow (add a tag chip, then adjust difficulty and
-         marks). -->
-    <string name="demo_tags_difficulty_demo_description">Live demo: a tag is typed and added as a chip, then the difficulty and marks are changed in the editor.</string>
+         read. Names the real flow (start on the editor, scroll to tags, add a
+         tag chip, then adjust difficulty and marks). -->
+    <string name="demo_tags_difficulty_demo_description">Live demo: in the question editor, the screen scrolls to the tags area, a tag is typed and added as a chip, then the difficulty and marks are changed.</string>
+
+    <!-- Sample question text shown in the editor demo. -->
+    <string name="demo_tags_difficulty_question_text">What is the value of x in 2x + 3 = 7?</string>
+
+    <!-- Sample options shown in the editor demo. -->
+    <string name="demo_tags_difficulty_option_a">1</string>
+    <string name="demo_tags_difficulty_option_b">2</string>
+    <string name="demo_tags_difficulty_option_c">3</string>
+
+    <!-- Short explanation shown in the editor demo. -->
+    <string name="demo_tags_difficulty_explanation">Subtract 3, then divide by 2.</string>
 
     <!-- The tag draft typed into the Add tag field before it is added. -->
     <string name="demo_tags_difficulty_tag_draft">Algebra</string>

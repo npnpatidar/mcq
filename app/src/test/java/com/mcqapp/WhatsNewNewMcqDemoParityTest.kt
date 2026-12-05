@@ -42,6 +42,18 @@ class WhatsNewNewMcqDemoParityTest {
     }
 
     @Test
+    fun theSceneStartsFromBrowseAndOpensTheEditor() {
+        val scene = source()
+        // The flow starts on the main Browse list and enters the editor via the
+        // Add question action (owner feedback).
+        assertTrue("the scene must show the Add question action", scene.contains("R.string.add_question"))
+        assertTrue("the scene must show the Browse search field", scene.contains("R.string.search_text_tags_options"))
+        assertTrue("the scene must model a Browse phase", scene.contains("NewMcqPhase.BROWSE"))
+        assertTrue("the scene must model an Editor phase", scene.contains("NewMcqPhase.EDITOR"))
+        assertTrue("the scene must open the editor from Browse", scene.contains("phase = NewMcqPhase.EDITOR"))
+    }
+
+    @Test
     fun theSceneShowsTheInAppEditorOnly() {
         val scene = source()
         // The demo stays inside the editor; it must never launch a picker,
@@ -69,6 +81,9 @@ class WhatsNewNewMcqDemoParityTest {
             "demo_new_mcq_title",
             "demo_new_mcq_body",
             "demo_new_mcq_demo_description",
+            "demo_new_mcq_paper_title",
+            "demo_new_mcq_list_q1",
+            "demo_new_mcq_list_q2",
             "demo_new_mcq_question_text",
             "demo_new_mcq_option_a",
             "demo_new_mcq_option_b",

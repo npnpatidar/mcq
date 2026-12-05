@@ -1,6 +1,6 @@
 <resources>
     <string name="demo_test_setup_title">Set up a test</string>
-    <string name="demo_test_setup_body">Choose the test type, how many questions to include, and options like the time limit. Then tap Start to begin the test.</string>
-    <string name="demo_test_setup_demo_description">Animation: a test setup sheet shows the test type, question count, and time options. The finger taps Start. The last frame leaves the setup sheet visible.</string>
+    <string name="demo_test_setup_body">Choose the test type, how many questions to include, and the time limit. Then tap Start to begin the test.</string>
+    <string name="demo_test_setup_demo_description">Animation: the Start a test screen shows a paper with type, question count, time, and conditions. The finger picks Balanced, changes the count to 30, adjusts the time, then taps Start. The last frame leaves the setup screen ready to start.</string>
     <string name="demo_test_setup_paper_name">General Science</string>
 </resources>

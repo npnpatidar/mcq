@@ -47,6 +47,28 @@ class WhatsNewDeleteUndoDemoParityTest {
     }
 
     @Test
+    fun theSceneShowsAGenuineBrowseListWithTopBarAndRowActions() {
+        val scene = source("DeleteUndoDemo.kt")
+        // Starts on the main Browse screen: top bar chrome and search row.
+        assertTrue(scene.contains("R.string.back"))
+        assertTrue(scene.contains("R.string.add_question"))
+        assertTrue(scene.contains("R.string.duplicates_title"))
+        assertTrue(scene.contains("R.string.select"))
+        assertTrue(scene.contains("R.string.search_text_tags_options"))
+        // Question rows carry the real Browse action icons/nitty-gritty.
+        assertTrue(scene.contains("R.string.edit_question"))
+        assertTrue(scene.contains("R.string.browse_add_bookmark"))
+        assertTrue(scene.contains("R.string.browse_move_to_position"))
+        assertTrue(scene.contains("R.string.move_up"))
+        assertTrue(scene.contains("R.string.move_down"))
+        assertTrue(scene.contains("R.string.explanation"))
+        assertTrue(scene.contains("Icons.Default.Lightbulb"))
+        // Two question cards are shown (a list), and the deleted one is restored.
+        assertTrue(scene.contains("R.string.demo_delete_undo_card_question_two"))
+        assertTrue(scene.contains("deleted = false"))
+    }
+
+    @Test
     fun theSceneDefinesTheDemoEntryPoint() {
         val scene = source("DeleteUndoDemo.kt")
         assertTrue(scene.contains("internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier)"))
@@ -62,7 +84,9 @@ class WhatsNewDeleteUndoDemoParityTest {
             "demo_delete_undo_body",
             "demo_delete_undo_demo_description",
             "demo_delete_undo_paper_title",
-            "demo_delete_undo_card_question"
+            "demo_delete_undo_card_question",
+            "demo_delete_undo_card_question_two",
+            "demo_delete_undo_explanation"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

@@ -1,5 +1,8 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,12 +12,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -27,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,8 +53,29 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
+/** The Select affordance in the normal Browse top bar. */
+private const val TARGET_SELECT = "select"
+
+/** The first question row's checkbox area. */
+private const val TARGET_ROW_ONE = "row-1"
+
+/** The second question row's checkbox area. */
+private const val TARGET_ROW_TWO = "row-2"
+
 /** The Move action in the selection bar. */
 private const val TARGET_MOVE_ACTION = "move-action"
+
+/** The Copy mode chip inside the move dialog. */
+private const val TARGET_COPY_CHIP = "copy-chip"
+
+/** The Move mode chip inside the move dialog. */
+private const val TARGET_MOVE_CHIP = "move-chip"
+
+/** The destination-paper field inside the move dialog. */
+private const val TARGET_PAPER_FIELD = "paper-field"
+
+/** The other-paper option in the paper dropdown. */
+private const val TARGET_DEST_PAPER = "dest-paper"
 
 /** A destination category the script confirms. */
 private const val TARGET_DESTINATION = "destination-algebra"
@@ -45,18 +83,18 @@ private const val TARGET_DESTINATION = "destination-algebra"
 /**
  * Bulk Move/Copy in Browse, played as a scene a script loops through.
  *
- * In Browse the learner can select questions, tap Move, pick a destination
- * category, and move them there. The same dialog can copy instead of move.
- * When moving to another paper the dialog warns that the schedule and review
- * history move with the cards, and it discloses that a destination card that
- * already exists keeps its own history while the source history for that
- * question is discarded. The confirmation names how many questions moved.
+ * In Browse the learner starts on the normal question list, taps Select to
+ * enter selection mode, picks the questions to move, taps Move, chooses Move or
+ * Copy, picks a destination paper, then picks a destination category. Moving to
+ * another paper warns that the schedule and review history move with the cards,
+ * and discloses that a destination card that already exists keeps its own
+ * history while the source history for that question is discarded. The
+ * confirmation names how many questions moved.
  *
- * The scene shows that real flow: two questions are selected, the learner taps
- * Move, the destination picker opens with the cross-paper disclosure visible,
- * a destination category is tapped, and a moved confirmation appears. The final
- * frame leaves the confirmation visible so a parked stage still explains the
- * feature.
+ * The scene shows that real flow from the main Browse screen through the move
+ * confirmation. It uses the real sample questions (q-sci-1, q-sci-2) and the
+ * real Move/Copy dialog strings and disclosure. The final frame leaves the
+ * moved confirmation visible so a parked stage still explains the feature.
  *
  * Everything is drawn with the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -67,53 +105,145 @@ private const val TARGET_DESTINATION = "destination-algebra"
 internal fun BulkMoveCopyDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedOne by remember { mutableStateOf(false) }
+    var selectedTwo by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
+    var showPaperMenu by remember { mutableStateOf(false) }
+    var moveIsCopy by remember { mutableStateOf(false) }
+    var paperPicked by remember { mutableStateOf(false) }
     var showConfirmation by remember { mutableStateOf(false) }
+
+    val selectedCount = listOf(selectedOne, selectedTwo).count { it }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the moved confirmation is visible, so a
-            // parked stage shows the end of the flow.
+            // The explanatory frame: the moved confirmation is visible after the
+            // full flow, so a parked stage shows the end result.
+            selectionMode = true
+            selectedOne = true
+            selectedTwo = true
             showDialog = false
+            showPaperMenu = false
+            moveIsCopy = false
+            paperPicked = true
             showConfirmation = true
             finger.hide()
         },
         script = {
             // One pass. The state resets at the top so a restart is identical
-            // to the first run.
+            // to the first run: the normal Browse screen, nothing selected.
+            selectionMode = false
+            selectedOne = false
+            selectedTwo = false
             showDialog = false
+            showPaperMenu = false
+            moveIsCopy = false
+            paperPicked = false
             showConfirmation = false
             finger.hide()
+            delay(900)
+
+            // 1. Normal Browse list is visible. Enter selection mode via Select.
+            finger.show(targets.center(TARGET_SELECT) + Offset(0f, 140f))
+            delay(300)
+            finger.moveTo(targets.center(TARGET_SELECT))
+            finger.tap()
+            selectionMode = true
+            delay(900)
+
+            // 2. Pick the first real sample question.
+            finger.moveTo(targets.center(TARGET_ROW_ONE))
+            finger.tap()
+            selectedOne = true
             delay(700)
-            // 1. Two questions are selected; the learner taps Move.
-            finger.show(targets.center(TARGET_MOVE_ACTION) + Offset(0f, 140f))
+
+            // 3. Pick the second real sample question.
+            finger.moveTo(targets.center(TARGET_ROW_TWO))
+            finger.tap()
+            selectedTwo = true
+            delay(900)
+
+            // 4. Open the bulk Move action from the selection bar.
             finger.moveTo(targets.center(TARGET_MOVE_ACTION))
             finger.tap()
             showDialog = true
-            delay(1800)
-            // 2. The destination picker is open with the cross-paper disclosure.
-            // The learner picks a destination category.
+            delay(1200)
+
+            // 5. Show the Copy choice, then return to Move.
+            finger.moveTo(targets.center(TARGET_COPY_CHIP))
+            finger.tap()
+            moveIsCopy = true
+            delay(900)
+            finger.moveTo(targets.center(TARGET_MOVE_CHIP))
+            finger.tap()
+            moveIsCopy = false
+            delay(800)
+
+            // 6. Pick a different destination paper so the cross-paper warning shows.
+            finger.moveTo(targets.center(TARGET_PAPER_FIELD))
+            finger.tap()
+            showPaperMenu = true
+            delay(900)
+            finger.moveTo(targets.center(TARGET_DEST_PAPER))
+            finger.tap()
+            paperPicked = true
+            showPaperMenu = false
+            delay(1300)
+
+            // 7. Pick the destination category to confirm the move.
             finger.moveTo(targets.center(TARGET_DESTINATION))
-            delay(700)
             finger.tap()
             showDialog = false
             showConfirmation = true
-            delay(2200)
+            delay(2400)
             finger.hide()
-            delay(500)
+            delay(600)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        SelectionFrame(
-            targets = targets,
-            modifier = Modifier.fillMaxSize()
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            DemoBrowseTopBar(
+                selectionMode = selectionMode,
+                selectedCount = selectedCount,
+                targets = targets
+            )
+            DemoSearchRow()
+            DemoQuestionCard(
+                targets = targets,
+                targetName = TARGET_ROW_ONE,
+                index = 1,
+                selectionMode = selectionMode,
+                selected = selectedOne,
+                textRes = R.string.demo_bulk_move_copy_question_one,
+                optionASelected = false,
+                optionBSelected = true,
+                optionCSelected = true,
+                optionDSelected = false
+            )
+            DemoQuestionCard(
+                targets = targets,
+                targetName = TARGET_ROW_TWO,
+                index = 2,
+                selectionMode = selectionMode,
+                selected = selectedTwo,
+                textRes = R.string.demo_bulk_move_copy_question_two,
+                optionASelected = false,
+                optionBSelected = false,
+                optionCSelected = true,
+                optionDSelected = false
+            )
+        }
 
         if (showDialog) {
             MoveDialogFrame(
                 targets = targets,
+                selectedCount = selectedCount,
+                moveIsCopy = moveIsCopy,
+                paperPicked = paperPicked,
+                showPaperMenu = showPaperMenu,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -132,49 +262,247 @@ internal fun BulkMoveCopyDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small stand-in for Browse in selection mode with two selected questions. */
+/** Top bar: mirrors Browse's real normal and selection-mode affordances. */
 @Composable
-private fun SelectionFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                pluralStringResource(R.plurals.demo_bulk_move_copy_selected_count, 2, 2),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
-            )
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_MOVE_ACTION)
-            ) {
-                Text(stringResource(R.string.move))
-            }
-        }
-        HorizontalDivider()
-        Spacer(Modifier.height(6.dp))
-        SelectedQuestionRow(textRes = R.string.demo_bulk_move_copy_question_one)
-        SelectedQuestionRow(textRes = R.string.demo_bulk_move_copy_question_two)
-    }
-}
-
-@Composable
-private fun SelectedQuestionRow(@androidx.annotation.StringRes textRes: Int) {
+private fun DemoBrowseTopBar(
+    selectionMode: Boolean,
+    selectedCount: Int,
+    targets: DemoTargets
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(start = 2.dp, end = 2.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(checked = true, onCheckedChange = null)
-        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = if (selectionMode) Icons.Default.Close
+            else Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(10.dp)
+        )
         Text(
-            text = stringResource(textRes),
+            text = if (selectionMode) {
+                stringResource(R.string.n_selected, selectedCount)
+            } else {
+                stringResource(R.string.demo_bulk_move_copy_source_paper)
+            },
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (selectionMode) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.of_more_actions),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 2.dp).size(20.dp)
+            )
+            Icon(
+                Icons.Default.SelectAll,
+                contentDescription = stringResource(R.string.select_all),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 2.dp).size(20.dp)
+            )
+            Text(
+                text = stringResource(R.string.edit),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
+            Text(
+                text = stringResource(R.string.move),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .demoTarget(targets, TARGET_MOVE_ACTION)
+            )
+            Text(
+                text = stringResource(R.string.export),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
+            Text(
+                text = stringResource(R.string.delete),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 3.dp, end = 4.dp)
+            )
+        } else {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = stringResource(R.string.add_question),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+            TextButton(onClick = {}) {
+                Text(
+                    text = stringResource(R.string.duplicates_title),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(
+                onClick = {},
+                modifier = Modifier.demoTarget(targets, TARGET_SELECT)
+            ) {
+                Text(stringResource(R.string.select))
+            }
+        }
+    }
+}
+
+/** A small stand-in for Browse's search row, giving the normal-list context. */
+@Composable
+private fun DemoSearchRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val shape = RoundedCornerShape(6.dp)
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp)
+                .clip(shape)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.search_text_tags_options),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(
+            Icons.Default.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.r2_browse_show_filters),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(6.dp)
+        )
+    }
+}
+
+/** A Browse-style question card with enough detail to read as a real list row. */
+@Composable
+private fun DemoQuestionCard(
+    targets: DemoTargets,
+    targetName: String,
+    index: Int,
+    selectionMode: Boolean,
+    selected: Boolean,
+    @StringRes textRes: Int,
+    optionASelected: Boolean,
+    optionBSelected: Boolean,
+    optionCSelected: Boolean,
+    optionDSelected: Boolean,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, targetName),
+                verticalAlignment = Alignment.Top
+            ) {
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = null,
+                        modifier = Modifier
+                            .padding(top = 0.dp)
+                            .size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                } else {
+                    Text(
+                        stringResource(R.string.editor_index, index),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(end = 8.dp, top = 2.dp)
+                    )
+                }
+                Text(
+                    text = stringResource(textRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            DemoOptionRow(label = "A", correct = optionASelected)
+            DemoOptionRow(label = "B", correct = optionBSelected)
+            DemoOptionRow(label = "C", correct = optionCSelected)
+            DemoOptionRow(label = "D", correct = optionDSelected)
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.BookmarkBorder,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(14.dp))
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(14.dp))
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/** One option line with a correct/incorrect marker, like Browse shows. */
+@Composable
+private fun DemoOptionRow(label: String, correct: Boolean) {
+    val color = if (correct) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (correct) "✓" else "○",
+            color = color,
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            fontWeight = if (correct) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.width(20.dp)
+        )
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }
@@ -185,7 +513,18 @@ private fun SelectedQuestionRow(@androidx.annotation.StringRes textRes: Int) {
  * the real move/copy title plural. The destination list is demo content.
  */
 @Composable
-private fun MoveDialogFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
+private fun MoveDialogFrame(
+    targets: DemoTargets,
+    selectedCount: Int,
+    moveIsCopy: Boolean,
+    paperPicked: Boolean,
+    showPaperMenu: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val paperName = when (paperPicked) {
+        true -> stringResource(R.string.demo_bulk_move_copy_other_paper)
+        false -> stringResource(R.string.demo_bulk_move_copy_source_paper)
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -193,43 +532,91 @@ private fun MoveDialogFrame(targets: DemoTargets, modifier: Modifier = Modifier)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                pluralStringResource(R.plurals.move_n_questions_to, 2, 2),
+                pluralStringResource(
+                    if (moveIsCopy) R.plurals.copy_n_questions_to else R.plurals.move_n_questions_to,
+                    selectedCount,
+                    selectedCount
+                ),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
-                    selected = true,
+                    selected = !moveIsCopy,
                     onClick = {},
+                    modifier = Modifier.demoTarget(targets, TARGET_MOVE_CHIP),
                     label = { Text(stringResource(R.string.move)) }
                 )
                 FilterChip(
-                    selected = false,
+                    selected = moveIsCopy,
                     onClick = {},
+                    modifier = Modifier.demoTarget(targets, TARGET_COPY_CHIP),
                     label = { Text(stringResource(R.string.copy)) }
                 )
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = stringResource(R.string.demo_bulk_move_copy_other_paper),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                label = { Text(stringResource(R.string.paper)) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.move_cross_paper_warning),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-            Text(
-                stringResource(R.string.r2_browse_move_collision_warning),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = paperName,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.paper)) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .demoTarget(targets, TARGET_PAPER_FIELD)
+                )
+            }
+            if (showPaperMenu) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.demo_bulk_move_copy_source_paper),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        HorizontalDivider()
+                        Text(
+                            text = stringResource(R.string.demo_bulk_move_copy_other_paper),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .demoTarget(targets, TARGET_DEST_PAPER)
+                        )
+                    }
+                }
+            }
+            if (!moveIsCopy && paperPicked) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.move_cross_paper_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Text(
+                    stringResource(R.string.r2_browse_move_collision_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             Spacer(Modifier.height(8.dp))
             TextButton(
                 onClick = {},

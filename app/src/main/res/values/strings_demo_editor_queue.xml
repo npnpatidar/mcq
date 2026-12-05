@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-   What's new demo: editor queue Prev/Next navigation (Batch 8). Per-demo
+   What's new demo: editor queue Prev/Next navigation. Per-demo
    strings live in their own file so future demo cards can be added in parallel
    without touching shared what's-new chrome or other demos.
    Every name is paired one-for-one in values-hi/strings_demo_editor_queue_hi.xml.
@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_editor_queue_demo_description">Live demo: the editor shows question 2 of 5 with Prev and Next buttons. Next is tapped and the editor moves to question 3 of 5.</string>
+    <string name="demo_editor_queue_demo_description">Live demo: the main question editor opens at question 2 of 5, showing the full editor with its fields and options. Next is tapped, the edit is saved, and the editor moves to question 3 of 5, then to question 4 of 5.</string>
 
     <!-- Paper name shown under the editor bar. -->
     <string name="demo_editor_queue_paper_name">Science quiz</string>
@@ -36,4 +36,17 @@
     <string name="demo_editor_queue_q3_opt_b">6</string>
     <string name="demo_editor_queue_q3_opt_c">7</string>
     <string name="demo_editor_queue_q3_opt_d">8</string>
+
+    <!-- The next question after tapping Next again (position 4 of 5). -->
+    <string name="demo_editor_queue_question_four">Which is the largest ocean on Earth?</string>
+    <string name="demo_editor_queue_q4_opt_a">Pacific Ocean</string>
+    <string name="demo_editor_queue_q4_opt_b">Atlantic Ocean</string>
+    <string name="demo_editor_queue_q4_opt_c">Indian Ocean</string>
+    <string name="demo_editor_queue_q4_opt_d">Arctic Ocean</string>
+
+    <!-- Difficulty value shown in the editor demo. -->
+    <string name="demo_editor_queue_difficulty_value">Medium</string>
+
+    <!-- Short explanation shown in the editor demo. -->
+    <string name="demo_editor_queue_explanation">Choose the one correct answer.</string>
 </resources>

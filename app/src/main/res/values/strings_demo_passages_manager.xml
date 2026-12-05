@@ -10,14 +10,25 @@
     <string name="demo_passages_manager_title">Passages</string>
 
     <!-- Plain-language copy for the passages manager: what a passage is and
-         how to scope, inspect and open its questions. -->
-    <string name="demo_passages_manager_body">A passage keeps related questions together. In Passages you can narrow the list by paper or category, expand a passage to see its questions, and tap a question to open it in Browse.</string>
+         how to open the manager, inspect questions, and add a new passage. -->
+    <string name="demo_passages_manager_body">A passage keeps related questions together. Open Passages from the menu to see them in one place. Expand a passage to see its questions, or tap + to add a new one.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not read. -->
-    <string name="demo_passages_manager_demo_description">Live demo: the Passages list shows a passage. The Show questions button is tapped to reveal its member questions, then a question is tapped and opens in Browse.</string>
+    <string name="demo_passages_manager_demo_description">Live demo: on the Library screen the menu opens and Passages is tapped. The Passages screen shows a passage. Show questions is tapped to reveal its member questions, then the add button is tapped to open a new passage.</string>
 
     <!-- The sample passage (passage-1) and its member questions shown in the scene. -->
     <string name="demo_passages_manager_passage_title">The Water Cycle</string>
+    <string name="demo_passages_manager_passage_preview">Water moves from the sea to the sky and back again as rain.</string>
     <string name="demo_passages_manager_member_one">According to the passage, what keeps the water cycle running?</string>
     <string name="demo_passages_manager_member_two">Using the passage\'s table, which two steps of the cycle take place up in the sky?</string>
+
+    <!-- Sample papers shown on the Library screen in the demo. -->
+    <string name="demo_passages_manager_library_paper_title">Science</string>
+    <string name="demo_passages_manager_library_paper_meta">3 questions</string>
+    <string name="demo_passages_manager_library_paper_title_two">History</string>
+    <string name="demo_passages_manager_library_paper_meta_two">2 questions</string>
+
+    <!-- New-passage editor fields shown in the demo. -->
+    <string name="demo_passages_manager_editor_category">Science</string>
+    <string name="demo_passages_manager_editor_hint">Add the passage text, a picture, or a table here.</string>
 </resources>

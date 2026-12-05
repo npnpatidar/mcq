@@ -14,16 +14,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
@@ -45,10 +51,13 @@ import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The option the script taps to answer question 1. */
-private const val TARGET_OPTION = "option-c"
+private const val TARGET_OPTION_Q1 = "option-q1-c"
 
 /** The flag toggle in the top bar. */
 private const val TARGET_FLAG = "flag"
+
+/** The bookmark toggle in the top bar. */
+private const val TARGET_BOOKMARK = "bookmark"
 
 /** The answered-count button that opens the question palette. */
 private const val TARGET_PALETTE = "palette-toggle"
@@ -56,8 +65,14 @@ private const val TARGET_PALETTE = "palette-toggle"
 /** Question 2's cell inside the palette (the jump target). */
 private const val TARGET_JUMP_Q2 = "jump-q2"
 
+/** The option the script taps to answer question 2. */
+private const val TARGET_OPTION_Q2 = "option-q2-a"
+
 /** The Submit button on the last question. */
 private const val TARGET_SUBMIT = "submit"
+
+/** The Submit button in the confirmation dialog. */
+private const val TARGET_CONFIRM_SUBMIT = "confirm-submit"
 
 private data class TestNavOption(
     val key: String,
@@ -69,13 +84,13 @@ private data class TestNavOption(
 private val Q1_OPTIONS = listOf(
     TestNavOption("A", R.string.demo_test_nav_flag_q1_option_a),
     TestNavOption("B", R.string.demo_test_nav_flag_q1_option_b),
-    TestNavOption("C", R.string.demo_test_nav_flag_q1_option_c, TARGET_OPTION),
+    TestNavOption("C", R.string.demo_test_nav_flag_q1_option_c, TARGET_OPTION_Q1),
     TestNavOption("D", R.string.demo_test_nav_flag_q1_option_d)
 )
 
 /** Options for question 2 (shown after jumping). */
 private val Q2_OPTIONS = listOf(
-    TestNavOption("A", R.string.demo_test_nav_flag_q2_option_a),
+    TestNavOption("A", R.string.demo_test_nav_flag_q2_option_a, TARGET_OPTION_Q2),
     TestNavOption("B", R.string.demo_test_nav_flag_q2_option_b),
     TestNavOption("C", R.string.demo_test_nav_flag_q2_option_c),
     TestNavOption("D", R.string.demo_test_nav_flag_q2_option_d)
@@ -90,9 +105,9 @@ private val Q2_OPTIONS = listOf(
  * normal mode where they are available.
  *
  * The scene shows that real flow on a small two-question test: the learner answers
- * question 1, flags it, opens the palette and jumps to question 2, then submits and
- * sees the summary. The final frame leaves the summary visible, so a parked stage
- * still explains the feature.
+ * question 1, flags it, opens the palette and jumps to question 2, answers it, then
+ * submits and sees the summary. The final frame leaves the summary visible, so a
+ * parked stage still explains the feature.
  *
  * Everything is drawn with the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -103,11 +118,14 @@ private val Q2_OPTIONS = listOf(
 internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    // Which question is on screen (0-based), its selected option key, and flags.
+    // Which question is on screen (0-based), selections, flags, and overlays.
     var currentIndex by remember { mutableStateOf(0) }
     var q1Selected by remember { mutableStateOf<String?>(null) }
-    var flagged by remember { mutableStateOf(false) }
+    var q2Selected by remember { mutableStateOf<String?>(null) }
+    var q1Flagged by remember { mutableStateOf(false) }
+    var bookmarked by remember { mutableStateOf(false) }
     var paletteOpen by remember { mutableStateOf(false) }
+    var confirmSubmit by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
 
     DemoLoop(
@@ -116,8 +134,11 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
             // The explanatory frame: the test was submitted, so the summary is shown.
             currentIndex = 1
             q1Selected = "C"
-            flagged = true
+            q2Selected = "A"
+            q1Flagged = true
+            bookmarked = true
             paletteOpen = false
+            confirmSubmit = false
             submitted = true
             finger.hide()
         },
@@ -126,36 +147,55 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
             // to the first run.
             currentIndex = 0
             q1Selected = null
-            flagged = false
+            q2Selected = null
+            q1Flagged = false
+            bookmarked = false
             paletteOpen = false
+            confirmSubmit = false
             submitted = false
             finger.hide()
             delay(700)
             // 1. Answer question 1.
-            finger.show(targets.center(TARGET_OPTION) + Offset(0f, 140f))
-            finger.moveTo(targets.center(TARGET_OPTION))
+            finger.show(targets.center(TARGET_OPTION_Q1) + Offset(0f, 140f))
+            finger.moveTo(targets.center(TARGET_OPTION_Q1))
             finger.tap()
             q1Selected = "C"
             delay(700)
             // 2. Flag it for review.
             finger.moveTo(targets.center(TARGET_FLAG))
             finger.tap()
-            flagged = true
-            delay(800)
-            // 3. Open the question palette.
+            q1Flagged = true
+            delay(700)
+            // 3. Bookmark it.
+            finger.moveTo(targets.center(TARGET_BOOKMARK))
+            finger.tap()
+            bookmarked = true
+            delay(700)
+            // 4. Open the question palette.
             finger.moveTo(targets.center(TARGET_PALETTE))
             finger.tap()
             paletteOpen = true
-            delay(1000)
-            // 4. Jump to question 2 from the palette.
+            delay(900)
+            // 5. Jump to question 2 from the palette.
             finger.moveTo(targets.center(TARGET_JUMP_Q2))
             finger.tap()
             currentIndex = 1
             paletteOpen = false
-            delay(900)
-            // 5. Submit the test.
+            delay(800)
+            // 6. Answer question 2.
+            finger.moveTo(targets.center(TARGET_OPTION_Q2))
+            finger.tap()
+            q2Selected = "A"
+            delay(700)
+            // 7. Submit the test.
             finger.moveTo(targets.center(TARGET_SUBMIT))
             finger.tap()
+            confirmSubmit = true
+            delay(900)
+            // 8. Confirm submit.
+            finger.moveTo(targets.center(TARGET_CONFIRM_SUBMIT))
+            finger.tap()
+            confirmSubmit = false
             submitted = true
             delay(2200)
             finger.hide()
@@ -168,13 +208,20 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
             TestInProgress(
                 currentIndex = currentIndex,
                 q1Selected = q1Selected,
-                flagged = flagged,
+                q2Selected = q2Selected,
+                q1Flagged = q1Flagged,
+                bookmarked = bookmarked,
                 paletteOpen = paletteOpen,
+                confirmSubmit = confirmSubmit,
                 targets = targets,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            SummaryFrame(modifier = Modifier.fillMaxSize())
+            SummaryFrame(
+                answeredCount = listOf(q1Selected, q2Selected).count { it != null },
+                flaggedCount = if (q1Flagged) 1 else 0,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         finger.Draw()
     }
@@ -185,107 +232,189 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
 private fun TestInProgress(
     currentIndex: Int,
     q1Selected: String?,
-    flagged: Boolean,
+    q2Selected: String?,
+    q1Flagged: Boolean,
+    bookmarked: Boolean,
     paletteOpen: Boolean,
+    confirmSubmit: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
     val questionCount = 2
-    val answeredCount = if (q1Selected != null) 1 else 0
+    val answeredCount = listOf(q1Selected, q2Selected).count { it != null }
     val isLast = currentIndex == questionCount - 1
+    val currentFlagged = if (currentIndex == 0) q1Flagged else false
+    val currentSelected = if (currentIndex == 0) q1Selected else q2Selected
+    val options = if (currentIndex == 0) Q1_OPTIONS else Q2_OPTIONS
+    val questionRes = if (currentIndex == 0) {
+        R.string.demo_test_nav_flag_q1
+    } else {
+        R.string.demo_test_nav_flag_q2
+    }
 
-    Column(modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        // Top bar: title on the left, flag + bookmark icons on the right.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            Text(
-                stringResource(R.string.demo_test_nav_flag_paper_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            // Flag toggle (normal mode only; hidden in strict mode).
-            Surface(
-                modifier = Modifier.demoTarget(targets, TARGET_FLAG),
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surface
+            // Top bar: back, title, timer, flag + bookmark icons.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Flag,
-                    contentDescription = stringResource(R.string.flag_question),
-                    tint = if (flagged) verdictColors().tricky
-                    else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(6.dp)
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.demo_test_nav_flag_paper_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = "09:42",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(4.dp))
+                // Flag toggle (normal mode only; hidden in strict mode).
+                IconToggleButton(
+                    checked = currentFlagged,
+                    onCheckedChange = {},
+                    modifier = Modifier
+                        .size(48.dp)
+                        .demoTarget(targets, TARGET_FLAG)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Flag,
+                        contentDescription = stringResource(R.string.flag_question),
+                        tint = if (currentFlagged) verdictColors().tricky
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                // Bookmark toggle (static for this scene but shown for fidelity).
+                IconToggleButton(
+                    checked = bookmarked && currentIndex == 0,
+                    onCheckedChange = {},
+                    modifier = Modifier
+                        .size(48.dp)
+                        .demoTarget(targets, TARGET_BOOKMARK)
+                ) {
+                    Icon(
+                        imageVector = if (bookmarked && currentIndex == 0) {
+                            Icons.Default.Bookmark
+                        } else {
+                            Icons.Filled.BookmarkBorder
+                        },
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = if (bookmarked && currentIndex == 0) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Question progress and marks, like the real test header.
+            Text(
+                text = stringResource(R.string.question_progress_text, currentIndex + 1, questionCount) +
+                    " · " + stringResource(R.string.marks_one, "1") +
+                    " · " + stringResource(R.string.dwell_here, "0:12"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            QuestionCard(
+                questionNumber = currentIndex + 1,
+                questionCount = questionCount,
+                questionRes = questionRes,
+                options = options,
+                selectedKey = currentSelected,
+                targets = targets,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (paletteOpen) {
+                Spacer(Modifier.height(6.dp))
+                PaletteCard(
+                    currentIndex = currentIndex,
+                    q1Answered = q1Selected != null,
+                    q1Flagged = q1Flagged,
+                    q2Answered = q2Selected != null,
+                    targets = targets
                 )
             }
-            Spacer(Modifier.width(4.dp))
-            // Bookmark icon (static, shown to match the real test top bar).
-            Icon(
-                imageVector = Icons.Filled.BookmarkBorder,
-                contentDescription = stringResource(R.string.bookmark_question),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(6.dp)
-            )
-        }
 
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
-        QuestionCard(
-            questionNumber = currentIndex + 1,
-            questionCount = questionCount,
-            questionRes = if (currentIndex == 0) {
-                R.string.demo_test_nav_flag_q1
-            } else {
-                R.string.demo_test_nav_flag_q2
-            },
-            options = if (currentIndex == 0) Q1_OPTIONS else Q2_OPTIONS,
-            selectedKey = if (currentIndex == 0) q1Selected else null,
-            targets = targets
-        )
-
-        if (paletteOpen) {
-            Spacer(Modifier.height(8.dp))
-            PaletteCard(
-                currentIndex = currentIndex,
-                q1Answered = q1Selected != null,
-                q1Flagged = flagged,
-                targets = targets
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        // Bottom bar: Previous | answered-count (opens palette) | Next/Submit.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(onClick = {}, enabled = currentIndex > 0) {
-                Text(stringResource(R.string.previous))
-            }
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_PALETTE)
+            // Bottom bar: Previous | answered-count (opens palette) | Next/Submit.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.answered_progress_text, answeredCount, questionCount))
-            }
-            if (isLast) {
-                Button(
+                OutlinedButton(
                     onClick = {},
-                    modifier = Modifier.demoTarget(targets, TARGET_SUBMIT)
+                    enabled = currentIndex > 0,
+                    modifier = Modifier.height(48.dp)
                 ) {
-                    Text(stringResource(R.string.submit))
+                    Text(stringResource(R.string.previous), style = MaterialTheme.typography.labelMedium)
                 }
-            } else {
-                Button(onClick = {}) {
-                    Text(stringResource(R.string.next))
+                TextButton(
+                    onClick = {},
+                    modifier = Modifier.demoTarget(targets, TARGET_PALETTE)
+                ) {
+                    Text(
+                        stringResource(R.string.answered_progress_text, answeredCount, questionCount),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                if (isLast) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier
+                            .height(48.dp)
+                            .demoTarget(targets, TARGET_SUBMIT)
+                    ) {
+                        Text(stringResource(R.string.submit), style = MaterialTheme.typography.labelMedium)
+                    }
+                } else {
+                    Button(onClick = {}, modifier = Modifier.height(48.dp)) {
+                        Text(stringResource(R.string.next), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
+        }
+
+        if (confirmSubmit) {
+            SubmitConfirmCard(
+                answeredCount = answeredCount,
+                questionCount = questionCount,
+                flaggedCount = if (q1Flagged) 1 else 0,
+                targets = targets,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(16.dp)
+            )
         }
     }
 }
@@ -298,25 +427,29 @@ private fun QuestionCard(
     @StringRes questionRes: Int,
     options: List<TestNavOption>,
     selectedKey: String?,
-    targets: DemoTargets
+    targets: DemoTargets,
+    modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors()
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .padding(10.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             Text(
                 stringResource(R.string.question_progress_text, questionNumber, questionCount),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(questionRes),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -355,6 +488,11 @@ private fun OptionRow(
     } else {
         MaterialTheme.colorScheme.outlineVariant
     }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
@@ -362,64 +500,78 @@ private fun OptionRow(
         border = BorderStroke(1.dp, border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            RadioButton(
+                selected = selected,
+                onClick = null
+            )
+            Spacer(Modifier.width(2.dp))
             Text(
                 text = "$key.",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
+                color = contentColor
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = contentColor,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
-/**
- * A compact stand-in for the real question palette. Cells follow the same
- * colour priority as the real palette in normal mode: current, then answered,
- * then flagged, then unanswered.
- */
+/** The question palette: a small grid showing answered, flagged and current state. */
 @Composable
 private fun PaletteCard(
     currentIndex: Int,
     q1Answered: Boolean,
     q1Flagged: Boolean,
+    q2Answered: Boolean,
     targets: DemoTargets
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(stringResource(R.string.questions), style = MaterialTheme.typography.labelLarge)
+    val colors = verdictColors()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                stringResource(R.string.questions),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Question 1 cell: answered/flagged/current.
                 PaletteCell(
-                    index = 0,
-                    current = currentIndex == 0,
+                    number = 1,
                     answered = q1Answered,
                     flagged = q1Flagged,
+                    current = currentIndex == 0,
+                    answeredColor = colors.correctContainer,
+                    answeredOnColor = colors.correctOnContainer,
+                    flaggedColor = colors.trickyContainer,
+                    flaggedOnColor = colors.trickyOnContainer,
                     modifier = Modifier
                 )
+                // Question 2 cell: the jump target.
                 PaletteCell(
-                    index = 1,
-                    current = currentIndex == 1,
-                    answered = false,
+                    number = 2,
+                    answered = q2Answered,
                     flagged = false,
+                    current = currentIndex == 1,
+                    answeredColor = colors.correctContainer,
+                    answeredOnColor = colors.correctOnContainer,
+                    flaggedColor = colors.trickyContainer,
+                    flaggedOnColor = colors.trickyOnContainer,
                     modifier = Modifier.demoTarget(targets, TARGET_JUMP_Q2)
                 )
             }
@@ -427,87 +579,176 @@ private fun PaletteCard(
     }
 }
 
-/** One palette cell, coloured by the same priority as the real test palette. */
+/** One numbered palette cell, coloured by its state (mirrors the real palette). */
 @Composable
 private fun PaletteCell(
-    index: Int,
-    current: Boolean,
+    number: Int,
     answered: Boolean,
     flagged: Boolean,
+    current: Boolean,
+    answeredColor: androidx.compose.ui.graphics.Color,
+    answeredOnColor: androidx.compose.ui.graphics.Color,
+    flaggedColor: androidx.compose.ui.graphics.Color,
+    flaggedOnColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
-    val palette = verdictColors()
     val bg = when {
         current -> MaterialTheme.colorScheme.primary
-        answered -> palette.correctContainer
-        flagged -> palette.trickyContainer
+        answered -> answeredColor
+        flagged -> flaggedColor
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val fg = when {
         current -> MaterialTheme.colorScheme.onPrimary
-        answered -> palette.correctOnContainer
-        flagged -> palette.trickyOnContainer
+        answered -> answeredOnColor
+        flagged -> flaggedOnColor
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .background(bg, RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = (index + 1).toString(),
-            color = fg,
-            style = MaterialTheme.typography.labelMedium
-        )
+    val border = if (flagged && !current) {
+        BorderStroke(1.dp, verdictColors().tricky)
+    } else {
+        null
     }
-}
-
-/** The summary shown after submitting the test. */
-@Composable
-private fun SummaryFrame(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            stringResource(R.string.report_score_line, 50),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.report_answered_line, 1, 2, 1, 0, 1),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = RoundedCornerShape(8.dp),
+            color = bg,
+            border = border
         ) {
-            SummaryStat(label = stringResource(R.string.correct), value = "1")
-            SummaryStat(label = stringResource(R.string.wrong), value = "0")
-            SummaryStat(label = stringResource(R.string.skipped), value = "1")
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = number.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = fg
+                )
+            }
         }
     }
 }
 
-/** A small label/value pair used in the summary. */
+/** A compact submit confirmation shown before the final summary. */
 @Composable
-private fun SummaryStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun SubmitConfirmCard(
+    answeredCount: Int,
+    questionCount: Int,
+    flaggedCount: Int,
+    targets: DemoTargets,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.submit_test),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.report_answered_line, answeredCount, questionCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.report_score_line, 100),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (flaggedCount > 0) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.submit_flagged_line, flaggedCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = verdictColors().tricky
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {},
+                    modifier = Modifier.demoTarget(targets, TARGET_CONFIRM_SUBMIT)
+                ) {
+                    Text(stringResource(R.string.submit))
+                }
+            }
+        }
+    }
+}
+
+/** The result summary shown after submit — the final, parked frame. */
+@Composable
+private fun SummaryFrame(
+    answeredCount: Int,
+    flaggedCount: Int,
+    modifier: Modifier = Modifier
+) {
+    val questionCount = 2
+    val scorePercent = 100
+    Column(
+        modifier = modifier
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
+            stringResource(R.string.results),
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = stringResource(R.string.report_score_line, scorePercent),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.report_answered_line, answeredCount, questionCount),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.correct) + ": $answeredCount",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (flaggedCount > 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.submit_flagged_line, flaggedCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = verdictColors().tricky
+                    )
+                }
+            }
+        }
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = stringResource(R.string.review_answers),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }

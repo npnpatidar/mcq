@@ -6,4 +6,5 @@
     <string name="demo_rich_table_cell_col_structure">Structure</string>
     <string name="demo_rich_table_cell_water">Water</string>
     <string name="demo_rich_table_cell_cell_text">water</string>
+    <string name="demo_rich_table_cell_question_text">Complete the table for the compound.</string>
 </resources>

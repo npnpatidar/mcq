@@ -1,19 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!--
-   What's new demo: quick capture (share-to-app). Hindi copy, names paired one-for-one
-   with values/strings_demo_quick_capture.xml.
--->
 <resources>
-    <!-- सुविधा का शीर्षक। -->
-    <string name="demo_quick_capture_title">साझा किया गया टेक्स्ट अपने बैंक में सहेजें</string>
-
-    <!-- साझा किए गए टेक्स्ट को कार्ड के रूप में सहेजने की सरल भाषा में व्याख्या। -->
-    <string name="demo_quick_capture_body">किसी दूसरे ऐप में कुछ काम की बात मिली? उस टेक्स्ट को MCQ में साझा करें और बैंक में सहेजें डायलॉग खुलेगा, जिसमें वह टेक्स्ट पहले से भरा होगा। चाहें तो बदलें, फिर उसे फ़्लैशकार्ड के रूप में अपने बैंक में रखने के लिए कार्ड सहेजें पर टैप करें।</string>
-
-    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
-         जा सकता। -->
-    <string name="demo_quick_capture_demo_description">सजीव डेमो: बैंक में सहेजें डायलॉग खुला है और उसमें साझा किया गया टेक्स्ट भरा है। उँगली कार्ड सहेजें पर टैप करती है, डायलॉग बंद होता है, और कार्ड सहेजे जाने की पुष्टि दिखती है।</string>
-
-    <!-- डेमो में दिखाया गया नमूना साझा टेक्स्ट। -->
-    <string name="demo_quick_capture_shared_text">बल की SI इकाई क्या है, और इसका प्रतीक क्या है?</string>
+    <string name="demo_quick_capture_title">लाइब्रेरी से त्वरित कैप्चर</string>
+    <string name="demo_quick_capture_body">लाइब्रेरी छोड़े बिना अपने बैंक में कोई प्रश्न सहेजें। मेनू से त्वरित कैप्चर खोलें, सामने और पीछे का हिस्सा भरें, और कार्ड सहेजें।</string>
+    <string name="demo_quick_capture_demo_description">एनिमेशन: लाइब्रेरी स्क्रीन अपने पेपरों और ऊपर वाले मेनू के साथ दिखती है। एक उंगली और विकल्प बटन टैप करती है, मेनू खोलती है, और त्वरित कैप्चर टैप करती है। बैंक में सहेजें डायलॉग खुलता है। उंगली सामने वाले फ़ील्ड पर टैप करके प्रश्न लिखती है, पीछे वाले फ़ील्ड पर टैप करके उत्तर लिखती है, टैग फ़ील्ड पर टैप करके एक टैग लिखती है, फिर कार्ड सहेजें टैप करती है। डायलॉग बंद होता है और लाइब्रेरी पर “कार्ड आपके बैंक में सहेजा गया” पुष्टि दिखती है। आखिरी फ़्रेम में यही पुष्टि दिखती रहती है।</string>
+    <string name="demo_quick_capture_paper_name">जीव विज्ञान</string>
+    <string name="demo_quick_capture_paper_meta">2 श्रेणियाँ • 18 प्रश्न</string>
+    <string name="demo_quick_capture_paper_name_2">इतिहास</string>
+    <string name="demo_quick_capture_paper_meta_2">1 श्रेणी • 9 प्रश्न</string>
+    <string name="demo_quick_capture_front_value">कोशिका का पावरहाउस क्या है?</string>
+    <string name="demo_quick_capture_back_value">सूत्रकणिका (माइटोकॉन्ड्रिया)</string>
+    <string name="demo_quick_capture_tag_value">कोशिका विज्ञान</string>
 </resources>

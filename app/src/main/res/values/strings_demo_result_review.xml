@@ -1,9 +1,20 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
-    <string name="demo_result_review_title">See your score and next step</string>
-    <string name="demo_result_review_body">After a test, see your score, tap Do it for the suggested next step, and filter the list to Wrong or Saved questions to review what matters.</string>
-    <string name="demo_result_review_demo_description">A result screen shows a score card and a Next step card. A finger taps Do it, and the Wrong filter is selected so only the wrong questions remain.</string>
+    <string name="demo_result_review_title">Review your test answers</string>
+    <string name="demo_result_review_body">After a test, see your score on the result screen, tap Review answers, then check each question with correct and wrong markers.</string>
+    <string name="demo_result_review_demo_description">The result screen shows the score and a Review answers button. A finger taps Review answers, the answer list opens with correct and wrong markers, then the Wrong filter shows the wrong answers with their options and explanations.</string>
     <string name="demo_result_review_paper_name">General science mock</string>
+    <string name="demo_result_review_date">05 Dec 2026, 10:30</string>
+    <string name="demo_result_review_meta">Mock test · Random · 10 questions · Comparable</string>
     <string name="demo_result_review_q1">Rank these states of matter from lowest to highest particle attraction.</string>
+    <string name="demo_result_review_q1_opt_a">Gas, liquid, solid</string>
+    <string name="demo_result_review_q1_opt_b">Solid, liquid, gas</string>
+    <string name="demo_result_review_q1_opt_c">Liquid, gas, solid</string>
+    <string name="demo_result_review_q1_opt_d">Gas, solid, liquid</string>
+    <string name="demo_result_review_q1_explanation">Particles attract least in a gas and most in a solid, so the order is gas, liquid, solid.</string>
     <string name="demo_result_review_q2">In how many ways can five people be seated in a row if two of them insist on sitting together?</string>
+    <string name="demo_result_review_q2_opt_b">24</string>
+    <string name="demo_result_review_q2_opt_c">48</string>
+    <string name="demo_result_review_q2_explanation">Treat the pair as one unit: 4! × 2! = 24 × 2 = 48 ways.</string>
     <string name="demo_result_review_q3">Rank these units of length from shortest to longest.</string>
+    <string name="demo_result_review_q4">Which part of the cell is called the powerhouse of the cell?</string>
 </resources>

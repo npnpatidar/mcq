@@ -15,8 +15,8 @@
     <string name="demo_test_nav_flag_body">During a test, answer a question and flag it if you want to come back to it. Open the question palette to jump to another question, then submit to see your summary. In strict exam mode, flags and the palette are hidden.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. Names the real flow (answer, flag, palette, jump, submit, summary). -->
-    <string name="demo_test_nav_flag_demo_description">Live demo: a test question is answered, the flag is turned on, the question palette opens, question 2 is picked to jump to it, Submit is tapped, and a score summary appears.</string>
+         read. Names the real flow (answer, flag, bookmark, palette, jump, submit, summary). -->
+    <string name="demo_test_nav_flag_demo_description">Live demo: on the main test screen, an answer is selected, the question is flagged and bookmarked, the question palette opens, question 2 is picked to jump to it, question 2 is answered, Submit is tapped, the submit is confirmed, and a score summary appears.</string>
 
     <!-- Sample paper title shown in the demo top bar. -->
     <string name="demo_test_nav_flag_paper_title">Science practice test</string>

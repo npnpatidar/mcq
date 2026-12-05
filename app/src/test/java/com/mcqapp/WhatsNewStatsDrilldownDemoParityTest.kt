@@ -29,10 +29,18 @@ class WhatsNewStatsDrilldownDemoParityTest {
     @Test
     fun theSceneUsesTheRealStatsLabels() {
         val scene = source()
-        // Scope and tab labels come from the real Statistics screen.
+        // The full Statistics screen chrome and labels come from the real screen.
+        assertTrue(
+            "the top bar must use the real Statistics title",
+            scene.contains("R.string.stats")
+        )
         assertTrue(
             "the scope row must use the real all-papers label",
             scene.contains("R.string.stats_all_papers")
+        )
+        assertTrue(
+            "the tab row must use the real Progress tab label",
+            scene.contains("R.string.tab_progress")
         )
         assertTrue(
             "the tab row must use the real Retention tab label",
@@ -64,8 +72,9 @@ class WhatsNewStatsDrilldownDemoParityTest {
     @Test
     fun theSceneDrillsDownAndEndsOnTheDetailSheet() {
         val scene = source()
-        // The script walks the real flow: pick a scope, open Retention, tap a
-        // weak bar, then show the card details.
+        // The script starts on the Progress tab (main stats screen), then
+        // narrows scope, opens Retention, taps a category row, and shows details.
+        assertTrue("the scene must start on the Progress tab", scene.contains("tab = TAB_PROGRESS"))
         assertTrue("the scene must switch to the paper scope", scene.contains("scopePaperSelected = true"))
         assertTrue("the scene must open the Retention tab", scene.contains("tab = TAB_RETENTION"))
         assertTrue("the scene must open the detail sheet", scene.contains("showSheet = true"))
@@ -78,8 +87,8 @@ class WhatsNewStatsDrilldownDemoParityTest {
             scene.contains("TARGET_TAB_RETENTION")
         )
         assertTrue(
-            "the scene must point at the weak bar target",
-            scene.contains("TARGET_WEAK_BAR")
+            "the scene must point at the category row target",
+            scene.contains("TARGET_CATEGORY_ROW")
         )
         // The final frame is the explanatory frame: the detail sheet stays open
         // with the finger hidden.
@@ -99,6 +108,9 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "demo_stats_drilldown_body",
             "demo_stats_drilldown_demo_description",
             "demo_stats_drilldown_paper_name",
+            "demo_stats_drilldown_category_strong",
+            "demo_stats_drilldown_category_weak",
+            "demo_stats_drilldown_category_mid",
             "demo_stats_drilldown_card_question"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)

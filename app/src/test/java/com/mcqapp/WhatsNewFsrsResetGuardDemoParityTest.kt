@@ -46,6 +46,12 @@ class WhatsNewFsrsResetGuardDemoParityTest {
             "the scene must show the FSRS optimization context",
             scene.contains("R.string.optimize_fsrs_parameters")
         )
+        // The demo starts on the main Settings screen (not a lone dialog/fragment).
+        assertTrue("the scene must show the main Settings screen title", scene.contains("R.string.settings"))
+        assertTrue(
+            "the scene must show the Settings top-bar back affordance",
+            scene.contains("Icons.AutoMirrored.Filled.ArrowBack")
+        )
     }
 
     @Test

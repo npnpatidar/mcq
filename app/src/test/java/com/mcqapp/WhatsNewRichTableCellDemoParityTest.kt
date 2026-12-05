@@ -50,6 +50,21 @@ class WhatsNewRichTableCellDemoParityTest {
     }
 
     @Test
+    fun theSceneOpensOnTheMainQuestionEditorScreen() {
+        val scene = source("RichTableCellDemo.kt")
+        // The demo must start on the full question editor, not an isolated
+        // table snippet, so the real editor chrome is present.
+        assertTrue(scene.contains("R.string.edit_question_title"))
+        assertTrue(scene.contains("R.string.category"))
+        assertTrue(scene.contains("R.string.question"))
+        assertTrue(scene.contains("R.string.add_block"))
+        assertTrue(scene.contains("R.string.editor_queue_position"))
+        assertTrue(scene.contains("R.string.prev"))
+        assertTrue(scene.contains("R.string.next"))
+        assertTrue(scene.contains("R.string.save"))
+    }
+
+    @Test
     fun theSceneDefinesTheDemoEntryPoint() {
         val scene = source("RichTableCellDemo.kt")
         assertTrue(scene.contains("internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier)"))
@@ -67,7 +82,8 @@ class WhatsNewRichTableCellDemoParityTest {
             "demo_rich_table_cell_col_name",
             "demo_rich_table_cell_col_structure",
             "demo_rich_table_cell_water",
-            "demo_rich_table_cell_cell_text"
+            "demo_rich_table_cell_cell_text",
+            "demo_rich_table_cell_question_text"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

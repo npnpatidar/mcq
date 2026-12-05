@@ -15,8 +15,22 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_strict_jump_grid_demo_description">Live demo: in strict exam mode, Jump to question is tapped and a numbered question grid opens. Every cell is the same neutral colour, with no answered or flagged feedback.</string>
+    <string name="demo_strict_jump_grid_demo_description">Live demo: on a strict exam test screen, Jump to question is tapped and a numbered question grid opens. Every cell is the same neutral colour. A question is selected to jump there, an answer is chosen, then the grid is opened again and another question is jumped to, all without any answered or flagged feedback.</string>
 
-    <!-- A short stand-in question shown behind the closed grid. -->
-    <string name="demo_strict_jump_grid_question">Which two statements about the states of matter are correct?</string>
+    <!-- Mock paper title shown in the demo top bar. -->
+    <string name="demo_strict_jump_grid_paper_title">Physics · Mock test</string>
+
+    <!-- Question 5 (initial screen): stem and options. -->
+    <string name="demo_strict_jump_grid_question">Which metal is liquid at room temperature?</string>
+    <string name="demo_strict_jump_grid_q5_a">Iron</string>
+    <string name="demo_strict_jump_grid_q5_b">Mercury</string>
+    <string name="demo_strict_jump_grid_q5_c">Copper</string>
+    <string name="demo_strict_jump_grid_q5_d">Aluminium</string>
+
+    <!-- Question 9 (jump target): stem and options. -->
+    <string name="demo_strict_jump_grid_q9">What is the SI unit of electric current?</string>
+    <string name="demo_strict_jump_grid_q9_a">Ampere</string>
+    <string name="demo_strict_jump_grid_q9_b">Volt</string>
+    <string name="demo_strict_jump_grid_q9_c">Ohm</string>
+    <string name="demo_strict_jump_grid_q9_d">Watt</string>
 </resources>

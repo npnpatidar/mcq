@@ -8,10 +8,10 @@ import java.io.File
 /**
  * Parity guards for the what's-new card-type-switch (MCQ to flashcard) demo.
  *
- * The scene redraws the editor's card-type picker and the switch-confirm
- * dialog with its own composables, and nothing structural pins that redraw to
+ * The scene redraws the Browse list and the editor's card-type picker / switch
+ * confirm with its own composables, and nothing structural pins that redraw to
  * what actually ships. These read the source and string resources instead and
- * anchor on stable markers: the real editor strings the feature uses and the
+ * anchor on stable markers: the real screen strings the flow uses and the
  * string keys the demo defines.
  */
 class WhatsNewCardTypeSwitchDemoParityTest {
@@ -25,8 +25,16 @@ class WhatsNewCardTypeSwitchDemoParityTest {
     }
 
     @Test
-    fun theSceneUsesTheRealCardTypeAndConfirmStrings() {
+    fun theSceneStartsOnBrowseThenSwitchesTypeInTheRealEditor() {
         val scene = source("CardTypeSwitchDemo.kt")
+        // Starts on the Browse list (paper list) and opens a question into the editor.
+        assertTrue(scene.contains("R.string.demo_card_type_switch_paper_name"))
+        assertTrue(scene.contains("R.string.search_text_tags_options"))
+        assertTrue(scene.contains("R.string.add_question"))
+        assertTrue(scene.contains("R.string.duplicates_title"))
+        assertTrue(scene.contains("R.string.select"))
+        assertTrue(scene.contains("R.string.edit_question_title"))
+        assertTrue(scene.contains("R.string.editor_queue_position"))
         // The type picker uses the real editor labels, not demo-local literals.
         assertTrue(scene.contains("R.string.r2_editor_card_type"))
         assertTrue(scene.contains("R.string.r2_editor_card_type_multiple_choice"))
@@ -39,10 +47,12 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         // The scene shows the options being cleared and the flashcard back.
         assertTrue(scene.contains("R.string.options"))
         assertTrue(scene.contains("R.string.r2_editor_flashcard_back"))
-        // The finger must target the Flashcard chip and the confirm button.
+        // The finger targets the row, the Flashcard chip, and the confirm button.
+        assertTrue(scene.contains("demoTarget(targets, TARGET_ROW)"))
         assertTrue(scene.contains("demoTarget(targets, TARGET_FLASHCARD)"))
         assertTrue(scene.contains("demoTarget(targets, TARGET_CONFIRM)"))
-        // The confirm dialog and the switched state must both exist.
+        // The flow moves Browse -> editor and shows dialog + switched state.
+        assertTrue(scene.contains("showEditor"))
         assertTrue(scene.contains("showDialog"))
         assertTrue(scene.contains("isFlashcard"))
     }
@@ -62,9 +72,13 @@ class WhatsNewCardTypeSwitchDemoParityTest {
             "demo_card_type_switch_title",
             "demo_card_type_switch_body",
             "demo_card_type_switch_demo_description",
+            "demo_card_type_switch_paper_name",
             "demo_card_type_switch_question",
             "demo_card_type_switch_option_one",
-            "demo_card_type_switch_option_two"
+            "demo_card_type_switch_option_two",
+            "demo_card_type_switch_other_question",
+            "demo_card_type_switch_other_option_one",
+            "demo_card_type_switch_other_option_two"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

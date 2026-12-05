@@ -14,9 +14,19 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_timed_warning_demo_description">लाइव डेमो: एक समय-सीमित टेस्ट चल रहा है, टाइमर खत्म होने के करीब आता है, और खारिज करें बटन के साथ एक मिनट की चेतावनी दिखती है।</string>
+    <string name="demo_timed_warning_demo_description">लाइव डेमो: मुख्य समय-सीमित टेस्ट स्क्रीन पर, टाइमर उल्टी गिनती करता है, अंत के पास लाल हो जाता है, और खारिज करें बटन के साथ एक मिनट की चेतावनी दिखती है।</string>
+
+    <!-- The scene's own sample paper name, shown in the top bar like a real
+         timed test. -->
+    <string name="demo_timed_warning_paper_title">विज्ञान मॉक टेस्ट</string>
 
     <!-- The scene's own sample question, a stand-in for the question on screen
          during a timed test. -->
     <string name="demo_timed_warning_question">चित्र में पानी के एक अणु को दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- Sample answer options for the demo question. -->
+    <string name="demo_timed_warning_option_a">2 परमाणु</string>
+    <string name="demo_timed_warning_option_b">3 परमाणु</string>
+    <string name="demo_timed_warning_option_c">4 परमाणु</string>
+    <string name="demo_timed_warning_option_d">5 परमाणु</string>
 </resources>

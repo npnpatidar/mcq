@@ -14,9 +14,19 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_timed_warning_demo_description">Live demo: a timed test is running, the timer nears the end, and a one-minute warning appears with a Dismiss button.</string>
+    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen, the timer counts down, turns red near the end, and a one-minute warning appears with a Dismiss button.</string>
+
+    <!-- The scene's own sample paper name, shown in the top bar like a real
+         timed test. -->
+    <string name="demo_timed_warning_paper_title">Science mock test</string>
 
     <!-- The scene's own sample question, a stand-in for the question on screen
          during a timed test. -->
     <string name="demo_timed_warning_question">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Sample answer options for the demo question. -->
+    <string name="demo_timed_warning_option_a">2 atoms</string>
+    <string name="demo_timed_warning_option_b">3 atoms</string>
+    <string name="demo_timed_warning_option_c">4 atoms</string>
+    <string name="demo_timed_warning_option_d">5 atoms</string>
 </resources>

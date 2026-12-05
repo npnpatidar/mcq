@@ -10,11 +10,11 @@
     <string name="demo_export_share_title">Export selected questions</string>
 
     <!-- Plain-language copy for exporting or sharing a selection. -->
-    <string name="demo_export_share_body">Selected some questions? Tap Export, choose a format like PDF, web page, or JSON, then save the file to your device or share it with another app. Each format shows a short note so you know what it includes. Single-paper JSON and ZIP files save the questions, but not your study progress.</string>
+    <string name="demo_export_share_body">From the Browse screen, tap Select, pick the questions you want, then tap Export. Choose a format like PDF, web page, or JSON, and then save the file to your device or share it with another app. Each format shows a short note so you know what it includes.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_export_share_demo_description">Live demo: two selected questions in Browse. The finger taps Export, a format chooser opens, the finger picks a format, and the Save to file and Share options are shown.</string>
+    <string name="demo_export_share_demo_description">Live demo: the Browse screen opens, the finger taps Select, picks two questions, taps Export, chooses a format, and the Save to file and Share options are shown.</string>
 
     <!-- Sample context shown in the scene. -->
     <string name="demo_export_share_paper_name">Sample Bank — English + हिन्दी</string>

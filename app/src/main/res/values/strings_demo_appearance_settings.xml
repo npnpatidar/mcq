@@ -11,9 +11,9 @@
 
     <!-- Plain-language copy for appearance settings: theme mode, colour theme,
          and app language. -->
-    <string name="demo_appearance_settings_body">Make the app comfortable to read. Choose Light, Dark, or System theme, pick a colour theme, and change the app language. Your choices apply across the app.</string>
+    <string name="demo_appearance_settings_body">Make the app comfortable to read. In Settings, open Appearance to choose Light, Dark, or System theme, pick a colour theme, and change the app language. Your choices apply across the app.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_appearance_settings_demo_description">Live demo: in Appearance settings, Dark mode is selected, a colour theme is chosen, and the app language is switched to Hindi.</string>
+    <string name="demo_appearance_settings_demo_description">Live demo: on the Settings screen, the Appearance section is opened, Dark mode is selected, the Nord colour theme is chosen, and the app language is switched to Hindi.</string>
 </resources>

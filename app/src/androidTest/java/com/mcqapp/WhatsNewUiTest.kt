@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mcqapp.BuildConfig
 import com.mcqapp.ui.navigation.McqNavHost
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -96,8 +95,9 @@ class WhatsNewUiTest {
         // composed while the page is on top.
         compose.onNodeWithTag("whats_new_title")
             .assertTextEquals(app.getString(R.string.whats_new_title))
+        // Hidden-cards demo is pinned to its shipped release version, not the current build.
         compose.onNodeWithTag(hiddenCardsVersionTag)
-            .assertTextEquals(app.getString(R.string.version, BuildConfig.VERSION_NAME))
+            .assertTextEquals(app.getString(R.string.version, "0.0.82"))
         compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_body))
             .performScrollTo()
             .assertIsDisplayed()

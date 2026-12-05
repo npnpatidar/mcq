@@ -17,11 +17,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
@@ -71,7 +73,10 @@ private enum class BookmarkBrowsePhase { BROWSE, BOOKMARKS, OPENED }
  * [R.string.browse_remove_bookmark] in Browse, and the Bookmarks list with
  * [R.string.bookmarks], [R.string.bookmark_provenance] and
  * [Icons.Default.BookmarkRemove]) drawn with the app's theme tokens, so it
- * reads in light and dark, at every text size and in both languages. The stage
+ * reads in light and dark, at every text size and in both languages. Both top
+ * bars mirror the real screens in their normal state: icon-only actions whose
+ * labels survive only as content descriptions (Add, Duplicates and Select on
+ * Browse; Study, Select and Share on Bookmarks). The stage
  * it sits in clears the semantics and carries the written description instead,
  * because an animation cannot be read.
  */
@@ -140,7 +145,10 @@ internal fun BookmarkBrowseDemo(active: Boolean, modifier: Modifier = Modifier) 
 @Composable
 private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Browse top bar, like the real screen (back, title, add, overflow).
+        // Browse top bar, like the real screen in its normal (non-selection)
+        // state: back, title, and the icon-only Add / Duplicates / Select
+        // actions. There is no overflow icon here — that belongs to selection
+        // mode — and every label travels as a content description.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -157,17 +165,25 @@ private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
                 text = stringResource(R.string.browse),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.add_question),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(8.dp).size(24.dp)
             )
             Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = null,
+                imageVector = Icons.Default.CopyAll,
+                contentDescription = stringResource(R.string.duplicates_title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(8.dp).size(24.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.Checklist,
+                contentDescription = stringResource(R.string.select),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(8.dp).size(24.dp)
             )
@@ -340,7 +356,11 @@ private fun BrowseQuestionRow(
 @Composable
 private fun BookmarksListPhase(targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Bookmarks top bar, like the real screen (back, title, study, share).
+        // Bookmarks top bar, like the real screen in its normal state: back,
+        // title, and the icon-only Study / Select / Share actions. Study is a
+        // play icon and Select a checklist — the same glyph Browse uses for
+        // Select — and every label travels as a content description (the
+        // Study string now reads just "Study").
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -361,11 +381,17 @@ private fun BookmarksListPhase(targets: DemoTargets) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = stringResource(R.string.bookmarks_study),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 6.dp)
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = stringResource(R.string.bookmarks_study),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(8.dp).size(24.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.Checklist,
+                contentDescription = stringResource(R.string.bookmarks_select),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(8.dp).size(24.dp)
             )
             Icon(
                 imageVector = Icons.Default.Share,

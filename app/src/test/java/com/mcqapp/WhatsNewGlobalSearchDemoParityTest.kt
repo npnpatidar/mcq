@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,6 +36,51 @@ class WhatsNewGlobalSearchDemoParityTest {
         // The sample result is the real q-sci-2 question.
         assertTrue(scene.contains("R.string.demo_global_search_result_question"))
         assertTrue(scene.contains("R.string.demo_global_search_query"))
+    }
+
+    @Test
+    fun theSceneUsesTheNewDefaultMatchInSelectionWithoutMatchInLabel() {
+        val scene = demo()
+        // New main (PR #163): a fresh search defaults to question text +
+        // correct option only (MatchField.Default in SearchUiState, shared
+        // with Browse); "All six" still resets to every field. The demo
+        // must start from that same subset token, never all six.
+        assertTrue(
+            "match-in chips must start from the new default subset",
+            scene.contains("selected = MatchField.Default")
+        )
+        assertFalse(
+            "match-in chips must not default to all six fields",
+            scene.contains("MatchField.entries.toSet()") || scene.contains("selected = MatchField.All")
+        )
+        // The shared MatchInFilterChips carries no leading "Match in" label
+        // any more (the chips name their own fields), and the removed
+        // string must not creep back into the scene.
+        assertFalse(
+            "the scene must not render the removed Match-in label",
+            scene.contains("R.string.search_match_in")
+        )
+        assertTrue(scene.contains("MatchInFilterChips("))
+        // Chip position as in SearchScreen: the horizontally scrolling chip
+        // row sits directly under the search field (8 dp below it, in a
+        // sibling Row) and before the scope trigger.
+        val fieldIndex = scene.indexOf("demoTarget(targets, TARGET_FIELD)")
+        val chipsIndex = scene.indexOf("MatchInFilterChips(")
+        val scopeIndex = scene.indexOf("R.string.search_filter_all_papers")
+        assertTrue("search field anchor must be present", fieldIndex >= 0)
+        assertTrue("match-in chips anchor must be present", chipsIndex >= 0)
+        assertTrue("scope trigger anchor must be present", scopeIndex >= 0)
+        assertTrue(
+            "chips must sit under the field and before the scope trigger",
+            fieldIndex < chipsIndex && chipsIndex < scopeIndex
+        )
+        assertTrue(
+            "chips must use the horizontally scrolling strip like SearchScreen",
+            scene.contains("horizontalScroll(rememberScrollState())")
+        )
+        // The demo result still matches through the question text, which is
+        // inside the new default subset, so the molecule story is unchanged.
+        assertTrue(scene.contains("kind = MatchField.QUESTION_TEXT"))
     }
 
     @Test

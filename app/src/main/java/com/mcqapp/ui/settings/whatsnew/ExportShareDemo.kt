@@ -20,7 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
@@ -51,7 +53,7 @@ import com.mcqapp.R
 import com.mcqapp.data.export.ExportFormat
 import kotlinx.coroutines.delay
 
-/** The Select action in the normal Browse top bar. */
+/** The Select (Checklist) icon in the normal Browse top bar. */
 private const val TARGET_SELECT = "select"
 
 /** The first question row's checkbox area. */
@@ -318,7 +320,7 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Normal Browse top bar: back, paper title and the main actions. */
+/** Normal Browse top bar: back, paper title and icon-only main actions. */
 @Composable
 private fun BrowseTopBar(targets: DemoTargets) {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
@@ -344,6 +346,9 @@ private fun BrowseTopBar(targets: DemoTargets) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            // Icon-only, like BrowseScreen: Add, Duplicates and Select are
+            // IconButtons named only by their content descriptions. No visible
+            // "Duplicates"/"Select" text is drawn here.
             IconButtonStandIn {
                 Icon(
                     Icons.Default.Add,
@@ -351,22 +356,22 @@ private fun BrowseTopBar(targets: DemoTargets) {
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                text = stringResource(R.string.duplicates_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 6.dp),
-                maxLines = 1
-            )
-            Text(
-                text = stringResource(R.string.select),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(horizontal = 6.dp)
-                    .demoTarget(targets, TARGET_SELECT),
-                maxLines = 1
-            )
+            IconButtonStandIn {
+                Icon(
+                    Icons.Default.CopyAll,
+                    contentDescription = stringResource(R.string.duplicates_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButtonStandIn(
+                modifier = Modifier.demoTarget(targets, TARGET_SELECT)
+            ) {
+                Icon(
+                    Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.select),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -435,8 +440,11 @@ private fun TopBarAction(@StringRes textRes: Int, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun IconButtonStandIn(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+private fun IconButtonStandIn(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(modifier = modifier.size(40.dp), contentAlignment = Alignment.Center) {
         content()
     }
 }

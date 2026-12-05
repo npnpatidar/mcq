@@ -75,6 +75,97 @@ class WhatsNewExportShareDemoParityTest {
     }
 
     @Test
+    fun theNormalBrowseTopBarIsIconOnlyLikeBrowseScreen() {
+        val scene = source()
+        val topBar = scene.substringAfter("private fun BrowseTopBar")
+            .substringBefore("private fun SelectionTopBar")
+        // BrowseScreen's normal top bar is icon-only, in this order: Add
+        // (add_question), Duplicates (CopyAll, duplicates_title) and Select
+        // (Checklist, select) — named for TalkBack by content description.
+        assertTrue(
+            "top bar must show the Add icon",
+            topBar.contains("Icons.Default.Add")
+        )
+        assertTrue(
+            "Add must keep its add_question content description",
+            topBar.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        assertTrue(
+            "top bar must show the CopyAll duplicates icon",
+            topBar.contains("Icons.Default.CopyAll")
+        )
+        assertTrue(
+            "Duplicates must keep its duplicates_title content description",
+            topBar.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            "top bar must show the Checklist select icon",
+            topBar.contains("Icons.Default.Checklist")
+        )
+        assertTrue(
+            "Select must keep its select content description",
+            topBar.contains("contentDescription = stringResource(R.string.select)")
+        )
+        val addIndex = topBar.indexOf("Icons.Default.Add")
+        val duplicatesIndex = topBar.indexOf("Icons.Default.CopyAll")
+        val selectIndex = topBar.indexOf("Icons.Default.Checklist")
+        assertTrue(
+            "top-bar icons must be ordered Add, Duplicates, Select like BrowseScreen",
+            addIndex >= 0 && addIndex < duplicatesIndex && duplicatesIndex < selectIndex
+        )
+        // No visible "Duplicates"/"Select" label: those strings may only be
+        // content descriptions, never Text. (The story copy still says "tap
+        // Select" — that names the action, not a drawn label.)
+        assertFalse(
+            "top bar must not draw Duplicates as visible text",
+            topBar.contains("text = stringResource(R.string.duplicates_title)")
+        )
+        assertFalse(
+            "top bar must not draw Select as visible text",
+            topBar.contains("text = stringResource(R.string.select)")
+        )
+        // The finger tap that enters selection targets the Checklist icon.
+        assertTrue(
+            "the SELECT finger target must be attached to the Checklist icon",
+            Regex(
+                """demoTarget\(targets, TARGET_SELECT\).*?Icons\.Default\.Checklist""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(topBar)
+        )
+    }
+
+    @Test
+    fun theSelectionBarMirrorsBrowseScreenSelectionMode() {
+        val scene = source()
+        val selectionBar = scene.substringAfter("private fun SelectionTopBar")
+        // BrowseScreen selection mode: Close navigation, the n-selected
+        // title, the MoreVert overflow, SelectAll, then Edit/Move/Export/
+        // Delete text actions.
+        assertTrue("selection bar must show Close", selectionBar.contains("Icons.Default.Close"))
+        assertTrue(
+            "selection bar must show the selected count",
+            selectionBar.contains("R.string.n_selected")
+        )
+        assertTrue(
+            "selection bar must show the overflow icon",
+            selectionBar.contains("Icons.Default.MoreVert")
+        )
+        assertTrue(
+            "overflow must keep its content description",
+            selectionBar.contains("contentDescription = stringResource(R.string.of_more_actions)")
+        )
+        assertTrue("selection bar must show SelectAll", selectionBar.contains("Icons.Default.SelectAll"))
+        assertTrue(
+            "SelectAll must keep its content description",
+            selectionBar.contains("contentDescription = stringResource(R.string.select_all)")
+        )
+        assertTrue("selection bar must offer Edit", selectionBar.contains("R.string.edit"))
+        assertTrue("selection bar must offer Move", selectionBar.contains("R.string.move"))
+        assertTrue("selection bar must offer Export", selectionBar.contains("R.string.export"))
+        assertTrue("selection bar must offer Delete", selectionBar.contains("R.string.delete"))
+    }
+
+    @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_export_share.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_export_share_hi.xml")

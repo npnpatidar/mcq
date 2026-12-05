@@ -19,7 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
@@ -51,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
-/** The button that opens the duplicate finder (the real top-bar action in Browse). */
+/** The icon-only button that opens the duplicate finder (the real top-bar action in Browse). */
 private const val TARGET_FIND_DUPLICATES = "find-duplicates"
 
 /** The keeper chip for the second copy; the script selects it. */
@@ -64,7 +66,8 @@ private const val TARGET_MERGE = "merge-action"
  * The duplicate finder in Browse, played as a scene a script loops through.
  *
  * It starts on the main Browse screen so the learner sees where the feature
- * lives: the "Duplicate questions" action in the Browse top bar. Tapping it
+ * lives: the icon-only Duplicates button (CopyAll icon, content description
+ * duplicates_title, no visible label) in the Browse top bar. Tapping that icon
  * opens the duplicate finder, which checks the paper for exact duplicate
  * questions. When duplicates are found, each group shows the copies side by
  * side and the learner chooses which copy to keep. The kept card keeps its
@@ -72,7 +75,7 @@ private const val TARGET_MERGE = "merge-action"
  * copies' history into it or delete the other copies. Nothing is removed until
  * an action is chosen.
  *
- * The scene shows that real flow: Browse -> open Duplicate questions -> the
+ * The scene shows that real flow: Browse -> tap the Duplicates icon -> the
  * group appears -> the learner picks the second copy as keeper -> the
  * merge-history action is pointed out. No merge or delete is performed. The
  * final frame leaves the dialog open with the guardrail visible so a parked
@@ -108,7 +111,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             keeper = 1
             finger.hide()
             delay(900)
-            // 1. Point at the Duplicate questions action in the Browse top bar.
+            // 1. Point at the icon-only Duplicates button in the Browse top bar.
             finger.show(targets.center(TARGET_FIND_DUPLICATES) + Offset(0f, 140f))
             delay(300)
             // 2. Move to it and tap to open the duplicate finder.
@@ -163,9 +166,11 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /**
  * A faithful stand-in for the main Browse screen: top bar with the paper title
- * and the real actions (add, Duplicate questions, Select), the search field, and
- * a short list of question rows. Only the Duplicate questions action is wired as
- * a demo target.
+ * and the real actions (Add, Duplicates, Select — all icon-only, as in Browse:
+ * Add icon, CopyAll icon with duplicates_title as its content description, and
+ * Checklist icon with select as its content description; no visible labels),
+ * the search field, and a short list of question rows. Only the Duplicates icon
+ * is wired as a demo target, and the finger target sits on that icon.
  */
 @Composable
 private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
@@ -195,21 +200,36 @@ private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f)
                 )
                 // Add question icon action (shown in real Browse when a category exists).
-                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.add_question),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                TextButton(
-                    onClick = {},
-                    modifier = Modifier.demoTarget(targets, TARGET_FIND_DUPLICATES)
+                // Icon-only Duplicates action, as in Browse: the CopyAll icon
+                // carries duplicates_title as its content description and there
+                // is no visible label. The finger target sits on this icon.
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .demoTarget(targets, TARGET_FIND_DUPLICATES),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(stringResource(R.string.duplicates_title))
+                    Icon(
+                        imageVector = Icons.Default.CopyAll,
+                        contentDescription = stringResource(R.string.duplicates_title),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
-                TextButton(onClick = {}) {
-                    Text(stringResource(R.string.select))
+                // Icon-only Select action, as in Browse: the Checklist icon
+                // carries select as its content description, with no visible label.
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Checklist,
+                        contentDescription = stringResource(R.string.select),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
             HorizontalDivider()

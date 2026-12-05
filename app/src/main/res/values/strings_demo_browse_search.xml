@@ -30,6 +30,13 @@
     <string name="demo_browse_search_q1_c">A solid has both a fixed shape and a fixed volume.</string>
     <string name="demo_browse_search_q1_d">All three states are compressible to the same degree.</string>
 
+    <!-- Tags of the two sample rows, shown on the tag strip (sample_paper.json:
+         q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question). -->
+    <string name="demo_browse_search_tag_states_of_matter">states-of-matter</string>
+    <string name="demo_browse_search_tag_multi_correct">multi-correct</string>
+    <string name="demo_browse_search_tag_atoms">atoms</string>
+    <string name="demo_browse_search_tag_image_question">image-question</string>
+
     <!-- Options for the q-sci-2 sample row (water molecule). -->
     <string name="demo_browse_search_q2_a">1</string>
     <string name="demo_browse_search_q2_b">2</string>

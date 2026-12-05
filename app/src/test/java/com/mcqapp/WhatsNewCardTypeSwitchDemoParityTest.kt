@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -55,6 +56,56 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         assertTrue(scene.contains("showEditor"))
         assertTrue(scene.contains("showDialog"))
         assertTrue(scene.contains("isFlashcard"))
+    }
+
+    @Test
+    fun theTopBarActionsAreIconOnlyInBrowseOrder() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        val topBar = scene.substringAfter("private fun FakeBrowseTopBar()")
+        // Browse's normal top bar is icon-only: Add, Duplicates and Select,
+        // in that order, as icons only — each names its action for TalkBack
+        // through its content description, and none is drawn as visible text.
+        assertTrue("the Add action must be the Add icon", topBar.contains("Icons.Default.Add"))
+        assertTrue(
+            "the Add action must name itself for TalkBack",
+            topBar.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        assertTrue(
+            "the Duplicates action must be the CopyAll icon",
+            topBar.contains("Icons.Default.CopyAll")
+        )
+        assertTrue(
+            "the Duplicates action must name itself for TalkBack",
+            topBar.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            "the Select action must be the Checklist icon",
+            topBar.contains("Icons.Default.Checklist")
+        )
+        assertTrue(
+            "the Select action must name itself for TalkBack",
+            topBar.contains("contentDescription = stringResource(R.string.select)")
+        )
+        val add = topBar.indexOf("Icons.Default.Add")
+        val duplicates = topBar.indexOf("Icons.Default.CopyAll")
+        val select = topBar.indexOf("Icons.Default.Checklist")
+        assertTrue("Add must come before Duplicates", add in 0 until duplicates)
+        assertTrue("Duplicates must come before Select", duplicates in 0 until select)
+        assertFalse(
+            "Duplicates must not be visible text",
+            topBar.contains("Text(stringResource(R.string.duplicates_title))") ||
+                topBar.contains("text = stringResource(R.string.duplicates_title)")
+        )
+        assertFalse(
+            "Select must not be visible text",
+            topBar.contains("Text(stringResource(R.string.select))") ||
+                topBar.contains("text = stringResource(R.string.select)")
+        )
+        assertFalse(
+            "Add must not be visible text",
+            topBar.contains("Text(stringResource(R.string.add_question))") ||
+                topBar.contains("text = stringResource(R.string.add_question)")
+        )
     }
 
     @Test

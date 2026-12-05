@@ -52,20 +52,22 @@ import kotlinx.coroutines.delay
 /** The Tags chip the script taps to leave tags out of the search. */
 private const val TARGET_TAGS = "tags"
 
-/** The "All six" chip the script taps to restore every field. */
+/** The "All six" chip the script taps to turn every field on. */
 private const val TARGET_ALL = "all"
 
 /**
  * The "Match in" field ticks of Browse/Search, played as a small scene.
  *
  * A search can be limited to chosen fields. The scene shows the real Search
- * screen: the search box, the "Match in" chips, the scope and result count, and
- * a matching result labelled with the field it was found in. With every field
- * ticked (the "All six" state) a tag search finds a question and labels the
- * match "In a tag"; then the finger unticks Tags and the result disappears,
- * because the search no longer looks in tags. Tapping "All six" brings every
- * field — and the match — back. The chip labels and the match pill come from
- * the real search strings and composables.
+ * screen: the search box, the field chips, the scope and result count, and
+ * a matching result labelled with the field it was found in. A fresh search
+ * defaults to question text + correct option only ([MatchField.Default]), so
+ * a tag-only match is not found at first; tapping "All six" ticks every field
+ * and the result appears, labelled "In a tag". Unticking Tags makes it
+ * disappear again, because the search no longer looks in tags, and tapping
+ * "All six" from that partial state brings every field — and the match —
+ * back. The chip labels and the match pill come from the real search strings
+ * and composables.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light
  * and dark, at every text size and in both languages. The stage that hosts it
@@ -75,31 +77,43 @@ private const val TARGET_ALL = "all"
 internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    // The fields the search is allowed to match. "All six" means every field.
-    var selected by remember { mutableStateOf(MatchField.All) }
+    // The fields the search is allowed to match, starting from the real
+    // fresh-search default (question text + correct option). "All six"
+    // ticks every field; it is not the starting state any more.
+    var selected by remember { mutableStateOf(MatchField.Default) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: all fields ticked, the match visible, and
-            // the finger gone — a clear picture of the "All six" state.
+            // the finger gone — a clear picture of the "All six" state the
+            // script reaches by tapping the chip, not the fresh default.
             selected = MatchField.All
             finger.hide()
         },
         script = {
             // One pass, reset at the top so a restart is identical to the first run.
-            selected = MatchField.All
+            selected = MatchField.Default
             finger.hide()
             delay(1100)
-            // The learner unticks Tags so the search no longer looks in tags.
-            finger.show(targets.center(TARGET_TAGS) + Offset(0f, 140f))
+            // Default ticks (question text, correct option) do not include
+            // Tags, so the tag-only result is not found yet. Tap "All six"
+            // to tick every field — from a partial selection it turns all on.
+            finger.show(targets.center(TARGET_ALL) + Offset(0f, 140f))
             delay(250)
+            finger.moveTo(targets.center(TARGET_ALL))
+            delay(120)
+            finger.tap()
+            selected = MatchField.All
+            delay(1800)
+            // The learner unticks Tags so the search no longer looks in tags.
             finger.moveTo(targets.center(TARGET_TAGS))
             delay(120)
             finger.tap()
             selected = MatchField.All - MatchField.TAGS
             delay(1800)
-            // With no matching field, the result is gone. Restore every field.
+            // With Tags off, the result is gone. Tap "All six" again (still a
+            // partial selection, so it turns every field back on).
             finger.moveTo(targets.center(TARGET_ALL))
             delay(120)
             finger.tap()
@@ -230,7 +244,7 @@ private fun SearchTopBar() {
     }
 }
 
-/** The "Match in" label and field chips, mirroring the real search controls. */
+/** The field chips, mirroring the real search controls (which have no leading label). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchInChipsRow(
@@ -248,13 +262,10 @@ private fun MatchInChipsRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                stringResource(R.string.search_match_in),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(end = 4.dp, top = 8.dp)
-            )
-            // "All six" selects every field again. Selected when every field is ticked.
+            // No leading "Match in" label: the real control dropped it because
+            // the chips name their own fields (see MatchInControls).
+            // "All six" selects every field (from the default or any partial
+            // selection). Selected only when every field is ticked.
             FilterChip(
                 selected = selected == MatchField.All,
                 onClick = {},

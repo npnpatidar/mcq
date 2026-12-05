@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -28,9 +29,13 @@ class WhatsNewMatchInFieldsDemoParityTest {
     @Test
     fun theSceneUsesTheRealMatchInControls() {
         val scene = source()
-        // The row label and the "All six" reset chip come from the real search UI.
-        assertTrue(
-            "the scene must use the real Match-in label",
+        // The real control carries no leading "Match in" label (MatchInControls:
+        // "No leading \"Match in\" label: the chips name their own fields"), so
+        // the deleted label string must not reappear in the scene; the chips
+        // themselves are the label. The "All six" reset chip comes from the
+        // real search UI.
+        assertFalse(
+            "the scene must not render the removed Match-in label",
             scene.contains("R.string.search_match_in")
         )
         assertTrue(
@@ -50,6 +55,16 @@ class WhatsNewMatchInFieldsDemoParityTest {
         assertTrue(
             "the scene must model the All-six state with the real MatchField.All set",
             scene.contains("MatchField.All")
+        )
+        // A fresh search starts from the real default subset (question text +
+        // correct option), not from every field ticked.
+        assertTrue(
+            "the scene must start on the real MatchField.Default selection",
+            scene.contains("mutableStateOf(MatchField.Default)")
+        )
+        assertFalse(
+            "the scene must not start from the all-fields selection",
+            scene.contains("mutableStateOf(MatchField.All)")
         )
     }
 
@@ -87,17 +102,28 @@ class WhatsNewMatchInFieldsDemoParityTest {
             "the sample match must be a Tags hit (q-sci-1 states-of-matter)",
             scene.contains("MatchField.TAGS")
         )
+        // The script resets to the fresh-search default before the first tap,
+        // so each pass starts where a real search starts.
+        assertTrue(
+            "the script must reset to the real MatchField.Default selection",
+            scene.contains("selected = MatchField.Default")
+        )
         // Unticking Tags removes the match, so the scene shows the real no-matches state.
         assertTrue(
             "the scene must show the real no-matches state when the tag field is off",
             scene.contains("R.string.no_matches")
+        )
+        assertTrue(
+            "unticking Tags must drop only Tags from the all-fields selection",
+            scene.contains("selected = MatchField.All - MatchField.TAGS")
         )
         // The Tags chip is the one the finger taps.
         assertTrue(
             "the Tags chip must be a demo target",
             scene.contains("demoTarget(targets, TARGET_TAGS)")
         )
-        // The script restores the full selection via the All-six chip.
+        // The script turns every field on from the default — and back on after
+        // unticking Tags — via the All-six chip.
         assertTrue(
             "the All-six chip must be a demo target",
             scene.contains("demoTarget(targets, TARGET_ALL)")
@@ -107,7 +133,9 @@ class WhatsNewMatchInFieldsDemoParityTest {
     @Test
     fun theSceneEndsOnAClearAllSixFrame() {
         val scene = source()
-        // Final frame is clear: all fields selected again and the finger hidden.
+        // The parked/explanatory frame is clear: all fields selected (the
+        // state the script reaches via "All six", distinct from the fresh
+        // MatchField.Default it starts from) and the finger hidden.
         assertTrue(
             "final frame must restore the All-six selection",
             scene.contains("selected = MatchField.All")

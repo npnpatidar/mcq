@@ -14,16 +14,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkRemove
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
-/** The "Study bookmarks" action on the Bookmarks screen. */
+/** The icon-only Study action on the Bookmarks screen. */
 private const val TARGET_STUDY_BOOKMARKS = "study-bookmarks"
 
 private enum class StudyBookmarksPhase { BOOKMARKS, STUDY }
@@ -49,17 +49,18 @@ private enum class StudyBookmarksPhase { BOOKMARKS, STUDY }
  * script loops through.
  *
  * The Bookmarks screen lists the questions a learner saved. From there they can
- * tap "Study bookmarks" to open a study session on those saved questions. The
+ * tap the Study button to open a study session on those saved questions. The
  * sitting stays inside one paper (a study session's grades belong to one
  * paper), so the action studies that paper's bookmarked questions.
  *
  * The scene shows the real Bookmarks screen layout: top bar with the back
- * arrow, the "Bookmarks" title, and the actions (the real "Study bookmarks"
- * button [R.string.bookmarks_study], "Select", and share) - then the scope
- * trigger showing the chosen paper, then the bookmarked-question list. Tapping
- * "Study bookmarks" opens Study on a bookmarked question from that paper. The
- * final frame rests on Study, the result of that action. Everything is drawn
- * with the app's own composables and theme tokens, so it reads in light and
+ * arrow, the "Bookmarks" title, and the actions (the real icon-only Study
+ * button [R.string.bookmarks_study], the icon-only "Select" button, and
+ * share) - then the scope trigger showing the chosen paper, then the
+ * bookmarked-question list. Tapping Study opens Study on a bookmarked
+ * question from that paper. The final frame rests on Study, the result of
+ * that action. Everything is drawn with the app's own composables and theme
+ * tokens, so it reads in light and
  * dark, at every text size and in both languages. The stage it sits in clears
  * the semantics and carries the written description instead, because an
  * animation cannot be read.
@@ -74,7 +75,7 @@ internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) 
         active = active,
         finalFrame = {
             // The explanatory frame: Study open on a bookmarked question, the
-            // end of the path (Bookmarks -> Study bookmarks -> Study).
+            // end of the path (Bookmarks -> tap Study -> Study).
             phase = StudyBookmarksPhase.STUDY
             finger.hide()
         },
@@ -83,7 +84,7 @@ internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) 
             phase = StudyBookmarksPhase.BOOKMARKS
             finger.hide()
             delay(900)
-            // 2. Move to the real "Study bookmarks" action in the top bar.
+            // 2. Move to the real icon-only Study action in the top bar.
             finger.show(targets.center(TARGET_STUDY_BOOKMARKS) + Offset(0f, 140f))
             delay(300)
             finger.moveTo(targets.center(TARGET_STUDY_BOOKMARKS))
@@ -130,14 +131,22 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_STUDY_BOOKMARKS)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .demoTarget(targets, TARGET_STUDY_BOOKMARKS),
+                contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(R.string.bookmarks_study))
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = stringResource(R.string.bookmarks_study)
+                )
             }
-            TextButton(onClick = {}) {
-                Text(stringResource(R.string.bookmarks_select))
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.bookmarks_select)
+                )
             }
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(
@@ -224,7 +233,7 @@ private fun BookmarkedRow(modifier: Modifier = Modifier) {
     }
 }
 
-/** Study open on the bookmarked question - the result of "Study bookmarks". */
+/** Study open on the bookmarked question - the result of tapping Study. */
 @Composable
 private fun StudyBookmarksStudyPhase() {
     Column(modifier = Modifier.fillMaxSize()) {

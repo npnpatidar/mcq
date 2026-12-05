@@ -190,16 +190,21 @@ private fun SearchMainScreen(
                 .demoTarget(targets, TARGET_FIELD)
         )
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // "Match in" chips, like the real search screen (all six selected).
+        // Match-in chips, like the real search screen: directly under the
+        // field and before the scope trigger, with no leading "Match in"
+        // label (the shared control dropped it — the chips name their own
+        // fields). Fresh default is question text + correct option only
+        // (MatchField.Default, as in SearchUiState); "All six" still resets
+        // to every field on the real screen.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
         ) {
             MatchInFilterChips(
-                selected = MatchField.entries.toSet(),
+                selected = MatchField.Default,
                 onToggle = {},
                 onSelectAll = {}
             )

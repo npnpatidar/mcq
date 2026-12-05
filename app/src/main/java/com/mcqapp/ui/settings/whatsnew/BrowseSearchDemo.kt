@@ -19,13 +19,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.data.repository.BrowseListFilter
+import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.toggledAllSix
 import kotlinx.coroutines.delay
 
 /** The filter-toggle button beside the search field. */
@@ -96,6 +104,19 @@ private val DEMO_RESULTS = listOf(
 )
 
 /**
+ * The sample tags of the two rows above (sample_paper.json: q-sci-1 carries
+ * states-of-matter and multi-correct, q-sci-2 carries atoms and
+ * image-question), each once in this two-row list. The tag strip in real
+ * Browse lists the tags of the current category scope this way, with a count.
+ */
+private val DEMO_TAGS = listOf(
+    R.string.demo_browse_search_tag_states_of_matter to 1,
+    R.string.demo_browse_search_tag_multi_correct to 1,
+    R.string.demo_browse_search_tag_atoms to 1,
+    R.string.demo_browse_search_tag_image_question to 1
+)
+
+/**
  * The Browse search-and-filters feature, played as a scene a script loops
  * through. It follows what a learner does in Browse: start on the normal
  * Browse screen, open the filters, type a word to narrow the list, and clear
@@ -103,7 +124,7 @@ private val DEMO_RESULTS = listOf(
  * whole time, the same way Browse keeps it sticky above the list.
  *
  * The scene shows the idea, not a live Browse screen: the top bar, the field,
- * the filter row and the result cards are drawn here, and the script changes
+ * the filter panel and the result cards are drawn here, and the script changes
  * their state. The finger never dispatches a touch. A real search in Browse
  * waits a moment before it filters; the scene shows the typed word and the
  * narrowed result so the change is easy to follow.
@@ -119,6 +140,16 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var filtersExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // The filter panel's own starting state, as BrowseViewModel seeds it: the
+    // search looks in the question text and the correct option only, no card
+    // filter is applied (the empty set is "All") and no tag is ticked, so the
+    // full list shows. The script never taps these chips; they are drawn at
+    // their real defaults, inside the collapsible panel.
+    var matchFields by remember { mutableStateOf(MatchField.Default) }
+    var cardFilters by remember { mutableStateOf(emptySet<BrowseListFilter>()) }
+    var selectedTags by remember { mutableStateOf(emptySet<Int>()) }
+    // Tag match mode: false is the fresh default, "match any tag" (OR).
+    var tagMatchAll by remember { mutableStateOf(false) }
 
     val visible = if (query.isBlank()) DEMO_RESULTS else DEMO_RESULTS.filter { it.matchesWater }
 
@@ -130,6 +161,10 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
             // question showing.
             filtersExpanded = true
             query = DEMO_QUERY
+            matchFields = MatchField.Default
+            cardFilters = emptySet()
+            selectedTags = emptySet()
+            tagMatchAll = false
             finger.hide()
         },
         script = {
@@ -138,6 +173,10 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
             // visible, filters tucked away.
             filtersExpanded = false
             query = ""
+            matchFields = MatchField.Default
+            cardFilters = emptySet()
+            selectedTags = emptySet()
+            tagMatchAll = false
             finger.hide()
             delay(1200)
             // 1. Open the filters beside the search field.
@@ -169,7 +208,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // The top bar, like the real Browse screen: back, then the title.
+            // The top bar, like the real Browse screen: back, title, actions.
             FakeBrowseTopBar()
 
             Column(
@@ -207,30 +246,110 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
                 }
 
-                // The filter chips row, shown when expanded, like Browse.
+                // The collapsible filter panel, shown only when expanded, in the
+                // real Browse order: the field-scope chips first, then the card
+                // filters, then the tag strip above the category scope. The
+                // search field above it stays visible either way.
                 if (filtersExpanded) {
                     Spacer(Modifier.height(8.dp))
+                    // The field-scope chips, inside the panel like Browse. The
+                    // shared control carries no leading heading (the chips name
+                    // their own fields), starts at the fresh-search default, and
+                    // its All-six chip selects every field from any partial set.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    ) {
+                        MatchInFilterChips(
+                            selected = matchFields,
+                            onToggle = { field ->
+                                matchFields = if (field in matchFields) {
+                                    matchFields - field
+                                } else {
+                                    matchFields + field
+                                }
+                            },
+                            onSelectAll = { matchFields = toggledAllSix(matchFields) }
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // Card filters: multi-select OR, like Browse. Each ticked
+                    // chip adds its restriction and unticking removes it, so
+                    // chips can combine; the All chip is the reset, shown ticked
+                    // only while no restrictive filter is applied.
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         FakeFilterChip(
                             label = stringResource(R.string.r2_browse_filter_all),
-                            selected = true
+                            selected = cardFilters.isEmpty()
                         )
                         FakeFilterChip(
                             label = stringResource(R.string.r2_browse_filter_no_answer),
-                            selected = false
+                            selected = BrowseListFilter.NO_ANSWER in cardFilters
                         )
                         FakeFilterChip(
                             label = stringResource(R.string.r2_browse_filter_no_explanation),
-                            selected = false
+                            selected = BrowseListFilter.NO_EXPLANATION in cardFilters
                         )
                         FakeFilterChip(
                             label = stringResource(R.string.uncategorized),
-                            selected = false
+                            selected = BrowseListFilter.UNCATEGORIZED in cardFilters
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    // The tag strip, above the category scope like Browse: the
+                    // clear chip first, then (once at least two tags are ticked)
+                    // the any/all mode chip, then one chip per sample tag. No
+                    // tag is ticked here, so the strip starts unticked at the
+                    // fresh OR default and the mode chip stays hidden.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val allTagsOn = DEMO_TAGS.isNotEmpty() &&
+                            selectedTags.containsAll(DEMO_TAGS.map { it.first }) &&
+                            selectedTags.size == DEMO_TAGS.size
+                        FakeFilterChip(
+                            label = stringResource(R.string.r2_browse_tag_all),
+                            selected = allTagsOn
+                        )
+                        if (selectedTags.size >= 2) {
+                            FakeFilterChip(
+                                label = stringResource(
+                                    if (tagMatchAll) R.string.r2_browse_tag_mode_and
+                                    else R.string.r2_browse_tag_mode_or
+                                ),
+                                selected = tagMatchAll
+                            )
+                        }
+                        DEMO_TAGS.forEach { (tagRes, count) ->
+                            FakeFilterChip(
+                                label = stringResource(
+                                    R.string.r2_browse_tag_chip,
+                                    stringResource(tagRes),
+                                    count
+                                ),
+                                selected = tagRes in selectedTags
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // The category scope, below the tag strip: a read-only field
+                    // naming the scope, at its fresh "all" value.
+                    OutlinedTextField(
+                        value = stringResource(R.string.all_categories),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.category)) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = null
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -246,7 +365,12 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A drawn stand-in for Browse's top app bar: back arrow and the screen title. */
+/**
+ * A drawn stand-in for Browse's top app bar: back arrow, the screen title, and
+ * the icon-only actions on the right (Add, Duplicates, Select). The three
+ * actions carry no visible wording, exactly as Browse draws them; their
+ * content descriptions are what name them.
+ */
 @Composable
 private fun FakeBrowseTopBar() {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
@@ -269,8 +393,30 @@ private fun FakeBrowseTopBar() {
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_question),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.CopyAll,
+                    contentDescription = stringResource(R.string.duplicates_title),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.select),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

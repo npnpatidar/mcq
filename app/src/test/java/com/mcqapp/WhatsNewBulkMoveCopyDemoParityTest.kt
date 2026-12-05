@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -40,6 +41,70 @@ class WhatsNewBulkMoveCopyDemoParityTest {
         assertTrue(scene.contains("R.string.move_cross_paper_warning"))
         assertTrue(scene.contains("R.string.r2_browse_move_collision_warning"))
         assertTrue(scene.contains("R.string.r2_browse_move_collision_toast"))
+    }
+
+    @Test
+    fun theSceneMirrorsTheBrowseTopBars() {
+        val scene = source("BulkMoveCopyDemo.kt")
+        // Normal Browse top bar (BrowseScreen): icon-only Add, Duplicates and
+        // Select. Each keeps its spoken name as the icon's content
+        // description; neither Duplicates nor Select may come back as a
+        // visible top-bar label. The script still enters selection mode by
+        // tapping the Select (Checklist) icon, so it stays a demo target.
+        assertTrue(
+            "normal top bar must draw the Add icon",
+            scene.contains("Icons.Default.Add") &&
+                scene.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        assertTrue(
+            "normal top bar must draw the Duplicates (CopyAll) icon",
+            scene.contains("Icons.Default.CopyAll") &&
+                scene.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            "normal top bar must draw the Select (Checklist) icon",
+            scene.contains("Icons.Default.Checklist") &&
+                scene.contains("contentDescription = stringResource(R.string.select)")
+        )
+        assertFalse(
+            "the Select label must not be rendered as visible text in the top bar",
+            scene.contains("Text(stringResource(R.string.select))")
+        )
+        assertFalse(
+            "the Duplicates label must not be rendered as visible text in the top bar",
+            scene.contains("text = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            "the finger must still tap Select to enter selection mode",
+            scene.contains("demoTarget(targets, TARGET_SELECT)")
+        )
+        // Selection-mode top bar (BrowseScreen): Close navigation, the
+        // selected-count title, the MoreVert overflow and SelectAll icons,
+        // then the labelled Edit, Move, Export and Delete actions.
+        assertTrue(
+            "selection top bar must keep the Close navigation icon",
+            scene.contains("Icons.Default.Close")
+        )
+        assertTrue(
+            "selection top bar title must name the selected count",
+            scene.contains("R.string.n_selected")
+        )
+        assertTrue(
+            "selection top bar must keep the overflow (MoreVert) icon",
+            scene.contains("Icons.Default.MoreVert") &&
+                scene.contains("contentDescription = stringResource(R.string.of_more_actions)")
+        )
+        assertTrue(
+            "selection top bar must keep the SelectAll icon",
+            scene.contains("Icons.Default.SelectAll") &&
+                scene.contains("contentDescription = stringResource(R.string.select_all)")
+        )
+        assertTrue(
+            "selection top bar must keep its labelled Edit, Export and Delete actions",
+            scene.contains("stringResource(R.string.edit)") &&
+                scene.contains("stringResource(R.string.export)") &&
+                scene.contains("stringResource(R.string.delete)")
+        )
     }
 
     @Test

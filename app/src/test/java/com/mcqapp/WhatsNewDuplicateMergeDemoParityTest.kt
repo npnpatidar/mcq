@@ -8,16 +8,21 @@ import java.io.File
 /**
  * Parity guards for the duplicate finder / merge what's-new demo.
  *
- * The scene redraws Browse's duplicate-finder dialog out of its own
+ * The scene redraws Browse's top bar and duplicate-finder dialog out of its own
  * composables, and nothing structural pins that redraw to what actually ships.
  * These read the source and the string resources instead and anchor on stable
- * names: the real string ids the duplicate dialog uses, the demo-target ids the
- * script taps, and the guardrail that the final frame must leave visible.
+ * names: Browse's icon-only top-bar actions (Add, CopyAll for Duplicates, and
+ * Checklist for Select, each named only by its content description), the real
+ * string ids the duplicate dialog uses, the demo-target ids the script taps,
+ * and the guardrail that the final frame must leave visible.
  */
 class WhatsNewDuplicateMergeDemoParityTest {
 
     private fun source(name: String): String =
         File("src/main/java/com/mcqapp/ui/settings/whatsnew/$name").readText()
+
+    private fun browseSource(): String =
+        File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
 
     private fun res(path: String): String = File("src/main/res/$path").readText()
 
@@ -42,10 +47,133 @@ class WhatsNewDuplicateMergeDemoParityTest {
     }
 
     @Test
+    fun theTopBarEntriesMirrorBrowsesIconOnlyActions() {
+        val scene = source("DuplicateMergeDemo.kt")
+        val browse = browseSource()
+        // The shipped Browse top bar is icon-only: Add, CopyAll for Duplicates
+        // (duplicates_title spoken, never shown as a top-bar label) and
+        // Checklist for Select (select spoken, never shown).
+        assertTrue(browse.contains("Icons.Default.Add"))
+        assertTrue(browse.contains("Icons.Default.CopyAll"))
+        assertTrue(browse.contains("Icons.Default.Checklist"))
+        assertTrue(
+            browse.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            browse.contains("contentDescription = stringResource(R.string.select)")
+        )
+        assertTrue(
+            browse.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        // The demo mirrors the same three icons and spoken labels.
+        assertTrue(scene.contains("Icons.Default.Add"))
+        assertTrue(scene.contains("Icons.Default.CopyAll"))
+        assertTrue(scene.contains("Icons.Default.Checklist"))
+        assertTrue(
+            scene.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        assertTrue(
+            scene.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            scene.contains("contentDescription = stringResource(R.string.select)")
+        )
+        // The demo draws the top-bar actions as non-focusable 48.dp Box
+        // stand-ins, not no-op IconButtons: a focusable control that does
+        // nothing would be flagged by the accessibility guard.
+        assertTrue(
+            "demo top bar must not use no-op IconButtons",
+            !scene.contains("IconButton(onClick = {})")
+        )
+        assertTrue(
+            "demo top bar must not use IconButtons at all",
+            !scene.contains("IconButton(")
+        )
+        // The actions appear in Browse's order: Add, then CopyAll, then Checklist.
+        val addIndex = scene.indexOf("Icons.Default.Add")
+        val copyAllIndex = scene.indexOf("Icons.Default.CopyAll")
+        val checklistIndex = scene.indexOf("Icons.Default.Checklist")
+        assertTrue(
+            "top-bar actions must mirror Browse order Add -> CopyAll -> Checklist",
+            addIndex >= 0 && copyAllIndex > addIndex && checklistIndex > copyAllIndex
+        )
+        // Each action is a 48.dp Box stand-in holding its icon; the finger
+        // target for opening the finder sits on the Duplicates icon Box
+        // itself, not on a labelled button.
+        assertTrue(
+            "find-duplicates Box must hold the CopyAll icon with duplicates_title",
+            Regex(
+                """Box\(\s+modifier = Modifier\s+\.size\(48\.dp\)\s+""" +
+                    """\.demoTarget\(targets, TARGET_FIND_DUPLICATES\),\s+""" +
+                    """contentAlignment = Alignment\.Center\s+\) \{\s+""" +
+                    """Icon\(\s+imageVector = Icons\.Default\.CopyAll.*?""" +
+                    """contentDescription = stringResource\(R\.string\.duplicates_title\)""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        assertTrue(
+            "find-duplicates target must land on the CopyAll icon",
+            Regex(
+                """demoTarget\(targets, TARGET_FIND_DUPLICATES\).*?Icons\.Default\.CopyAll""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        assertTrue(
+            "Duplicates icon must carry duplicates_title as its content description",
+            Regex(
+                """Icons\.Default\.CopyAll.*?contentDescription = stringResource\(R\.string\.duplicates_title\)""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        assertTrue(
+            "Select icon must carry select as its content description",
+            Regex(
+                """Icons\.Default\.Checklist.*?contentDescription = stringResource\(R\.string\.select\)""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        // Add and Select are 48.dp Box stand-ins holding their icons too.
+        assertTrue(
+            "Add icon must sit in a 48.dp Box stand-in with add_question",
+            Regex(
+                """Box\(modifier = Modifier\.size\(48\.dp\), contentAlignment = Alignment\.Center\) \{\s+""" +
+                    """Icon\(\s+imageVector = Icons\.Default\.Add.*?""" +
+                    """contentDescription = stringResource\(R\.string\.add_question\)""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        assertTrue(
+            "Select icon must sit in a 48.dp Box stand-in with select",
+            Regex(
+                """Box\(modifier = Modifier\.size\(48\.dp\), contentAlignment = Alignment\.Center\) \{\s+""" +
+                    """Icon\(\s+imageVector = Icons\.Default\.Checklist.*?""" +
+                    """contentDescription = stringResource\(R\.string\.select\)""",
+                RegexOption.DOT_MATCHES_ALL
+            ).containsMatchIn(scene)
+        )
+        // No visible top-bar labels come back. The finder dialog further down
+        // still titles itself with duplicates_title via Text(text = ...), which
+        // is Browse's real dialog title and not the top-bar entry.
+        assertTrue(
+            "Duplicates must not be a visible top-bar text",
+            !scene.contains("Text(stringResource(R.string.duplicates_title))")
+        )
+        assertTrue(
+            "Select must not be a visible top-bar text",
+            !scene.contains("Text(stringResource(R.string.select))")
+        )
+        assertTrue(
+            "Add must not be a visible top-bar text",
+            !scene.contains("Text(stringResource(R.string.add_question))")
+        )
+    }
+
+    @Test
     fun theSceneTargetsFindAndKeeperChoice() {
         val scene = source("DuplicateMergeDemo.kt")
-        // The script opens the finder, then picks a keeper — the non-destructive
-        // choice the feature teaches before any merge or delete.
+        // The script taps the Duplicates icon to open the finder, then picks a
+        // keeper — the non-destructive choice the feature teaches before any
+        // merge or delete.
         assertTrue(
             "find-duplicates action must be a demo target",
             scene.contains("demoTarget(targets, TARGET_FIND_DUPLICATES)")

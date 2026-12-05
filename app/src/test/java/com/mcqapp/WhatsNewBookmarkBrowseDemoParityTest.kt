@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -68,6 +69,114 @@ class WhatsNewBookmarkBrowseDemoParityTest {
         assertTrue(
             "the scene must use the real remove-bookmark copy",
             scene.contains("R.string.remove_bookmark")
+        )
+    }
+
+    @Test
+    fun theSceneMirrorsTheBrowseTopBarIconOnlyActions() {
+        val scene = source()
+        // Browse's normal (non-selection) top bar is icon-only, in this order:
+        // Add, Duplicates (a stack of documents), Select (a checklist). The
+        // labels survive only as content descriptions; a visible label for
+        // any of them would crowd the title (see BrowseScreen).
+        assertTrue(
+            "Browse Add must use the real add-question icon",
+            scene.contains("Icons.Default.Add")
+        )
+        assertTrue(
+            "Browse Add must be named by its add-question copy",
+            scene.contains("R.string.add_question")
+        )
+        assertTrue(
+            "Browse Duplicates must use the real copy-all icon",
+            scene.contains("Icons.Default.CopyAll")
+        )
+        assertTrue(
+            "Browse Duplicates must be named by the duplicates-title copy",
+            scene.contains("R.string.duplicates_title")
+        )
+        assertTrue(
+            "Browse Select must use the real checklist icon",
+            scene.contains("Icons.Default.Checklist")
+        )
+        assertTrue(
+            "Browse Select must be named by the select copy",
+            scene.contains("R.string.select)")
+        )
+        val addIndex = scene.indexOf("Icons.Default.Add")
+        val duplicatesIndex = scene.indexOf("Icons.Default.CopyAll")
+        val selectIndex = scene.indexOf("Icons.Default.Checklist")
+        assertTrue(
+            "the Browse top bar must run Add, then Duplicates, then Select",
+            addIndex >= 0 && addIndex < duplicatesIndex && duplicatesIndex < selectIndex
+        )
+        // None of the three may come back as a visible text label.
+        assertFalse(
+            "Browse Duplicates must not be a visible text label",
+            Regex("""text\s*=\s*stringResource\(R\.string\.duplicates_title\)""")
+                .containsMatchIn(scene)
+        )
+        assertFalse(
+            "Browse Select must not be a visible text label",
+            Regex("""text\s*=\s*stringResource\(R\.string\.select\)""")
+                .containsMatchIn(scene)
+        )
+        // The overflow icon is selection-mode-only in the real screen; the
+        // normal Browse top bar the demo shows never carries it.
+        assertFalse(
+            "the normal Browse top bar must not carry the selection-mode overflow icon",
+            scene.contains("Icons.Default.MoreVert")
+        )
+    }
+
+    @Test
+    fun theSceneMirrorsTheBookmarksTopBarIconOnlyActions() {
+        val scene = source()
+        // The Bookmarks top bar is icon-only too, in this order: Study (a
+        // play icon, its string now reading just "Study"), Select (the same
+        // checklist Browse uses), then Share. Labels are content
+        // descriptions only (see BookmarksScreen).
+        assertTrue(
+            "Bookmarks Study must use the real play icon",
+            scene.contains("Icons.Default.PlayArrow")
+        )
+        assertTrue(
+            "Bookmarks Study must be named by the bookmarks-study copy",
+            scene.contains("R.string.bookmarks_study")
+        )
+        assertTrue(
+            "Bookmarks Select must use the real checklist icon",
+            scene.contains("Icons.Default.Checklist")
+        )
+        assertTrue(
+            "Bookmarks Select must be named by the bookmarks-select copy",
+            scene.contains("R.string.bookmarks_select")
+        )
+        assertTrue(
+            "Bookmarks Share must use the real share icon",
+            scene.contains("Icons.Default.Share")
+        )
+        assertTrue(
+            "Bookmarks Share must keep its export-bookmarks copy",
+            scene.contains("R.string.export_bookmarks")
+        )
+        val studyIndex = scene.indexOf("Icons.Default.PlayArrow")
+        val selectIndex = scene.indexOf("Icons.Default.Checklist", studyIndex)
+        val shareIndex = scene.indexOf("Icons.Default.Share", studyIndex)
+        assertTrue(
+            "the Bookmarks top bar must run Study, then Select, then Share",
+            studyIndex >= 0 && studyIndex < selectIndex && selectIndex < shareIndex
+        )
+        // Study and Select are icons now; neither may return as visible text.
+        assertFalse(
+            "Bookmarks Study must not be a visible text label",
+            Regex("""text\s*=\s*stringResource\(R\.string\.bookmarks_study\)""")
+                .containsMatchIn(scene)
+        )
+        assertFalse(
+            "Bookmarks Select must not be a visible text label",
+            Regex("""text\s*=\s*stringResource\(R\.string\.bookmarks_select\)""")
+                .containsMatchIn(scene)
         )
     }
 

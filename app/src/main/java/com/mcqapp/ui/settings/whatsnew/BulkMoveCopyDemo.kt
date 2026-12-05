@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -333,25 +335,30 @@ private fun DemoBrowseTopBar(
                 modifier = Modifier.padding(start = 3.dp, end = 4.dp)
             )
         } else {
+            // Icon-only, as on the real Browse top bar: Add, Duplicates and
+            // Select each keep their spoken name as the icon's content
+            // description, and dropping the visible labels leaves the paper
+            // title room beside them.
             Icon(
                 Icons.Default.Add,
                 contentDescription = stringResource(R.string.add_question),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
-            TextButton(onClick = {}) {
-                Text(
-                    text = stringResource(R.string.duplicates_title),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_SELECT)
-            ) {
-                Text(stringResource(R.string.select))
-            }
+            Icon(
+                Icons.Default.CopyAll,
+                contentDescription = stringResource(R.string.duplicates_title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+            Icon(
+                Icons.Default.Checklist,
+                contentDescription = stringResource(R.string.select),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .demoTarget(targets, TARGET_SELECT)
+            )
         }
     }
 }

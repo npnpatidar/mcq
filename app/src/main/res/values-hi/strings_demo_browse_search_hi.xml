@@ -24,6 +24,13 @@
     <string name="demo_browse_search_q1_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
     <string name="demo_browse_search_q1_d">तीनों अवस्थाएँ एक समान मात्रा में संपीड़ित हो सकती हैं।</string>
 
+    <!-- दो नमूना पंक्तियों के टैग, टैग पट्टी पर दिखाए गए (sample_paper.json:
+         q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question)। -->
+    <string name="demo_browse_search_tag_states_of_matter">पदार्थ-की-अवस्थाएँ</string>
+    <string name="demo_browse_search_tag_multi_correct">एकाधिक-सही</string>
+    <string name="demo_browse_search_tag_atoms">परमाणु</string>
+    <string name="demo_browse_search_tag_image_question">चित्र-प्रश्न</string>
+
     <!-- q-sci-2 नमूना पंक्ति के विकल्प (पानी का अणु)। -->
     <string name="demo_browse_search_q2_a">1</string>
     <string name="demo_browse_search_q2_b">2</string>

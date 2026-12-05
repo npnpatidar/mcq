@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
@@ -221,26 +223,27 @@ private fun FakeBrowseTopBar() {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            // Icon-only in Browse's normal top bar: Add, Duplicates (CopyAll)
+            // and Select (Checklist) carry no visible text labels; the strings
+            // remain their content descriptions for TalkBack.
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.Add,
                     contentDescription = stringResource(R.string.add_question)
                 )
             }
-            Text(
-                text = stringResource(R.string.duplicates_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.select),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-            Spacer(Modifier.width(4.dp))
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.CopyAll,
+                    contentDescription = stringResource(R.string.duplicates_title)
+                )
+            }
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.select)
+                )
+            }
         }
     }
 }

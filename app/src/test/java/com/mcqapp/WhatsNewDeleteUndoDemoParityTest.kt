@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -54,8 +55,20 @@ class WhatsNewDeleteUndoDemoParityTest {
         assertTrue(scene.contains("R.string.add_question"))
         assertTrue(scene.contains("R.string.duplicates_title"))
         assertTrue(scene.contains("R.string.select"))
+        // Browse's normal top bar is icon-only at 320 dp: Add, Duplicates and
+        // Select are icons labelled for TalkBack, never visible text buttons.
+        assertTrue(scene.contains("Icons.Default.Add"))
+        assertTrue(scene.contains("Icons.Default.CopyAll"))
+        assertTrue(scene.contains("Icons.Default.Checklist"))
+        assertFalse(scene.contains("Text(stringResource(R.string.duplicates_title))"))
+        assertFalse(scene.contains("Text(stringResource(R.string.select))"))
         assertTrue(scene.contains("R.string.search_text_tags_options"))
-        // Question rows carry the real Browse action icons/nitty-gritty.
+        // Question rows carry the real Browse action icons/nitty-gritty:
+        // move up/down, edit, move-to-position, bookmark, delete.
+        assertTrue(scene.contains("Icons.Default.KeyboardArrowUp"))
+        assertTrue(scene.contains("Icons.Default.KeyboardArrowDown"))
+        assertTrue(scene.contains("Icons.Default.Edit"))
+        assertTrue(scene.contains("Icons.Default.BookmarkBorder"))
         assertTrue(scene.contains("R.string.edit_question"))
         assertTrue(scene.contains("R.string.browse_add_bookmark"))
         assertTrue(scene.contains("R.string.browse_move_to_position"))

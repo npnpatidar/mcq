@@ -12,11 +12,11 @@
 
     <!-- Plain-language copy for studying bookmarked questions from the
          Bookmarks screen. -->
-    <string name="demo_study_bookmarks_body">Want to practise the questions you saved? On the Bookmarks screen, tap Study bookmarks to open them in Study. The session stays inside one paper, so you review that paper\'s bookmarked questions.</string>
+    <string name="demo_study_bookmarks_body">Want to practise the questions you saved? On the Bookmarks screen, tap the Study button at the top to open them in Study. The session stays inside one paper, so you review that paper\'s bookmarked questions.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_study_bookmarks_demo_description">Live demo: the main Bookmarks screen shows a paper scope and its bookmarked questions. The finger taps Study bookmarks and Study opens on a bookmarked question from that paper.</string>
+    <string name="demo_study_bookmarks_demo_description">Live demo: the main Bookmarks screen shows a paper scope and its bookmarked questions. The finger taps the Study button and Study opens on a bookmarked question from that paper.</string>
 
     <!-- Paper name shown as the scope in the demo. -->
     <string name="demo_study_bookmarks_paper_name">Sample Bank — English + हिन्दी</string>

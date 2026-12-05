@@ -16,9 +16,10 @@
     <string name="demo_duplicate_merge_body">Browse can check a paper for exact duplicate questions. If it finds any, you see each group and choose which copy to keep. The card you keep keeps its study schedule and review history. You can then merge the other copies\' history into it, or delete the other copies. Nothing is removed until you choose an action.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. Names the real flow (open finder, group shown, keeper chosen,
-         guardrail visible) and that no merge or delete is performed. -->
-    <string name="demo_duplicate_merge_demo_description">Live demo: the Browse screen opens the duplicate finder, a group of identical questions is shown, a different copy is chosen to keep, and the schedule-and-history guardrail stays visible. No merge or delete is performed.</string>
+         read. Names the real flow (tap the icon-only Duplicates icon in Browse,
+         group shown, keeper chosen, guardrail visible) and that no merge or
+         delete is performed. -->
+    <string name="demo_duplicate_merge_demo_description">Live demo: on the Browse screen, tapping the Duplicates icon (two stacked documents, no visible label) opens the duplicate finder, a group of identical questions is shown, a different copy is chosen to keep, and the schedule-and-history guardrail stays visible. No merge or delete is performed.</string>
 
     <!-- Sample paper title shown in the demo header. -->
     <string name="demo_duplicate_merge_paper_title">Sample Bank — English + हिन्दी</string>

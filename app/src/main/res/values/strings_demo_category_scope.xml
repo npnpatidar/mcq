@@ -7,6 +7,7 @@
     <string name="demo_category_scope_category_chemistry">Chemistry</string>
     <string name="demo_category_scope_category_physics">Physics</string>
     <string name="demo_category_scope_category_biology">Biology</string>
+    <string name="demo_category_scope_tag_important">Important</string>
     <string name="demo_category_scope_q1">The spectrum runs from violet down to red. Which formula links the energy of a single photon to its frequency?</string>
     <string name="demo_category_scope_q2">Which of these chemical equations are balanced?</string>
     <string name="demo_category_scope_q3">Use the table to answer: which element has the atomic number 17?</string>

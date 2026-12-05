@@ -2,6 +2,7 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -45,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInFilterChips
 import kotlinx.coroutines.delay
 
 /** The category scope control in the Browse filter area. */
@@ -163,7 +168,7 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                 targets = targets,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 8.dp, end = 8.dp, top = 214.dp)
+                    .padding(start = 8.dp, end = 8.dp, top = 292.dp)
                     .fillMaxWidth()
             )
         }
@@ -203,23 +208,30 @@ private fun BrowseTopBar() {
             modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.duplicates_title),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1
+        // Icon-only, like the real Browse top bar: the stack-of-documents icon
+        // names Duplicates and the checklist names Select, for TalkBack only —
+        // no visible label, so the paper title keeps its room at 320 dp.
+        Icon(
+            imageVector = Icons.Default.CopyAll,
+            contentDescription = stringResource(R.string.duplicates_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.select),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1
+        Icon(
+            imageVector = Icons.Default.Checklist,
+            contentDescription = stringResource(R.string.select),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
 
-/** The Browse filter area with search, filter chips and the category scope control. */
+/**
+ * The Browse filter area with search, the collapsible filter panel (match-in
+ * chips, card filters, the tag strip) and, below the tag strip, the category
+ * scope control.
+ */
 @Composable
 private fun BrowseFilterHeader(
     selectedCategoryRes: Int?,
@@ -255,15 +267,56 @@ private fun BrowseFilterHeader(
                 modifier = Modifier.size(22.dp)
             )
         }
-        Spacer(Modifier.height(6.dp))
-        // Filter chips row (All / No answer / No explanation / Uncategorized).
+        Spacer(Modifier.height(8.dp))
+        // The collapsible filter area, in the real Browse order. Match-in chips
+        // first: the shared control with no leading "Match in" label (the chips
+        // name their own fields), ticked at the fresh-search default.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            MatchInFilterChips(
+                selected = MatchField.Default,
+                onToggle = {},
+                onSelectAll = {}
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        // Card filter chips (All / No answer key / No explanation /
+        // Uncategorized). In real Browse these are multi-select OR: each chip
+        // toggles its own filter, and "All" clears them all, so the unticked
+        // set below is the real unfiltered starting state.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             FakeChip(label = stringResource(R.string.r2_browse_filter_all), selected = true)
             FakeChip(label = stringResource(R.string.r2_browse_filter_no_answer), selected = false)
+            FakeChip(label = stringResource(R.string.r2_browse_filter_no_explanation), selected = false)
             FakeChip(label = stringResource(R.string.uncategorized), selected = false)
+        }
+        Spacer(Modifier.height(8.dp))
+        // The tag strip sits above the category scope: "All tags" clears the
+        // tag filter, then one sample tag with its count, unticked as Browse
+        // starts. The label is the real "%1$s (%2$d)" tag-chip format.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FakeChip(label = stringResource(R.string.r2_browse_tag_all), selected = false)
+            FakeChip(
+                label = stringResource(
+                    R.string.r2_browse_tag_chip,
+                    stringResource(R.string.demo_category_scope_tag_important),
+                    2
+                ),
+                selected = false
+            )
         }
         Spacer(Modifier.height(8.dp))
         // The real Browse category filter is a dropdown field labelled "Category".

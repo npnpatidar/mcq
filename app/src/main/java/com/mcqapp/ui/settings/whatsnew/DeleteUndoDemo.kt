@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -194,18 +196,26 @@ private fun DemoBrowseTopBar() {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        // Icon-only in Browse's normal top bar (no visible labels at 320 dp);
+        // the strings stay as the icons' content descriptions for TalkBack.
         Icon(
             Icons.Default.Add,
             contentDescription = stringResource(R.string.add_question),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp)
         )
-        TextButton(onClick = {}) {
-            Text(stringResource(R.string.duplicates_title))
-        }
-        TextButton(onClick = {}) {
-            Text(stringResource(R.string.select))
-        }
+        Icon(
+            Icons.Default.CopyAll,
+            contentDescription = stringResource(R.string.duplicates_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+        Icon(
+            Icons.Default.Checklist,
+            contentDescription = stringResource(R.string.select),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
     }
 }
 

@@ -440,6 +440,12 @@ private fun PaperCardScene(
             }
 
             Spacer(Modifier.height(8.dp))
+            // Mirrors the real paper card's action row exactly as shipped:
+            // Test and Browse are labelled buttons, everything else is
+            // icon-only, and Add question sits icon-only after Browse. The
+            // leech and Mistakes icons only appear on a real card when their
+            // counts are non-zero; these demo papers have neither, so — like
+            // a real card with zero leeches and mistakes — they are omitted.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -448,11 +454,6 @@ private fun PaperCardScene(
                     Icon(Icons.Default.FactCheck, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_test))
-                }
-                Button(onClick = {}) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.add_question))
                 }
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     Icon(
@@ -479,6 +480,15 @@ private fun PaperCardScene(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_browse))
                 }
+                // Add question: icon-only, positioned after Browse (the real
+                // card's compact Add IconButton), labelled only by its
+                // content description — no visible text, no Button.
+                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_question)
+                    )
+                }
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.CreateNewFolder,
@@ -489,6 +499,12 @@ private fun PaperCardScene(
                     Icon(
                         Icons.Default.Edit,
                         contentDescription = stringResource(R.string.edit_paper)
+                    )
+                }
+                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.of_more_actions)
                     )
                 }
             }

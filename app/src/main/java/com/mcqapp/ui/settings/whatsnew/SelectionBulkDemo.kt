@@ -19,7 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -31,7 +33,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
-/** The Select button that enters selection mode, the real Browse affordance. */
+/** The Checklist icon (labelled "Select") that enters selection mode. */
 private const val TARGET_SELECT = "select"
 
 /** The checkbox row for the first question. */
@@ -64,8 +65,9 @@ private const val TARGET_OVERFLOW = "overflow"
  * The selection-and-bulk-action feature in Browse, played as a scene a script
  * loops through.
  *
- * Selection mode is entered through the Select action in the top bar (never a
- * long-press). Once in selection mode, the learner ticks questions, then uses
+ * Selection mode is entered through the top bar's Checklist icon, whose
+ * content description is Select (never a long-press). Once in selection
+ * mode, the learner ticks questions, then uses
  * the overflow menu for bulk actions such as bookmarking, adding a tag,
  * duplicating, or assigning to a passage. The top bar also offers direct
  * actions like Edit, Move, Export and Delete for the selected set. Changing the
@@ -108,7 +110,7 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.hide()
             // Hold the normal Browse screen so the starting point is clear.
             delay(1100)
-            // 1. Enter selection mode through the Select action (the real affordance).
+            // 1. Enter selection mode through the Checklist icon (the real affordance).
             finger.show(targets.center(TARGET_SELECT) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_SELECT))
             finger.tap()
@@ -224,6 +226,10 @@ private fun DemoBrowseTopBar(
             modifier = Modifier.weight(1f)
         )
         if (selectionMode) {
+            // Browse's selection bar: the overflow and Select all actions are
+            // icons, while Edit, Move, Export and Delete stay text buttons.
+            // They are drawn as compact text labels here so the selected-count
+            // title keeps some room beside them.
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -240,30 +246,63 @@ private fun DemoBrowseTopBar(
                 Icons.Default.SelectAll,
                 contentDescription = stringResource(R.string.select_all),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(8.dp)
+                modifier = Modifier.padding(horizontal = 2.dp).size(20.dp)
             )
-            TextButton(onClick = {}) {
-                Text(stringResource(R.string.delete))
-            }
+            Text(
+                text = stringResource(R.string.edit),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
+            Text(
+                text = stringResource(R.string.move),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
+            Text(
+                text = stringResource(R.string.export),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 3.dp)
+            )
+            Text(
+                text = stringResource(R.string.delete),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 3.dp, end = 4.dp)
+            )
         } else {
+            // Browse's normal bar is icon-only here: Add, Duplicates (CopyAll)
+            // and Select (Checklist) carry no visible text labels; the strings
+            // remain their content descriptions. The finger taps the Checklist.
             Icon(
                 Icons.Default.Add,
                 contentDescription = stringResource(R.string.add_question),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 6.dp)
             )
-            Text(
-                text = stringResource(R.string.duplicates_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 4.dp)
+            Icon(
+                Icons.Default.CopyAll,
+                contentDescription = stringResource(R.string.duplicates_title),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp)
             )
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_SELECT)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .demoTarget(targets, TARGET_SELECT),
+                contentAlignment = Alignment.Center
             ) {
-                Text(stringResource(R.string.select))
+                Icon(
+                    Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.select),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

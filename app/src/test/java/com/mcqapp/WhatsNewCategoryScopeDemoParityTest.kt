@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -49,6 +50,95 @@ class WhatsNewCategoryScopeDemoParityTest {
         assertTrue(
             "the scene must use the real Select action label",
             scene.contains("R.string.select")
+        )
+    }
+
+    @Test
+    fun topBarIsIconOnlyLikeRealBrowse() {
+        val scene = source("CategoryScopeDemo.kt")
+        // Real Browse: Add, Duplicates and Select are icon-only buttons.
+        assertTrue(
+            "the scene must show the real Add icon",
+            scene.contains("Icons.Default.Add")
+        )
+        assertTrue(
+            "the scene must show the real Duplicates icon",
+            scene.contains("Icons.Default.CopyAll")
+        )
+        assertTrue(
+            "the scene must show the real Select icon",
+            scene.contains("Icons.Default.Checklist")
+        )
+        // No visible text for Duplicates or Select: the labels survive only as
+        // the icons' content descriptions for TalkBack.
+        assertFalse(
+            "Duplicates must not be a visible text label",
+            scene.contains("text = stringResource(R.string.duplicates_title)")
+        )
+        assertFalse(
+            "Select must not be a visible text label",
+            scene.contains("text = stringResource(R.string.select)")
+        )
+        assertTrue(
+            "Duplicates label must remain as a content description",
+            scene.contains("contentDescription = stringResource(R.string.duplicates_title)")
+        )
+        assertTrue(
+            "Select label must remain as a content description",
+            scene.contains("contentDescription = stringResource(R.string.select)")
+        )
+    }
+
+    @Test
+    fun filterAreaMirrorsRealBrowseOrder() {
+        val scene = source("CategoryScopeDemo.kt")
+        // Inside the collapsible filter area the real order is: match-in chips,
+        // then the card filters, then the tag strip, then the category scope.
+        val matchInIndex = scene.indexOf("MatchInFilterChips(")
+        val cardFilterIndex = scene.indexOf("R.string.r2_browse_filter_no_explanation")
+        val tagStripIndex = scene.indexOf("R.string.r2_browse_tag_all")
+        val categoryScopeIndex = scene.indexOf("demoTarget(targets, TARGET_SCOPE_CONTROL)")
+        assertTrue("scene must show the match-in chips", matchInIndex >= 0)
+        assertTrue("scene must show the card filters", cardFilterIndex >= 0)
+        assertTrue("scene must show the tag strip", tagStripIndex >= 0)
+        assertTrue("scene must show the category scope", categoryScopeIndex >= 0)
+        assertTrue(
+            "match-in chips must sit above the card filters",
+            matchInIndex < cardFilterIndex
+        )
+        assertTrue(
+            "the tag strip must sit above the category scope",
+            cardFilterIndex < tagStripIndex && tagStripIndex < categoryScopeIndex
+        )
+        // The match-in row is the shared control at its fresh-search default,
+        // with no leading "Match in" label.
+        assertTrue(
+            "the scene must use the real match-in default",
+            scene.contains("MatchField.Default")
+        )
+        assertFalse(
+            "the scene must not show a Match in label",
+            scene.contains("R.string.search_match_in")
+        )
+        // Card filters are multi-select OR in real Browse; the scene shows the
+        // full set, including No explanation.
+        assertTrue(
+            "the scene must note the multi-select card filters",
+            scene.contains("multi-select OR")
+        )
+        assertTrue(
+            "the scene must use the real No answer key chip",
+            scene.contains("R.string.r2_browse_filter_no_answer")
+        )
+        // The tag strip uses the real All tags chip and tag-chip format with
+        // the demo's own sample tag.
+        assertTrue(
+            "the scene must use the real tag chip format",
+            scene.contains("R.string.r2_browse_tag_chip")
+        )
+        assertTrue(
+            "the scene must label its sample tag",
+            scene.contains("R.string.demo_category_scope_tag_important")
         )
     }
 
@@ -118,6 +208,10 @@ class WhatsNewCategoryScopeDemoParityTest {
         assertTrue(
             "expected demo_category_scope Chemistry sample",
             en.contains("demo_category_scope_category_chemistry")
+        )
+        assertTrue(
+            "expected demo_category_scope sample tag",
+            en.contains("demo_category_scope_tag_important")
         )
     }
 }

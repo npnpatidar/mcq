@@ -1,7 +1,7 @@
 <resources>
     <string name="demo_selection_bulk_title">Select questions and act on many at once</string>
-    <string name="demo_selection_bulk_body">In Browse, tap Select to choose questions. Pick the ones you want, then use the menu to bookmark, add a tag, duplicate, or move them together. If you change the filter or category, the selection clears so you do not act on hidden questions.</string>
-    <string name="demo_selection_bulk_demo_description">Animation: in Browse, Select is tapped, two questions are ticked, then the more-actions menu opens showing bulk actions for the two selected questions.</string>
+    <string name="demo_selection_bulk_body">In Browse, tap the checklist icon to choose questions. Pick the ones you want, then use the menu to bookmark, add a tag, duplicate, or move them together. If you change the filter or category, the selection clears so you do not act on hidden questions.</string>
+    <string name="demo_selection_bulk_demo_description">Animation: in Browse, the checklist icon is tapped, two questions are ticked, then the more-actions menu opens showing bulk actions for the two selected questions.</string>
     <string name="demo_selection_bulk_paper_title">Sample Bank — English + हिन्दी</string>
     <string name="demo_selection_bulk_question_one">Which two statements about the states of matter are correct?</string>
     <string name="demo_selection_bulk_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>

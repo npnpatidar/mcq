@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: simplified Answer + Check (Batch 2). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_study_check_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_study_check_title">Answer and check</string>
+
+    <!-- Plain-language copy for the simplified Check flow: pick an answer, Check
+         to see the result and when the card comes back, then Next. No grades to
+         choose and no "Show answer" step. -->
+    <string name="demo_study_check_body">In simplified study, pick your answer and tap Check. You see right away whether you were right, and when this card will come back. Then tap Next to move on. There are no grades to choose.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (pick, Check, verdict, Next). -->
+    <string name="demo_study_check_demo_description">Live demo: on the Study screen, a question with several options, two options are selected, Check is tapped, a Correct result appears with when the card comes back next, then Next moves on.</string>
+
+    <!-- Stand-in paper title and scope shown in the demo's fake study top bar. -->
+    <string name="demo_study_check_paper_title">Class 6 Science</string>
+    <string name="demo_study_check_scope">All categories</string>
+
+    <!-- Sample question and options from the bundled sample paper (q-sci-1,
+         states of matter). The demo needs a legible stand-in. -->
+    <string name="demo_study_check_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_study_check_option_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_study_check_option_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_study_check_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_study_check_option_d">All three states are compressible to the same degree.</string>
+
+    <!-- A small static sample of the "Next in ..." line shown after Check. Kept
+         as a demo label so the scene stays simple and predictable. -->
+    <string name="demo_study_check_next_in_sample">Next in 1 day</string>
+</resources>

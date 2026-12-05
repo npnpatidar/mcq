@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new page chrome: Hindi copy, names and format specifiers paired
+   one-for-one with values/strings_whats_new.xml. Per-demo copy lives in
+   strings_demo_*_hi.xml files.
+-->
+<resources>
+    <!-- सेटिंग्स की वह पंक्ति जो यह पेज खोलती है। -->
+    <string name="whats_new_settings_label">नया क्या है</string>
+    <string name="whats_new_settings_help">नए रिलीज़ में क्या जोड़ा गया, उस सुविधा की एक सजीव डेमो के साथ।</string>
+    <string name="whats_new_open">डेमो खोलें</string>
+
+    <!-- पेज का शीर्षक और संस्करण के बगल में “नया” का चिह्न। -->
+    <string name="whats_new_title">नया क्या है</string>
+    <string name="whats_new_badge">नया</string>
+    <!-- नया क्या है पेज पर श्रेणी शीर्षक। -->
+    <string name="whats_new_category_study">अध्ययन</string>
+    <string name="whats_new_category_browse">ब्राउज़</string>
+    <string name="whats_new_category_library">लाइब्रेरी</string>
+    <string name="whats_new_category_editor">संपादक</string>
+    <string name="whats_new_category_test">टेस्ट</string>
+    <string name="whats_new_category_progress_settings">प्रगति और सेटिंग्स</string>
+</resources>

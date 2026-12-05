@@ -1,0 +1,495 @@
+package com.mcqapp.ui.settings.whatsnew
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.mcqapp.R
+import kotlinx.coroutines.delay
+
+/** The Study header overflow: the scope picker lives in it. */
+private const val TARGET_MENU = "study-scope-menu"
+
+/** The menu row that opens the scope picker. */
+private const val TARGET_MENU_SCOPE = "study-scope-menu-item"
+
+/** The "By tag" choice in the scope picker. */
+private const val TARGET_BY_TAG = "study-scope-by-tag"
+
+/** The Start studying action in the scope picker. */
+private const val TARGET_START = "study-scope-start"
+
+private enum class DemoScopeChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
+
+/**
+ * The study-scope feature, played as a scene a script loops through. The scene
+ * follows what a learner really does in Study: it starts on the main Study
+ * screen, opens the overflow menu, chooses "Study scope", then narrows the
+ * sitting to a tag and taps "Start studying".
+ *
+ * This pass shows the by-tag path with a real sample tag. The opening frame is
+ * the full Study screen (top bar, stats, question card and answer options) so
+ * the menu entry point is in context. The end frame rests on the picker with
+ * "By tag" and "states-of-matter" selected, so the choice is visible without
+ * inventing a navigation result.
+ *
+ * Everything is drawn from the app's own composables and theme tokens, so the
+ * scene reads in light and dark, at every text size and in both languages. The
+ * stage it sits in clears the semantics and carries the written description
+ * instead, because an animation cannot be read.
+ */
+@Composable
+internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
+    val finger = remember { DemoFinger() }
+    val targets = remember { DemoTargets() }
+    var menuOpen by remember { mutableStateOf(false) }
+    var dialogOpen by remember { mutableStateOf(false) }
+    var choice by remember { mutableStateOf(DemoScopeChoice.WHOLE) }
+    var selectedTag by remember { mutableStateOf(false) }
+
+    DemoLoop(
+        active = active,
+        finalFrame = {
+            menuOpen = false
+            dialogOpen = true
+            choice = DemoScopeChoice.TAG
+            selectedTag = true
+            finger.hide()
+        },
+        script = {
+            // 0. Rest on the main Study screen so the starting point is clear.
+            menuOpen = false
+            dialogOpen = false
+            choice = DemoScopeChoice.WHOLE
+            selectedTag = false
+            finger.hide()
+            delay(1200)
+            // 1. Move to the overflow menu in the Study top bar and open it.
+            finger.show(targets.center(TARGET_MENU) + Offset(0f, 180f))
+            delay(300)
+            finger.moveTo(targets.center(TARGET_MENU))
+            delay(150)
+            finger.tap()
+            menuOpen = true
+            delay(1100)
+            // 2. Open the Study scope picker from the menu.
+            finger.moveTo(targets.center(TARGET_MENU_SCOPE))
+            delay(150)
+            finger.tap()
+            menuOpen = false
+            dialogOpen = true
+            delay(1100)
+            // 3. Narrow the sitting to a tag.
+            finger.moveTo(targets.center(TARGET_BY_TAG))
+            delay(150)
+            finger.tap()
+            choice = DemoScopeChoice.TAG
+            delay(900)
+            // 4. Pick the sample tag, then start studying.
+            val tagCenter = targets.center("study-scope-tag")
+            if (tagCenter != Offset.Zero) {
+                finger.moveTo(tagCenter)
+                delay(150)
+                finger.tap()
+                selectedTag = true
+                delay(900)
+            } else {
+                selectedTag = true
+                delay(500)
+            }
+            finger.moveTo(targets.center(TARGET_START))
+            delay(150)
+            finger.tap()
+            delay(1400)
+            finger.hide()
+            delay(900)
+        }
+    )
+
+    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+        // The main Study screen: top bar, stats, and the question card.
+        Column(modifier = Modifier.fillMaxSize()) {
+            StudyTopBar(targets = targets)
+            StudyStatsRow()
+            StudyQuestionCard(modifier = Modifier.weight(1f))
+        }
+
+        if (menuOpen) {
+            StudyOverflowMenu(
+                targets = targets,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 4.dp)
+            )
+        }
+
+        if (dialogOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            stringResource(R.string.of_study_scope),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        FilterChip(
+                            selected = choice == DemoScopeChoice.WHOLE,
+                            onClick = {},
+                            label = {
+                                Text(
+                                    stringResource(R.string.of_scope_whole),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        FilterChip(
+                            selected = choice == DemoScopeChoice.MISTAKES,
+                            onClick = {},
+                            label = {
+                                Text(
+                                    stringResource(R.string.of_scope_mistakes),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        FilterChip(
+                            selected = choice == DemoScopeChoice.TAG,
+                            onClick = {},
+                            label = {
+                                Text(
+                                    stringResource(R.string.of_scope_tag_choice),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.demoTarget(targets, TARGET_BY_TAG)
+                        )
+                        if (choice == DemoScopeChoice.TAG) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.of_scope_pick_tag),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            FilterChip(
+                                selected = selectedTag,
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.name_count_line,
+                                            stringResource(R.string.demo_study_scope_tag_name),
+                                            1
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.demoTarget(targets, "study-scope-tag")
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        FilterChip(
+                            selected = choice == DemoScopeChoice.BOOKMARKS,
+                            onClick = {},
+                            label = {
+                                Text(
+                                    stringResource(R.string.of_scope_bookmarks),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = {}) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                            TextButton(
+                                onClick = {},
+                                modifier = Modifier.demoTarget(targets, TARGET_START)
+                            ) {
+                                Text(stringResource(R.string.of_scope_start))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        finger.Draw()
+    }
+}
+
+/** A genuine-looking Study top bar: back, paper title, overflow, bookmark, done. */
+@Composable
+private fun StudyTopBar(targets: DemoTargets, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Text(
+                    stringResource(R.string.demo_study_scope_paper_name),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .demoTarget(targets, TARGET_MENU),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.suspend_card_actions),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier.size(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(R.string.bookmark_question),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                stringResource(R.string.done_for_now),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+    }
+}
+
+/** The two-line stats row: reviewed + session time on the left, clock on the right. */
+@Composable
+private fun StudyStatsRow(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.reviewed_this_session, 3),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                pluralStringResource(R.plurals.session_elapsed_minutes, 2, 2),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.Timer,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                "0:18",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+/** A genuine-looking Study question card with options and a Show answer button. */
+@Composable
+private fun StudyQuestionCard(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(14.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                stringResource(R.string.demo_study_scope_card_question),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(12.dp))
+            DemoOptionRow(label = "A", textRes = R.string.demo_study_scope_option_a)
+            Spacer(Modifier.height(8.dp))
+            DemoOptionRow(label = "B", textRes = R.string.demo_study_scope_option_b)
+            Spacer(Modifier.height(8.dp))
+            DemoOptionRow(label = "C", textRes = R.string.demo_study_scope_option_c)
+            Spacer(Modifier.height(8.dp))
+            DemoOptionRow(label = "D", textRes = R.string.demo_study_scope_option_d)
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.show_answer))
+            }
+        }
+    }
+}
+
+/** A single answer-option row, styled like the real study option. */
+@Composable
+private fun DemoOptionRow(label: String, textRes: Int, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                text = "$label.",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.width(22.dp)
+            )
+            Text(
+                text = stringResource(textRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+/** The overflow menu opened from the Study top bar. */
+@Composable
+private fun StudyOverflowMenu(targets: DemoTargets, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            Text(
+                stringResource(R.string.of_study_scope),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .demoTarget(targets, TARGET_MENU_SCOPE)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+            Text(
+                stringResource(R.string.suspend_action_bury),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+            Text(
+                stringResource(R.string.suspend_action_suspend),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+            Text(
+                stringResource(R.string.suspend_action_open_list),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+    }
+}

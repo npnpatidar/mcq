@@ -1,0 +1,164 @@
+package com.mcqapp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Parity guards for the "Match in" field-ticks what's-new demo scene.
+ *
+ * The scene redraws the Match-in chips and a matching result out of its own
+ * composables, so nothing structural pins it to what actually ships. These read
+ * the source instead and anchor on the stable strings and helpers the real
+ * search controls use. The string files are also checked for one-for-one en/hi
+ * key parity so the demo never ships a missing translation.
+ */
+class WhatsNewMatchInFieldsDemoParityTest {
+
+    private fun source(): String =
+        File("src/main/java/com/mcqapp/ui/settings/whatsnew/MatchInFieldsDemo.kt").readText()
+
+    private fun stringNames(path: String): Set<String> =
+        Regex("""<string name="([^"]+)"""")
+            .findAll(File(path).readText())
+            .map { it.groupValues[1] }
+            .toSet()
+
+    @Test
+    fun theSceneUsesTheRealMatchInControls() {
+        val scene = source()
+        // The real control carries no leading "Match in" label (MatchInControls:
+        // "No leading \"Match in\" label: the chips name their own fields"), so
+        // the deleted label string must not reappear in the scene; the chips
+        // themselves are the label. The "All six" reset chip comes from the
+        // real search UI.
+        assertFalse(
+            "the scene must not render the removed Match-in label",
+            scene.contains("R.string.search_match_in")
+        )
+        assertTrue(
+            "the scene must use the real All-six chip label",
+            scene.contains("R.string.search_match_all_six")
+        )
+        // The field chips come from the real display order and labels.
+        assertTrue(
+            "the scene must render chips from the real ordered field list",
+            scene.contains("orderedMatchFields")
+        )
+        assertTrue(
+            "the scene must use the real field label helper",
+            scene.contains("matchFieldLabelRes")
+        )
+        // The "All six" state is the real all-fields set.
+        assertTrue(
+            "the scene must model the All-six state with the real MatchField.All set",
+            scene.contains("MatchField.All")
+        )
+        // A fresh search starts from the real default subset (question text +
+        // correct option), not from every field ticked.
+        assertTrue(
+            "the scene must start on the real MatchField.Default selection",
+            scene.contains("mutableStateOf(MatchField.Default)")
+        )
+        assertFalse(
+            "the scene must not start from the all-fields selection",
+            scene.contains("mutableStateOf(MatchField.All)")
+        )
+    }
+
+    @Test
+    fun theSceneLooksLikeTheRealSearchScreen() {
+        val scene = source()
+        // The demo is the main Search screen in context, not a popup snippet.
+        assertTrue(
+            "the scene must show the real Search screen title",
+            scene.contains("R.string.search_all_papers")
+        )
+        assertTrue(
+            "the scene must show the real search field label",
+            scene.contains("R.string.search_text_or_tags")
+        )
+        assertTrue(
+            "the scene must show the real scope entry point",
+            scene.contains("R.string.search_filter_all_papers")
+        )
+        // Real screen icons: back, clear query, and bookmark on the result row.
+        assertTrue("the scene must show the back icon", scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertTrue("the scene must show the clear-search icon", scene.contains("Icons.Default.Close"))
+        assertTrue("the scene must show a bookmark icon", scene.contains("Icons.Default.BookmarkBorder"))
+    }
+
+    @Test
+    fun theSceneShowsAMatchPillAndReactsToTags() {
+        val scene = source()
+        // The result is labelled with the real match-kind pill for a tag hit.
+        assertTrue(
+            "the scene must show the real match-kind pill",
+            scene.contains("MatchKindPill")
+        )
+        assertTrue(
+            "the sample match must be a Tags hit (q-sci-1 states-of-matter)",
+            scene.contains("MatchField.TAGS")
+        )
+        // The script resets to the fresh-search default before the first tap,
+        // so each pass starts where a real search starts.
+        assertTrue(
+            "the script must reset to the real MatchField.Default selection",
+            scene.contains("selected = MatchField.Default")
+        )
+        // Unticking Tags removes the match, so the scene shows the real no-matches state.
+        assertTrue(
+            "the scene must show the real no-matches state when the tag field is off",
+            scene.contains("R.string.no_matches")
+        )
+        assertTrue(
+            "unticking Tags must drop only Tags from the all-fields selection",
+            scene.contains("selected = MatchField.All - MatchField.TAGS")
+        )
+        // The Tags chip is the one the finger taps.
+        assertTrue(
+            "the Tags chip must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_TAGS)")
+        )
+        // The script turns every field on from the default — and back on after
+        // unticking Tags — via the All-six chip.
+        assertTrue(
+            "the All-six chip must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_ALL)")
+        )
+    }
+
+    @Test
+    fun theSceneEndsOnAClearAllSixFrame() {
+        val scene = source()
+        // The parked/explanatory frame is clear: all fields selected (the
+        // state the script reaches via "All six", distinct from the fresh
+        // MatchField.Default it starts from) and the finger hidden.
+        assertTrue(
+            "final frame must restore the All-six selection",
+            scene.contains("selected = MatchField.All")
+        )
+        assertTrue(
+            "final frame must hide the finger",
+            scene.contains("finger.hide()")
+        )
+    }
+
+    @Test
+    fun theDemoStringsHaveOneToOneEnHiKeyParity() {
+        val en = stringNames("src/main/res/values/strings_demo_match_in_fields.xml")
+        val hi = stringNames("src/main/res/values-hi/strings_demo_match_in_fields_hi.xml")
+        val expected = setOf(
+            "demo_match_in_fields_title",
+            "demo_match_in_fields_body",
+            "demo_match_in_fields_demo_description",
+            "demo_match_in_fields_query",
+            "demo_match_in_fields_card_question",
+            "demo_match_in_fields_paper"
+        )
+        assertEquals("English demo strings must match the expected key set", expected, en)
+        assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
+    }
+}

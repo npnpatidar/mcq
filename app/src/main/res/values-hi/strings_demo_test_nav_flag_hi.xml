@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: test navigation, flag/bookmark and submit summary (Batch 10).
+   Hindi copy, names and format specifiers paired one-for-one with
+   values/strings_demo_test_nav_flag.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_test_nav_flag_title">फ़्लैग करें, जाएँ, और जमा करें</string>
+
+    <!-- टेस्ट में नेविगेशन/फ़्लैग/जमा करने के प्रवाह की सरल भाषा में व्याख्या।
+         बताता है कि सामान्य मोड में फ़्लैग और प्रश्न पैलेट मिलते हैं (सख्त
+         परीक्षा मोड में ये छिपे रहते हैं)। -->
+    <string name="demo_test_nav_flag_body">टेस्ट के दौरान, किसी सवाल का जवाब दें और अगर आप उस पर बाद में लौटना चाहते हैं तो उसे फ़्लैग करें। किसी दूसरे सवाल पर जाने के लिए प्रश्न पैलेट खोलें, फिर अपना सारांश देखने के लिए जमा करें। सख्त परीक्षा मोड में फ़्लैग और पैलेट छिपे रहते हैं।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। असली प्रवाह बताता है (जवाब, फ़्लैग, बुकमार्क, पैलेट, कूदना, जमा, सारांश)। -->
+    <string name="demo_test_nav_flag_demo_description">सजीव डेमो: मुख्य टेस्ट स्क्रीन पर एक जवाब चुना जाता है, सवाल को फ़्लैग और बुकमार्क किया जाता है, प्रश्न पैलेट खुलता है, सवाल 2 पर जाने के लिए उसे चुना जाता है, सवाल 2 का जवाब दिया जाता है, “जमा करें” दबाया जाता है, जमा करने की पुष्टि होती है, और स्कोर सारांश दिखता है।</string>
+
+    <!-- डेमो के शीर्ष पट्टी में दिखाया गया नमूना पेपर शीर्षक। -->
+    <string name="demo_test_nav_flag_paper_title">विज्ञान अभ्यास टेस्ट</string>
+
+    <!-- नमूना सवाल 1 (एक सही जवाब) और उसके विकल्प। -->
+    <string name="demo_test_nav_flag_q1">एसोसिएशन फ़ुटबॉल के एक सामान्य मैच में एक टीम के कितने खिलाड़ी मैदान पर होते हैं?</string>
+    <string name="demo_test_nav_flag_q1_option_a">9</string>
+    <string name="demo_test_nav_flag_q1_option_b">10</string>
+    <string name="demo_test_nav_flag_q1_option_c">11</string>
+    <string name="demo_test_nav_flag_q1_option_d">12</string>
+
+    <!-- पैलेट से कूदने के बाद दिखाया गया नमूना सवाल 2। -->
+    <string name="demo_test_nav_flag_q2">इन ग्रहों को सूर्य से उनकी औसत दूरी के क्रम में, सबसे पास वाले से शुरू करके, लगाएँ।</string>
+    <string name="demo_test_nav_flag_q2_option_a">बुध, शुक्र, पृथ्वी, मंगल</string>
+    <string name="demo_test_nav_flag_q2_option_b">शुक्र, बुध, पृथ्वी, मंगल</string>
+    <string name="demo_test_nav_flag_q2_option_c">पृथ्वी, मंगल, शुक्र, बुध</string>
+    <string name="demo_test_nav_flag_q2_option_d">मंगल, पृथ्वी, शुक्र, बुध</string>
+</resources>

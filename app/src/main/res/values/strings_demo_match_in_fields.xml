@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: "Match in" field ticks. Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_match_in_fields_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_match_in_fields_title">Choose where to search</string>
+
+    <!-- Plain-language copy: ticking fields, unticking Tags changes results,
+         "All six", and the empty set matches nothing. -->
+    <string name="demo_match_in_fields_body">When you search, you can choose which parts of a question to look in. Tick fields like the question, options, tags, or the explanation to include them. Untick a field to leave it out — for example, untick Tags and a result that matched only by its tag will disappear. Tap All six to select every field again. If no fields are ticked, nothing matches.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_match_in_fields_demo_description">Live demo of the Search screen. The Match in chips show every field ticked and a tag search finds one result labelled In a tag. A finger unticks Tags and the result disappears because the search no longer looks in tags. Tapping All six restores every field and the result comes back.</string>
+
+    <!-- The sample search query shown in the scene (a tag name). -->
+    <string name="demo_match_in_fields_query">states-of-matter</string>
+
+    <!-- A sample question for the scene, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_match_in_fields_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- Paper name shown under the sample result, matching the bundled sample. -->
+    <string name="demo_match_in_fields_paper">Science — Class 9</string>
+</resources>

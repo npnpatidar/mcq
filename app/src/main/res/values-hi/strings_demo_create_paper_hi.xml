@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: create a new paper (Batch 6) — Hindi mirror.
+   Every name is paired one-for-one in values/strings_demo_create_paper.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_create_paper_title">नया पेपर बनाएँ</string>
+
+    <!-- Plain-language copy: create a paper from the Library using the add
+         button, give it a name, and save it. -->
+    <string name="demo_create_paper_body">एक पेपर में प्रश्नों का सेट होता है। लाइब्रेरी स्क्रीन पर, पेपर जोड़ने के लिए + बटन टैप करें। उसका नाम लिखें, फिर सहेजें टैप करें। आपका नया पेपर लाइब्रेरी में दिखेगा, प्रश्नों के लिए तैयार।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_create_paper_demo_description">लाइव डेमो: लाइब्रेरी स्क्रीन दिखाई जाती है। पेपर जोड़ने का बटन टैप होता है, नया पेपर संवाद खुलता है, पेपर का नाम लिखा जाता है, और सहेजें टैप होता है। नया पेपर लाइब्रेरी में दिखता है।</string>
+
+    <!-- Name of an existing paper shown on the library screen. -->
+    <string name="demo_create_paper_existing_paper">सामान्य विज्ञान</string>
+
+    <!-- Meta line for the existing paper (question count). -->
+    <string name="demo_create_paper_existing_meta">12 प्रश्न</string>
+
+    <!-- The paper name typed into the New paper dialog. -->
+    <string name="demo_create_paper_name_value">जीव विज्ञान</string>
+
+    <!-- Placeholder shown in the name field before typing. -->
+    <string name="demo_create_paper_name_hint">जैसे जीव विज्ञान</string>
+
+    <!-- Meta line for the newly created paper. -->
+    <string name="demo_create_paper_new_meta">0 प्रश्न</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: daily goal (reporting-only) (Batch 10). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_daily_goal_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_daily_goal_title">Daily goal</string>
+
+    <!-- Plain-language copy for the daily goal: a reporting-only count shown on
+         Statistics and Library, with the target set in Settings. -->
+    <string name="demo_daily_goal_body">On the Progress screen you can see how many reviews you’ve done today against a goal you set, like 20 / 25 reviews today. When you reach the goal the bar fills up, and you can change the target in Settings any time. It is only a report — you can keep studying past the goal.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_daily_goal_demo_description">Live demo: the Statistics screen shows today’s daily goal progress on the Overview tab, the review count rises until the goal is reached, then Settings opens and the daily goal target is adjusted before returning to the Progress screen.</string>
+
+    <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
+    <string name="demo_daily_goal_paper_name">General studies</string>
+</resources>

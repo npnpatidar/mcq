@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bookmark from Browse and the Bookmarks screen. Per-demo
+   strings live in their own file so future demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in
+   values-hi/strings_demo_bookmark_browse_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_bookmark_browse_title">Bookmark from Browse</string>
+
+    <!-- Plain-language copy for bookmarking in Browse and finding it on the
+         Bookmarks screen. -->
+    <string name="demo_bookmark_browse_body">Want to save a question while browsing? On the Browse screen, find the question in the list and tap the bookmark icon on its row to save it. The icon fills in to show it is saved. Tap the same icon again to remove the bookmark. Open Bookmarks to see the questions you saved in a list, then tap one to open it in context. A bookmark is saved with the question, so the same bookmark shows up in Study and Test too.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_bookmark_browse_demo_description">Live demo: the main Browse screen shows a list of questions. The finger taps the bookmark icon on a question row and the icon fills in. The Bookmarks screen then opens and shows that saved question in the list. The finger taps the saved question and it opens in Browse.</string>
+
+    <!-- The scene's own sample card, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_bookmark_browse_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- Paper name shown as the bookmark's provenance in the demo list. -->
+    <string name="demo_bookmark_browse_paper_name">Sample paper</string>
+
+    <!-- Small hint on the opened question at the end of the demo. -->
+    <string name="demo_bookmark_browse_opened_hint">Opened from Bookmarks, so you can read the question in context.</string>
+</resources>

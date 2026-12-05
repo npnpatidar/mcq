@@ -1,0 +1,20 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_result_review_title">अपने टेस्ट के जवाब देखें</string>
+    <string name="demo_result_review_body">टेस्ट के बाद परिणाम स्क्रीन पर अपना स्कोर देखें, जवाब देखें पर टैप करें, फिर सही और गलत निशानों के साथ हर सवाल जाँचें।</string>
+    <string name="demo_result_review_demo_description">परिणाम स्क्रीन पर स्कोर और जवाब देखें बटन दिखता है। एक उंगली जवाब देखें पर टैप करती है, सही और गलत निशानों के साथ जवाबों की सूची खुलती है, फिर गलत फ़िल्टर विकल्पों और व्याख्या के साथ गलत जवाब दिखाता है।</string>
+    <string name="demo_result_review_paper_name">सामान्य विज्ञान मॉक</string>
+    <string name="demo_result_review_date">05 दिस॰ 2026, 10:30</string>
+    <string name="demo_result_review_meta">मॉक टेस्ट · रैंडम · 10 सवाल · तुलनीय</string>
+    <string name="demo_result_review_q1">पदार्थ की इन अवस्थाओं को कणों के आकर्षण के क्रम में, सबसे कम से सबसे ज़्यादा तक लगाएँ।</string>
+    <string name="demo_result_review_q1_opt_a">गैस, द्रव, ठोस</string>
+    <string name="demo_result_review_q1_opt_b">ठोस, द्रव, गैस</string>
+    <string name="demo_result_review_q1_opt_c">द्रव, गैस, ठोस</string>
+    <string name="demo_result_review_q1_opt_d">गैस, ठोस, द्रव</string>
+    <string name="demo_result_review_q1_explanation">कणों का आकर्षण गैस में सबसे कम और ठोस में सबसे ज़्यादा होता है, इसलिए क्रम गैस, द्रव, ठोस है।</string>
+    <string name="demo_result_review_q2">पाँच लोगों को एक पंक्ति में कितने तरीकों से बैठाया जा सकता है, अगर उनमें से दो साथ बैठने की ज़िद करें?</string>
+    <string name="demo_result_review_q2_opt_b">24</string>
+    <string name="demo_result_review_q2_opt_c">48</string>
+    <string name="demo_result_review_q2_explanation">जोड़ी को एक इकाई मानें: 4! × 2! = 24 × 2 = 48 तरीके।</string>
+    <string name="demo_result_review_q3">लंबाई की इन इकाइयों को सबसे छोटी से सबसे बड़ी तक क्रम में लगाएँ।</string>
+    <string name="demo_result_review_q4">कोशिका के किस भाग को कोशिका का पावरहाउस कहा जाता है?</string>
+</resources>

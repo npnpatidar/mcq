@@ -417,6 +417,9 @@ fun McqNavHost(repository: McqRepository) {
         composable("ai-schemas") {
             com.mcqapp.ui.settings.AiSchemaScreen(navController = navController)
         }
+        composable("whats-new") {
+            com.mcqapp.ui.settings.whatsnew.WhatsNewScreen(navController = navController)
+        }
         composable("import/direct") {
             val bytes = com.mcqapp.ui.importscreen.ImportDataHolder.pendingJsonBytes
             val uri = com.mcqapp.ui.importscreen.ImportDataHolder.pendingJsonUri

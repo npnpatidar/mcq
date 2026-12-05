@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: why-this-card labels. Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_why_this_card_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_why_this_card_title">Why this card appears</string>
+
+    <!-- Plain-language copy for the reason labels: what each label means for
+         the learner. Uses the same label names the Study screen shows. -->
+    <string name="demo_why_this_card_body">Study now shows a small label above the question to tell you why that card came up. New question means you have not seen it before. Likely to be forgotten soon means it is a good time to review it. You keep missing this one marks a card that keeps tripping you up, so you know it needs extra attention. The label is based on how you have done on that card, not a guess.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_why_this_card_demo_description">Live demo: the Study screen showing a question card. A reason label above the question changes to show New question, then Likely to be forgotten soon, then You keep missing this one, so you can see how Study explains why a card appeared.</string>
+
+    <!-- The scene's sample question, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_why_this_card_card_question">Which two statements about the states of matter are correct?</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: hidden cards (release 0.0.82). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_hidden_cards_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Study menu label. -->
+    <string name="demo_hidden_cards_title">Hidden cards</string>
+
+    <!-- Plain-language copy for the hidden cards of release 0.0.82: what each
+         action does, and how a hidden card comes back. Deleting says that it
+         asks first, so the copy never promises an undo that does not exist. -->
+    <string name="demo_hidden_cards_body">A card in the way? Open Card actions in Study and choose Bury until tomorrow, which keeps the card out of today\'s sitting and brings it back at the next study day, or Suspend, which keeps it out until you put it back. Hidden cards lists everything you have hidden, so you can bring a card back into the sitting or delete the ones you never want to see again — deleting asks first and tells you what goes with the card.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. The scene starts on the main Study screen and follows the real
+         flow: open Card actions, suspend the card, see the next card, then
+         open Hidden cards to restore one and start deleting another. -->
+    <string name="demo_hidden_cards_demo_description">Live demo: the Study screen showing a question, the Card actions menu opened from the header, Suspend chosen so the card is hidden and the next card appears, then Hidden cards opened to show the hidden list where one card is restored and deleting another asks for confirmation first.</string>
+
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1, q-fc-table, q-math-3) so the demo stays
+         recognisable. The real dialog names the learner's questions; a scene
+         needs a legible stand-in. -->
+    <string name="demo_hidden_cards_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_hidden_cards_card_flashcard">What is the SI unit of force, and what is its symbol?</string>
+    <string name="demo_hidden_cards_card_vessels">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+
+    <!-- Study screen chrome shown in the demo so it looks like the real screen. -->
+    <string name="demo_hidden_cards_paper_title">Sample Paper</string>
+    <string name="demo_hidden_cards_scope_whole_paper">Whole paper</string>
+
+    <!-- Options for q-sci-1 (multi-correct MCQ) shown on the Study card. -->
+    <string name="demo_hidden_cards_option_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_hidden_cards_option_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_hidden_cards_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_hidden_cards_option_d">All three states are compressible to the same degree.</string>
+
+    <!-- Options for q-math-3 (single-correct MCQ) shown after suspend. -->
+    <string name="demo_hidden_cards_vessels_a">60 km/h</string>
+    <string name="demo_hidden_cards_vessels_b">65 km/h</string>
+    <string name="demo_hidden_cards_vessels_c">70 km/h</string>
+    <string name="demo_hidden_cards_vessels_d">75 km/h</string>
+</resources>

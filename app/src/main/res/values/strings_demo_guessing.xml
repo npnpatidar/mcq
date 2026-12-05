@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: "I'm guessing" (Batch 2). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_guessing_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Guessing toggle. -->
+    <string name="demo_guessing_title">I\'m guessing</string>
+
+    <!-- Paper title shown in the demo's fake Study top bar. -->
+    <string name="demo_guessing_paper_title">Sample paper</string>
+
+    <!-- Plain-language copy for the guessing feature: pre-reveal, simplified
+         keyed MCQ only. A correct guess is counted as a guess and marked Again
+         so it comes back sooner, not as a clean correct. -->
+    <string name="demo_guessing_body">Not sure of the answer? In a Simplified multiple-choice study, turn on I\'m guessing before you reveal the answer. If you then pick the right answer and tap Check, the app shows it was a right guess but marks it as Again so it comes back sooner — not as a clean correct.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_guessing_demo_description">Live demo: in a Simplified multiple-choice question, I\'m guessing is turned on, the two correct options are selected, Check is tapped, and the result shows the answer was a right guess marked Again so it comes back sooner.</string>
+
+    <!-- The scene's sample question and options, taken from the bundled sample
+         paper (sample_paper.json: q-sci-1). Correct options are B and C. -->
+    <string name="demo_guessing_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_guessing_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_guessing_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_guessing_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_guessing_opt_d">All three states are compressible to the same degree.</string>
+
+    <!-- The "next in" line shown after a guessed-right answer, same as the real
+         simplified Study result card (demo-only static value). -->
+    <string name="demo_guessing_next_in_sample">Next in 1 day</string>
+</resources>

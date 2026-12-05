@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: History resume/weakest/hardest/trends (Batch 10). Per-demo
+   strings live in their own file so future demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_history_trends_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_history_trends_title">History: resume, weak spots, and trends</string>
+
+    <!-- Plain-language copy: resume an attempt, weakest opens a scoped study,
+         hardest retests a mistakes pool (not the one exact question), and
+         trends show progress. -->
+    <string name="demo_history_trends_body">History keeps your progress in one place. You can tap an attempt to open it again, see trends over time, and spot your weakest categories and hardest questions. Tap a weakest category to study just that category. Tap a hardest question to retest a mistakes pool — not that one exact question.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_history_trends_demo_description">Live demo: the main History screen shows trends and the attempts list. A trend is highlighted, then the list scrolls to the weakest categories and hardest questions. The weakest category row is tapped, and Study opens scoped to that category only.</string>
+
+    <!-- Sample trend row. -->
+    <string name="demo_history_trends_trend_title">Sample Paper</string>
+    <string name="demo_history_trends_trend_meta">Tests · 3 attempts · Whole paper</string>
+    <string name="demo_history_trends_trend_latest">72%</string>
+    <string name="demo_history_trends_trend_avg">Best 72% · Avg 65%</string>
+    <string name="demo_history_trends_trend_delta">▲ +12 since first</string>
+
+    <!-- Sample weakest category row. -->
+    <string name="demo_history_trends_weakest_category">Algebra</string>
+    <string name="demo_history_trends_weakest_meta">Sample Paper · 40% · 2/5</string>
+
+    <!-- Sample hardest question row. -->
+    <string name="demo_history_trends_hardest_question">Which gas is needed for photosynthesis?</string>
+    <string name="demo_history_trends_hardest_meta">70% wrong · 10% skipped · 10 attempts</string>
+
+    <!-- Sample attempt row (resume an attempt). -->
+    <string name="demo_history_trends_attempt_title">Sample Paper</string>
+    <string name="demo_history_trends_attempt_meta">Full paper · Fixed</string>
+    <string name="demo_history_trends_attempt_date">05 Dec 2026, 10:30</string>
+    <string name="demo_history_trends_attempt_score">18/25</string>
+
+    <!-- The scoped Study view shown after tapping the weakest row. -->
+    <string name="demo_history_trends_study_scope">Algebra</string>
+    <string name="demo_history_trends_study_paper">Sample Paper</string>
+    <string name="demo_history_trends_study_cue">Studying this category only, so you can focus on the weak spot.</string>
+</resources>

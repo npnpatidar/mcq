@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: browse search and collapsible filters. Hindi copy, names
+   and format specifiers paired one-for-one with values/strings_demo_browse_search.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_browse_search_title">खोज और फ़िल्टर</string>
+
+    <!-- Browse खोज और समेटे जा सकने वाले फ़िल्टर की सरल भाषा में व्याख्या। -->
+    <string name="demo_browse_search_body">लंबी सूची में कोई एक प्रश्न ढूँढना है? Browse में खोज बॉक्स में कोई शब्द लिखें, और सूची केवल मिलते-जुलते प्रश्नों तक सिमट जाएगी। खोज के पास वाले तीर पर टैप करके फ़िल्टर दिखाएँ या छिपाएँ, और खोज मिटाने के लिए क्रॉस पर टैप करें ताकि पूरी सूची फिर दिखे।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए। -->
+    <string name="demo_browse_search_demo_description">सजीव डेमो: Browse स्क्रीन पर पूरी प्रश्न-सूची दिखती है, फ़िल्टर खोले जाते हैं, खोज बॉक्स में water लिखा जाता है, सूची एक मिलते-जुलते प्रश्न तक सिमट जाती है, फिर खोज मिटाने पर पूरी सूची फिर दिखती है।</string>
+
+    <!-- डेमो के अपने नमूने कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-sci-1, q-sci-2) से लिए गए। water वाला प्रश्न वही है जिस तक खोज सिमटती है। -->
+    <string name="demo_browse_search_card_other">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_browse_search_card_match">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- q-sci-1 नमूना पंक्ति के विकल्प (पदार्थ की अवस्थाएँ)। -->
+    <string name="demo_browse_search_q1_a">गैस का आयतन निश्चित होता है, लेकिन आकार निश्चित नहीं होता।</string>
+    <string name="demo_browse_search_q1_b">द्रव अपना आयतन बनाए रखता है, लेकिन अपने बर्तन का आकार ले लेता है।</string>
+    <string name="demo_browse_search_q1_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_browse_search_q1_d">तीनों अवस्थाएँ एक समान मात्रा में संपीड़ित हो सकती हैं।</string>
+
+    <!-- दो नमूना पंक्तियों के टैग, टैग पट्टी पर दिखाए गए (sample_paper.json:
+         q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question)। -->
+    <string name="demo_browse_search_tag_states_of_matter">पदार्थ-की-अवस्थाएँ</string>
+    <string name="demo_browse_search_tag_multi_correct">एकाधिक-सही</string>
+    <string name="demo_browse_search_tag_atoms">परमाणु</string>
+    <string name="demo_browse_search_tag_image_question">चित्र-प्रश्न</string>
+
+    <!-- q-sci-2 नमूना पंक्ति के विकल्प (पानी का अणु)। -->
+    <string name="demo_browse_search_q2_a">1</string>
+    <string name="demo_browse_search_q2_b">2</string>
+    <string name="demo_browse_search_q2_c">3</string>
+    <string name="demo_browse_search_q2_d">6</string>
+</resources>

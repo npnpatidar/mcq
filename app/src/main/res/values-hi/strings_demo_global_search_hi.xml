@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: global search → open in Browse (Batch 4). Per-demo strings
+   live in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_global_search.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_global_search_title">खोजें और Browse में खोलें</string>
+
+    <!-- Plain-language copy for global search: search across all papers, then
+         tap a result to open it in Browse focused and highlighted. -->
+    <string name="demo_global_search_body">कोई सवाल जल्दी ढूँढना है? अपने सभी पेपर में खोजें, "molecule" जैसा कोई शब्द लिखें, फिर किसी नतीजे पर टैप करें ताकि वह Browse में उस सवाल पर फ़ोकस और हाइलाइट होकर खुले।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_global_search_demo_description">लाइव डेमो: ग्लोबल खोज में molecule शब्द लिखा जाता है, एक मिलता-जुलता सवाल दिखता है, नतीजे पर टैप किया जाता है, और Browse उस सवाल पर फ़ोकस और हाइलाइट के साथ खुलता है।</string>
+
+    <!-- The query typed into the search field. -->
+    <string name="demo_global_search_query">molecule</string>
+
+    <!-- The result count shown under the search field (demo-only static value). -->
+    <string name="demo_global_search_result_count">1 नतीजा</string>
+
+    <!-- The matching sample question (sample_paper.json: q-sci-2). -->
+    <string name="demo_global_search_result_question">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- The paper the result belongs to. -->
+    <string name="demo_global_search_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- Small subtitle line shown in the Browse view (nitty-gritty context). -->
+    <string name="demo_global_search_browse_subtitle">1 सवाल</string>
+
+    <!-- Label shown on the focused question in Browse. -->
+    <string name="demo_global_search_focused_label">फ़ोकस किया गया सवाल</string>
+
+    <!-- The options for the focused question (q-sci-2). -->
+    <string name="demo_global_search_opt_a">1</string>
+    <string name="demo_global_search_opt_b">2</string>
+    <string name="demo_global_search_opt_c">3</string>
+    <string name="demo_global_search_opt_d">6</string>
+</resources>

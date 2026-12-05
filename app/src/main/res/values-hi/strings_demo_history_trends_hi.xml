@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: History resume/weakest/hardest/trends (Batch 10). Per-demo
+   strings live in their own file so future demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_history_trends.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_history_trends_title">इतिहास: फिर से शुरू करें, कमज़ोर जगहें, और रुझान</string>
+
+    <!-- Plain-language copy: resume an attempt, weakest opens a scoped study,
+         hardest retests a mistakes pool (not the one exact question), and
+         trends show progress. -->
+    <string name="demo_history_trends_body">इतिहास आपकी प्रगति एक जगह रखता है। आप किसी प्रयास पर टैप करके उसे फिर खोल सकते हैं, समय के साथ रुझान देख सकते हैं, और अपनी सबसे कमज़ोर श्रेणियाँ व सबसे कठिन प्रश्न पहचान सकते हैं। किसी सबसे कमज़ोर श्रेणी पर टैप करें ताकि सिर्फ उसी श्रेणी की पढ़ाई हो। किसी सबसे कठिन प्रश्न पर टैप करें ताकि गलतियों के पूल से दोबारा अभ्यास हो — वही एक सवाल नहीं।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_history_trends_demo_description">लाइव डेमो: मुख्य इतिहास स्क्रीन पर रुझान और प्रयासों की सूची दिखती है। एक रुझान हाइलाइट होता है, फिर सूची नीचे स्क्रॉल होकर सबसे कमज़ोर श्रेणियाँ और सबसे कठिन प्रश्न दिखाती है। सबसे कमज़ोर श्रेणी वाली पंक्ति पर टैप किया जाता है, और पढ़ाई सिर्फ उसी श्रेणी के लिए खुलती है।</string>
+
+    <!-- Sample trend row. -->
+    <string name="demo_history_trends_trend_title">सैंपल पेपर</string>
+    <string name="demo_history_trends_trend_meta">टेस्ट · 3 प्रयास · पूरा पेपर</string>
+    <string name="demo_history_trends_trend_latest">72%</string>
+    <string name="demo_history_trends_trend_avg">सबसे अच्छा 72% · औसत 65%</string>
+    <string name="demo_history_trends_trend_delta">▲ +12 पहले प्रयास से</string>
+
+    <!-- Sample weakest category row. -->
+    <string name="demo_history_trends_weakest_category">बीजगणित</string>
+    <string name="demo_history_trends_weakest_meta">सैंपल पेपर · 40% · 2/5</string>
+
+    <!-- Sample hardest question row. -->
+    <string name="demo_history_trends_hardest_question">प्रकाश-संश्लेषण के लिए कौन-सी गैस ज़रूरी है?</string>
+    <string name="demo_history_trends_hardest_meta">70% गलत · 10% छोड़े गए · 10 प्रयास</string>
+
+    <!-- Sample attempt row (resume an attempt). -->
+    <string name="demo_history_trends_attempt_title">सैंपल पेपर</string>
+    <string name="demo_history_trends_attempt_meta">पूरा पेपर · तय</string>
+    <string name="demo_history_trends_attempt_date">05 Dec 2026, 10:30</string>
+    <string name="demo_history_trends_attempt_score">18/25</string>
+
+    <!-- The scoped Study view shown after tapping the weakest row. -->
+    <string name="demo_history_trends_study_scope">बीजगणित</string>
+    <string name="demo_history_trends_study_paper">सैंपल पेपर</string>
+    <string name="demo_history_trends_study_cue">सिर्फ इसी श्रेणी की पढ़ाई हो रही है, ताकि आप कमज़ोर जगह पर ध्यान दे सकें।</string>
+</resources>

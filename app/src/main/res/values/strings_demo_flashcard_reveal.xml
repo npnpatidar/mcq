@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: self-graded / flashcard reveal. Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_flashcard_reveal_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_flashcard_reveal_title">Self-graded cards</string>
+
+    <!-- Plain-language copy for self-graded / flashcard cards: see the question,
+         reveal the answer, then grade your own recall. There is no correct or
+         incorrect verdict and no Guess or Check for these cards. -->
+    <string name="demo_flashcard_reveal_body">For a flashcard, you answer in your head. Read the question, tap Show answer, then choose how well you remembered it: Again, Hard, Good or Easy. The app does not mark these cards correct or incorrect, and there is no Guess or Check.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_flashcard_reveal_demo_description">Live demo: a flashcard question, Show answer tapped to reveal the answer, then the grade buttons Again, Hard, Good and Easy appear and Good is chosen.</string>
+
+    <!-- The scene's own sample flashcard, taken from the bundled sample paper
+         (sample_paper.json: q-fc-table) so the demo stays recognisable. -->
+    <string name="demo_flashcard_reveal_card_question">What is the SI unit of force, and what is its symbol?</string>
+
+    <!-- Label shown above the revealed answer in the demo scene. -->
+    <string name="demo_flashcard_reveal_answer_label">Answer shown</string>
+
+    <!-- The revealed answer text for the sample flashcard. -->
+    <string name="demo_flashcard_reveal_card_answer">Force is measured in newtons, written N.</string>
+
+    <!-- Paper title shown in the demo's fake Study top bar. -->
+    <string name="demo_flashcard_reveal_paper_title">Science basics</string>
+
+    <!-- Scope line shown under the paper title in the demo. -->
+    <string name="demo_flashcard_reveal_scope">Whole paper</string>
+</resources>

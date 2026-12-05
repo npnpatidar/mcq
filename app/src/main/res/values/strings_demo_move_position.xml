@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: move to position / passage header reorder (Batch 5).
+   Per-demo strings live in their own file so demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_move_position_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_move_position_title">Move a question to a position</string>
+
+    <!-- Plain-language copy: move to an exact position within the reachable
+         range, and passage blocks can be moved as a whole from their header. -->
+    <string name="demo_move_position_body">In Browse, you can move a question to an exact position. Tap the move-to-position action on a question, enter a position in the allowed range, and tap Apply. A whole passage block can also be moved up or down from its header.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_move_position_demo_description">Live demo: a passage with three questions in Browse. The move-to-position action is tapped on the last question, a dialog shows the allowed position range and a position field, Apply is tapped, and the question moves to the chosen position.</string>
+
+    <!-- Sample passage header label shown in the demo (sample passage-1). -->
+    <string name="demo_move_position_passage_title">The Water Cycle</string>
+
+    <!-- Sample question rows shown in the demo list (real passage-1 members). -->
+    <string name="demo_move_position_q1">According to the passage, what keeps the water cycle running?</string>
+    <string name="demo_move_position_q2">Using the passage\'s table, which two steps of the cycle take place up in the sky?</string>
+    <string name="demo_move_position_q3">In the passage\'s table, dew on morning grass is listed as an everyday example of which step?</string>
+</resources>

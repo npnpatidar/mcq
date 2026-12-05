@@ -1,0 +1,104 @@
+package com.mcqapp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Parity guards for the quick-capture (share-to-app) what's-new demo scene
+ * (id: quick_capture).
+ *
+ * The scene redraws the "Save to bank" dialog out of its own composables, and
+ * nothing structural pins that redraw to what actually ships. These read the
+ * source instead and anchor on the real quick-capture strings the dialog and
+ * the save flow use. The string files are also checked for one-for-one en/hi
+ * key parity so the demo never ships a missing translation.
+ */
+class WhatsNewQuickCaptureDemoParityTest {
+
+    private fun source(): String =
+        File("src/main/java/com/mcqapp/ui/settings/whatsnew/QuickCaptureDemo.kt").readText()
+
+    private fun stringNames(path: String): Set<String> =
+        Regex("""<string name="([^"]+)"""")
+            .findAll(File(path).readText())
+            .map { it.groupValues[1] }
+            .toSet()
+
+    @Test
+    fun theSceneUsesTheRealQuickCaptureDialogCopy() {
+        val scene = source()
+        // The dialog is the same "Save to bank" capture dialog: title, front
+        // field label, save action, and the saved confirmation.
+        assertTrue("the scene must use the Save to bank title", scene.contains("R.string.of_quick_capture_title"))
+        assertTrue("the scene must label the front field", scene.contains("R.string.of_quick_capture_front"))
+        assertTrue("the scene must use the Save card action", scene.contains("R.string.of_quick_capture_save"))
+        assertTrue("the scene must show the saved confirmation", scene.contains("R.string.of_quick_capture_saved"))
+    }
+
+    @Test
+    fun theSceneShowsTheInAppDialogOnly() {
+        val scene = source()
+        // The real flow starts from the system share sheet, but the demo shows
+        // only the in-app dialog; it must never launch a share sheet or picker.
+        assertFalse("the scene must not launch a system chooser", scene.contains("createChooser"))
+        assertFalse("the scene must not start an activity", scene.contains("startActivity"))
+        assertFalse("the scene must not use a real share intent", scene.contains("ACTION_SEND"))
+    }
+
+    @Test
+    fun theSceneEndsOnTheSavedConfirmation() {
+        val scene = source()
+        // The final frame is the explanatory frame: dialog closed, saved
+        // confirmation visible, finger hidden.
+        assertTrue("final frame must close the dialog", scene.contains("dialogOpen = false"))
+        assertTrue("final frame must show the saved confirmation", scene.contains("saved = true"))
+        assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+        assertTrue("the scene must render the saved confirmation string", scene.contains("R.string.of_quick_capture_saved"))
+    }
+
+    @Test
+    fun theSceneStartsFromTheMainLibraryAndUsesTheRealQuickCaptureFlow() {
+        val scene = source()
+        // Starts on the main Library screen and reaches Quick capture from the
+        // real top-bar overflow menu entry point.
+        assertTrue("the scene must start on the Library screen", scene.contains("R.string.mcq_app"))
+        assertTrue("the scene must use the real overflow-menu entry point", scene.contains("R.string.library_more_actions"))
+        assertTrue("the scene must use the real Quick capture menu action", scene.contains("R.string.quick_capture_action"))
+        assertTrue("the scene must target the overflow menu", scene.contains("demoTarget(targets, TARGET_MORE)"))
+        assertTrue("the scene must target the menu item", scene.contains("demoTarget(targets, TARGET_MENU_ITEM)"))
+        // The real dialog fields are filled as part of the capture flow.
+        assertTrue("the scene must show the back field", scene.contains("R.string.of_quick_capture_back"))
+        assertTrue("the scene must show the tag field", scene.contains("R.string.of_quick_capture_tag"))
+        assertTrue("the scene must show the paper field", scene.contains("R.string.of_quick_capture_paper"))
+        assertTrue("the scene must show the category field", scene.contains("R.string.of_quick_capture_category"))
+        // The flow opens the menu, opens the dialog, fills it, and saves.
+        assertTrue(scene.contains("menuOpen = true"))
+        assertTrue(scene.contains("dialogOpen = true"))
+        assertTrue(scene.contains("fullFront.substring(0, (fullFront.length * frontFraction).toInt())"))
+        assertTrue(scene.contains("fullBack.substring(0, (fullBack.length * backFraction).toInt())"))
+        assertTrue(scene.contains("fullTag.substring(0, (fullTag.length * tagFraction).toInt())"))
+    }
+
+    @Test
+    fun theDemoStringsHaveOneToOneEnHiKeyParity() {
+        val en = stringNames("src/main/res/values/strings_demo_quick_capture.xml")
+        val hi = stringNames("src/main/res/values-hi/strings_demo_quick_capture_hi.xml")
+        val expected = setOf(
+            "demo_quick_capture_title",
+            "demo_quick_capture_body",
+            "demo_quick_capture_demo_description",
+            "demo_quick_capture_paper_name",
+            "demo_quick_capture_paper_meta",
+            "demo_quick_capture_paper_name_2",
+            "demo_quick_capture_paper_meta_2",
+            "demo_quick_capture_front_value",
+            "demo_quick_capture_back_value",
+            "demo_quick_capture_tag_value"
+        )
+        assertEquals("English demo strings must match the expected key set", expected, en)
+        assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
+    }
+}

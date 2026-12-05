@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_rich_blocks_title">Rich blocks in the editor</string>
+    <string name="demo_rich_blocks_body">Add a table, formula, image, or chemistry block right inside the question editor.</string>
+    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted into the editor with a preview.</string>
+    <string name="demo_rich_blocks_category">Science</string>
+    <string name="demo_rich_blocks_question_text">Compare the planets by their diameter.</string>
+    <string name="demo_rich_blocks_table_header_a">Planet</string>
+    <string name="demo_rich_blocks_table_header_b">Diameter (km)</string>
+    <string name="demo_rich_blocks_table_row1_a">Earth</string>
+    <string name="demo_rich_blocks_table_row1_b">12,742</string>
+    <string name="demo_rich_blocks_table_row2_a">Mars</string>
+    <string name="demo_rich_blocks_table_row2_b">6,779</string>
+</resources>

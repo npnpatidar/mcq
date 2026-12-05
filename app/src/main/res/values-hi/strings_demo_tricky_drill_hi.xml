@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: tricky-cards drill (leeches only). Hindi copy, names and
+   format specifiers paired one-for-one with values/strings_demo_tricky_drill.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_tricky_drill_title">कठिन कार्डों का ड्रिल</string>
+
+    <!-- कठिन कार्डों के ड्रिल की सरल भाषा में व्याख्या: क्या दिखता है और दौर कैसे खत्म होता है। -->
+    <string name="demo_tricky_drill_body">कुछ कार्ड आपको बार-बार अटकाते हैं। कठिन कार्डों का ड्रिल आपको सिर्फ़ वही कार्ड एक दौर में देता है, ताकि आप उन्हें अलग से अभ्यास कर सकें। दौर खत्म होने पर आपको एक छोटा सारांश दिखता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा सकता। -->
+    <string name="demo_tricky_drill_demo_description">सजीव डेमो: अध्ययन स्क्रीन पर कठिन कार्डों का ड्रिल। एक कठिन कार्ड का जवाब दिया जाता है, ऐप दिखाता है कि इसे कठिन के रूप में चिह्नित किया गया है, और एक दौर छोटे सारांश के साथ खत्म होता है।</string>
+
+    <!-- डेमो के अध्ययन शीर्ष बार में दिखाया गया पेपर शीर्षक। -->
+    <string name="demo_tricky_drill_paper_title">सामान्य विज्ञान</string>
+
+    <!-- डेमो का अपना नमूना प्रश्न, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-math-3) से लिया गया, ताकि डेमो पहचाना जा सके। -->
+    <string name="demo_tricky_drill_card_question">एक कार 4 घंटे में 240 km और फिर 2 घंटे में 150 km तय करती है। पूरी यात्रा की औसत चाल क्या है?</string>
+
+    <!-- नमूना प्रश्न (q-math-3) के चार विकल्प। -->
+    <string name="demo_tricky_drill_option_a">60 km/h</string>
+    <string name="demo_tricky_drill_option_b">65 km/h</string>
+    <string name="demo_tricky_drill_option_c">70 km/h</string>
+    <string name="demo_tricky_drill_option_d">75 km/h</string>
+
+    <!-- जाँच के बाद परिणाम कार्ड पर दिखाया गया "अगली बार" अंतराल। -->
+    <string name="demo_tricky_drill_interval">4 दिन</string>
+</resources>

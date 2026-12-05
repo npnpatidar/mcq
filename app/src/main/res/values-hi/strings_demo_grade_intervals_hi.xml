@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: 4-button grading with interval previews. Hindi copy, names
+   and format specifiers paired one-for-one with values/strings_demo_grade_intervals.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_grade_intervals_title">अंतराल वाले ग्रेड बटन</string>
+
+    <!-- ग्रेड पंक्ति की सरल भाषा में व्याख्या: चार विकल्प, और हर एक के नीचे
+         दिखता है कि कार्ड कब वापस आएगा। कोई शेड्यूलिंग शब्दजाल नहीं। -->
+    <string name="demo_grade_intervals_body">Study स्क्रीन पर आप उत्तर दिखाते हैं और फिर आँकते हैं कि आपको कितना याद था: फिर से, कठिन, अच्छा या आसान। हर बटन के नीचे दिखता है कि वह चुनने पर कार्ड कब वापस आएगा, ताकि आगे बढ़ने से पहले आप अपनी ज़रूरत वाला विकल्प चुन सकें।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_grade_intervals_demo_description">सजीव डेमो: मुख्य Study स्क्रीन पर एक फ़्लैशकार्ड दिखता है। उत्तर दिखाया जाता है, फिर फिर से, कठिन, अच्छा और आसान के बटन दिखते हैं और हर एक के नीचे वह समय दिखता है जब कार्ड वापस आएगा। “अच्छा” चुना जाता है।</string>
+
+    <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-fc-table) से लिया गया। -->
+    <string name="demo_grade_intervals_card_question">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
+
+    <!-- डेमो में दिखाए गए उत्तर के ऊपर का लेबल। -->
+    <string name="demo_grade_intervals_answer_label">उत्तर दिखाया गया</string>
+
+    <!-- नमूने फ़्लैशकार्ड का दिखाया गया उत्तर। -->
+    <string name="demo_grade_intervals_card_answer">बल को न्यूटन में मापा जाता है, जिसे N लिखा जाता है।</string>
+</resources>

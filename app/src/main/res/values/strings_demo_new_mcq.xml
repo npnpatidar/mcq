@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: new question + Save (MCQ) (Batch 8).
+   Per-demo strings live in their own file so demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_new_mcq_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_new_mcq_title">Add a question and save it</string>
+
+    <!-- Plain-language copy for creating a new MCQ and saving it. -->
+    <string name="demo_new_mcq_body">From your paper\'s question list, tap Add question to open a new question. Type the question and its answer choices, tick the right answer, then tap Save to keep it in your paper.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_new_mcq_demo_description">Live demo: the Browse screen for a paper shows the question list and the Add question action. The finger taps Add question, the new-question editor opens, the question and answer choices are typed in, the correct answer is ticked, and Save is tapped to show a Saved confirmation.</string>
+
+    <!-- Paper title shown on the demo Browse screen. -->
+    <string name="demo_new_mcq_paper_title">Science</string>
+
+    <!-- Existing question rows shown in the demo Browse list. -->
+    <string name="demo_new_mcq_list_q1">Which gas do plants absorb from the air?</string>
+    <string name="demo_new_mcq_list_q2">What is the boiling point of water?</string>
+
+    <!-- Sample question text typed in the editor. -->
+    <string name="demo_new_mcq_question_text">Which planet is known as the Red Planet?</string>
+
+    <!-- Sample answer choices typed in the editor. -->
+    <string name="demo_new_mcq_option_a">Venus</string>
+    <string name="demo_new_mcq_option_b">Mars</string>
+    <string name="demo_new_mcq_option_c">Jupiter</string>
+</resources>

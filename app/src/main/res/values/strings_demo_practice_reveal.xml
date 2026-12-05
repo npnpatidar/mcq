@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: practice-mode reveal with explanation. Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_practice_reveal_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_practice_reveal_title">See the answer in practice</string>
+
+    <!-- Plain-language copy for practice-mode reveal: tap Show answer to see the
+         correct option and the explanation. -->
+    <string name="demo_practice_reveal_body">In practice mode, tap Show answer to see the correct option highlighted and read the explanation right away.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_practice_reveal_demo_description">Animation: the main practice screen shows a question. The finger selects an option, taps Show answer, and the correct option is highlighted with the explanation. The finger then taps Good to move to the next question. The last frame leaves the answer and explanation visible.</string>
+
+    <!-- The paper title shown in the demo top bar. -->
+    <string name="demo_practice_reveal_paper_title">General Science</string>
+
+    <!-- The scope label shown under the paper title. -->
+    <string name="demo_practice_reveal_scope">All questions</string>
+
+    <!-- The scene's own sample question. -->
+    <string name="demo_practice_reveal_question">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+
+    <!-- Sample options for the question. Option B is the correct one. -->
+    <string name="demo_practice_reveal_option_a">60 km/h</string>
+    <string name="demo_practice_reveal_option_b">65 km/h</string>
+    <string name="demo_practice_reveal_option_c">70 km/h</string>
+    <string name="demo_practice_reveal_option_d">75 km/h</string>
+
+    <!-- Sample explanation shown after reveal. -->
+    <string name="demo_practice_reveal_explanation">Average speed is total distance over total time, 390 \u00f7 6, which is 65 km/h. Taking the mean of the two leg speeds instead gives 67.5 km/h, which is wrong because the faster leg covered less time.</string>
+
+    <!-- The next question shown after moving on. -->
+    <string name="demo_practice_reveal_question_2">Which gas makes up most of Earth\u2019s atmosphere?</string>
+
+    <!-- Sample options for the next question. Option C is the correct one. -->
+    <string name="demo_practice_reveal_q2_option_a">Oxygen</string>
+    <string name="demo_practice_reveal_q2_option_b">Carbon dioxide</string>
+    <string name="demo_practice_reveal_q2_option_c">Nitrogen</string>
+    <string name="demo_practice_reveal_q2_option_d">Hydrogen</string>
+</resources>

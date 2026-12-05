@@ -209,6 +209,9 @@ fun SettingsScreen(
     var studyExpanded by rememberSaveable { mutableStateOf(true) }
     var backupExpanded by rememberSaveable { mutableStateOf(true) }
     var aiSchemaExpanded by rememberSaveable { mutableStateOf(false) }
+    // Collapsed like the AI schema block: the What's new page is a reference a
+    // learner opens once after an update, not a setting they tune.
+    var whatsNewExpanded by rememberSaveable { mutableStateOf(false) }
     var aboutExpanded by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
@@ -345,6 +348,26 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings-open-ai-schemas")
                 ) {
                     Text(stringResource(R.string.ai_schema_open))
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            CollapsibleSettingsSection(
+                titleRes = R.string.whats_new_settings_label,
+                expanded = whatsNewExpanded,
+                onExpandedChange = { whatsNewExpanded = it },
+                testTag = "settings-section-whats-new"
+            ) {
+                Text(
+                    stringResource(R.string.whats_new_settings_help),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { navController.navigate("whats-new") },
+                    modifier = Modifier.testTag("settings-open-whats-new")
+                ) {
+                    Text(stringResource(R.string.whats_new_open))
                 }
             }
 

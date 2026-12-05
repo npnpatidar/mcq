@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bulk move/copy with disclosure (Batch 4). Per-demo strings
+   live in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_bulk_move_copy_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_bulk_move_copy_title">Move or copy questions in bulk</string>
+
+    <!-- Plain-language copy for bulk move/copy. Says how to start from Browse,
+         select questions, use the Move action, choose Move or Copy, pick a
+         destination paper and category, and what the cross-paper warning tells
+         you before you confirm. -->
+    <string name="demo_bulk_move_copy_body">In Browse, tap Select, then pick the questions you want to move. Tap Move to open the move dialog. You can switch between Move and Copy, then choose the destination paper and the category inside it. If you move questions to another paper, the app warns you first: each card\'s schedule and review history move with it. If the destination paper already has a card for that question, the destination card keeps its own history and the source history for that question is left behind.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (Browse list, Select, pick questions, Move,
+         choose Move/Copy, pick destination paper, pick category, confirmation)
+         and the disclosure. -->
+    <string name="demo_bulk_move_copy_demo_description">Live demo: the Browse list opens, Select is tapped, two questions are picked, Move is opened, Copy and Move are shown, a different destination paper is chosen, the cross-paper warning appears, a destination category is picked, and a moved confirmation appears.</string>
+
+    <!-- Paper title shown in the demo Browse top bar (the source paper). -->
+    <string name="demo_bulk_move_copy_source_paper">Sample Bank — English + हिन्दी</string>
+
+    <!-- Sample question rows shown in the selection list (real sample q-sci-1
+         and q-sci-2 from the bundled sample paper). -->
+    <string name="demo_bulk_move_copy_question_one">Which two statements about the states of matter are correct?</string>
+    <string name="demo_bulk_move_copy_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Sample destination paper name shown in the move dialog (a different
+         paper, so the cross-paper disclosure is visible). -->
+    <string name="demo_bulk_move_copy_other_paper">Practice paper B</string>
+
+    <!-- Sample destination category names shown in the move dialog. -->
+    <string name="demo_bulk_move_copy_destination_algebra">Algebra (12)</string>
+    <string name="demo_bulk_move_copy_destination_geometry">Geometry (8)</string>
+</resources>

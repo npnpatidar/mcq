@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_rich_table_cell_title">Formulas and structures in table cells</string>
+    <string name="demo_rich_table_cell_body">Insert a formula, image, or structure into a table cell while editing.</string>
+    <string name="demo_rich_table_cell_demo_description">Live demo: a table cell is opened for editing. The cell menu inserts a structure token, and the cell preview shows the rich content.</string>
+    <string name="demo_rich_table_cell_col_name">Name</string>
+    <string name="demo_rich_table_cell_col_structure">Structure</string>
+    <string name="demo_rich_table_cell_water">Water</string>
+    <string name="demo_rich_table_cell_cell_text">water</string>
+    <string name="demo_rich_table_cell_question_text">Complete the table for the compound.</string>
+</resources>

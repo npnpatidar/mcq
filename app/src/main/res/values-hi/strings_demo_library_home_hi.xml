@@ -1,0 +1,9 @@
+<resources>
+    <string name="demo_library_home_title">आपकी लाइब्रेरी होम</string>
+    <string name="demo_library_home_body">आपके पेपर लाइब्रेरी स्क्रीन पर रहते हैं। किसी पेपर को पढ़ने या ब्राउज़ करने के लिए खोलें, नया पेपर जोड़ने के लिए + पर टैप करें, और सवाल इम्पोर्ट करने के लिए मेनू का इस्तेमाल करें।</string>
+    <string name="demo_library_home_demo_description">एनिमेशन: लाइब्रेरी होम पर पेपर कार्ड दिखते हैं, जिन पर अध्ययन, टेस्ट और ब्राउज़ एक्शन हैं। एक उंगली किसी पेपर पर अध्ययन टैप करती है, ब्राउज़ टैप करती है, नया पेपर जोड़ने के लिए + बटन टैप करती है, फिर मेनू खोलकर इम्पोर्ट टैप करती है। आखिरी फ़्रेम में अध्ययन एक्शन हाइलाइट रहता है।</string>
+    <string name="demo_library_home_paper_name">सामान्य विज्ञान</string>
+    <string name="demo_library_home_paper_meta">24 प्रश्न • 30 मिनट</string>
+    <string name="demo_library_home_paper_name_2">भारतीय इतिहास</string>
+    <string name="demo_library_home_paper_meta_2">18 प्रश्न • 20 मिनट</string>
+</resources>

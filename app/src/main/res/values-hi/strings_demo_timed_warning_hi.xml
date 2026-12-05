@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: timed warning (Batch 11). Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_timed_warning.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_timed_warning_title">टेस्ट में समय की चेतावनी</string>
+
+    <!-- Plain-language copy for timed-test warnings. -->
+    <string name="demo_timed_warning_body">समय-सीमित टेस्ट के दौरान, टेस्ट अपने-आप जमा होने से 1 मिनट पहले आपको चेतावनी मिलती है।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_timed_warning_demo_description">लाइव डेमो: मुख्य समय-सीमित टेस्ट स्क्रीन पर, टाइमर उल्टी गिनती करता है, अंत के पास लाल हो जाता है, और खारिज करें बटन के साथ एक मिनट की चेतावनी दिखती है।</string>
+
+    <!-- The scene's own sample paper name, shown in the top bar like a real
+         timed test. -->
+    <string name="demo_timed_warning_paper_title">विज्ञान मॉक टेस्ट</string>
+
+    <!-- The scene's own sample question, a stand-in for the question on screen
+         during a timed test. -->
+    <string name="demo_timed_warning_question">चित्र में पानी के एक अणु को दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- Sample answer options for the demo question. -->
+    <string name="demo_timed_warning_option_a">2 परमाणु</string>
+    <string name="demo_timed_warning_option_b">3 परमाणु</string>
+    <string name="demo_timed_warning_option_c">4 परमाणु</string>
+    <string name="demo_timed_warning_option_d">5 परमाणु</string>
+</resources>

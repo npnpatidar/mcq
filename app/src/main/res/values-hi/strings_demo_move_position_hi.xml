@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: move to position / passage header reorder (Batch 5). Hindi
+   copy, names and format specifiers paired one-for-one with
+   values/strings_demo_move_position.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_move_position_title">सवाल को किसी स्थान पर ले जाएँ</string>
+
+    <!-- सरल भाषा में व्याख्या: तय स्थान पर ले जाएँ, और पैसेज ब्लॉक को उसके
+         हेडर से ऊपर-नीचे ले जा सकते हैं। -->
+    <string name="demo_move_position_body">Browse में आप किसी सवाल को ठीक उसी स्थान पर ले जा सकते हैं। सवाल पर “स्थान पर ले जाएँ” क्रिया टैप करें, अनुमति वाली सीमा में स्थान भरें, और लागू करें टैप करें। पूरे पैसेज ब्लॉक को उसके हेडर से ऊपर या नीचे भी ले जाया जा सकता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_move_position_demo_description">सजीव डेमो: Browse में एक पैसेज और उसके तीन सवाल। आख़िरी सवाल पर “स्थान पर ले जाएँ” क्रिया टैप की जाती है, डायलॉग में अनुमति वाली स्थान-सीमा और स्थान वाला फ़ील्ड दिखता है, लागू करें टैप होता है, और सवाल चुने गए स्थान पर चला जाता है।</string>
+
+    <!-- डेमो में दिखने वाला नमूना पैसेज हेडर (sample passage-1)। -->
+    <string name="demo_move_position_passage_title">The Water Cycle</string>
+
+    <!-- डेमो सूची में दिखने वाली नमूना सवाल पंक्तियाँ (असली passage-1 सदस्य)। -->
+    <string name="demo_move_position_q1">गद्यांश के अनुसार, जल चक्र को कौन चलाए रखता है?</string>
+    <string name="demo_move_position_q2">गद्यांश की तालिका के अनुसार, चक्र के कौन-से दो चरण आकाश में होते हैं?</string>
+    <string name="demo_move_position_q3">गद्यांश की तालिका में, सुबह की घास पर ओस किस चरण का रोज़मर्रा का उदाहरण है?</string>
+</resources>

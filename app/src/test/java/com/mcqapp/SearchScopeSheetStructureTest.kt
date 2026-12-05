@@ -278,6 +278,67 @@ class SearchScopeSheetStructureTest {
         assertTrue("rows scroll", ".verticalScroll(rememberScrollState())" in sheet)
     }
 
+    /**
+     * The owner's follow-up on the 0.0.84 filter area: the tag strip now sits
+     * BETWEEN the card filters and the category dropdown, and the redundant
+     * "Match in" heading is gone from the shared chips row (it cost width the
+     * chips need on a 320 dp phone, and the field names say the same thing).
+     *
+     * Both facts are pure SOURCE ORDER / SOURCE PRESENCE facts, so they are
+     * pinned here rather than on the CI emulator: a re-order regression would
+     * put the tags back under the category dropdown, and a re-added heading
+     * would put the shared row back to needing a label it never had in the
+     * owner's copy. The old shape fails every assertion below.
+     */
+    @Test
+    fun tagStripSitsAboveTheCategoryDropdownAndTheMatchInHeadingIsGone() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        val filters = browse.substringAfter("if (filtersExpanded) {")
+        val matchInAt = filters.indexOf("\"browse-match-chips\"")
+        val cardFiltersAt = filters.indexOf("\"browse-filter-strip\"")
+        val tagsAt = filters.indexOf("\"browse-tag-chips\"")
+        val categoryAt = filters.indexOf("\"browse-category-filter\"")
+        listOf(matchInAt, cardFiltersAt, tagsAt, categoryAt).forEach {
+            assertTrue("the collapsible filter area must hold every strip", it >= 0)
+        }
+        assertTrue(
+            "the tag strip must sit between the card filter strip and the category dropdown",
+            cardFiltersAt < tagsAt && tagsAt < categoryAt
+        )
+        assertTrue(
+            "the match-in chips stay above the card filters",
+            matchInAt < cardFiltersAt
+        )
+
+        val controls = File("src/main/java/com/mcqapp/ui/common/MatchInControls.kt").readText()
+        assertTrue(
+            "the shared chips row must no longer render the \"Match in\" heading",
+            "R.string.search_match_in" !in controls
+        )
+        // The removed label was a Text BEFORE the first chip, so a row that
+        // renders any Text before its first FilterChip has a heading again.
+        val chipsRow = controls.substringAfter("fun MatchInFilterChips(").substringAfter("FlowRow(")
+        assertTrue(
+            "the chips row must go straight to the All-six chip, not to a heading",
+            chipsRow.indexOf("FilterChip(") in 0 until chipsRow.indexOf("Text(")
+        )
+
+        listOf(
+            "src/main/res/values/strings.xml",
+            "src/main/res/values-hi/strings_hi_4.xml"
+        ).forEach { path ->
+            val xml = File(path).readText()
+            assertTrue(
+                "$path must not define search_match_in",
+                "name=\"search_match_in\"" !in xml
+            )
+            assertTrue(
+                "$path must still define the chip labels it kept",
+                "name=\"search_match_all_six\"" in xml
+            )
+        }
+    }
+
     @Test
     fun newStringsAreDefinedInBothLocales() {
         val en = File("src/main/res/values/strings_search_scope.xml").readText()

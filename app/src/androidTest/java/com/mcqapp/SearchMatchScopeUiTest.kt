@@ -497,13 +497,14 @@ class SearchMatchScopeUiTest {
     @Test
     fun theSearchChipsAreOneSidewaysScrollingStrip() {
         openSearch()
-        waitForText(text(R.string.search_match_in))
+        // The strip is settled once its first chip is on screen; the chips name
+        // their own fields, so no "Match in" heading precedes them.
+        waitForText(text(R.string.search_match_all_six))
 
         val strip = compose.onNodeWithTag("search-match-chips")
-        // "Match in" leads the strip; the reset chip and the six fields follow,
-        // and the strip scrolls to whichever of them starts off-screen.
+        // "All six" leads the strip and the six fields follow it, and the strip
+        // scrolls to whichever of them starts off-screen.
         val labels = listOf(
-            R.string.search_match_in,
             R.string.search_match_all_six
         ) + fieldLabels
 
@@ -610,7 +611,7 @@ class SearchMatchScopeUiTest {
         expandBrowseFilters()
 
         // The same six chips, with the same copy, beside the search box.
-        waitForText(text(R.string.search_match_in))
+        waitForText(text(R.string.search_match_all_six))
         // Fresh default is Question text + Correct option (not all six).
         val defaultOn = setOf(
             R.string.search_match_question_text,

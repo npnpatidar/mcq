@@ -133,12 +133,8 @@ fun MatchInFilterChips(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            stringResource(R.string.search_match_in),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 4.dp, top = 8.dp)
-        )
+        // No leading "Match in" label: the chips name their own fields, so the
+        // heading is self-understood and only spent width on a narrow phone.
         // One tap back to every field on. Without it, a learner who unticked all
         // six has to tick each one back to undo the experiment.
         FilterChip(

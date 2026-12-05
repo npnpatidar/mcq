@@ -982,7 +982,8 @@ fun BrowseScreen(
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            // ONE horizontally scrolling strip, like the tag strip below it: a wrapping FlowRow
+                            // ONE horizontally scrolling strip, like the match-in strip
+                            // above it and the tag strip below it: a wrapping FlowRow
                             // stacked the four card filters over several lines on a
                             // 320 dp phone (~150-190 dp), pushing the first card out
                             // of the viewport and making the lesser chips need a
@@ -1048,56 +1049,6 @@ fun BrowseScreen(
                                             .testTag("browse-filter-${kind.name.lowercase()}")
                                             .semantics { contentDescription = description }
                                     )
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            // One category at a time: a paper with dozens of categories
-                            // otherwise needs endless scrolling to reach a single one.
-                            ExposedDropdownMenuBox(
-                                expanded = categoryMenuOpen,
-                                onExpandedChange = { categoryMenuOpen = it }
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedCategoryLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text(stringResource(R.string.category)) },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        // Tagged: the field shows a category title, and a
-                                        // scoped list renders that same title as a row
-                                        // label, so text alone is not unique.
-                                        .testTag("browse-category-filter")
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = categoryMenuOpen,
-                                    onDismissRequest = { categoryMenuOpen = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.all_categories)) },
-                                        onClick = {
-                                            viewModel.updateCategoryFilter(null)
-                                            categoryMenuOpen = false
-                                        }
-                                    )
-                                    flatCategories.forEach { (node, depth) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(R.string.label).repeat(depth) + node.title,
-                                                    style = MaterialTheme.typography.labelSmall
-                                                )
-                                            },
-                                            onClick = {
-                                                viewModel.updateCategoryFilter(node.id)
-                                                categoryMenuOpen = false
-                                            }
-                                        )
-                                    }
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -1190,6 +1141,56 @@ fun BrowseScreen(
                                             .testTag("browse-tag-chip-${count.tagFolded}")
                                             .semantics { contentDescription = description }
                                     )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            // One category at a time: a paper with dozens of categories
+                            // otherwise needs endless scrolling to reach a single one.
+                            ExposedDropdownMenuBox(
+                                expanded = categoryMenuOpen,
+                                onExpandedChange = { categoryMenuOpen = it }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedCategoryLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text(stringResource(R.string.category)) },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        // Tagged: the field shows a category title, and a
+                                        // scoped list renders that same title as a row
+                                        // label, so text alone is not unique.
+                                        .testTag("browse-category-filter")
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = categoryMenuOpen,
+                                    onDismissRequest = { categoryMenuOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.all_categories)) },
+                                        onClick = {
+                                            viewModel.updateCategoryFilter(null)
+                                            categoryMenuOpen = false
+                                        }
+                                    )
+                                    flatCategories.forEach { (node, depth) ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(R.string.label).repeat(depth) + node.title,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.updateCategoryFilter(node.id)
+                                                categoryMenuOpen = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

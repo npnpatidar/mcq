@@ -144,7 +144,7 @@ class BrowseWindowUiTest {
         open()
         awaitOption("opt-1-a")
 
-        compose.onNodeWithText(app.getString(R.string.select), substring = false).performClick()
+        compose.onNodeWithTag("browse-select").performClick()
         compose.onNodeWithContentDescription(
             app.getString(R.string.r2_browse_select_question, 1)
         ).performClick()
@@ -170,7 +170,7 @@ class BrowseWindowUiTest {
                 .fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("browse-select-overflow").assertDoesNotExist()
-        compose.onNodeWithText(app.getString(R.string.select), substring = false).assertIsDisplayed()
+        compose.onNodeWithTag("browse-select").assertIsDisplayed()
     }
 
     private companion object {

@@ -760,8 +760,8 @@ class StudyAndSelectionUiTest {
         compose.onNodeWithTag("paper-title-ui-sel").assertIsDisplayed()
         compose.onNodeWithTag("paper-browse-ui-sel").performClick()
 
-        waitFor("Select")
-        compose.onNodeWithText("Select", substring = false).performClick()
+        waitForTag("browse-select")
+        compose.onNodeWithTag("browse-select").performClick()
         compose.onNodeWithText("Export", substring = false).assertIsDisplayed()
         compose.onNodeWithText("Edit", substring = false).assertIsDisplayed()
         compose.onNodeWithText("Move", substring = false).assertIsDisplayed()

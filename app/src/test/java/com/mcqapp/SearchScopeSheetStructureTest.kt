@@ -358,4 +358,126 @@ class SearchScopeSheetStructureTest {
             assertTrue("format arguments missing", "%1\$s" in xml && "%2\$d" in xml)
         }
     }
+
+    private fun stringValue(xml: String, name: String): String? =
+        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1)
+
+    /**
+     * The Browse top bar's Duplicates action is icon-only. A labelled
+     * TextButton beside Add question and Select left the paper title with no
+     * room on a 320 dp phone, so the label is gone — but an icon without a
+     * spoken name says nothing to TalkBack, so the same string now travels as
+     * the icon's content description.
+     *
+     * The top bar is the region between `topBar = {` and the Scaffold body's
+     * first `) { padding ->`, the way `TopBarIconActionsGuardTest` reads it.
+     * The finder dialog below keeps the same string as its visible title, so
+     * the dialog half of the old shape is still correct and is pinned too: it
+     * is the one place the string must still be rendered as text. Every
+     * top-bar assertion below fails on the old labelled-button shape.
+     */
+    @Test
+    fun theBrowseDuplicatesActionIsIconOnlyButStillNamedAndStillOpensTheFinder() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        assertTrue("the duplicate finder dialog is gone", "if (showDuplicatesDialog) {" in browse)
+        assertTrue(
+            "the duplicates dialog lost its visible title",
+            "title = { Text(stringResource(R.string.duplicates_title)) }" in browse
+        )
+        val topBarAt = browse.indexOf("topBar = {")
+        assertTrue("Browse needs a top bar", topBarAt >= 0)
+        // Everything between the top bar and the Scaffold body is the top bar;
+        // the duplicate finder dialog below keeps its own visible title.
+        val topBar = browse.substring(topBarAt, browse.indexOf(") { padding ->", topBarAt))
+        assertTrue(
+            "the top-bar duplicates action must still open the finder",
+            "showDuplicatesDialog = true" in topBar && "viewModel.loadDuplicates()" in topBar
+        )
+        assertTrue(
+            "the top-bar duplicates action needs a stable test tag for the UI tests",
+            "Modifier.testTag(\"browse-duplicates\")" in topBar
+        )
+        assertTrue(
+            "the top-bar duplicates action is a labelled TextButton again",
+            "Text(stringResource(R.string.duplicates_title))" !in topBar
+        )
+        assertTrue(
+            "an icon-only action must still be named for TalkBack",
+            "contentDescription = stringResource(R.string.duplicates_title)" in topBar
+        )
+    }
+
+    /**
+     * The Browse top bar's Select action is icon-only, exactly the way the
+     * Duplicates action above it already is: a labelled TextButton beside Add
+     * question and Duplicates left the paper title with no room on a 320 dp
+     * phone. A checklist reads as "pick rows", and the same Select string now
+     * travels as the icon's content description, so TalkBack still names the
+     * action. The click target is unchanged — it drops range mode and enters
+     * selection mode.
+     *
+     * The top bar is the region between `topBar = {` and the Scaffold body's
+     * first `) { padding ->`, the way `TopBarIconActionsGuardTest` reads it.
+     * The manage-mode Select all action keeps its own tag and its own string,
+     * so a Select regression must not be able to hide behind that sibling.
+     * Every assertion below fails on the old labelled-button shape.
+     */
+    @Test
+    fun theBrowseSelectActionIsIconOnlyButStillNamedAndStillEntersSelectionMode() {
+        val browse = File("src/main/java/com/mcqapp/ui/browse/BrowseScreen.kt").readText()
+        val topBarAt = browse.indexOf("topBar = {")
+        assertTrue("Browse needs a top bar", topBarAt >= 0)
+        // Everything between the top bar and the Scaffold body is the top bar;
+        // the duplicate finder dialog below keeps its own visible title.
+        val topBar = browse.substring(topBarAt, browse.indexOf(") { padding ->", topBarAt))
+        assertTrue(
+            "the top-bar select action needs a stable test tag for the UI tests",
+            "Modifier.testTag(\"browse-select\")" in topBar
+        )
+        assertTrue(
+            "the top-bar select action is a labelled TextButton again",
+            "Text(stringResource(R.string.select))" !in topBar
+        )
+        assertTrue(
+            "an icon-only action must still be named for TalkBack",
+            "contentDescription = stringResource(R.string.select)" in topBar
+        )
+        assertTrue(
+            "the top-bar select action must still enter selection mode out of range mode",
+            "rangeMode = false" in topBar && "selectionMode = true" in topBar
+        )
+        assertTrue(
+            "the manage-mode Select all action keeps its own tag and its own name",
+            "Modifier.testTag(\"browse-select-all\")" in topBar &&
+                "contentDescription = stringResource(R.string.select_all)" in topBar
+        )
+    }
+
+    /**
+     * The bookmarks screen's row said "Study bookmarks" / "बुकमार्क पढ़ें" on a
+     * screen that is already bookmarks. The shorter label gives the row its
+     * width back. The resource key is unchanged (tests and the screen refer to
+     * it by id), so this pins the VALUE, and the redundant wording of both
+     * locales going away.
+     */
+    @Test
+    fun theBookmarksStudyLabelDropsTheRedundantWordInBothLocales() {
+        val en = File("src/main/res/values/strings_library_scale.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_library_scale_hi.xml").readText()
+        listOf(en, hi).forEach { xml ->
+            val study = stringValue(xml, "bookmarks_study")
+            assertTrue("bookmarks_study must stay defined in both locales", study != null)
+            assertTrue("the short label must not be blank", study!!.isNotBlank())
+        }
+        assertEquals(
+            "the English bookmark Study label",
+            "Study",
+            stringValue(en, "bookmarks_study")
+        )
+        assertEquals(
+            "the Hindi bookmark Study label",
+            "पढ़ें",
+            stringValue(hi, "bookmarks_study")
+        )
+    }
 }

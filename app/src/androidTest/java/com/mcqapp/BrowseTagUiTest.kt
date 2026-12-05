@@ -145,7 +145,7 @@ class BrowseTagUiTest {
         open()
         awaitRow("TagUi One")
 
-        compose.onNodeWithText("Select", substring = false).performClick()
+        compose.onNodeWithTag("browse-select").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithContentDescription(
                 app.getString(R.string.r2_browse_select_question, 1)
@@ -195,7 +195,7 @@ class BrowseTagUiTest {
 
     /** Opens the selection's Add tag dialog over the two seeded rows. */
     private fun openAddTagDialog() {
-        compose.onNodeWithText("Select", substring = false).performClick()
+        compose.onNodeWithTag("browse-select").performClick()
         compose.waitUntil(20_000) {
             compose.onAllNodesWithContentDescription(
                 app.getString(R.string.r2_browse_select_question, 1)

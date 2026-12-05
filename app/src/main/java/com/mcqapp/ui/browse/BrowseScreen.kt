@@ -29,7 +29,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
@@ -596,10 +598,11 @@ fun BrowseScreen(
                             enabled = selectedIds.isNotEmpty()
                         ) { Text(stringResource(R.string.delete)) }
                     } else {
-                        // Labelled for TalkBack by its content description.
-                        // An icon-only button keeps Duplicates and Select fully
-                        // reachable at 320 dp; a visible "Add question" label
-                        // would leave the title almost no room beside them.
+                        // Labelled for TalkBack by their content descriptions.
+                        // Icon-only buttons keep Duplicates, Add question and
+                        // Select fully reachable at 320 dp; a visible label for
+                        // any of them would leave the title almost no room
+                        // beside them.
                         // Hidden when the paper has no category to land in.
                         if (addQuestionCategoryId.isNotBlank()) {
                             IconButton(
@@ -619,14 +622,36 @@ fun BrowseScreen(
                                 )
                             }
                         }
-                        TextButton(onClick = {
-                            showDuplicatesDialog = true
-                            viewModel.loadDuplicates()
-                        }) { Text(stringResource(R.string.duplicates_title)) }
-                        TextButton(onClick = {
-                            rangeMode = false
-                            selectionMode = true
-                        }) { Text(stringResource(R.string.select)) }
+                        // Icon-only: a stack of documents reads as duplicates,
+                        // and dropping the label keeps the title reachable at
+                        // 320 dp. The string still names it for TalkBack.
+                        IconButton(
+                            onClick = {
+                                showDuplicatesDialog = true
+                                viewModel.loadDuplicates()
+                            },
+                            modifier = Modifier.testTag("browse-duplicates")
+                        ) {
+                            Icon(
+                                Icons.Default.CopyAll,
+                                contentDescription = stringResource(R.string.duplicates_title)
+                            )
+                        }
+                        // A checklist reads as "pick rows", and dropping the
+                        // label keeps the title reachable at 320 dp. The same
+                        // string still names the action for TalkBack.
+                        IconButton(
+                            onClick = {
+                                rangeMode = false
+                                selectionMode = true
+                            },
+                            modifier = Modifier.testTag("browse-select")
+                        ) {
+                            Icon(
+                                Icons.Default.Checklist,
+                                contentDescription = stringResource(R.string.select)
+                            )
+                        }
                     }
                 }
             )

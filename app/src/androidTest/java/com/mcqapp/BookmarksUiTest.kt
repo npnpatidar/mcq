@@ -2,11 +2,14 @@ package com.mcqapp
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.NavHost
@@ -28,8 +31,9 @@ import org.junit.runner.RunWith
 
 /**
  * Bookmarks has no emulator tests. These pin the share dialog, the delete-last
- * empty state, the Browse focus deep link and the shared paging refresh-error
- * retry UI. CI-only: the real repository opens SQLite (x86_64 emulator).
+ * empty state, the Browse focus deep link, the top bar's icon-only Study and
+ * Select actions and the shared paging refresh-error retry UI. CI-only: the
+ * real repository opens SQLite (x86_64 emulator).
  */
 @RunWith(AndroidJUnit4::class)
 class BookmarksUiTest {
@@ -104,8 +108,11 @@ class BookmarksUiTest {
         openScreen()
         waitFor("UIBOOK focused question?")
         waitForAction(app.getString(R.string.remove_bookmark))
-        // The action exists while the row is present (it names that row's paper).
-        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).assertIsDisplayed()
+        // The action exists while the row is present (it names that row's
+        // paper). Icon-only now, so it is addressed by its tag and pinned to
+        // the Study string it still speaks for TalkBack.
+        compose.onNodeWithTag("bookmarks-study")
+            .assertContentDescriptionEquals(app.getString(R.string.bookmarks_study))
 
         compose.onNodeWithContentDescription(app.getString(R.string.remove_bookmark)).performClick()
 
@@ -120,7 +127,7 @@ class BookmarksUiTest {
         // the screen must have survived the empty-list recomposition.
         assertTrue(
             "no Study action when the bookmark list is empty",
-            compose.onAllNodesWithText(app.getString(R.string.bookmarks_study))
+            compose.onAllNodesWithTag("bookmarks-study")
                 .fetchSemanticsNodes().isEmpty()
         )
     }
@@ -216,10 +223,35 @@ class BookmarksUiTest {
             }
         }
         waitFor("UIBOOK focused question?")
-        compose.onNodeWithText(app.getString(R.string.bookmarks_study)).performClick()
+        compose.onNodeWithTag("bookmarks-study").performClick()
 
         waitFor("STUDY_DEST")
         compose.onNodeWithText("STUDY_DEST $PAPER bookmarks=true").assertIsDisplayed()
+    }
+
+    /**
+     * The top bar's Select action is icon-only now, so it is addressed by its
+     * tag. It must still enter selection mode exactly as before: the rows gain
+     * checkboxes, tapping a row toggles it instead of opening Browse, and the
+     * selection bar reports the count and offers Remove selected.
+     */
+    @Test
+    fun selectFromTheTopBarEntersSelectionModeAndTogglesRows() {
+        openScreen()
+        waitFor("UIBOOK focused question?")
+        // Icon-only actions still name themselves for TalkBack.
+        compose.onNodeWithTag("bookmarks-select")
+            .assertContentDescriptionEquals(app.getString(R.string.bookmarks_select))
+
+        compose.onNodeWithTag("bookmarks-select").performClick()
+
+        waitFor(app.getString(R.string.bookmarks_remove_selected))
+        compose.onNodeWithText(app.getString(R.string.bookmarks_selected_count, 0))
+            .assertIsDisplayed()
+        // In selection mode a tap toggles the row; it no longer navigates.
+        compose.onNodeWithText("UIBOOK focused question?").performClick()
+        compose.onNodeWithText(app.getString(R.string.bookmarks_selected_count, 1))
+            .assertIsDisplayed()
     }
 
     /**

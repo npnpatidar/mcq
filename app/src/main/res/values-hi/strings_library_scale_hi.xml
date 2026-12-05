@@ -16,7 +16,7 @@
     <string name="bookmark_provenance">%1$s में</string>
     <string name="bookmarks_filter_paper" tools:ignore="UnusedResources">पेपर अनुसार फ़िल्टर</string>
     <string name="bookmarks_all_papers">सभी पेपर</string>
-    <string name="bookmarks_study">बुकमार्क पढ़ें</string>
+    <string name="bookmarks_study">पढ़ें</string>
     <string name="bookmarks_select">चुनें</string>
     <string name="bookmarks_selected_count" tools:ignore="PluralsCandidate">%1$d चुने गए</string>
     <string name="bookmarks_remove_selected">चुने गए हटाएँ</string>

@@ -16,7 +16,7 @@
     <string name="bookmark_provenance">In %1$s</string>
     <string name="bookmarks_filter_paper" tools:ignore="UnusedResources">Filter by paper</string>
     <string name="bookmarks_all_papers">All papers</string>
-    <string name="bookmarks_study">Study bookmarks</string>
+    <string name="bookmarks_study">Study</string>
     <string name="bookmarks_select">Select</string>
     <string name="bookmarks_selected_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="bookmarks_remove_selected">Remove selected</string>

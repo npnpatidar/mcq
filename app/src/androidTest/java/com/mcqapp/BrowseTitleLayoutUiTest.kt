@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -72,11 +71,16 @@ class BrowseTitleLayoutUiTest {
         val title = compose.onNodeWithTag("browse-title").assertIsDisplayed()
         title.assertContentDescriptionEquals(LONG_TITLE)
 
-        // The two actions and Back are what the owner could no longer reach.
+        // The icon-only Duplicates action, the Select action and Back are what
+        // the owner could no longer reach.
         // maxLines/ellipsis themselves are pinned by the source-level guard:
         // this Compose BOM exposes no public layout-result assertion.
-        compose.onNodeWithText(app.getString(R.string.duplicates_title)).assertIsDisplayed()
-        compose.onNodeWithText(app.getString(R.string.select)).assertIsDisplayed()
+        compose.onNodeWithTag("browse-duplicates").assertIsDisplayed()
+        compose.onNodeWithTag("browse-duplicates")
+            .assertContentDescriptionEquals(app.getString(R.string.duplicates_title))
+        compose.onNodeWithTag("browse-select").assertIsDisplayed()
+        compose.onNodeWithTag("browse-select")
+            .assertContentDescriptionEquals(app.getString(R.string.select))
         compose.onNodeWithContentDescription(app.getString(R.string.back)).assertIsDisplayed()
     }
 

@@ -534,9 +534,10 @@ class SearchMatchScopeUiTest {
     // --- "All six" toggles -----------------------------------------------
 
     /**
-     * "All six" is a toggle: with all six ticked it DESELECTS every field, and
-     * a second tap ticks all six again. The owner asked for the deselect; the
-     * restore is what makes the deselect recoverable without six taps.
+     * "All six" is a toggle: from the partial default the first tap selects all
+     * six; with all six ticked it DESELECTS every field, and a second tap ticks
+     * all six again. The owner asked for the deselect; the restore is what makes
+     * the deselect recoverable without six taps.
      *
      * Both halves are asserted on the ROWS' behaviour (an empty selection
      * matches nothing, then everything is matched again) and on each chip's
@@ -549,18 +550,23 @@ class SearchMatchScopeUiTest {
         typeWord()
         waitForListRows("search-list")
 
+        // Fresh default is partial (Question text + Correct option). First tap
+        // selects all six.
         untickChip(R.string.search_match_all_six)
+        fieldLabels.forEach { labelRes ->
+            assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
+        }
 
-        // Every field now announces "not ticked"…
+        // Second tap deselects every field.
+        untickChip(R.string.search_match_all_six)
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = false)
         }
-        // …and with nothing allowed to match, the search finds nothing.
+        // With nothing allowed to match, the search finds nothing.
         waitForText(text(R.string.no_matches))
 
+        // Third tap restores all six, and the results return.
         untickChip(R.string.search_match_all_six)
-
-        // The second tap ticks all six back, and the results return.
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("search-match-chips", labelRes, ticked = true)
         }
@@ -626,6 +632,10 @@ class SearchMatchScopeUiTest {
         fieldLabels.forEach { res ->
             assertChipAnnouncesTicked("browse-match-chips", res, ticked = true)
         }
+
+        // Collapse the tall filter panel so lazy rows are composed/visible.
+        expandBrowseFilters()
+
         // And the filter behaves: the first rows of the paper are still listed
         // under the query. Only the first two are read by text — with the bulk
         // action above the list on a 320 dp screen the back hit is row 3, below
@@ -655,6 +665,9 @@ class SearchMatchScopeUiTest {
         // option-only and stem hits are both in scope.
         untickBrowseChip(R.string.search_match_all_six)
 
+        // Collapse the tall filter panel so lazy rows are composed/visible.
+        expandBrowseFilters()
+
         // The wrong-option hit is labelled by where it actually matched, not by
         // the question's topic.
         assertBrowseRowPill(stemOfOptionOnly, R.string.match_in_option)
@@ -672,13 +685,21 @@ class SearchMatchScopeUiTest {
         // Default is partial (Question text + Correct option); select all six so
         // the option-only distractor is in scope before we untick its field.
         untickBrowseChip(R.string.search_match_all_six)
+
+        // Collapse so the rows are composed/visible on the small viewport.
+        expandBrowseFilters()
         // The option-only distractor is row 2 unfiltered (row 1 is the control,
         // which this query removes) and row 1 once the query applies, so it is
         // in the first viewport either way — a settled signal with no scrolling.
         waitForText(stemOfOptionOnly)
 
+        // Re-expand to interact with chips, then untick the option field.
+        expandBrowseFilters()
         // The chips are a horizontally scrolling strip, so scroll to the chip before tapping it.
         untickBrowseChip(R.string.search_match_options)
+
+        // Collapse again so surviving rows are composed/visible.
+        expandBrowseFilters()
 
         // The option-only distractor is composed until it is removed; its
         // disappearance is the visible, settling signal.
@@ -710,18 +731,25 @@ class SearchMatchScopeUiTest {
             assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = true)
         }
 
+        // Second tap deselects every field.
         untickBrowseChip(R.string.search_match_all_six)
-
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = false)
         }
+
+        // Collapse the tall filter panel so the empty-state message is visible.
+        expandBrowseFilters()
         waitForText(text(R.string.no_questions_match_this_filter))
 
+        // Re-expand to restore all six.
+        expandBrowseFilters()
         untickBrowseChip(R.string.search_match_all_six)
-
         fieldLabels.forEach { labelRes ->
             assertChipAnnouncesTicked("browse-match-chips", labelRes, ticked = true)
         }
+
+        // Collapse again so result rows are composed/visible.
+        expandBrowseFilters()
         waitForGone(text(R.string.no_questions_match_this_filter))
         waitForText(stemOfStemHit)
     }

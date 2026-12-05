@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -136,7 +137,7 @@ class PaperCardAddQuestionUiTest {
 
         compose.onNodeWithTag("paper-add-question-$PAPER")
             .assertIsDisplayed()
-            .assertTextEquals(app.getString(R.string.add_question))
+            .assertContentDescriptionEquals(app.getString(R.string.add_question))
         // The empty-paper button is untouched but must not double up here.
         compose.onNodeWithTag("paper-add-first-question-$PAPER").assertDoesNotExist()
 

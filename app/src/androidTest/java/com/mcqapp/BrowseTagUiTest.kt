@@ -125,7 +125,10 @@ class BrowseTagUiTest {
         compose.onNodeWithText("TagUi Two", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("browse-tag-active").assertIsDisplayed()
 
-        compose.onNodeWithTag("browse-tag-chip-all").performClick()
+        // Clearing the selected tag restores the unfiltered list. The "All tags"
+        // chip now toggles select-all/clear-all, so tapping the active tag chip
+        // itself is the direct clear action.
+        compose.onNodeWithTag("browse-tag-chip-alphatag").performClick()
         // The expanded panel plus the active-tag label pushed the second card
         // below the viewport, where LazyColumn never composes it. Collapse the
         // panel through the same toggle expandFilters() uses so both short

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: card type switch MCQ to Flashcard (confirm). Hindi copy,
+   names and format specifiers paired one-for-one with
+   values/strings_demo_card_type_switch.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_card_type_switch_title">सवाल को फ़्लैशकार्ड बनाएँ</string>
+
+    <!-- सरल भाषा में व्याख्या: बदलने से पहले पुष्टि माँगी जाती है क्योंकि
+         विकल्प हट जाएँगे; पीछे लिखा उत्तर बनता है। -->
+    <string name="demo_card_type_switch_body">सवाल संपादित करते समय आप उसका प्रकार बदल सकते हैं। अगर आप बहुविकल्पीय सवाल को फ़्लैशकार्ड में बदलते हैं, तो ऐप पहले पूछता है क्योंकि विकल्प हटा दिए जाएँगे। पीछे जो आप लिखेंगे वही कार्ड का उत्तर बनेगा।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_card_type_switch_demo_description">सजीव डेमो: संपादक में एक बहुविकल्पीय सवाल। फ़्लैशकार्ड प्रकार टैप किया जाता है, विकल्प हटाने से पहले पुष्टि पूछी जाती है, बदलें टैप होता है, और सवाल फ़्लैशकार्ड बन जाता है।</string>
+
+    <!-- डेमो में दिखने वाला नमूना सवाल और विकल्प। -->
+    <string name="demo_card_type_switch_question">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+    <string name="demo_card_type_switch_option_one">शुक्र</string>
+    <string name="demo_card_type_switch_option_two">मंगल</string>
+</resources>

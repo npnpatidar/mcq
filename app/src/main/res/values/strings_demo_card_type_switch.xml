@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: card type switch MCQ to Flashcard (confirm). Per-demo
+   strings live in their own file so demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos. Every name is
+   paired one-for-one in values-hi/strings_demo_card_type_switch_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_card_type_switch_title">Turn a question into a flashcard</string>
+
+    <!-- Plain-language copy: switching asks for confirmation because options
+         are cleared; the back becomes the answer. -->
+    <string name="demo_card_type_switch_body">While editing a question, you can change its type. If you switch a multiple-choice question to a flashcard, the app asks first because the options will be cleared. What you write on the back becomes the card\'s answer.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_card_type_switch_demo_description">Live demo: a multiple-choice question in the editor. The Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard.</string>
+
+    <!-- Sample question and options shown in the editor demo. -->
+    <string name="demo_card_type_switch_question">Which planet is known as the Red Planet?</string>
+    <string name="demo_card_type_switch_option_one">Venus</string>
+    <string name="demo_card_type_switch_option_two">Mars</string>
+</resources>

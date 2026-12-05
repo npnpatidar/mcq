@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: tags and difficulty/marks in the question editor (Batch 8).
+   Per-demo strings live in their own file so future demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_tags_difficulty_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_tags_difficulty_title">Add tags and set difficulty and marks</string>
+
+    <!-- Plain-language copy for tags, difficulty and marks. Says how to add a
+         tag as a chip, that the tag is tidied up before it is kept, and that
+         difficulty and marks can be set for the question. -->
+    <string name="demo_tags_difficulty_body">When you edit a question, you can add tags one at a time. Type a tag and tap Add to turn it into a chip; the app tidies it up and won\'t keep the same tag twice. You can also set the question\'s difficulty and marks in the same form.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (add a tag chip, then adjust difficulty and
+         marks). -->
+    <string name="demo_tags_difficulty_demo_description">Live demo: a tag is typed and added as a chip, then the difficulty and marks are changed in the editor.</string>
+
+    <!-- The tag draft typed into the Add tag field before it is added. -->
+    <string name="demo_tags_difficulty_tag_draft">Algebra</string>
+
+    <!-- The tag shown on the chip after it is added (tidied form of the draft). -->
+    <string name="demo_tags_difficulty_tag_added">algebra</string>
+</resources>

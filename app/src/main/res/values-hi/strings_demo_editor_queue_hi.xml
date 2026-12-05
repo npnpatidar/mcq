@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: editor queue Prev/Next navigation (Batch 8). Per-demo
+   strings live in their own file so future demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_editor_queue.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_editor_queue_title">Next से सवालों में आगे बढ़ें</string>
+
+    <!-- Plain-language copy: the editor shows your place in the queue and
+         Next saves then moves to the next question. -->
+    <string name="demo_editor_queue_body">किसी लिस्ट से सवाल एडिट कर रहे हैं? एडिटर के ऊपर दिखता है कि आप कहाँ हैं, जैसे 5 में से 2। अपना बदलाव सेव करके अगले सवाल पर जाने के लिए Next टैप करें, या वापस जाने के लिए Prev — लिस्ट पर लौटे बिना।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_editor_queue_demo_description">लाइव डेमो: एडिटर 5 में से 2 सवाल दिखाता है, साथ में Prev और Next बटन हैं। Next टैप किया जाता है और एडिटर 5 में से 3 सवाल पर चला जाता है।</string>
+
+    <!-- Paper name shown under the editor bar. -->
+    <string name="demo_editor_queue_paper_name">विज्ञान क्विज़</string>
+
+    <!-- Label above the question text in the simplified editor. -->
+    <string name="demo_editor_queue_question_label">सवाल</string>
+
+    <!-- The first question shown (position 2 of 5). -->
+    <string name="demo_editor_queue_question_two">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+    <string name="demo_editor_queue_q2_opt_a">शुक्र</string>
+    <string name="demo_editor_queue_q2_opt_b">मंगल</string>
+    <string name="demo_editor_queue_q2_opt_c">बृहस्पति</string>
+    <string name="demo_editor_queue_q2_opt_d">शनि</string>
+
+    <!-- The next question after tapping Next (position 3 of 5). -->
+    <string name="demo_editor_queue_question_three">पृथ्वी पर कितने महाद्वीप हैं?</string>
+    <string name="demo_editor_queue_q3_opt_a">5</string>
+    <string name="demo_editor_queue_q3_opt_b">6</string>
+    <string name="demo_editor_queue_q3_opt_c">7</string>
+    <string name="demo_editor_queue_q3_opt_d">8</string>
+</resources>

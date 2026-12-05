@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_rich_blocks_title">सूत्र, रसायन विज्ञान और तालिका ब्लॉक</string>
+    <string name="demo_rich_blocks_body">संपादक में सूत्र, रसायन संरचना या तालिका जोड़ें और उसका पूर्वावलोकन देखें।</string>
+    <string name="demo_rich_blocks_demo_description">लाइव डेमो: संपादक में \"ब्लॉक जोड़ें\" मेनू खुलता है, जिसमें टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्प दिखते हैं। सूत्र चुना जाता है और नीचे सूत्र ब्लॉक का पूर्वावलोकन दिखता है।</string>
+    <string name="demo_rich_blocks_formula_preview">A = \u03C0r\u00B2</string>
+</resources>

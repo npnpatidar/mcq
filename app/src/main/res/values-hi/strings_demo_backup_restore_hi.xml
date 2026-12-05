@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: backup & restore (Hindi). Paired one-for-one with
+   values/strings_demo_backup_restore.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_backup_restore_title">सुरक्षित बैकअप और रीस्टोर</string>
+
+    <!-- Plain-language copy for backup and restore. -->
+    <string name="demo_backup_restore_body">आप अपनी लाइब्रेरी और सेटिंग्स का पूरा बैकअप सेव कर सकते हैं। रीस्टोर करने पर सब कुछ बदल जाता है, इसलिए आगे बढ़ने से पहले ऐप दिखाता है कि बैकअप में क्या है और आपकी मौजूदा लाइब्रेरी में क्या है, और पहले बैकअप लेने का मौका भी देता है। आपकी पुष्टि के बिना कुछ भी नहीं बदला जाता।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_backup_restore_demo_description">लाइव डेमो: बैकअप और रीस्टोर वाला हिस्सा दिखाया गया है। उंगली बैकअप बहाल करें पर टैप करती है, और एक पुष्टि संवाद खुलता है जिसमें बैकअप फ़ाइल, बैकअप में क्या है, आपकी मौजूदा लाइब्रेरी में क्या है, सेटिंग्स के बारे में एक नोट, और पहले वर्तमान लाइब्रेरी का बैकअप लें बटन दिखता है। कोई रीस्टोर नहीं किया जाता।</string>
+
+    <!-- Sample backup file name shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>
+
+    <!-- Sample backup date shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_date" tools:ignore="TypographyDashes">2026-05-10 09:30</string>
+</resources>

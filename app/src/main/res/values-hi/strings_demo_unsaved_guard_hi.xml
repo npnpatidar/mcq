@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: unsaved-changes guard (Batch 8). Hindi copy, names paired
+   one-for-one with values/strings_demo_unsaved_guard.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_unsaved_guard_title">बदलाव खोने से पहले चेतावनी</string>
+
+    <!-- सरल भाषा में व्याख्या: बिना सहेजे बदलाव के साथ Back जाने पर क्या
+         होता है, तीन विकल्प, और सहेजना चल रहा हो तो बाहर नहीं जाना। -->
+    <string name="demo_unsaved_guard_body">अगर आप किसी सवाल में बदलाव करें और Back दबाएँ, तो बाहर जाने से पहले ऐप पूछता है कि क्या करना है। आप अपने बदलाव सहेज सकते हैं, उन्हें छोड़ सकते हैं, या रद्द करके संपादन जारी रख सकते हैं। अगर सहेजना पहले से चल रहा हो, तो ऐप सुरक्षित होने तक रुकता है और बाहर नहीं जाता।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_unsaved_guard_demo_description">सजीव डेमो: संपादक स्क्रीन पर बदला हुआ सवाल, Back दबाया गया, और बिना सहेजे बदलावों को सहेजने, छोड़ने या रद्द करने का डायलॉग दिखता है।</string>
+
+    <!-- डेमो दृश्य में दिखाया गया बदला हुआ सवाल। -->
+    <string name="demo_unsaved_guard_question_text">समुद्र तल पर पानी का क्वथनांक क्या है?</string>
+
+    <!-- फ़ील्ड के नीचे छोटा संकेत, ताकि "बदला हुआ" हाल साफ़ दिखे। -->
+    <string name="demo_unsaved_guard_edited_hint">आपने यह सवाल बदला है, लेकिन अभी तक सहेजा नहीं है।</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: new question + Save (MCQ) (Batch 8) — Hindi mirror.
+   Every name is paired one-for-one in values/strings_demo_new_mcq.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_new_mcq_title">प्रश्न जोड़ें और सहेजें</string>
+
+    <!-- Plain-language copy for creating a new MCQ and saving it. -->
+    <string name="demo_new_mcq_body">अपना प्रश्न और उसके उत्तर विकल्प लिखें, फिर सही उत्तर पर निशान लगाएँ। जब सब भर जाए, तो प्रश्न को अपने पेपर में रखने के लिए सहेजें टैप करें। प्रश्न तैयार होने तक सहेजें उपलब्ध नहीं रहता।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_new_mcq_demo_description">लाइव डेमो: नया-प्रश्न संपादक में एक प्रश्न और उत्तर विकल्प भरे हुए दिखते हैं, और सही उत्तर पर निशान लगा है। उँगली सहेजें टैप करती है और सहेजा गया पुष्टि दिखती है।</string>
+
+    <!-- Sample question text shown in the editor. -->
+    <string name="demo_new_mcq_question_text">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+
+    <!-- Sample answer choices shown in the editor. -->
+    <string name="demo_new_mcq_option_a">शुक्र</string>
+    <string name="demo_new_mcq_option_b">मंगल</string>
+    <string name="demo_new_mcq_option_c">बृहस्पति</string>
+</resources>

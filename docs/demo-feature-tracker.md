@@ -46,19 +46,19 @@ Tracks live in-app demo scenes for MCQ features (pilot pattern: hand-written Com
 - [x] **Export paper (format picker)** — Export → format list → Save. *Risk:* whole vs selection; content-only caveat. (demo: `export_paper`, Wave 4)
 - [x] **Quick capture (share-to-app)** — share text → Save to bank dialog → Save. *Risk:* needs external share. (demo: `quick_capture`, Wave 4)
 - [x] **Passages manager** — open Passages → scope → expand members → open in Browse. Sample: `passage-1`. (demo: `passages_manager`, Wave 4)
-- [ ] **Backup & restore** — show backup/restore confirm guardrails (manifest/counts/back up first). *Risk:* restore destructive — do not demo actual destructive restore.
+- [x] **Backup & restore** — show backup/restore confirm guardrails (manifest/counts/back up first). *Risk:* restore destructive — do not demo actual destructive restore. (demo: `backup_restore`, Wave 5)
 
 ## Batch 7 — Library follow-ups (P3)
-- [ ] **First-run welcome chooser** — Try the sample / Create / Import. *Risk:* genuine first-run only.
+- [x] **First-run welcome chooser** — Try the sample / Create / Import. *Risk:* genuine first-run only. (demo: `welcome_chooser`, Wave 5)
 
 ## Batch 8 — Editor / AI schema (P1/P2)
-- [ ] **New question + Save (MCQ)** — type stem+options → tick correct → Save. *Risk:* save gated.
-- [ ] **Card type MCQ ↔ Flashcard (confirm)** — switch to Flashcard → confirm clears options. *Risk:* confirm only when options would be lost.
-- [ ] **Tags + difficulty/marks** — add tag chip, set difficulty/marks. *Risk:* normalized/validated.
-- [ ] **Rich blocks (formula/chem/table)** — add Formula/Chemistry/Table block → preview. Sample: `q-math-1`,`q-chem-5`,`q-chem-2`. *Risk:* WebView/assets; load time.
-- [ ] **Unsaved-changes guard** — edit → Back → Save/Discard/Cancel. *Risk:* busy blocks leave.
-- [ ] **Prev/Next queue navigation** — edit → Next (saves/moves). *Risk:* dirty-invalid blocks move.
-- [ ] **AI schema generator** — toggle options → prompt/schema/example update → Copy/Save.
+- [x] **New question + Save (MCQ)** — type stem+options → tick correct → Save. *Risk:* save gated. (demo: `new_mcq`, Wave 5)
+- [x] **Card type MCQ ↔ Flashcard (confirm)** — switch to Flashcard → confirm clears options. *Risk:* confirm only when options would be lost. (demo: `card_type_switch`, Wave 5)
+- [x] **Tags + difficulty/marks** — add tag chip, set difficulty/marks. *Risk:* normalized/validated. (demo: `tags_difficulty`, Wave 5)
+- [x] **Rich blocks (formula/chem/table)** — add Formula/Chemistry/Table block → preview. Sample: `q-math-1`,`q-chem-5`,`q-chem-2`. *Risk:* WebView/assets; load time. (demo: `rich_blocks`, Wave 5)
+- [x] **Unsaved-changes guard** — edit → Back → Save/Discard/Cancel. *Risk:* busy blocks leave. (demo: `unsaved_guard`, Wave 5)
+- [x] **Prev/Next queue navigation** — edit → Next (saves/moves). *Risk:* dirty-invalid blocks move. (demo: `editor_queue`, Wave 5)
+- [x] **AI schema generator** — toggle options → prompt/schema/example update → Copy/Save. (demo: `ai_schema`, Wave 5)
 
 ## Batch 9 — Editor follow-ups (P3)
 - [ ] **Rich table-cell (formula/image/structure token)** — insert formula/structure into a cell. Sample: `q-chem-6`. *Risk:* intricate.

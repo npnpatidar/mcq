@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_rich_blocks_title">Formula, chemistry, and table blocks</string>
+    <string name="demo_rich_blocks_body">Add a formula, a chemistry structure, or a table in the editor and see it previewed.</string>
+    <string name="demo_rich_blocks_demo_description">Live demo: in the editor the Add block menu is opened, showing Text, Image, Table, Formula, and Chemistry options. Formula is chosen, and a formula block preview appears below.</string>
+    <string name="demo_rich_blocks_formula_preview">A = \u03C0r\u00B2</string>
+</resources>

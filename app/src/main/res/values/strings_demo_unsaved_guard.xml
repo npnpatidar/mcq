@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: unsaved-changes guard (Batch 8). Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_unsaved_guard_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_unsaved_guard_title">Warning before losing edits</string>
+
+    <!-- Plain-language copy: what happens on Back with unsaved edits, the
+         three choices, and that a save already in progress blocks leaving. -->
+    <string name="demo_unsaved_guard_body">If you change a question and tap Back, the app asks what to do before leaving. You can save your changes, discard them, or cancel and keep editing. If a save is already in progress, the app waits and does not leave until it is safe.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_unsaved_guard_demo_description">Live demo: an edited question on the editor screen, Back tapped, and a dialog asking to save, discard, or cancel the unsaved changes.</string>
+
+    <!-- The edited question text shown in the demo scene. -->
+    <string name="demo_unsaved_guard_question_text">What is the boiling point of water at sea level?</string>
+
+    <!-- Small hint under the field to make the "edited" state obvious. -->
+    <string name="demo_unsaved_guard_edited_hint">You changed this question but have not saved it yet.</string>
+</resources>

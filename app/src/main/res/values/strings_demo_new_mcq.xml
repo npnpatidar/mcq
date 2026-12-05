@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: new question + Save (MCQ) (Batch 8).
+   Per-demo strings live in their own file so demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_new_mcq_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_new_mcq_title">Add a question and save it</string>
+
+    <!-- Plain-language copy for creating a new MCQ and saving it. -->
+    <string name="demo_new_mcq_body">Type your question and its answer choices, then tick the right answer. When everything is filled in, tap Save to keep the question in your paper. Save stays unavailable until the question is ready.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_new_mcq_demo_description">Live demo: a new question editor shows a question and answer choices filled in, with the correct answer ticked. The finger taps Save and a Saved confirmation appears.</string>
+
+    <!-- Sample question text shown in the editor. -->
+    <string name="demo_new_mcq_question_text">Which planet is known as the Red Planet?</string>
+
+    <!-- Sample answer choices shown in the editor. -->
+    <string name="demo_new_mcq_option_a">Venus</string>
+    <string name="demo_new_mcq_option_b">Mars</string>
+    <string name="demo_new_mcq_option_c">Jupiter</string>
+</resources>

@@ -1,0 +1,72 @@
+package com.mcqapp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Parity guards for the what's-new card-type-switch (MCQ to flashcard) demo.
+ *
+ * The scene redraws the editor's card-type picker and the switch-confirm
+ * dialog with its own composables, and nothing structural pins that redraw to
+ * what actually ships. These read the source and string resources instead and
+ * anchor on stable markers: the real editor strings the feature uses and the
+ * string keys the demo defines.
+ */
+class WhatsNewCardTypeSwitchDemoParityTest {
+
+    private fun source(name: String): String =
+        File("src/main/java/com/mcqapp/ui/settings/whatsnew/$name").readText()
+
+    private fun stringKeys(path: String): Set<String> {
+        val keyRegex = Regex("""<string\s+name="([^"]+)"""")
+        return File(path).readLines().mapNotNull { keyRegex.find(it)?.groupValues?.get(1) }.toSet()
+    }
+
+    @Test
+    fun theSceneUsesTheRealCardTypeAndConfirmStrings() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        // The type picker uses the real editor labels, not demo-local literals.
+        assertTrue(scene.contains("R.string.r2_editor_card_type"))
+        assertTrue(scene.contains("R.string.r2_editor_card_type_multiple_choice"))
+        assertTrue(scene.contains("R.string.r2_editor_card_type_flashcard"))
+        // The confirmation dialog uses the real switch-confirm copy.
+        assertTrue(scene.contains("R.string.r2_editor_switch_to_flashcard_title"))
+        assertTrue(scene.contains("R.string.r2_editor_switch_to_flashcard_message"))
+        assertTrue(scene.contains("R.string.r2_editor_switch_confirm"))
+        assertTrue(scene.contains("R.string.cancel"))
+        // The scene shows the options being cleared and the flashcard back.
+        assertTrue(scene.contains("R.string.options"))
+        assertTrue(scene.contains("R.string.r2_editor_flashcard_back"))
+        // The finger must target the Flashcard chip and the confirm button.
+        assertTrue(scene.contains("demoTarget(targets, TARGET_FLASHCARD)"))
+        assertTrue(scene.contains("demoTarget(targets, TARGET_CONFIRM)"))
+        // The confirm dialog and the switched state must both exist.
+        assertTrue(scene.contains("showDialog"))
+        assertTrue(scene.contains("isFlashcard"))
+    }
+
+    @Test
+    fun theSceneDefinesTheDemoEntryPoint() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        assertTrue(scene.contains("internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier)"))
+        assertTrue(scene.contains("DemoLoop("))
+    }
+
+    @Test
+    fun englishAndHindiStringKeysMatchOneToOne() {
+        val en = stringKeys("src/main/res/values/strings_demo_card_type_switch.xml")
+        val hi = stringKeys("src/main/res/values-hi/strings_demo_card_type_switch_hi.xml")
+        val expected = setOf(
+            "demo_card_type_switch_title",
+            "demo_card_type_switch_body",
+            "demo_card_type_switch_demo_description",
+            "demo_card_type_switch_question",
+            "demo_card_type_switch_option_one",
+            "demo_card_type_switch_option_two"
+        )
+        assertEquals(expected, en)
+        assertEquals(expected, hi)
+    }
+}

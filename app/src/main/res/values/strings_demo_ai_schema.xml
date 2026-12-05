@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: AI schema generator (Batch 8).
+   Per-demo strings live in their own file so demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_ai_schema_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_ai_schema_title">Make an AI question schema</string>
+
+    <!-- Plain-language copy for the AI schema generator. -->
+    <string name="demo_ai_schema_body">Need help from an AI to write questions? Turn on the options you want, like question type or math. The screen makes a ready-to-use schema, a prompt, and an example that update as you change the options. When it looks right, copy it or save it and share it with the AI.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_ai_schema_demo_description">Live demo: the AI schema screen shows question type and content toggles with a schema preview. The finger turns the Math option on, the preview updates, and the Copy schema and Save buttons are visible.</string>
+
+    <!-- Short schema preview before Math is turned on. -->
+    <string name="demo_ai_schema_preview_without_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;]\n}</string>
+
+    <!-- Short schema preview after Math is turned on. -->
+    <string name="demo_ai_schema_preview_with_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;, &quot;math&quot;]\n}</string>
+</resources>

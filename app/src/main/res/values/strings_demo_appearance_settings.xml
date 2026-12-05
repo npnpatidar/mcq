@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: appearance / language / theme settings. Per-demo strings
+   live in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_appearance_settings_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_appearance_settings_title">Appearance and language</string>
+
+    <!-- Plain-language copy for appearance settings: theme mode, colour theme,
+         and app language. -->
+    <string name="demo_appearance_settings_body">Make the app comfortable to read. Choose Light, Dark, or System theme, pick a colour theme, and change the app language. Your choices apply across the app.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_appearance_settings_demo_description">Live demo: in Appearance settings, Dark mode is selected, a colour theme is chosen, and the app language is switched to Hindi.</string>
+</resources>

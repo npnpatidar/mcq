@@ -1,0 +1,9 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_result_review_title">अपना स्कोर और अगला कदम देखें</string>
+    <string name="demo_result_review_body">टेस्ट के बाद अपना स्कोर देखें, सुझाए गए अगले कदम के लिए करें पर टैप करें, और जो ज़रूरी है उसे दोहराने के लिए सूची को गलत या सहेजे गए सवालों तक फ़िल्टर करें।</string>
+    <string name="demo_result_review_demo_description">परिणाम स्क्रीन पर स्कोर कार्ड और अगला कदम कार्ड दिखता है। एक उंगली करें पर टैप करती है, और गलत फ़िल्टर चुना जाता है ताकि सिर्फ़ गलत सवाल दिखें।</string>
+    <string name="demo_result_review_paper_name">सामान्य विज्ञान मॉक</string>
+    <string name="demo_result_review_q1">पदार्थ की इन अवस्थाओं को कणों के आकर्षण के क्रम में, सबसे कम से सबसे ज़्यादा तक लगाएँ।</string>
+    <string name="demo_result_review_q2">पाँच लोगों को एक पंक्ति में कितने तरीकों से बैठाया जा सकता है, अगर उनमें से दो साथ बैठने की ज़िद करें?</string>
+    <string name="demo_result_review_q3">लंबाई की इन इकाइयों को सबसे छोटी से सबसे बड़ी तक क्रम में लगाएँ।</string>
+</resources>

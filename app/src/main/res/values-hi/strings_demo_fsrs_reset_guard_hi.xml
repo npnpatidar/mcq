@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study-schedule reset guardrail (Hindi). Paired one-for-one with
+   values/strings_demo_fsrs_reset_guard.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_fsrs_reset_guard_title">अध्ययन-अनुसूची वज़न रीसेट करने से पहले सुरक्षा जाँच</string>
+
+    <!-- Plain-language copy for the study-schedule reset guardrail. -->
+    <string name="demo_fsrs_reset_guard_body">अगर आप डिफ़ॉल्ट अध्ययन-अनुसूची वज़न बहाल करते हैं, तो आपके फ़िट किए गए वज़न हटा दिए जाते हैं। ऐप पहले आपसे पुष्टि पूछता है, ताकि वे गलती से न खो जाएँ।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_fsrs_reset_guard_demo_description">लाइव डेमो: अध्ययन-अनुसूची सेटिंग्स वाला हिस्सा दिखाया गया है, जिसमें फ़िट किया हुआ नतीजा और डिफ़ॉल्ट बहाल करें बटन दिखता है। उंगली डिफ़ॉल्ट बहाल करें पर टैप करती है, और एक पुष्टि संवाद खुलता है जो चेतावनी देता है कि आपके फ़िट किए गए वज़न हटा दिए जाएँगे। कोई रीसेट नहीं किया जाता।</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: appearance / language / theme settings. Hindi copy, names
+   and format specifiers paired one-for-one with
+   values/strings_demo_appearance_settings.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_appearance_settings_title">दिखावट और भाषा</string>
+
+    <!-- दिखावट सेटिंग की सरल भाषा में व्याख्या। -->
+    <string name="demo_appearance_settings_body">ऐप को पढ़ने में आरामदायक बनाएँ। हल्की, गहरी या सिस्टम थीम चुनें, कोई रंग थीम चुनें, और ऐप की भाषा बदलें। आपकी पसंद पूरे ऐप में लागू होती है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए। -->
+    <string name="demo_appearance_settings_demo_description">सजीव डेमो: दिखावट सेटिंग में गहरी थीम चुनी जाती है, एक रंग थीम चुनी जाती है, और ऐप की भाषा हिंदी पर बदली जाती है।</string>
+</resources>

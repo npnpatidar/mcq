@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study-schedule reset guardrail (English). Paired one-for-one with
+   values-hi/strings_demo_fsrs_reset_guard_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_fsrs_reset_guard_title">A safety check before resetting study-schedule weights</string>
+
+    <!-- Plain-language copy for the study-schedule reset guardrail. -->
+    <string name="demo_fsrs_reset_guard_body">If you restore the default study-schedule weights, your fitted weights are discarded. The app asks you to confirm first, so you do not lose them by accident.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_fsrs_reset_guard_demo_description">Live demo: the study schedule settings area is shown with a fitted result and a Restore defaults button. The finger taps Restore defaults, and a confirmation dialog opens warning that your fitted weights will be discarded. No reset is performed.</string>
+</resources>

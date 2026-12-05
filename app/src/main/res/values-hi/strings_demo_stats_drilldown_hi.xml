@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: Stats scope, tabs and card drill-down. Per-demo strings live
+   in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_stats_drilldown.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- what's-new कार्ड पर दिखने वाला फ़ीचर शीर्षक। -->
+    <string name="demo_stats_drilldown_title">आँकड़ों में गहराई से देखें</string>
+
+    <!-- सरल भाषा में विवरण: दायरा चुनें, टैब बदलें, पट्टी पर टैप करके उसके पीछे
+         वाला कार्ड खोलें, और हर हिस्सा तभी दिखे जब डेटा हो। -->
+    <string name="demo_stats_drilldown_body">आँकड़ों में ऊपर से एक पेपर या सभी पेपर चुनें, फिर याद-दर जैसे टैब बदलकर देखें कि आप कैसा कर रहे हैं। किसी पट्टी पर टैप करें ताकि उसके पीछे वाला कार्ड खुल जाए और उस कार्ड की स्मृति व दोहराई का इतिहास दिखे। हर हिस्सा तभी दिखता है जब दिखाने के लिए डेटा हो।</string>
+
+    <!-- डेमो क्या दिखाता है, स्क्रीन रीडर के लिए: ऐनिमेशन खुद नहीं पढ़ा जाता। -->
+    <string name="demo_stats_drilldown_demo_description">सजीव डेमो: आँकड़ों को एक पेपर तक सीमित किया जाता है, याद-दर टैब खुलता है, एक कमज़ोर पट्टी पर टैप किया जाता है, और उस कार्ड का विवरण दिखता है।</string>
+
+    <!-- दृश्य में दायरा चिप पर दिखने वाला पेपर नाम। -->
+    <string name="demo_stats_drilldown_paper_name">विज्ञान \u2014 कक्षा 6</string>
+
+    <!-- कार्ड विवरण शीट में दिखने वाला नमूना प्रश्न। -->
+    <string name="demo_stats_drilldown_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+</resources>

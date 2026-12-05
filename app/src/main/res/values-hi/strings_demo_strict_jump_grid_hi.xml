@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: strict-mode neutral jump grid (Batch 10). Per-demo strings
+   live in their own file so demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_strict_jump_grid.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_strict_jump_grid_title">सख्त मोड में प्रश्न पर जाएँ</string>
+
+    <!-- Plain-language copy: strict mode hides feedback, but you can still jump.
+         The grid shows only question numbers with no answered/flagged colours. -->
+    <string name="demo_strict_jump_grid_body">सख्त परीक्षा में, ऐप छिपा देता है कि आपने कौन-से प्रश्न हल किए या फ़्लैग किए हैं। प्रश्न पर जाएँ दबाएँ — एक नंबर वाला ग्रिड खुलेगा जिसमें हर प्रश्न एक जैसा दिखता है, ताकि आप बिना कोई प्रतिक्रिया देखे किसी भी प्रश्न पर जा सकें।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_strict_jump_grid_demo_description">लाइव डेमो: सख्त परीक्षा मोड में प्रश्न पर जाएँ दबाया जाता है और नंबर वाला प्रश्न ग्रिड खुलता है। हर सेल एक जैसा तटस्थ रंग का है, बिना हल किए या फ़्लैग किए की कोई प्रतिक्रिया।</string>
+
+    <!-- A short stand-in question shown behind the closed grid. -->
+    <string name="demo_strict_jump_grid_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_result_review_title">See your score and next step</string>
+    <string name="demo_result_review_body">After a test, see your score, tap Do it for the suggested next step, and filter the list to Wrong or Saved questions to review what matters.</string>
+    <string name="demo_result_review_demo_description">A result screen shows a score card and a Next step card. A finger taps Do it, and the Wrong filter is selected so only the wrong questions remain.</string>
+    <string name="demo_result_review_paper_name">General science mock</string>
+    <string name="demo_result_review_q1">Rank these states of matter from lowest to highest particle attraction.</string>
+    <string name="demo_result_review_q2">In how many ways can five people be seated in a row if two of them insist on sitting together?</string>
+    <string name="demo_result_review_q3">Rank these units of length from shortest to longest.</string>
+</resources>

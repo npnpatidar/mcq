@@ -61,22 +61,22 @@ Tracks live in-app demo scenes for MCQ features (pilot pattern: hand-written Com
 - [x] **AI schema generator** — toggle options → prompt/schema/example update → Copy/Save. (demo: `ai_schema`, Wave 5)
 
 ## Batch 9 — Editor follow-ups (P3)
-- [ ] **Rich table-cell (formula/image/structure token)** — insert formula/structure into a cell. Sample: `q-chem-6`. *Risk:* intricate.
-- [ ] **Image pick / gallery** — Pick → preview. *Risk:* device/gallery dependent.
+- [x] **Rich table-cell (formula/image/structure token)** — insert formula/structure into a cell. Sample: `q-chem-6`. *Risk:* intricate. (demo: `rich_table_cell`, Wave 6)
+- [x] **Image pick / gallery** — Pick → preview. *Risk:* device/gallery dependent. (demo: `image_pick`, Wave 6)
 
 ## Batch 10 — Test / Results / Stats / History / Settings (P1/P2)
-- [ ] **Test navigation + flag/bookmark + submit summary** — answer → flag → palette/jump → Submit → summary. *Risk:* flag/palette hidden in strict mode.
-- [ ] **Result score + next step + review filters** — score card → Do it → filter Wrong/Saved. *Risk:* cards conditional.
-- [ ] **Daily goal (reporting-only) — Stats + Settings** — “x / y reviews today” + reporting-only; set count. *Risk:* no enforcement; global count.
-- [ ] **Practice reveal + explanation** — Show answer → correct highlight + explanation. *Risk:* not in strict exam mode.
-- [ ] **Strict-mode neutral jump grid** — Jump to question → neutral grid. *Risk:* no feedback colours.
-- [ ] **History: resume / weakest / hardest / trends** — weakest row → study scoped; tap attempt. *Risk:* hardest retests mistakes pool, not exact question.
-- [ ] **Stats scope/tabs + card drill-down** — switch scope → Retention → tap weak card → sheet. *Risk:* sections conditional.
-- [ ] **Settings: appearance/language/theme** — Dark → theme → Hindi (recreates). *Risk:* language recreates activity.
+- [x] **Test navigation + flag/bookmark + submit summary** — answer → flag → palette/jump → Submit → summary. *Risk:* flag/palette hidden in strict mode. (demo: `test_nav_flag`, Wave 6)
+- [x] **Result score + next step + review filters** — score card → Do it → filter Wrong/Saved. *Risk:* cards conditional. (demo: `result_review`, Wave 6)
+- [x] **Daily goal (reporting-only) — Stats + Settings** — “x / y reviews today” + reporting-only; set count. *Risk:* no enforcement; global count. (demo: `daily_goal`, Wave 6)
+- [x] **Practice reveal + explanation** — Show answer → correct highlight + explanation. *Risk:* not in strict exam mode. (demo: `practice_reveal`, Wave 6)
+- [x] **Strict-mode neutral jump grid** — Jump to question → neutral grid. *Risk:* no feedback colours. (demo: `strict_jump_grid`, Wave 6)
+- [x] **History: resume / weakest / hardest / trends** — weakest row → study scoped; tap attempt. *Risk:* hardest retests mistakes pool, not exact question. (demo: `history_trends`, Wave 6)
+- [x] **Stats scope/tabs + card drill-down** — switch scope → Retention → tap weak card → sheet. *Risk:* sections conditional. (demo: `stats_drilldown`, Wave 6)
+- [x] **Settings: appearance/language/theme** — Dark → theme → Hindi (recreates). *Risk:* language recreates activity. (demo: `appearance_settings`, Wave 6)
 
 ## Batch 11 — Test/Settings follow-ups (P3)
-- [ ] **Timed warning / auto-advance / keyboard shortcuts** — 5-min/60s warning; auto-advance. *Risk:* timing hard to stage; keyboard needs hardware.
-- [ ] **Restore backup / FSRS reset destructive guardrails** — show confirm guardrails only. *Risk:* destructive — never demo the real action.
+- [x] **Timed warning / auto-advance / keyboard shortcuts** — 5-min/60s warning; auto-advance. *Risk:* timing hard to stage; keyboard needs hardware. (demo: `timed_warning`, Wave 7)
+- [x] **Restore backup / FSRS reset destructive guardrails** — show confirm guardrails only. *Risk:* destructive — never demo the real action. (demo: `fsrs_reset_guard`, Wave 7)
 
 ## Cross-cutting guardrails
 - No gesture/copy the app does not have (no long-press in Study, no swipe). 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: strict-mode neutral jump grid (Batch 10). Per-demo strings
+   live in their own file so demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_strict_jump_grid_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_strict_jump_grid_title">Jump to a question in strict mode</string>
+
+    <!-- Plain-language copy: strict mode hides feedback, but you can still jump.
+         The grid shows only question numbers with no answered/flagged colours. -->
+    <string name="demo_strict_jump_grid_body">In a strict exam, the app hides which questions you\'ve answered or flagged. Tap Jump to question to open a numbered grid where every question looks the same, so you can move to any question without seeing feedback.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_strict_jump_grid_demo_description">Live demo: in strict exam mode, Jump to question is tapped and a numbered question grid opens. Every cell is the same neutral colour, with no answered or flagged feedback.</string>
+
+    <!-- A short stand-in question shown behind the closed grid. -->
+    <string name="demo_strict_jump_grid_question">Which two statements about the states of matter are correct?</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: image pick in the editor. Hindi copy, names paired one-for-one
+   with values/strings_demo_image_pick.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_image_pick_title">प्रश्न में चित्र जोड़ें</string>
+
+    <!-- संपादक में चित्र चुनने की सरल भाषा में व्याख्या। -->
+    <string name="demo_image_pick_body">किसी प्रश्न में तस्वीर जोड़नी है? संपादक में चित्र फ़ील्ड के पास चुनें पर टैप करें, फिर अपने डिवाइस से चित्र चुनें। सहेजने से पहले जाँचने के लिए प्रीव्यू तुरंत दिख जाता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
+         जा सकता। -->
+    <string name="demo_image_pick_demo_description">सजीव डेमो: संपादक में चित्र फ़ील्ड के साथ चुनें बटन दिखता है। उँगली चुनें पर टैप करती है, और फ़ील्ड के नीचे चित्र का प्रीव्यू प्लेसहोल्डर दिखता है।</string>
+
+    <!-- चुनने के बाद चित्र फ़ील्ड में दिखाया गया नमूना फ़ाइल नाम। -->
+    <string name="demo_image_pick_sample_name">cell-diagram.jpg</string>
+
+    <!-- प्रीव्यू प्लेसहोल्डर फ्रेम के अंदर दिखाया गया लेबल। -->
+    <string name="demo_image_pick_preview_label">चित्र का प्रीव्यू</string>
+</resources>

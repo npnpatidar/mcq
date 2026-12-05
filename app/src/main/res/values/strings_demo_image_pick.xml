@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: image pick in the editor. Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_image_pick_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_image_pick_title">Add an image to a question</string>
+
+    <!-- Plain-language copy for picking an image in the editor. -->
+    <string name="demo_image_pick_body">Need to add a picture to a question? In the editor, tap Pick next to the image field and choose one from your device. A preview appears right away so you can check it before you save.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_image_pick_demo_description">Live demo: an image field in the editor shows a Pick button. The finger taps Pick, and an image preview placeholder appears below the field.</string>
+
+    <!-- Sample file name shown in the image field after picking. -->
+    <string name="demo_image_pick_sample_name">cell-diagram.jpg</string>
+
+    <!-- Label shown inside the preview placeholder frame. -->
+    <string name="demo_image_pick_preview_label">Image preview</string>
+</resources>

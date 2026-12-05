@@ -1,0 +1,9 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <string name="demo_rich_table_cell_title">तालिका सेल में सूत्र और संरचना</string>
+    <string name="demo_rich_table_cell_body">संपादन करते समय तालिका सेल में सूत्र, चित्र या संरचना डालें।</string>
+    <string name="demo_rich_table_cell_demo_description">लाइव डेमो: तालिका का एक सेल संपादन के लिए खुलता है। सेल मेनू से संरचना टोकन डाला जाता है, और सेल पूर्वावलोकन समृद्ध सामग्री दिखाता है।</string>
+    <string name="demo_rich_table_cell_col_name">नाम</string>
+    <string name="demo_rich_table_cell_col_structure">संरचना</string>
+    <string name="demo_rich_table_cell_water">जल</string>
+    <string name="demo_rich_table_cell_cell_text">जल</string>
+</resources>

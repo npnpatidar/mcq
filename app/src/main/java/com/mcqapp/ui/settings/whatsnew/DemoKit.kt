@@ -93,19 +93,33 @@ internal fun DemoLoop(active: Boolean, finalFrame: suspend () -> Unit, script: s
  * touch with [demoTarget]; both store root coordinates, and [center] reads a
  * part back relative to the scene, so the scene can sit anywhere in the page
  * and the finger still lands on it.
+ *
+ * [center] returns scene-local (unscaled) coordinates. The recorded bounds
+ * are post-scale root coordinates, but the finger is drawn inside the scene,
+ * where its offset is applied before any ancestor scale, so a part's centre
+ * is divided by the root's effective scale (captured by [demoRoot]) to hand
+ * back the local offset the finger must use. At a scale of 1 the division is
+ * the identity, exactly as before.
  */
 @Stable
 internal class DemoTargets {
     /** The scene's own top-left in root coordinates. */
     private var origin by mutableStateOf(Offset.Zero)
+
+    /** The scene root's effective scale, 1 when the scene is not scaled. */
+    private var rootScale by mutableStateOf(Offset(1f, 1f))
     private val bounds = mutableStateMapOf<String, Rect>()
 
-    /** Where a registered part of the scene is, relative to the scene's root. */
-    fun center(name: String): Offset = bounds[name]?.center ?: Offset.Zero
+    /** Where a registered part of the scene is, in the scene's local coordinates. */
+    fun center(name: String): Offset {
+        val centre = bounds[name]?.center ?: return Offset.Zero
+        return Offset(centre.x / rootScale.x, centre.y / rootScale.y)
+    }
 
     /** Called by [demoRoot] when the scene is laid out. */
-    internal fun rootAt(topLeft: Offset) {
+    internal fun rootAt(topLeft: Offset, scale: Offset) {
         origin = topLeft
+        rootScale = scale
     }
 
     /** Called by [demoTarget] when a part of the scene is laid out. */
@@ -114,9 +128,30 @@ internal class DemoTargets {
     }
 }
 
-/** On the root of a scene. */
+/**
+ * On the root of a scene. Alongside the root's top-left it captures the
+ * root's effective scale — the size of its bounds in root coordinates (which
+ * already include any ancestor graphics-layer scale) over its layout size —
+ * so [DemoTargets.center] can undo that scale for the finger. Zero layout or
+ * bounds sizes (an unlaid-out or fully clipped scene) keep a scale of 1.
+ */
 internal fun Modifier.demoRoot(targets: DemoTargets): Modifier =
-    this.onGloballyPositioned { targets.rootAt(it.boundsInRoot().topLeft) }
+    this.onGloballyPositioned { coordinates ->
+        val rootBounds = coordinates.boundsInRoot()
+        val scale = Offset(
+            x = if (coordinates.size.width > 0 && rootBounds.width > 0f) {
+                rootBounds.width / coordinates.size.width
+            } else {
+                1f
+            },
+            y = if (coordinates.size.height > 0 && rootBounds.height > 0f) {
+                rootBounds.height / coordinates.size.height
+            } else {
+                1f
+            }
+        )
+        targets.rootAt(rootBounds.topLeft, scale)
+    }
 
 /** On a part of a scene the finger will touch; [name] is what the script taps. */
 internal fun Modifier.demoTarget(targets: DemoTargets, name: String): Modifier =

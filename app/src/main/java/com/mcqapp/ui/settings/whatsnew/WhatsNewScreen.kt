@@ -33,11 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mcqapp.R
@@ -248,8 +251,79 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
                 .testTag(whatsNewDemoStageTag(card.id))
                 .clearAndSetSemantics { contentDescription = demoDescription }
         ) {
-            card.demo(true, Modifier.fillMaxSize())
+            FittedDemo(card)
         }
         Spacer(modifier = Modifier.height(2.dp))
+    }
+}
+
+/**
+ * A demo scene fitted inside the stage.
+ *
+ * The scene is measured at the stage's width with the finite height it
+ * reports intrinsically at that width, so it reports the height it actually
+ * needs: roots wrap their content instead of expanding to an arbitrary
+ * bound, and weighted sections report their natural content height instead
+ * of claiming the stage's leftover space. The bound must stay finite — a
+ * scrollable scene's own node throws when its parent measures it with an
+ * unbounded max height, even though the scroll modifier itself measures its
+ * content unbounded — so the viewport simply becomes the full content
+ * height. An intrinsic height of zero or the unbounded sentinel falls back
+ * to the stage height, which is finite for this stage.
+ *
+ * The measured scene is then scaled down (never up) by the smaller of the
+ * stage-to-scene width and height ratios, about its top-start corner, so the
+ * whole hand-drawn screen fits inside the stage instead of its lower part
+ * being clipped away. Fitting only scales the drawing: the stage keeps its
+ * clip and background, and [DemoTargets] undoes the scale for the finger.
+ */
+@Composable
+private fun FittedDemo(card: DemoCardDef) {
+    Layout(
+        content = { card.demo(true, Modifier.fillMaxSize()) },
+        modifier = Modifier.fillMaxSize()
+    ) { measurables, constraints ->
+        val stageWidth = constraints.maxWidth
+        val stageHeight = constraints.maxHeight
+        val placeables = measurables.map { measurable ->
+            val intrinsicHeight = measurable.maxIntrinsicHeight(stageWidth)
+            val measuredHeight = when {
+                intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE -> intrinsicHeight
+                else -> stageHeight
+            }
+            measurable.measure(
+                Constraints(
+                    minWidth = 0,
+                    maxWidth = stageWidth,
+                    minHeight = 0,
+                    maxHeight = measuredHeight
+                )
+            )
+        }
+        val childWidth = placeables.maxOfOrNull { it.width } ?: 0
+        val childHeight = placeables.maxOfOrNull { it.height } ?: 0
+        val widthScale = if (constraints.hasBoundedWidth && stageWidth > 0 && childWidth > 0) {
+            stageWidth.toFloat() / childWidth
+        } else {
+            1f
+        }
+        val heightScale = if (constraints.hasBoundedHeight && stageHeight > 0 && childHeight > 0) {
+            stageHeight.toFloat() / childHeight
+        } else {
+            1f
+        }
+        val scale = minOf(1f, widthScale, heightScale)
+        layout(
+            width = if (constraints.hasBoundedWidth) stageWidth else childWidth,
+            height = if (constraints.hasBoundedHeight) stageHeight else childHeight
+        ) {
+            placeables.forEach { placeable ->
+                placeable.placeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
+                }
+            }
+        }
     }
 }

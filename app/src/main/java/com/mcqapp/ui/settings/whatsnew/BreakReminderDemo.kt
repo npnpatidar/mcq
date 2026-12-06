@@ -57,6 +57,9 @@ private const val REVIEWED_COUNT = 10
 /** Minutes shown in the session clock row, to make the sitting feel in progress. */
 private const val SESSION_MINUTES = 4
 
+/** The per-card clock reading the scene draws, in seconds. */
+private const val CLOCK_SECONDS = 34L
+
 /**
  * The break reminder of Study, played as a scene. After a stretch of reviewed
  * cards Study shows a break suggestion in the study header; the learner can
@@ -78,7 +81,6 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
     var onBreak by remember { mutableStateOf(false) }
     // The reading the clock shows; the display is formatted by the real clock
     // formatter, so the scene cannot drift into a spelling Study does not write.
-    var clockSeconds by remember { mutableStateOf(34L) }
 
     DemoLoop(
         active = active,
@@ -116,7 +118,7 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
             StudyHeader(
                 showBreak = showBreak,
                 onBreak = onBreak,
-                clockSeconds = clockSeconds,
+                clockSeconds = CLOCK_SECONDS,
                 targets = targets
             )
             StudyQuestionCard(

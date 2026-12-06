@@ -181,6 +181,114 @@ class WhatsNewBookmarkBrowseDemoParityTest {
     }
 
     @Test
+    fun theBrowseRowsDrawTheRealQuestionCard() {
+        val scene = source()
+        // The Browse rows carry the category title the real card draws at its
+        // top, in tertiary, and the option lines with their text and the real
+        // correct/other marker.
+        assertTrue(
+            "the Browse row must draw its category title",
+            scene.contains("R.string.demo_bookmark_browse_category")
+        )
+        assertTrue(
+            "the category title must be tertiary",
+            scene.contains("MaterialTheme.colorScheme.tertiary")
+        )
+        assertTrue(
+            "the option rows must use the app's verdict colour",
+            scene.contains("verdictColors().correctBorder")
+        )
+        assertTrue(
+            "the option rows must draw the option text",
+            scene.contains("TARGET_ROW_OPTIONS")
+        )
+        assertFalse(
+            "the Browse card must not pin its own container colour",
+            scene.contains("surfaceContainerLow")
+        )
+        // The two rows are their own questions, not one question twice.
+        assertTrue(
+            "the second Browse row must be a second question",
+            scene.contains("R.string.demo_bookmark_browse_card_question_2")
+        )
+    }
+
+    @Test
+    fun theBrowseBarTitlesThePaperAndTheFieldHasNoLeadingIcon() {
+        val scene = source()
+        // The real top bar shows the paper's own title; browse_title is only
+        // its fallback, so the generic string must not be the title here.
+        assertFalse(
+            "the Browse bar must not title itself with the generic Browse string",
+            Regex("""text\s*=\s*stringResource\(R\.string\.browse\)""").containsMatchIn(scene)
+        )
+        assertTrue(
+            "the Browse bar must show the sample paper's own title",
+            scene.contains("R.string.demo_bookmark_browse_paper_name")
+        )
+        // Browse's search field carries no leading icon.
+        assertFalse(
+            "the Browse search field must not draw a leading Search icon",
+            scene.contains("Icons.Default.Search")
+        )
+        assertFalse(
+            "the scene must not declare a leadingIcon slot",
+            scene.contains("leadingIcon")
+        )
+    }
+
+    @Test
+    fun theBookmarksPhaseDrawsTheScopeTriggerAndAGatedStudyAction() {
+        val scene = source()
+        // The scope trigger sits above the real list in every state, so the
+        // scene draws the real control rather than a hand-drawn pill.
+        assertTrue(
+            "the Bookmarks phase must draw the real scope trigger",
+            scene.contains("ScopeTrigger(")
+        )
+        // Study is gated on the scope holding bookmarks in a known paper, as
+        // the real screen gates it, not drawn unconditionally.
+        assertTrue(
+            "the Study action must be gated on the list holding rows",
+            scene.contains("if (BOOKMARK_ROWS.isNotEmpty())")
+        )
+        // The list holds more than one row, so it reads as a list.
+        assertTrue(
+            "the Bookmarks list must hold two rows",
+            scene.contains("BOOKMARK_ROWS.forEachIndexed")
+        )
+    }
+
+    @Test
+    fun theOpenedPhaseDrawsTheRealBrowseCardAndBar() {
+        val scene = source()
+        val opened = scene.substringAfter("private fun OpenedBookmarkPhase(")
+        // The highlight is Browse's own tertiary container, not the secondary
+        // one the scene used before.
+        assertFalse(
+            "the opened card must not use the secondary container",
+            opened.contains("secondaryContainer")
+        )
+        assertTrue(
+            "the opened card must use the tertiary highlight container",
+            opened.contains("tertiaryContainer")
+        )
+        // The opened bar is Browse's own: Add, Duplicates and Select.
+        assertTrue(opened.contains("Icons.Default.Add"))
+        assertTrue(opened.contains("Icons.Default.CopyAll"))
+        assertTrue(opened.contains("Icons.Default.Checklist"))
+        // No invented hint line and no provenance line of the scene's own.
+        assertFalse(
+            "the opened card must not invent its own hint line",
+            scene.contains("R.string.demo_bookmark_browse_opened_hint")
+        )
+        assertFalse(
+            "the opened card must not invent its own provenance line",
+            opened.contains("R.string.bookmark_provenance")
+        )
+    }
+
+    @Test
     fun theSceneCoversBookmarkThenListThenOpen() {
         val scene = source()
         assertTrue(
@@ -214,8 +322,13 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             "demo_bookmark_browse_body",
             "demo_bookmark_browse_demo_description",
             "demo_bookmark_browse_card_question",
-            "demo_bookmark_browse_paper_name",
-            "demo_bookmark_browse_opened_hint"
+            "demo_bookmark_browse_card_question_2",
+            "demo_bookmark_browse_category",
+            "demo_bookmark_browse_opt_a",
+            "demo_bookmark_browse_opt_b",
+            "demo_bookmark_browse_opt_c",
+            "demo_bookmark_browse_opt_d",
+            "demo_bookmark_browse_paper_name"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

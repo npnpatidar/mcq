@@ -22,9 +22,22 @@
          (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
     <string name="demo_bookmark_browse_card_question">Which two statements about the states of matter are correct?</string>
 
-    <!-- Paper name shown as the bookmark's provenance in the demo list. -->
-    <string name="demo_bookmark_browse_paper_name">Sample paper</string>
+    <!-- The bundled sample paper's own title, shown as the Browse top-bar title
+         and as a bookmark's provenance. -->
+    <string name="demo_bookmark_browse_paper_name">Sample Bank — English + हिन्दी</string>
 
-    <!-- Small hint on the opened question at the end of the demo. -->
-    <string name="demo_bookmark_browse_opened_hint">Opened from Bookmarks, so you can read the question in context.</string>
+    <!-- The category title the real question card draws at its top
+         (sample_paper.json: cat-science). -->
+    <string name="demo_bookmark_browse_category">Science</string>
+
+    <!-- The options of the target row, drawn with their text as the real card
+         draws them (sample_paper.json: q-sci-1). -->
+    <string name="demo_bookmark_browse_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_bookmark_browse_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_bookmark_browse_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_bookmark_browse_opt_d">All three states are compressible to the same degree.</string>
+
+    <!-- A second sample question, so the Browse list's second row is its own
+         question rather than a repeat of the first. -->
+    <string name="demo_bookmark_browse_card_question_2">Which quantity is measured in newtons?</string>
 </resources>

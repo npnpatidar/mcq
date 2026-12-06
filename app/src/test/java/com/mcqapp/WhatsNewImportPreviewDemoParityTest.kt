@@ -11,8 +11,8 @@ import java.io.File
  * import_preview).
  *
  * The scene redraws the import preview/report flow out of its own composables,
- * and nothing structural pins that redraw to what actually ships. These read
- * the source instead and anchor on stable strings: the real library and import
+ * and nothing structural pins that redraw to what actually ships. These read the
+ * source instead and anchor on stable strings: the real library and import
  * screen labels, notice, badges, and report lines the real flow renders. The
  * string files are also checked for one-for-one en/hi key parity so the demo
  * never ships a missing translation.
@@ -69,6 +69,94 @@ class WhatsNewImportPreviewDemoParityTest {
     }
 
     @Test
+    fun thePreviewIsSplitSoItFitsTheStage() {
+        val scene = source()
+        // The high fit finding: the whole preview (form plus both row groups)
+        // is roughly twice the stage height. The scene plays the two halves of
+        // the real screen as two states instead, so no state stacks all of it.
+        assertTrue(
+            "the preview must be split into a form pane and a rows pane",
+            scene.contains("private enum class PreviewPane") &&
+                scene.contains("PreviewPane.FORM") &&
+                scene.contains("PreviewPane.ROWS")
+        )
+        assertTrue(
+            "the script must play the form pane first",
+            scene.contains("pane = PreviewPane.FORM")
+        )
+        assertTrue(
+            "the script must play the rows pane after the form",
+            scene.contains("pane = PreviewPane.ROWS")
+        )
+        // Each pane draws its own Import action, so the button the finger taps
+        // is always inside the state that is on screen.
+        assertTrue(
+            "both panes must offer the Import action",
+            """demoTarget\(targets, TARGET_IMPORT\)""".toRegex().findAll(scene).count() == 2
+        )
+    }
+
+    @Test
+    fun aPreviewRowListsEveryOptionWithTheRealMarks() {
+        val scene = source()
+        // The real row lists every option of the question, with a tick on the
+        // correct one and a circle on the rest.
+        assertTrue(
+            "a row must render every option of the question",
+            scene.contains("options.forEachIndexed { index, optionRes ->")
+        )
+        assertTrue(
+            "the correct option must carry the real tick mark",
+            scene.contains("if (isCorrect) \"\u2713\" else \"\u25cb\"")
+        )
+        assertTrue(
+            "the tick must be bold and the circle plain, as the real row draws them",
+            scene.contains("fontWeight = if (isCorrect) FontWeight.Bold else FontWeight.Normal")
+        )
+        // Delete and Edit are the real card's 48dp touch targets.
+        assertFalse(
+            "the Delete and Edit actions must not be bare 18dp icons",
+            scene.contains(".padding(horizontal = 4.dp).size(18.dp)") ||
+                scene.contains("modifier = Modifier.padding(start = 4.dp).size(18.dp)")
+        )
+        assertTrue(
+            "the row actions must be 48dp boxes",
+            scene.contains("Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center)")
+        )
+    }
+
+    @Test
+    fun theLibraryCardLabelsTestTheWayTheRealCardDoes() {
+        val scene = source()
+        // The library entry point is the real paper card: Test, not "Start test".
+        assertTrue("the library card must use the real Test label", scene.contains("R.string.of_test"))
+        assertTrue("the library card must use the real Browse label", scene.contains("R.string.of_browse"))
+        assertFalse(
+            "the library card must not label the test action \"Start test\"",
+            scene.contains("R.string.start_test")
+        )
+        assertTrue(
+            "Study and Test must be labelled buttons, not pills",
+            scene.contains("Text(stringResource(R.string.of_test))") &&
+                scene.contains("Icon(Icons.Default.PlayArrow, contentDescription = null)")
+        )
+        assertTrue(
+            "the library card's action row must stay icon-only after Browse",
+            scene.contains("Icons.Default.FileDownload")
+        )
+    }
+
+    @Test
+    fun theCompletionReportOffersTheRealFollowUpActions() {
+        val scene = source()
+        // The real report's follow-up actions, then the single OK action.
+        assertTrue("the report must offer Study now", scene.contains("R.string.of_study_now"))
+        assertTrue("the report must offer Take a test", scene.contains("R.string.of_take_test"))
+        assertTrue("the report must offer Open paper", scene.contains("R.string.of_open_paper"))
+        assertTrue("the report must keep the OK action", scene.contains("R.string.ok"))
+    }
+
+    @Test
     fun theSceneShowsACompletionReportWithoutARealFilePicker() {
         val scene = source()
         // The report uses the real import completion strings.
@@ -100,6 +188,41 @@ class WhatsNewImportPreviewDemoParityTest {
     }
 
     @Test
+    fun theSceneDrawsTheRealDrawerAndATopAppBarHeight() {
+        val scene = source()
+        // The drawer lists the real destinations, in the real order.
+        val rows = listOf(
+            "R.string.history",
+            "R.string.sessions",
+            "R.string.stats",
+            "R.string.bookmarks",
+            "R.string.tags_screen_title",
+            "R.string.search",
+            "R.string.passages",
+            "R.string.settings",
+            "R.string.ai_schemas"
+        )
+        val positions = rows.map { scene.indexOf(it) }
+        assertTrue(
+            "every real drawer row label must be present: $rows (positions $positions)",
+            positions.all { it >= 0 }
+        )
+        assertTrue(
+            "drawer rows must keep the shipped order",
+            positions == positions.sorted()
+        )
+        // The import screen's own top bar height, not a 56dp row.
+        assertTrue(
+            "the preview top bar must use the 64dp TopAppBar height",
+            scene.contains(".height(64.dp)")
+        )
+        assertFalse(
+            "the preview top bar must not stay a 56dp row",
+            scene.contains(".height(56.dp)")
+        )
+    }
+
+    @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_import_preview.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_import_preview_hi.xml")
@@ -115,8 +238,15 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_description",
             "demo_import_preview_category_name",
             "demo_import_preview_question_new",
-            "demo_import_preview_option_new",
+            "demo_import_preview_option_new_a",
+            "demo_import_preview_option_new_b",
+            "demo_import_preview_option_new_c",
+            "demo_import_preview_option_new_d",
             "demo_import_preview_question_duplicate",
+            "demo_import_preview_option_duplicate_a",
+            "demo_import_preview_option_duplicate_b",
+            "demo_import_preview_option_duplicate_c",
+            "demo_import_preview_option_duplicate_d",
             "demo_import_preview_button_label",
             "demo_import_preview_button_importing"
         )

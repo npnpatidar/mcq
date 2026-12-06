@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,12 +21,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +44,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.ScopeChoice
+import com.mcqapp.ui.study.canStartScope
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
 /** The Study header overflow: the scope picker lives in it. */
@@ -228,6 +237,9 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Spacer(Modifier.height(4.dp))
+                            // Only the by-tag branch of the real picker is drawn:
+                            // the mistakes-save button and the empty-tag message
+                            // are not part of this scene (StudyScopeDialog.kt:130-152).
                             FilterChip(
                                 selected = selectedTag,
                                 onClick = {},
@@ -267,6 +279,22 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                             }
                             TextButton(
                                 onClick = {},
+                                // The real picker keeps Start disabled until the
+                                // choice is actionable: a By-tag sitting needs a
+                                // tag (StudyScopeDialog.kt:183-196).
+                                enabled = canStartScope(
+                                    when (choice) {
+                                        DemoScopeChoice.TAG -> ScopeChoice.TAG
+                                        DemoScopeChoice.MISTAKES -> ScopeChoice.MISTAKES
+                                        DemoScopeChoice.BOOKMARKS -> ScopeChoice.BOOKMARKS
+                                        DemoScopeChoice.WHOLE -> ScopeChoice.WHOLE
+                                    },
+                                    if (selectedTag) {
+                                        stringResource(R.string.demo_study_scope_tag_name)
+                                    } else {
+                                        ""
+                                    }
+                                ),
                                 modifier = Modifier.demoTarget(targets, TARGET_START)
                             ) {
                                 Text(stringResource(R.string.of_scope_start))
@@ -347,9 +375,23 @@ private fun StudyTopBar(targets: DemoTargets, modifier: Modifier = Modifier) {
     }
 }
 
-/** The two-line stats row: reviewed + session time on the left, clock on the right. */
+/**
+ * The two-line stats row: reviewed + session time on the left, the clock on the
+ * right with its verb · band second line, exactly as Study always renders it
+ * (StudyScreen.kt:1310-1335). The clock reading is formatted by the real clock
+ * formatter and the band comes from the real rule on that reading.
+ */
 @Composable
 private fun StudyStatsRow(modifier: Modifier = Modifier) {
+    val clockColors = clockBandColors()
+    val dwellBand = Study.dwellBand(18L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -371,18 +413,31 @@ private fun StudyStatsRow(modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.Timer,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(4.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = clockColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = Dwell.format(18L),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = clockColor
+                )
+            }
             Text(
-                "0:18",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = stringResource(
+                    R.string.r2_study_clock_state,
+                    stringResource(R.string.r2_study_pause),
+                    bandLabel
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = clockColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -406,55 +461,63 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
         ) {
             Text(
                 stringResource(R.string.demo_study_scope_card_question),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(12.dp))
-            DemoOptionRow(label = "A", textRes = R.string.demo_study_scope_option_a)
+            // This is Study's own multi-correct sample question, so its rows
+            // carry square marks.
+            DemoOptionRow(textRes = R.string.demo_study_scope_option_a)
             Spacer(Modifier.height(8.dp))
-            DemoOptionRow(label = "B", textRes = R.string.demo_study_scope_option_b)
+            DemoOptionRow(textRes = R.string.demo_study_scope_option_b)
             Spacer(Modifier.height(8.dp))
-            DemoOptionRow(label = "C", textRes = R.string.demo_study_scope_option_c)
+            DemoOptionRow(textRes = R.string.demo_study_scope_option_c)
             Spacer(Modifier.height(8.dp))
-            DemoOptionRow(label = "D", textRes = R.string.demo_study_scope_option_d)
+            DemoOptionRow(textRes = R.string.demo_study_scope_option_d)
             Spacer(Modifier.height(14.dp))
-            OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.show_answer))
+            // The real footer for an unanswered MCQ in simplified mode is a
+            // filled Check button (StudyScreen.kt:905-923).
+            Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.check))
             }
         }
     }
 }
 
-/** A single answer-option row, styled like the real study option. */
+/**
+ * One option row, styled exactly like Study's option row: the shared mark in
+ * its 32 dp slot, bodyLarge option text, a 48 dp minimum height and an 8 dp
+ * rounded background (StudyScreen.kt:1487-1516). No letters print on a Study
+ * row.
+ */
 @Composable
-private fun DemoOptionRow(label: String, textRes: Int, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = modifier.fillMaxWidth()
+private fun DemoOptionRow(textRes: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = "$label.",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(22.dp)
-            )
-            Text(
-                text = stringResource(textRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        OptionMark(mark = "▢", color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
-/** The overflow menu opened from the Study top bar. */
+/**
+ * The overflow menu opened from the Study top bar.
+ *
+ * Drawn as a Card stand-in: the real menu is a DropdownMenu of
+ * DropdownMenuItems that dismisses on an outside tap
+ * (StudyScreen.kt:1160-1210).
+ */
 @Composable
 private fun StudyOverflowMenu(targets: DemoTargets, modifier: Modifier = Modifier) {
     Card(

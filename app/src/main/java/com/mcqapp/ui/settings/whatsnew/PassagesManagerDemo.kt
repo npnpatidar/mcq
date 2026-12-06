@@ -26,14 +26,26 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -187,10 +200,12 @@ private fun LibraryFrame(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    // The real Library bar's overflow, not a Search action: Search
+                    // lives inside the drawer.
                     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Default.Search,
-                            contentDescription = stringResource(R.string.search)
+                            Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.library_more_actions)
                         )
                     }
                 }
@@ -206,13 +221,28 @@ private fun LibraryFrame(
             ) {
                 LibraryPaperCard(
                     titleRes = R.string.demo_passages_manager_library_paper_title,
-                    metaRes = R.string.demo_passages_manager_library_paper_meta
+                    questionCount = 3,
+                    minutes = 10,
+                    negative = "1"
                 )
                 LibraryPaperCard(
                     titleRes = R.string.demo_passages_manager_library_paper_title_two,
-                    metaRes = R.string.demo_passages_manager_library_paper_meta_two
+                    questionCount = 2,
+                    minutes = 5,
+                    negative = "0"
                 )
             }
+        }
+
+        // The new-paper FAB the Library home carries, like the real screen.
+        FloatingActionButton(
+            onClick = {},
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = stringResource(R.string.new_paper)
+            )
         }
 
         // Drawer overlay, like the real Library drawer.
@@ -260,29 +290,66 @@ private fun LibraryFrame(
     }
 }
 
-/** A simple paper card on the Library screen. */
+/**
+ * A Library paper card shaped like the real one: the paper's own title, its
+ * summary line (questions, minutes, negative marking), the two category
+ * actions, and Study alone on its own full-width row.
+ */
 @Composable
-private fun LibraryPaperCard(@StringRes titleRes: Int, @StringRes metaRes: Int) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+private fun LibraryPaperCard(
+    @StringRes titleRes: Int,
+    questionCount: Int,
+    minutes: Int,
+    negative: String,
+    modifier: Modifier = Modifier
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
+            // The paper's own summary, in the real card's own format.
             Text(
-                text = stringResource(metaRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = buildString {
+                    append(
+                        pluralStringResource(
+                            R.plurals.r2_lib_questions_count,
+                            questionCount,
+                            questionCount
+                        )
+                    )
+                    append(" • ")
+                    append(stringResource(R.string.r2_lib_minutes, minutes))
+                    append(" • ")
+                    append(stringResource(R.string.r2_lib_negative, negative))
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(8.dp))
+            // The card's two icon actions, drawn as stand-ins: the finger is
+            // theatre, so a focusable button that does nothing reads as broken.
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                FakeRowAction(Icons.Default.Visibility, R.string.show_categories)
+                FakeRowAction(Icons.Default.Tune, R.string.manage)
+            }
+            Spacer(Modifier.height(8.dp))
+            // Study alone on its own full-width row, as the real card draws it.
+            Button(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary
+                )
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.study))
+            }
         }
     }
 }
@@ -350,19 +417,17 @@ private fun PassagesListFrame(
                     .fillMaxSize()
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                // The scope trigger, like the real Passages screen.
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.extraLarge,
+                // The scope trigger the real Passages screen draws: the shared
+                // filled Button, not a pill of the scene's own.
+                Button(
+                    onClick = {},
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = stringResource(R.string.search_filter_all_papers),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -425,34 +490,10 @@ private fun PassageCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = stringResource(R.string.move_up),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.move_down),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.edit_passage),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete_passage),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                FakeRowAction(Icons.Default.Edit, R.string.edit_passage)
+                FakeRowAction(Icons.Default.Delete, R.string.delete_passage)
             }
             Text(
                 text = stringResource(R.string.demo_passages_manager_passage_preview),
@@ -512,15 +553,43 @@ private fun MemberRow(index: Int, text: String, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        // The real row has an unassign action; shown as context only.
-        Icon(
-            imageVector = Icons.Default.LinkOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The real row's unassign action, named with the real string.
+        Box(
+            modifier = Modifier.padding(start = 8.dp).size(48.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.LinkOff,
+                contentDescription = stringResource(R.string.passage_unassign_member),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+/** The real editor's category picker: menu-anchored, and empty until chosen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryPickerField() {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = stringResource(R.string.select_category),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.category)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
-                .padding(start = 8.dp)
-                .size(18.dp)
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
         )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.demo_passages_manager_editor_category)) },
+                onClick = { expanded = false }
+            )
+        }
     }
 }
 
@@ -569,26 +638,51 @@ private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 readOnly = true
             )
-            // Category selector, like the real editor's category field.
-            OutlinedTextField(
-                value = stringResource(R.string.demo_passages_manager_editor_category),
-                onValueChange = {},
-                label = { Text(stringResource(R.string.category)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                readOnly = true
-            )
-            // A hint of the passage content area.
+            // The real editor's category picker: a menu-anchored exposed
+            // dropdown that reads "Select category" until one is chosen.
+            CategoryPickerField()
+            // The picture row the real editor offers above the block editor.
+            OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pick))
+            }
+            // A stand-in for the rich block editor: the blocks a passage is
+            // written in, each with its own up/down/remove actions.
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    repeat(2) { block ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.demo_passages_manager_block_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                            FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                            FakeRowAction(Icons.Default.Delete, R.string.delete)
+                        }
+                    }
+                }
+            }
+            // The live preview the real editor draws under the block editor.
+            Text(
+                text = stringResource(R.string.preview),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = stringResource(R.string.demo_passages_manager_editor_hint),
+                    text = stringResource(R.string.demo_passages_manager_passage_preview),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(12.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

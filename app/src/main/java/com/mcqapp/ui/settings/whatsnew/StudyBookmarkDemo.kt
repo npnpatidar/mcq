@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.ui.study.OptionMark
 import kotlinx.coroutines.delay
 
 /** The bookmark toggle in the Study header: the only target the finger touches. */
@@ -143,6 +145,9 @@ private fun StudyHeader(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
+            // The back arrow is a plain 48 dp icon, not the real 48 dp IconButton:
+            // a control that dispatches nothing would be flagged by the
+            // accessibility guard, and this scene's subject is the bookmark.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
@@ -175,8 +180,11 @@ private fun StudyHeader(
                         .padding(12.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                // The bookmark toggle, drawn like Study's: an icon button that
-                // flips between the outline and the filled bookmark.
+                // The bookmark toggle: Study's is an IconButton that calls the
+                // toggle and is disabled when no card is on screen. This scene
+                // draws a non-focusable 48 dp Box instead, because a focusable
+                // control that never fires is worse than a picture of one; the
+                // icons and copy are Study's own.
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -241,7 +249,9 @@ private fun StudyHeader(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "0:00",
+                            // The real clock formats its seconds as m:ss, so an
+                            // untouched card reads 0:00 (Dwell.format).
+                            text = Dwell.format(0L),
                             color = clockColor,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
@@ -294,8 +304,10 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
 }
 
 /**
- * One option row, drawn like Study's multi-correct option: a square marker and
- * the option text. The demo shows the unanswered state (no selection, no verdict).
+ * One option row, drawn like Study's multi-correct option: the shared square
+ * mark in its 32 dp slot and bodyLarge option text after it, over the same 48 dp
+ * minimum height Study uses (StudyScreen.kt:1505-1536, 1618-1625). The demo
+ * shows the unanswered state (no selection, no verdict).
  */
 @Composable
 private fun DemoOptionRow(textRes: Int, modifier: Modifier = Modifier) {
@@ -308,14 +320,10 @@ private fun DemoOptionRow(textRes: Int, modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "▢",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Spacer(Modifier.width(12.dp))
+        OptionMark(mark = "▢", color = MaterialTheme.colorScheme.onSurface)
         Text(
             text = stringResource(textRes),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
     }

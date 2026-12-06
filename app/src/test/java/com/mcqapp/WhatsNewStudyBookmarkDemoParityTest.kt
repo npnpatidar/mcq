@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -60,6 +61,38 @@ class WhatsNewStudyBookmarkDemoParityTest {
             "final frame must hide the finger",
             scene.contains("finger.hide()")
         )
+    }
+
+    @Test
+    fun theCardDrawsStudysOptionRows() {
+        val scene = source()
+        // Study's shared mark in its 32 dp slot, then bodyLarge option text,
+        // over the same 48 dp minimum height (StudyScreen.kt:1505-1536).
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("\"▢\""))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertFalse(
+            "the option text must not use bodyMedium like a list row",
+            scene.contains("MaterialTheme.typography.bodyMedium")
+        )
+    }
+
+    @Test
+    fun theClockReadsFromTheRealFormatter() {
+        val scene = source()
+        assertTrue("the clock must be formatted by Dwell.format", scene.contains("Dwell.format("))
+        assertFalse("the clock reading must not be a literal", scene.contains("\"0:00\""))
+    }
+
+    @Test
+    fun theStandInControlsSayWhyTheyAreStandIns() {
+        val scene = source()
+        // Both header controls are pictures of the real ones; the scene says so
+        // rather than implying they fire.
+        assertTrue(scene.contains("Box("))
+        assertTrue(scene.contains("non-focusable"))
+        assertTrue(scene.contains("IconButton"))
     }
 
     @Test

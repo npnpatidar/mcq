@@ -1,6 +1,5 @@
 package com.mcqapp.ui.settings.whatsnew
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CopyAll
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,16 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchInFilterChips
 import com.mcqapp.ui.common.MatchKindPill
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The search field the script taps before typing. */
@@ -54,6 +59,26 @@ private const val TARGET_FIELD = "search-field"
 
 /** The search result the script taps to open it in Browse. */
 private const val TARGET_RESULT = "result"
+
+/** The row position the focused question holds in its paper. */
+private const val FOCUSED_INDEX = 7
+
+/** One option line of the focused question, with the correct one marked. */
+private data class FocusedOption(
+    @androidx.annotation.StringRes val textRes: Int,
+    val correct: Boolean
+)
+
+/**
+ * The options of the focused question (sample_paper.json: q-sci-2, three atoms
+ * in a molecule of water), the third one correct.
+ */
+private val FOCUSED_OPTIONS = listOf(
+    FocusedOption(R.string.demo_global_search_opt_a, correct = false),
+    FocusedOption(R.string.demo_global_search_opt_b, correct = false),
+    FocusedOption(R.string.demo_global_search_opt_c, correct = true),
+    FocusedOption(R.string.demo_global_search_opt_d, correct = false)
+)
 
 /**
  * Global search opening a result in Browse, played as a small scene.
@@ -73,7 +98,9 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     val query = stringResource(R.string.demo_global_search_query)
-    var typed by remember { mutableStateOf("") }
+    // Null is "nothing typed yet", so the field holds the scene's own sample
+    // query until the script clears it to the empty field the pass starts from.
+    var typed by remember { mutableStateOf<String?>(null) }
     var showResults by remember { mutableStateOf(false) }
     var showBrowse by remember { mutableStateOf(false) }
 
@@ -122,15 +149,17 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
+    // The field's own text: its sample query until the script types over it.
+    val fieldText = typed ?: query
+
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        // Anchor the resolved query in a semantics sink so the string-resource
-        // usage guard sees it rendered; the hosting stage owns the spoken description.
-        Box(Modifier.size(0.dp).semantics { contentDescription = query })
         if (showBrowse) {
             BrowseFocusedResult(Modifier.fillMaxSize())
         } else {
             SearchMainScreen(
-                typed = typed,
+                fieldText = fieldText,
+                onType = { typed = it },
+                onClear = { typed = "" },
                 showResults = showResults,
                 targets = targets,
                 modifier = Modifier.fillMaxSize()
@@ -143,7 +172,9 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
 /** The main global Search screen: top bar, field, match-in chips, scope, and results. */
 @Composable
 private fun SearchMainScreen(
-    typed: String,
+    fieldText: String,
+    onType: (String) -> Unit,
+    onClear: () -> Unit,
     showResults: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
@@ -170,19 +201,22 @@ private fun SearchMainScreen(
             )
         }
 
-        // The real search field (read-only; the script owns the text).
+        // The real search field. It is editable, so its clear button really
+        // clears the text the scene typed.
+        val hasText = fieldText.isNotEmpty()
         OutlinedTextField(
-            value = typed,
-            onValueChange = {},
-            readOnly = true,
+            value = fieldText,
+            onValueChange = onType,
             singleLine = true,
             label = { Text(stringResource(R.string.search_text_or_tags)) },
             trailingIcon = {
-                if (typed.isNotEmpty()) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null
-                    )
+                if (hasText) {
+                    IconButton(onClick = onClear) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.clear_search)
+                        )
+                    }
                 }
             },
             modifier = Modifier
@@ -210,6 +244,21 @@ private fun SearchMainScreen(
             )
         }
 
+        Spacer(Modifier.height(2.dp))
+
+        // The bulk bookmark action the real search screen keeps between the
+        // chips and the scope trigger: it covers the whole result set, here the
+        // one matching question.
+        MatchInBulkBookmarkActions(
+            total = if (showResults) 1 else 0,
+            allBookmarked = false,
+            busy = false,
+            onBookmarkAll = {},
+            onClearAll = {}
+        )
+
+        Spacer(Modifier.height(8.dp))
+
         Spacer(Modifier.height(6.dp))
 
         // Scope trigger: "All papers", like the real search screen.
@@ -228,7 +277,7 @@ private fun SearchMainScreen(
         Spacer(Modifier.height(8.dp))
 
         when {
-            typed.isBlank() -> {
+            fieldText.isBlank() -> {
                 Text(
                     text = stringResource(R.string.followup_search_type_to_hint),
                     style = MaterialTheme.typography.bodyMedium,
@@ -243,8 +292,9 @@ private fun SearchMainScreen(
                 )
             }
             else -> {
+                // The live count, in the real screen's own plural form.
                 Text(
-                    text = stringResource(R.string.demo_global_search_result_count),
+                    text = pluralStringResource(R.plurals.search_result_count, 1, 1),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -261,11 +311,10 @@ private fun SearchMainScreen(
 /** One matching result row, faithful to the real global search result card. */
 @Composable
 private fun SearchResultCard(targets: DemoTargets, modifier: Modifier = Modifier) {
+    // No container colour: the real result card is a plain Card, the same
+    // surface as the list behind it.
     Card(
-        modifier = modifier.demoTarget(targets, TARGET_RESULT),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        modifier = modifier.demoTarget(targets, TARGET_RESULT)
     ) {
         Row(
             modifier = Modifier
@@ -297,7 +346,7 @@ private fun SearchResultCard(targets: DemoTargets, modifier: Modifier = Modifier
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Default.BookmarkBorder,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.browse_add_bookmark),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
@@ -332,97 +381,108 @@ private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
-            )
+            // Browse's normal-mode actions: Add, Duplicates and Select, icon
+            // only, exactly as the real bar draws them. There is no search
+            // action on Browse — the search lives inside the screen.
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.add_question),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.CopyAll,
+                    contentDescription = stringResource(R.string.duplicates_title),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Checklist,
+                    contentDescription = stringResource(R.string.select),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
-        // A small paper-info line for nitty-gritty context.
-        Text(
-            text = stringResource(R.string.demo_global_search_browse_subtitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
         // The focused question, highlighted the way Browse highlights a
-        // deep-linked result (tertiary container).
+        // deep-linked result (tertiary container). Nothing else is added:
+        // the real card draws no subtitle and no pill of its own, so the
+        // highlight is the only thing that marks the focused row.
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer
             )
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                // The card's own header row: its category in tertiary, the way
+                // the real question card starts.
+                Text(
+                    text = stringResource(R.string.demo_global_search_category),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.demo_global_search_focused_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Icon(
-                        imageVector = Icons.Default.BookmarkBorder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.size(18.dp)
+                    Text(
+                        text = stringResource(R.string.editor_index, FOCUSED_INDEX),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.demo_global_search_result_question),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.demo_global_search_result_question),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                Spacer(Modifier.height(10.dp))
-                BrowseOption(label = "A", textRes = R.string.demo_global_search_opt_a)
-                Spacer(Modifier.height(4.dp))
-                BrowseOption(label = "B", textRes = R.string.demo_global_search_opt_b)
-                Spacer(Modifier.height(4.dp))
-                BrowseOption(label = "C", textRes = R.string.demo_global_search_opt_c)
-                Spacer(Modifier.height(4.dp))
-                BrowseOption(label = "D", textRes = R.string.demo_global_search_opt_d)
+                FOCUSED_OPTIONS.forEach { option ->
+                    Row(
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = if (option.correct) "✓" else "○",
+                            color = if (option.correct) verdictColors().correctBorder
+                            else MaterialTheme.colorScheme.onTertiaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (option.correct) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.width(20.dp)
+                        )
+                        Text(
+                            text = stringResource(option.textRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                BrowseRowActions()
             }
         }
     }
 }
 
-/** A small option row inside the focused Browse card. */
+/**
+ * The row actions Browse draws under the question card: move up, move down,
+ * edit, move to position, bookmark and delete, in Browse's own order.
+ */
 @Composable
-private fun BrowseOption(label: String, @androidx.annotation.StringRes textRes: Int) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(6.dp)
-            )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = stringResource(textRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+private fun BrowseRowActions() {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+        FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+        FakeRowAction(Icons.Default.Delete, R.string.delete_question)
     }
 }

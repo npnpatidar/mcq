@@ -1,8 +1,21 @@
 <resources>
     <string name="demo_selection_bulk_title">Select questions and act on many at once</string>
-    <string name="demo_selection_bulk_body">In Browse, tap the checklist icon to choose questions. Pick the ones you want, then use the menu to bookmark, add a tag, duplicate, or move them together. If you change the filter or category, the selection clears so you do not act on hidden questions.</string>
+    <string name="demo_selection_bulk_body">In Browse, tap the checklist icon to choose questions. Pick the ones you want, then use the menu to bookmark them, add a tag, duplicate them, or assign them to a passage. The buttons in the top bar move, edit, export or delete the selected set. If you change the filter or category, the selection clears so you do not act on hidden questions.</string>
     <string name="demo_selection_bulk_demo_description">Animation: in Browse, the checklist icon is tapped, two questions are ticked, then the more-actions menu opens showing bulk actions for the two selected questions.</string>
     <string name="demo_selection_bulk_paper_title">Sample Bank — English + हिन्दी</string>
     <string name="demo_selection_bulk_question_one">Which two statements about the states of matter are correct?</string>
     <string name="demo_selection_bulk_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- The option lines of the first row, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements. -->
+    <string name="demo_selection_bulk_q1_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_selection_bulk_q1_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_selection_bulk_q1_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_selection_bulk_q1_d">All three states are compressible to the same degree.</string>
+
+    <!-- The option lines of the second row; a molecule of water has three atoms. -->
+    <string name="demo_selection_bulk_q2_a">1</string>
+    <string name="demo_selection_bulk_q2_b">2</string>
+    <string name="demo_selection_bulk_q2_c">3</string>
+    <string name="demo_selection_bulk_q2_d">6</string>
 </resources>

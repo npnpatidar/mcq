@@ -19,6 +19,14 @@
     <!-- डेमो में दिखने वाला नमूना पैसेज हेडर (sample passage-1)। -->
     <string name="demo_move_position_passage_title">The Water Cycle</string>
 
+    <!-- वह पेपर जिसकी Browse सूची दिखती है: असली शीर्षक पट्टी पेपर का अपना
+         शीर्षक दिखाती है, सामान्य Browse शब्द नहीं। -->
+    <string name="demo_move_position_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- असली अनुच्छेद शीर्षक अपने शीर्षक पंक्ति के नीचे जो अनुच्छेद पूर्वावलोकन
+         दिखाता है, ताकि शीर्षक के नीचे कुछ भी न हो। -->
+    <string name="demo_move_position_passage_body">जल महासागरों से निकलता है, बादल बनता है, और बारिश या बर्फ बनकर फिर गिरता है। तालिका बताती है कि हर चरण कहाँ होता है।</string>
+
     <!-- डेमो सूची में दिखने वाली नमूना सवाल पंक्तियाँ (असली passage-1 सदस्य)। -->
     <string name="demo_move_position_q1">गद्यांश के अनुसार, जल चक्र को कौन चलाए रखता है?</string>
     <string name="demo_move_position_q2">गद्यांश की तालिका के अनुसार, चक्र के कौन-से दो चरण आकाश में होते हैं?</string>

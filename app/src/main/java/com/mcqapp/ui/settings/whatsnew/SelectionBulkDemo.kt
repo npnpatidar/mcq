@@ -1,8 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -31,22 +28,30 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The Checklist icon (labelled "Select") that enters selection mode. */
@@ -60,6 +65,28 @@ private const val TARGET_ROW_TWO = "row-2"
 
 /** The overflow button that opens the bulk-actions menu. */
 private const val TARGET_OVERFLOW = "overflow"
+
+/** The option lines of the first row, drawn with their text. */
+private val ROW_ONE_OPTIONS = listOf(
+    R.string.demo_selection_bulk_q1_a,
+    R.string.demo_selection_bulk_q1_b,
+    R.string.demo_selection_bulk_q1_c,
+    R.string.demo_selection_bulk_q1_d
+)
+
+/** A liquid and a solid are the correct statements of the first row. */
+private val ROW_ONE_CORRECT = listOf(false, true, true, false)
+
+/** The option lines of the second row, drawn with their text. */
+private val ROW_TWO_OPTIONS = listOf(
+    R.string.demo_selection_bulk_q2_a,
+    R.string.demo_selection_bulk_q2_b,
+    R.string.demo_selection_bulk_q2_c,
+    R.string.demo_selection_bulk_q2_d
+)
+
+/** A molecule of water holds three atoms, so the third line is correct. */
+private val ROW_TWO_CORRECT = listOf(false, false, true, false)
 
 /**
  * The selection-and-bulk-action feature in Browse, played as a scene a script
@@ -136,12 +163,28 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+    // Where the scene root and the overflow button sit in root coordinates,
+    // so the bulk menu hangs under the button that opened it instead of being
+    // pinned by a guessed offset.
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootWidth by remember { mutableIntStateOf(0) }
+    var overflowBounds by remember { mutableStateOf(Rect.Zero) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .demoRoot(targets)
+            .onGloballyPositioned {
+                rootBounds = it.boundsInRoot()
+                rootWidth = it.size.width
+            }
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             DemoBrowseTopBar(
                 selectionMode = selectionMode,
                 selectedCount = selectedCount,
-                targets = targets
+                targets = targets,
+                onOverflowPlaced = { overflowBounds = it }
             )
             DemoSearchRow()
             DemoBrowseQuestionCard(
@@ -151,10 +194,8 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
                 selectionMode = selectionMode,
                 selected = selectedOne,
                 textRes = R.string.demo_selection_bulk_question_one,
-                optionASelected = false,
-                optionBSelected = true,
-                optionCSelected = false,
-                optionDSelected = true
+                optionTexts = ROW_ONE_OPTIONS,
+                optionCorrect = ROW_ONE_CORRECT
             )
             DemoBrowseQuestionCard(
                 targets = targets,
@@ -163,19 +204,27 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
                 selectionMode = selectionMode,
                 selected = selectedTwo,
                 textRes = R.string.demo_selection_bulk_question_two,
-                optionASelected = false,
-                optionBSelected = false,
-                optionCSelected = true,
-                optionDSelected = false
+                optionTexts = ROW_TWO_OPTIONS,
+                optionCorrect = ROW_TWO_CORRECT
             )
         }
 
-        // The bulk-action overflow menu, drawn where Browse opens it.
-        if (menuOpen) {
+        // The bulk-action overflow menu, drawn where Browse opens it: under the
+        // overflow button that opened it, measured rather than pinned.
+        if (menuOpen && overflowBounds != Rect.Zero) {
+            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
+                rootBounds.width / rootWidth
+            } else {
+                1f
+            }
+            val topPx = (overflowBounds.bottom - rootBounds.top) / scale
+            val startPx = (overflowBounds.left - rootBounds.left) / scale
             Card(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 48.dp, end = 8.dp),
+                    .padding(
+                        start = with(LocalDensity.current) { startPx.toDp() },
+                        top = with(LocalDensity.current) { topPx.toDp() }
+                    ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -199,7 +248,8 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
 private fun DemoBrowseTopBar(
     selectionMode: Boolean,
     selectedCount: Int,
-    targets: DemoTargets
+    targets: DemoTargets,
+    onOverflowPlaced: (Rect) -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -227,13 +277,14 @@ private fun DemoBrowseTopBar(
         )
         if (selectionMode) {
             // Browse's selection bar: the overflow and Select all actions are
-            // icons, while Edit, Move, Export and Delete stay text buttons.
-            // They are drawn as compact text labels here so the selected-count
-            // title keeps some room beside them.
+            // icons, while Edit, Move, Export and Delete are the real text
+            // buttons. Their labels ellipsize on one line, as the real bar's
+            // do, so a narrow phone clips instead of wrapping the row taller.
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .demoTarget(targets, TARGET_OVERFLOW),
+                    .demoTarget(targets, TARGET_OVERFLOW)
+                    .onGloballyPositioned { onOverflowPlaced(it.boundsInRoot()) },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -248,34 +299,10 @@ private fun DemoBrowseTopBar(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 2.dp).size(20.dp)
             )
-            Text(
-                text = stringResource(R.string.edit),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 3.dp)
-            )
-            Text(
-                text = stringResource(R.string.move),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 3.dp)
-            )
-            Text(
-                text = stringResource(R.string.export),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 3.dp)
-            )
-            Text(
-                text = stringResource(R.string.delete),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(start = 3.dp, end = 4.dp)
-            )
+            DemoSelectionBarAction(R.string.edit)
+            DemoSelectionBarAction(R.string.move)
+            DemoSelectionBarAction(R.string.export)
+            DemoSelectionBarAction(R.string.delete)
         } else {
             // Browse's normal bar is icon-only here: Add, Duplicates (CopyAll)
             // and Select (Checklist) carry no visible text labels; the strings
@@ -308,34 +335,59 @@ private fun DemoBrowseTopBar(
     }
 }
 
-/** A small stand-in for Browse's search row, giving the normal-list context. */
+/** One of the selection bar's real text buttons: Edit, Move, Export, Delete. */
+@Composable
+private fun DemoSelectionBarAction(@StringRes labelRes: Int) {
+    TextButton(
+        onClick = {},
+        modifier = Modifier.padding(horizontal = 1.dp)
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Browse's own search row: the read-only field with its floating label and its
+ * trailing clear button, and the filter toggle beside it. A drawn 44 dp box
+ * read as the label sitting inside an empty field, which Browse never draws.
+ */
 @Composable
 private fun DemoSearchRow() {
+    var typed by remember { mutableStateOf("") }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val shape = RoundedCornerShape(6.dp)
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.search_text_tags_options),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = {
+                Text(
+                    text = stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            trailingIcon = {
+                if (typed.isNotEmpty()) {
+                    IconButton(onClick = { typed = "" }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.clear_search)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(6.dp))
         Icon(
             Icons.Default.KeyboardArrowDown,
@@ -355,10 +407,8 @@ private fun DemoBrowseQuestionCard(
     selectionMode: Boolean,
     selected: Boolean,
     @StringRes textRes: Int,
-    optionASelected: Boolean,
-    optionBSelected: Boolean,
-    optionCSelected: Boolean,
-    optionDSelected: Boolean,
+    optionTexts: List<Int>,
+    optionCorrect: List<Boolean>
 ) {
     Card(
         modifier = Modifier
@@ -375,19 +425,17 @@ private fun DemoBrowseQuestionCard(
                 verticalAlignment = Alignment.Top
             ) {
                 if (selectionMode) {
+                    // The real row's Checkbox, at its own size: a shrunken one
+                    // is a control the platform has to expand for the learner.
                     Checkbox(
                         checked = selected,
-                        onCheckedChange = null,
-                        modifier = Modifier
-                            .padding(top = 0.dp)
-                            .size(36.dp)
+                        onCheckedChange = null
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                 } else {
                     Text(
                         stringResource(R.string.editor_index, index),
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(end = 8.dp, top = 2.dp)
                     )
                 }
@@ -399,46 +447,52 @@ private fun DemoBrowseQuestionCard(
             }
 
             Spacer(Modifier.height(8.dp))
-            DemoOptionRow(label = "A", correct = optionASelected)
-            DemoOptionRow(label = "B", correct = optionBSelected)
-            DemoOptionRow(label = "C", correct = optionCSelected)
-            DemoOptionRow(label = "D", correct = optionDSelected)
+            optionTexts.forEachIndexed { position, textRes ->
+                DemoOptionRow(
+                    label = stringResource(textRes),
+                    correct = optionCorrect[position]
+                )
+            }
 
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.BookmarkBorder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(14.dp))
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(14.dp))
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            // The row's action row is hidden while selecting, exactly as Browse
+            // hides it: a checkbox row is not the place to act on one question.
+            if (!selectionMode) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.browse_add_bookmark),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.delete_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
 }
 
-/** One option line with a correct/incorrect marker, like Browse shows. */
+/** One option line: the real option text with its correct/other marker. */
 @Composable
 private fun DemoOptionRow(label: String, correct: Boolean) {
-    val color = if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val color = if (correct) verdictColors().correctBorder else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -453,7 +507,9 @@ private fun DemoOptionRow(label: String, correct: Boolean) {
         Text(
             text = label,
             color = color,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

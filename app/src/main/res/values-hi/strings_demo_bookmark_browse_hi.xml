@@ -19,9 +19,18 @@
          q-sci-1) से लिया गया, ताकि डेमो पहचाना जा सके। -->
     <string name="demo_bookmark_browse_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
 
-    <!-- डेमो सूची में बुकमार्क के स्रोत के रूप में दिखाया गया पेपर नाम। -->
-    <string name="demo_bookmark_browse_paper_name">नमूना पेपर</string>
+    <!-- साथ आए नमूने पेपर का अपना शीर्षक, Browse के शीर्षक पट्टी पर और बुकमार्क के स्रोत के रूप में दिखाया गया। -->
+    <string name="demo_bookmark_browse_paper_name">Sample Bank — English + हिन्दी</string>
 
-    <!-- डेमो के अंत में खुले प्रश्न पर छोटी संकेत पंक्ति। -->
-    <string name="demo_bookmark_browse_opened_hint">बुकमार्क से खोला गया, ताकि आप प्रश्न को संदर्भ में पढ़ सकें।</string>
+    <!-- अस्ली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है (sample_paper.json: cat-science)। -->
+    <string name="demo_bookmark_browse_category">विज्ञान</string>
+
+    <!-- लक्ष्य पंक्ति के विकल्प, अस्ली कार्ड की तरह अपने पाठ के साथ (sample_paper.json: q-sci-1)। -->
+    <string name="demo_bookmark_browse_opt_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_bookmark_browse_opt_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_bookmark_browse_opt_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_bookmark_browse_opt_d">तीनों अवस्थाएँ समान संपीडित होती हैं।</string>
+
+    <!-- दूसरा नमूना प्रश्न, जिससे Browse सूची की दूसरी पंक्ति पहली का दोहरावेरन हो न कि केवल एक दोहरा गया हो। -->
+    <string name="demo_bookmark_browse_card_question_2">कौन-सी मात्रा में नापी की कृत मापी जाती है?</string>
 </resources>

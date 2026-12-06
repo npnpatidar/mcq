@@ -26,6 +26,22 @@
     <string name="demo_bulk_move_copy_question_one">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
     <string name="demo_bulk_move_copy_question_two">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
 
+    <!-- असली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है
+         (sample_paper.json: cat-science)। -->
+    <string name="demo_bulk_move_copy_category">विज्ञान</string>
+
+    <!-- दोनों पंक्तियों के विकल्प-पंक्तियाँ, जो असली कार्ड की तरह अपने पाठ के
+         साथ दिखाई जाती हैं। पहली पंक्ति में तरल और ठोस के कथन सही हैं; पानी
+         के एक अणु में तीन परमाणु होते हैं। -->
+    <string name="demo_bulk_move_copy_q1_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_bulk_move_copy_q1_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_bulk_move_copy_q1_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_bulk_move_copy_q1_d">तीनों अवस्थाएँ समान मात्रा में संपीड़ित हो सकती हैं।</string>
+    <string name="demo_bulk_move_copy_q2_a">1</string>
+    <string name="demo_bulk_move_copy_q2_b">2</string>
+    <string name="demo_bulk_move_copy_q2_c">3</string>
+    <string name="demo_bulk_move_copy_q2_d">6</string>
+
     <!-- मूव डायलॉग में दिखाया गया नमूना गंतव्य पेपर (दूसरा पेपर, ताकि चेतावनी
          दिखे)। -->
     <string name="demo_bulk_move_copy_other_paper">अभ्यास पेपर B</string>

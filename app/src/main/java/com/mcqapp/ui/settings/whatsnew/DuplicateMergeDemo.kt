@@ -3,6 +3,7 @@ package com.mcqapp.ui.settings.whatsnew
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -23,7 +22,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInFilterChips
 import kotlinx.coroutines.delay
 
 /** The icon-only button that opens the duplicate finder (the real top-bar action in Browse). */
@@ -61,6 +62,9 @@ private const val TARGET_KEEPER_TWO = "keeper-two"
 
 /** The merge action the script points to (no merge is performed). */
 private const val TARGET_MERGE = "merge-action"
+
+/** The filter toggle beside the Browse search field. */
+private const val TARGET_FILTER_TOGGLE = "filter-toggle"
 
 /**
  * The duplicate finder in Browse, played as a scene a script loops through.
@@ -93,6 +97,8 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
     var showDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var keeper by remember { mutableIntStateOf(1) }
+    // Browse's filter panel starts collapsed, exactly as its state does.
+    var filtersExpanded by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
@@ -102,6 +108,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             showDialog = true
             loading = false
             keeper = 2
+            filtersExpanded = false
             finger.hide()
         },
         script = {
@@ -109,9 +116,18 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             showDialog = false
             loading = false
             keeper = 1
+            filtersExpanded = false
             finger.hide()
             delay(900)
-            // 1. Point at the icon-only Duplicates button in the Browse top bar.
+            // 1. Open the filter panel beside the search field, the way Browse
+            //    opens it: the chips live inside it, not beside the field.
+            finger.show(targets.center(TARGET_FILTER_TOGGLE) + Offset(0f, 120f))
+            delay(250)
+            finger.moveTo(targets.center(TARGET_FILTER_TOGGLE))
+            finger.tap()
+            filtersExpanded = true
+            delay(900)
+            // 2. Point at the icon-only Duplicates button in the Browse top bar.
             finger.show(targets.center(TARGET_FIND_DUPLICATES) + Offset(0f, 140f))
             delay(300)
             // 2. Move to it and tap to open the duplicate finder.
@@ -140,6 +156,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         BrowseFrame(
             targets = targets,
+            filtersExpanded = filtersExpanded,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -173,7 +190,11 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
  * is wired as a demo target, and the finger target sits on that icon.
  */
 @Composable
-private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
+private fun BrowseFrame(
+    targets: DemoTargets,
+    filtersExpanded: Boolean,
+    modifier: Modifier = Modifier
+) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Top app bar, like the real Browse screen (back, title, actions).
@@ -241,6 +262,8 @@ private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Browse's own field, with no leading icon: the real search
+                // field carries no icon before its label.
                 OutlinedTextField(
                     value = "",
                     onValueChange = {},
@@ -252,41 +275,53 @@ private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
                             overflow = TextOverflow.Ellipsis
                         )
                     },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         disabledTextColor = MaterialTheme.colorScheme.onSurface,
                         disabledBorderColor = MaterialTheme.colorScheme.outline,
-                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     enabled = false
                 )
                 Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                // The filter toggle: it opens the panel the chips live in.
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .demoTarget(targets, TARGET_FILTER_TOGGLE),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.r2_browse_show_filters),
+                        imageVector = if (filtersExpanded) Icons.Default.KeyboardArrowUp
+                        else Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(
+                            if (filtersExpanded) R.string.r2_browse_hide_filters
+                            else R.string.r2_browse_show_filters
+                        ),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Match-in filter chips row, like Browse (simplified).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                FakeFilterChip(label = stringResource(R.string.r2_browse_filter_all), selected = true)
-                FakeFilterChip(label = stringResource(R.string.r2_browse_filter_no_answer), selected = false)
-                FakeFilterChip(label = stringResource(R.string.r2_browse_filter_no_explanation), selected = false)
+            // The collapsible filter panel: the match-in chips live inside it,
+            // as they do on Browse, and are not drawn while it is collapsed.
+            if (filtersExpanded) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MatchInFilterChips(
+                        selected = MatchField.Default,
+                        onToggle = {},
+                        onSelectAll = {}
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
             }
-
-            Spacer(Modifier.height(8.dp))
 
             // Question rows. Two share the same text to make the duplicate
             // situation visible in the list before the finder is opened.
@@ -306,37 +341,6 @@ private fun BrowseFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small chip stand-in for Browse's filter chips. */
-@Composable
-private fun FakeFilterChip(label: String, selected: Boolean) {
-    val container = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = MaterialTheme.shapes.small,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.outline
-        )
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            maxLines = 1
-        )
-    }
-}
-
 /** A compact question row stand-in, faithful to Browse's card layout. */
 @Composable
 private fun BrowseQuestionRow(index: Int, @StringRes questionRes: Int) {
@@ -344,7 +348,7 @@ private fun BrowseQuestionRow(index: Int, @StringRes questionRes: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -385,38 +389,30 @@ private fun DuplicateDialogFrame(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        // No inner scroll: a two-copy group fits without one, and a scroll here
+        // would hand the stage the full content height.
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // The real finder's dialog has no close control of its own:
+                // the learner dismisses it with the system back action.
                 Text(
                     text = stringResource(R.string.duplicates_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
             }
 
             Spacer(Modifier.height(12.dp))
 
             if (loading) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text(
-                        text = stringResource(R.string.loading),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                // The finder shows its spinner and nothing else: no "Loading"
+                // word is drawn beside it.
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             } else {
                 Text(
@@ -489,6 +485,9 @@ private fun DuplicateDialogFrame(
                 Spacer(Modifier.height(6.dp))
 
                 // The actions are visible but never performed in this demo.
+                // The merge label carries the keeper's own preview, cut to the
+                // 24 characters the real finder shows, with no "#n" of the
+                // scene's own.
                 TextButton(
                     onClick = {},
                     modifier = Modifier.demoTarget(targets, TARGET_MERGE)
@@ -496,7 +495,7 @@ private fun DuplicateDialogFrame(
                     Text(
                         text = stringResource(
                             R.string.duplicates_merge_history_into,
-                            "#$keeper " + stringResource(R.string.demo_duplicate_merge_question_preview)
+                            stringResource(R.string.demo_duplicate_merge_keeper_preview)
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis

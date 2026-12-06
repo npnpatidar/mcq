@@ -217,6 +217,142 @@ class WhatsNewBrowseSearchDemoParityTest {
     }
 
     @Test
+    fun theRowDrawsTheRealBrowseCardHeaderAndActions() {
+        val scene = source()
+        val row = scene.substringAfter("private fun FakeQuestionRow(")
+        // The card pads 16 dp, as Browse's own card does, not the 10 dp the
+        // scene used before the review.
+        assertTrue(
+            "the question card must use Browse's own 16 dp padding",
+            row.contains("Modifier.padding(16.dp)")
+        )
+        // The header row: the match pill on a search hit, then the category
+        // title in tertiary — the row the real card draws above the stem.
+        assertTrue(
+            "a search hit must carry Browse's own match pill",
+            scene.contains("MatchKindPill(")
+        )
+        assertTrue(
+            "the pill must name the field the term matched",
+            row.contains("MatchField.QUESTION_TEXT")
+        )
+        assertTrue(
+            "the header row must draw the row's category title",
+            scene.contains("R.string.demo_browse_search_category_science")
+        )
+        assertTrue(
+            "the category title must be tertiary",
+            row.contains("MaterialTheme.colorScheme.tertiary")
+        )
+        assertTrue(
+            "the category row must come above the index row",
+            row.indexOf("demo_browse_search_category_science") <
+                row.indexOf("R.string.editor_index")
+        )
+        // The six row actions, in Browse's own order, each named for TalkBack
+        // with Browse's own string.
+        assertTrue("move up must be drawn", row.contains("R.string.move_up"))
+        assertTrue("move down must be drawn", row.contains("R.string.move_down"))
+        assertTrue(
+            "edit must be drawn",
+            row.contains("R.string.edit_question")
+        )
+        assertTrue(
+            "move to position must be drawn",
+            row.contains("R.string.browse_move_to_position")
+        )
+        assertTrue(
+            "bookmark must be drawn",
+            row.contains("R.string.browse_add_bookmark")
+        )
+        assertTrue(
+            "delete must be drawn",
+            row.contains("R.string.delete_question")
+        )
+        val up = row.indexOf("R.string.move_up")
+        val down = row.indexOf("R.string.move_down")
+        val edit = row.indexOf("R.string.edit_question")
+        val toPosition = row.indexOf("R.string.browse_move_to_position")
+        val bookmark = row.indexOf("R.string.browse_add_bookmark")
+        val delete = row.indexOf("R.string.delete_question")
+        assertTrue("move up precedes move down", up in 0 until down)
+        assertTrue("move down precedes edit", down in 0 until edit)
+        assertTrue("edit precedes move to position", edit in 0 until toPosition)
+        assertTrue("move to position precedes bookmark", toPosition in 0 until bookmark)
+        assertTrue("bookmark precedes delete", bookmark in 0 until delete)
+        // The option lines carry the real option text at Browse's own size and
+        // the app's own correct-answer colour.
+        assertTrue(
+            "option lines must use Browse's bodyMedium size",
+            row.contains("MaterialTheme.typography.bodyMedium")
+        )
+        assertTrue(
+            "the correct-option glyph must use the app's verdict colour",
+            row.contains("verdictColors().correctBorder")
+        )
+        // Two rows on the stage: the second is the compact row, so the scene
+        // does not shrink below the readable size.
+        assertTrue(
+            "the second row must be the compact row",
+            scene.contains("compact = position > 0")
+        )
+    }
+
+    @Test
+    fun theSceneDrawsTheBulkBookmarkActionAboveTheList() {
+        val scene = source()
+        // Browse keeps the bulk action between the controls and the list, so a
+        // learner can bookmark the whole result set at once.
+        assertTrue(
+            "the scene must draw the shared bulk bookmark action",
+            scene.contains("MatchInBulkBookmarkActions(")
+        )
+        val list = scene.substringAfter("MatchInBulkBookmarkActions(")
+        assertTrue(
+            "the bulk action must count the rows the scope shows",
+            scene.contains("total = visible.size")
+        )
+        assertTrue(
+            "the bulk action must sit above the question rows",
+            list.contains("FakeQuestionRow(")
+        )
+    }
+
+    @Test
+    fun theSearchFieldAndCategoryScopeAreBrowsesOwnControls() {
+        val scene = source()
+        // The field is Browse's read-only OutlinedTextField, so the label is the
+        // field's own and the clear action is the real trailing IconButton.
+        assertTrue(
+            "the search field must be an OutlinedTextField",
+            scene.contains("OutlinedTextField(")
+        )
+        assertTrue(
+            "the field label must be Browse's own",
+            scene.contains("R.string.search_text_tags_options")
+        )
+        // The category scope is the menu-anchored exposed dropdown, with the
+        // real trailing icon and no title row of its own.
+        assertTrue(
+            "the category scope must be an ExposedDropdownMenuBox",
+            scene.contains("ExposedDropdownMenuBox(")
+        )
+        assertTrue(
+            "the category scope must use the real trailing icon",
+            scene.contains("ExposedDropdownMenuDefaults.TrailingIcon")
+        )
+        assertTrue(
+            "the category scope must be menu-anchored",
+            scene.contains("ExposedDropdownMenuAnchorType.PrimaryNotEditable")
+        )
+        // The clear action appears only with text to clear, as Browse's does.
+        assertTrue(
+            "the clear action must be an IconButton",
+            scene.contains("IconButton(")
+        )
+    }
+
+    @Test
     fun theSceneStartsOnTheMainBrowseScreen() {
         val scene = source()
         // The initial state is the normal Browse screen: full list, filters
@@ -260,6 +396,7 @@ class WhatsNewBrowseSearchDemoParityTest {
             "demo_browse_search_body",
             "demo_browse_search_card_match",
             "demo_browse_search_card_other",
+            "demo_browse_search_category_science",
             "demo_browse_search_demo_description",
             "demo_browse_search_q1_a",
             "demo_browse_search_q1_b",

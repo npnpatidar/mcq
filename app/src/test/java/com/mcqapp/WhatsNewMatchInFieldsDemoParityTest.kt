@@ -131,6 +131,80 @@ class WhatsNewMatchInFieldsDemoParityTest {
     }
 
     @Test
+    fun theSceneHasNoInnerScrollAndNoExtraEdges() {
+        val scene = source()
+        // The real Search screen keeps its list as the only vertical scrollable.
+        // An inner scroll here would hand the stage the full content height and
+        // shrink the scene below the readable size, and it adds a second
+        // scroll region the real screen does not have.
+        assertFalse(
+            "the scene body must not wrap itself in a vertical scroll",
+            scene.contains("verticalScroll(")
+        )
+        // No nested rounded surface and no divider inside the stage's own
+        // rounded box: two nested edges are not on the real screen.
+        assertFalse(
+            "the scene must not draw an extra horizontal divider",
+            scene.contains("HorizontalDivider(")
+        )
+        assertFalse(
+            "the scene must not round its own surface shape",
+            scene.contains("RoundedCornerShape(")
+        )
+    }
+
+    @Test
+    fun theResultRowsFollowTheRealSearchRowShape() {
+        val scene = source()
+        // The preview is capped at two lines, exactly as the real row caps it.
+        assertTrue(
+            "the result preview must cap at two lines",
+            scene.contains("maxLines = 2")
+        )
+        assertFalse(
+            "the result preview must not allow three lines",
+            scene.contains("maxLines = 3")
+        )
+        // The clear action is the real trailing IconButton, and it clears the
+        // field: a control that visibly does nothing reads as broken, and the
+        // shared accessibility guard rejects it.
+        assertTrue(
+            "the clear action must be an IconButton",
+            scene.contains("IconButton(onClick = { typed = \"\" })")
+        )
+        assertFalse(
+            "no control in the scene may be a no-op IconButton",
+            scene.contains("IconButton(onClick = {})")
+        )
+        // A hit found only in the back carries the real snippet line, with the
+        // real label helper, and a flashcard row carries the flashcard label.
+        assertTrue(
+            "the snippet row must use the real label helper",
+            scene.contains("backSnippetLabelRes(")
+        )
+        assertTrue(
+            "the flashcard row must carry the real flashcard label",
+            scene.contains("R.string.r2_flashcard_label")
+        )
+        // The live count comes from the real plural, so the demo cannot drift
+        // into an invented "1 result".
+        assertTrue(
+            "the count line must use the real result-count plural",
+            scene.contains("R.plurals.search_result_count")
+        )
+        assertFalse(
+            "the scene must not invent its own count copy",
+            scene.contains("R.string.demo_match_in_fields_result")
+        )
+        // Each hit is drawn for the field it matched in, so unticking a field
+        // removes that row rather than relabelling it.
+        assertTrue(
+            "a hit must appear only when its own field is ticked",
+            scene.contains("DEMO_HITS.filter { it.kind in selected }")
+        )
+    }
+
+    @Test
     fun theSceneEndsOnAClearAllSixFrame() {
         val scene = source()
         // The parked/explanatory frame is clear: all fields selected (the
@@ -156,6 +230,8 @@ class WhatsNewMatchInFieldsDemoParityTest {
             "demo_match_in_fields_demo_description",
             "demo_match_in_fields_query",
             "demo_match_in_fields_card_question",
+            "demo_match_in_fields_flashcard_answer",
+            "demo_match_in_fields_flashcard_question",
             "demo_match_in_fields_paper"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)

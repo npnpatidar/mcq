@@ -2,7 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,23 +13,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.data.export.ExportFormat
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The Select (Checklist) icon in the normal Browse top bar. */
@@ -70,6 +72,28 @@ private const val TARGET_FORMAT = "format-pdf"
 
 /** The Share action in the chooser (options context). */
 private const val TARGET_SHARE = "share"
+
+/** The option lines of the first row, drawn with their text. */
+private val ROW_ONE_OPTIONS = listOf(
+    R.string.demo_export_share_opt_a,
+    R.string.demo_export_share_opt_b,
+    R.string.demo_export_share_opt_c,
+    R.string.demo_export_share_opt_d
+)
+
+/** A liquid and a solid are the correct statements of the first row. */
+private val ROW_ONE_CORRECT = listOf(false, true, true, false)
+
+/** The option lines of the second row, drawn with their text. */
+private val ROW_TWO_OPTIONS = listOf(
+    R.string.demo_export_share_opt_e,
+    R.string.demo_export_share_opt_f,
+    R.string.demo_export_share_opt_g,
+    R.string.demo_export_share_opt_h
+)
+
+/** The newton, whose symbol is N, is the SI unit of force. */
+private val ROW_TWO_CORRECT = listOf(false, true, false, false)
 
 /**
  * The export/share selection feature, played as a scene a script loops through.
@@ -184,15 +208,6 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
             // Search row, like the real Browse screen keeps above the list.
             BrowseSearchRow(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
 
-            Text(
-                text = stringResource(R.string.demo_export_share_paper_name),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -204,8 +219,8 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                     selected = selectedFirst,
                     selectionMode = selectionMode,
                     textRes = R.string.demo_export_share_question_one,
-                    options = listOf("A", "B", "C", "D"),
-                    correct = setOf("B", "C"),
+                    optionTexts = ROW_ONE_OPTIONS,
+                    optionCorrect = ROW_ONE_CORRECT,
                     targetName = TARGET_ROW_ONE,
                     targets = targets
                 )
@@ -214,10 +229,11 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                     selected = selectedSecond,
                     selectionMode = selectionMode,
                     textRes = R.string.demo_export_share_question_two,
-                    options = listOf("A", "B", "C", "D"),
-                    correct = setOf("A"),
+                    optionTexts = ROW_TWO_OPTIONS,
+                    optionCorrect = ROW_TWO_CORRECT,
                     targetName = TARGET_ROW_TWO,
-                    targets = targets
+                    targets = targets,
+                    compact = true
                 )
             }
         }
@@ -239,11 +255,9 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
+                // No inner scroll: three format rows fit without one, and a
+                // scroll here would hand the stage the full content height.
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = pluralStringResource(
                             R.plurals.export_n_selected,
@@ -298,10 +312,15 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(8.dp))
                     // Save/Share actions, as in the real export dialog. No system
                     // picker is shown in this demo.
+                    // The real dialog's action row: Cancel first, then Save and
+                    // Share. The real chooser always offers a way out.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
+                        TextButton(onClick = {}) {
+                            Text(stringResource(R.string.cancel))
+                        }
                         TextButton(onClick = {}) {
                             Text(stringResource(R.string.share_save))
                         }
@@ -327,7 +346,8 @@ private fun BrowseTopBar(targets: DemoTargets) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                // 64 dp, the real TopAppBar's own height.
+                .height(64.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -383,7 +403,8 @@ private fun SelectionTopBar(selectedCount: Int, targets: DemoTargets) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                // 64 dp, the real TopAppBar's own height.
+                .height(64.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -449,29 +470,38 @@ private fun IconButtonStandIn(
     }
 }
 
-/** Search row drawn like Browse: field plus filter toggle. */
+/**
+ * Browse's own search row: the field with its floating label and its trailing
+ * clear button, and the filter toggle beside it. A drawn 52 dp box read as the
+ * label sitting inside an empty field, which Browse never draws.
+ */
 @Composable
 private fun BrowseSearchRow(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(4.dp)
+    var typed by remember { mutableStateOf("") }
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(52.dp)
-                .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.search_text_tags_options),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = {
+                Text(
+                    text = stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            trailingIcon = {
+                if (typed.isNotEmpty()) {
+                    IconButton(onClick = { typed = "" }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.clear_search)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(8.dp))
         Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Icon(
@@ -483,17 +513,23 @@ private fun BrowseSearchRow(modifier: Modifier = Modifier) {
     }
 }
 
-/** A question row drawn like Browse's question card. */
+/**
+ * A Browse-style question card. The full card draws what the real question card
+ * draws: its category title at the top, the index and the stem, the option
+ * lines with their text, and the row's six actions. The compact row keeps the
+ * category, the index and the stem, so the scene still fits the stage.
+ */
 @Composable
 private fun DemoQuestionCard(
     index: Int,
     selected: Boolean,
     selectionMode: Boolean,
     @StringRes textRes: Int,
-    options: List<String>,
-    correct: Set<String>,
+    optionTexts: List<Int> = emptyList(),
+    optionCorrect: List<Boolean> = emptyList(),
     targetName: String,
-    targets: DemoTargets
+    targets: DemoTargets,
+    compact: Boolean = false
 ) {
     Card(
         modifier = Modifier
@@ -502,9 +538,20 @@ private fun DemoQuestionCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // The category title the real card draws at its top, in tertiary.
+            Text(
+                text = stringResource(R.string.demo_export_share_category),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Top) {
                 if (selectionMode) {
+                    // The real row's Checkbox, at its own size: a shrunken one
+                    // is a control the platform has to expand for the learner.
                     Checkbox(
                         checked = selected,
                         onCheckedChange = null,
@@ -518,37 +565,53 @@ private fun DemoQuestionCard(
                         modifier = Modifier.padding(end = 8.dp, top = 2.dp)
                     )
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(textRes),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    options.forEach { label ->
-                        val isCorrect = label in correct
-                        Row(
-                            modifier = Modifier.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Text(
-                                text = if (isCorrect) "✓" else "○",
-                                color = if (isCorrect) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isCorrect) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.width(20.dp)
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                Text(
+                    text = stringResource(textRes),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!compact) {
+                Spacer(Modifier.height(8.dp))
+                optionTexts.forEachIndexed { position, optionRes ->
+                    val isCorrect = optionCorrect[position]
+                    Row(
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = if (isCorrect) "✓" else "○",
+                            color = if (isCorrect) {
+                                verdictColors().correctBorder
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isCorrect) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.width(20.dp)
+                        )
+                        Text(
+                            text = stringResource(optionRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                // The row's six actions, in Browse's own order.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                    FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+                    FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                    FakeRowAction(Icons.Default.Delete, R.string.delete_question)
                 }
             }
         }

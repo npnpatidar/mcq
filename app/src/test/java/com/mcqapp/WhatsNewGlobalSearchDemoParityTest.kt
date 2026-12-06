@@ -96,7 +96,114 @@ class WhatsNewGlobalSearchDemoParityTest {
             "focused Browse result must use the tertiary highlight container",
             scene.contains("tertiaryContainer")
         )
-        assertTrue(scene.contains("R.string.demo_global_search_focused_label"))
+        // The opened Browse view draws Browse's own top bar: Add, Duplicates and
+        // Select, in that order, and no search action of its own.
+        val browse = scene.substringAfter("private fun BrowseFocusedResult(")
+        assertTrue("Browse bar must draw Add", browse.contains("Icons.Default.Add"))
+        assertTrue("Browse bar must draw Duplicates as CopyAll", browse.contains("Icons.Default.CopyAll"))
+        assertTrue("Browse bar must draw Select as Checklist", browse.contains("Icons.Default.Checklist"))
+        assertFalse(
+            "Browse must not draw a search action",
+            browse.contains("Icons.Default.Search")
+        )
+        val add = browse.indexOf("Icons.Default.Add")
+        val duplicates = browse.indexOf("Icons.Default.CopyAll")
+        val select = browse.indexOf("Icons.Default.Checklist")
+        assertTrue("Add precedes Duplicates", add in 0 until duplicates)
+        assertTrue("Duplicates precedes Select", duplicates in 0 until select)
+        // The opened question card draws the real card's own parts and invents
+        // nothing: no subtitle line, no "focused question" pill.
+        assertFalse(
+            "the opened view must not add a subtitle line",
+            scene.contains("R.string.demo_global_search_browse_subtitle")
+        )
+        assertFalse(
+            "the opened view must not invent a focused-question pill",
+            scene.contains("R.string.demo_global_search_focused_label")
+        )
+        // Its options carry the option text with the real correct/other glyph,
+        // not a filled box with a bare letter.
+        assertFalse(
+            "the option rows must not be letter-only filled boxes",
+            scene.contains("BrowseOption(")
+        )
+        assertTrue(
+            "the option rows must use the app's verdict colour",
+            scene.contains("verdictColors().correctBorder")
+        )
+        assertTrue(
+            "the option rows must draw the option text",
+            scene.contains("FOCUSED_OPTIONS")
+        )
+        // The card's own header row and action row, as the real card draws them.
+        assertTrue(
+            "the opened card must draw its category row",
+            browse.contains("R.string.demo_global_search_category")
+        )
+        assertTrue(
+            "the opened card must draw Browse's six row actions",
+            scene.contains("BrowseRowActions()")
+        )
+    }
+
+    @Test
+    fun theResultCountUsesTheRealPlural() {
+        val scene = demo()
+        // The count line is the real screen's own plural, never an invented
+        // "1 result" copy, and the dead demo string is gone from both locales.
+        assertTrue(
+            "the count line must use the real result-count plural",
+            scene.contains("R.plurals.search_result_count")
+        )
+        assertFalse(
+            "the scene must not invent its own count copy",
+            scene.contains("R.string.demo_global_search_result_count")
+        )
+        val en = File("src/main/res/values/strings_demo_global_search.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_global_search_hi.xml").readText()
+        assertFalse("no dead English count string", en.contains("demo_global_search_result_count"))
+        assertFalse("no dead Hindi count string", hi.contains("demo_global_search_result_count"))
+    }
+
+    @Test
+    fun theBulkBookmarkActionSitsBetweenTheChipsAndTheScope() {
+        val scene = demo()
+        // The real search screen keeps the bulk action between the match-in strip
+        // and the scope trigger, covering the whole result set.
+        assertTrue(
+            "the scene must draw the shared bulk bookmark action",
+            scene.contains("MatchInBulkBookmarkActions(")
+        )
+        val chips = scene.indexOf("MatchInFilterChips(")
+        val bulk = scene.indexOf("MatchInBulkBookmarkActions(")
+        val scope = scene.indexOf("R.string.search_filter_all_papers")
+        assertTrue("chips precede the bulk action", chips in 0 until bulk)
+        assertTrue("the bulk action precedes the scope trigger", bulk in 0 until scope)
+    }
+
+    @Test
+    fun theResultCardAndFieldCarryNoInventedEdges() {
+        val scene = demo()
+        // The result card is a plain Card, the same surface as the real one: no
+        // container colour of its own.
+        assertFalse(
+            "the result card must not pin its own container colour",
+            scene.contains("surfaceContainerLow")
+        )
+        // No zero-size semantics sink: the query is rendered by the field it is
+        // typed into, not by a hidden box the stage clears anyway.
+        assertFalse(
+            "the scene must not sink the query in a hidden semantics box",
+            scene.contains("size(0.dp)")
+        )
+        assertFalse(
+            "the scene must not declare an unused semantics import",
+            scene.contains("androidx.compose.ui.semantics.contentDescription")
+        )
+        assertTrue(
+            "the field must clear its own text",
+            scene.contains("IconButton(onClick = onClear)")
+        )
     }
 
     @Test
@@ -110,11 +217,9 @@ class WhatsNewGlobalSearchDemoParityTest {
             "demo_global_search_body",
             "demo_global_search_demo_description",
             "demo_global_search_query",
-            "demo_global_search_result_count",
             "demo_global_search_result_question",
             "demo_global_search_paper_title",
-            "demo_global_search_browse_subtitle",
-            "demo_global_search_focused_label",
+            "demo_global_search_category",
             "demo_global_search_opt_a",
             "demo_global_search_opt_b",
             "demo_global_search_opt_c",

@@ -82,6 +82,71 @@ class WhatsNewDeleteUndoDemoParityTest {
     }
 
     @Test
+    fun theCardsCarryTheOptionTextAndTheirOwnExplanations() {
+        val scene = source("DeleteUndoDemo.kt")
+        val card = scene.substringAfter("private fun DemoBrowseQuestionCard(")
+            .substringBefore("private fun ConfirmDeleteDialog(")
+        // The option rows carry the real option text, not a bare letter.
+        assertTrue(
+            "the option rows must draw their text",
+            scene.contains("ROW_OPTIONS")
+        )
+        assertFalse(
+            "the option rows must not be letter-only stand-ins",
+            scene.contains("DemoOptionRow(label = \"")
+        )
+        // The correct marker is the app's own verdict colour.
+        assertTrue(
+            "the correct-option glyph must use the app's verdict colour",
+            card.contains("verdictColors().correctBorder")
+        )
+        assertFalse(
+            "the correct-option glyph must not use the primary colour",
+            card.contains("MaterialTheme.colorScheme.primary") &&
+                !card.contains("tint = MaterialTheme.colorScheme.primary")
+        )
+        // Each row shows its own explanation: one shared line would teach that
+        // two different questions have the same back.
+        assertTrue(
+            "each card must be given its own explanation string",
+            scene.contains("explanationRes = R.string.demo_delete_undo_explanation,") &&
+                scene.contains("explanationRes = R.string.demo_delete_undo_explanation_two")
+        )
+        assertFalse(
+            "the cards must not read one shared explanation string",
+            scene.contains("explanationRes = R.string.demo_delete_undo_explanation)")
+        )
+        // The second row is the compact row, so the scene fits the stage.
+        assertTrue(
+            "the second card must be the compact row",
+            scene.contains("compact = true")
+        )
+        // The category title the real card draws at its top, in tertiary.
+        assertTrue(
+            "the cards must draw their category title",
+            card.contains("R.string.demo_delete_undo_category")
+        )
+        assertTrue(
+            "the category title must be tertiary",
+            card.contains("MaterialTheme.colorScheme.tertiary")
+        )
+        // The search row is Browse's own field, not a drawn 44 dp box.
+        assertTrue(
+            "the search row must be an OutlinedTextField",
+            scene.contains("OutlinedTextField(")
+        )
+        assertFalse(
+            "the scene must not draw a rounded 44 dp search box",
+            scene.contains("height(44.dp)")
+        )
+        // The index is labelLarge at the real weight.
+        assertFalse(
+            "the row index must not be semi-bold",
+            card.contains("fontWeight = FontWeight.SemiBold")
+        )
+    }
+
+    @Test
     fun theSceneDefinesTheDemoEntryPoint() {
         val scene = source("DeleteUndoDemo.kt")
         assertTrue(scene.contains("internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier)"))
@@ -99,7 +164,13 @@ class WhatsNewDeleteUndoDemoParityTest {
             "demo_delete_undo_paper_title",
             "demo_delete_undo_card_question",
             "demo_delete_undo_card_question_two",
-            "demo_delete_undo_explanation"
+            "demo_delete_undo_category",
+            "demo_delete_undo_explanation",
+            "demo_delete_undo_explanation_two",
+            "demo_delete_undo_opt_a",
+            "demo_delete_undo_opt_b",
+            "demo_delete_undo_opt_c",
+            "demo_delete_undo_opt_d"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

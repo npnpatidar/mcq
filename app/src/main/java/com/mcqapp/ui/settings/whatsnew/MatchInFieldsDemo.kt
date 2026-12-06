@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -22,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +45,7 @@ import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.matchFieldLabelRes
 import com.mcqapp.ui.common.orderedMatchFields
+import com.mcqapp.ui.search.backSnippetLabelRes
 import kotlinx.coroutines.delay
 
 /** The Tags chip the script taps to leave tags out of the search. */
@@ -59,15 +58,17 @@ private const val TARGET_ALL = "all"
  * The "Match in" field ticks of Browse/Search, played as a small scene.
  *
  * A search can be limited to chosen fields. The scene shows the real Search
- * screen: the search box, the field chips, the scope and result count, and
- * a matching result labelled with the field it was found in. A fresh search
+ * screen: the search box, the field chips, the scope, the result count and the
+ * result rows, each labelled with the field it was found in. A fresh search
  * defaults to question text + correct option only ([MatchField.Default]), so
- * a tag-only match is not found at first; tapping "All six" ticks every field
- * and the result appears, labelled "In a tag". Unticking Tags makes it
- * disappear again, because the search no longer looks in tags, and tapping
- * "All six" from that partial state brings every field — and the match —
- * back. The chip labels and the match pill come from the real search strings
- * and composables.
+ * neither sample hit is found yet and the screen says there is no match.
+ * Tapping "All six" ticks every field and both hits appear: one matched only in
+ * a tag, the other only in a flashcard's answer, which is why its row carries
+ * the answer snippet and the flashcard label. Unticking Tags makes the tag hit
+ * disappear again, because the search no longer looks in tags, and one result
+ * remains; tapping "All six" from that partial state brings every field — and
+ * the tag hit — back. The chip labels, the match pill, the count plural and
+ * the snippet label come from the real search strings and composables.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light
  * and dark, at every text size and in both languages. The stage that hosts it
@@ -137,50 +138,95 @@ internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The search screen: bar, query, Match-in chips, scope, and the result that changes. */
+/**
+ * One sample search hit: the field the term matched in, whether the card is a
+ * flashcard, its question text and — for a hit found only in the back — the
+ * back text the real row turns into a snippet.
+ */
+private data class MatchInHit(
+    val kind: MatchField,
+    val isFlashcard: Boolean,
+    @StringRes val questionRes: Int,
+    /** Set only when the term was found in the back and nowhere else. */
+    @StringRes val backRes: Int?
+)
+
+/**
+ * The two sample hits the scene's query finds: one that matched only in a tag
+ * (an MCQ), and one that matched only in the answer (a flashcard, which is why
+ * its row carries the flashcard label and the answer snippet). Both use the
+ * real screen's own rule for showing the snippet: the term is in the back and
+ * in no other field (`QuestionSearch.backSnippet`).
+ */
+private val DEMO_HITS = listOf(
+    MatchInHit(
+        kind = MatchField.TAGS,
+        isFlashcard = false,
+        questionRes = R.string.demo_match_in_fields_card_question,
+        backRes = null
+    ),
+    MatchInHit(
+        kind = MatchField.BACK,
+        isFlashcard = true,
+        questionRes = R.string.demo_match_in_fields_flashcard_question,
+        backRes = R.string.demo_match_in_fields_flashcard_answer
+    )
+)
+
+/** The search screen: bar, query, Match-in chips, scope, and the results that change. */
 @Composable
 private fun MatchInFieldsScene(
     selected: Set<MatchField>,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
-    val tagsSelected = MatchField.TAGS in selected
+    // A hit is found only when its own field is ticked — the same rule the
+    // real screen applies to the SQL's labelled match.
+    val hits = DEMO_HITS.filter { it.kind in selected }
+    // The field's own text: null is the scene's sample query, and the clear
+    // button empties the field, so no control in the scene does nothing.
+    var typed by remember { mutableStateOf<String?>(null) }
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp)
+        color = MaterialTheme.colorScheme.surface
     ) {
+        // No vertical scroll: the real Search screen keeps its list as the only
+        // vertical scrollable, and a scroll here would hand the stage the full
+        // content height instead of the height the scene actually needs.
         Column(modifier = Modifier.fillMaxSize()) {
             SearchTopBar()
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // The search query this scene is matching against (a tag name).
+                val hasText = !typed.isNullOrEmpty()
                 OutlinedTextField(
-                    value = stringResource(R.string.demo_match_in_fields_query),
-                    onValueChange = {},
-                    readOnly = true,
+                    value = typed ?: stringResource(R.string.demo_match_in_fields_query),
+                    onValueChange = { typed = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.search_text_or_tags)) },
                     trailingIcon = {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(R.string.clear_search)
-                        )
+                        if (hasText) {
+                            IconButton(onClick = { typed = "" }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.clear_search)
+                                )
+                            }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 MatchInChipsRow(selected = selected, targets = targets)
 
-                // The bulk action covers the whole result set, like the real screen.
+                // The bulk action covers the whole result set, like the real
+                // screen: it is not composed at all when that set is empty.
                 MatchInBulkBookmarkActions(
-                    total = if (tagsSelected) 1 else 0,
+                    total = hits.size,
                     allBookmarked = false,
                     busy = false,
                     onBookmarkAll = {},
@@ -200,20 +246,29 @@ private fun MatchInFieldsScene(
                     )
                 }
 
-                if (tagsSelected) {
-                    Text(
-                        text = pluralStringResource(R.plurals.search_result_count, 1, 1),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    MatchResultCard()
-                } else {
+                if (hits.isEmpty()) {
+                    // The real screen's own no-matches line: the query is not
+                    // blank, and no ticked field matched anything.
                     Text(
                         text = stringResource(R.string.no_matches),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
+                } else {
+                    // The live count, in the real screen's plural form.
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.search_result_count,
+                            hits.size,
+                            hits.size
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    hits.forEach { hit ->
+                        MatchResultCard(hit = hit)
+                    }
                 }
             }
         }
@@ -296,9 +351,14 @@ private fun MatchInChipsRow(
     }
 }
 
-/** The matching question, labelled with the field it was found in. */
+/**
+ * One matching question, drawn the way the real Search row draws it: the
+ * match-kind pill, the preview capped at two lines, the answer snippet when
+ * the term was found only in the back, the flashcard label for a flashcard,
+ * the paper title and the bookmark action.
+ */
 @Composable
-private fun MatchResultCard() {
+private fun MatchResultCard(hit: MatchInHit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -314,18 +374,45 @@ private fun MatchResultCard() {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                MatchKindPill(kind = MatchField.TAGS, isFlashcard = false)
+                // Where the term matched, computed by SQL and stamped on the row.
+                MatchKindPill(kind = hit.kind, isFlashcard = hit.isFlashcard)
                 Text(
-                    text = stringResource(R.string.demo_match_in_fields_card_question),
+                    text = stringResource(hit.questionRes),
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 3,
+                    // Two lines, exactly as the real row caps its preview.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = stringResource(R.string.demo_match_in_fields_paper),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                // A hit whose only match is in the back says so, with the
+                // back's own text around the match, so the row cannot read as
+                // a false positive. The label names the card's own kind.
+                hit.backRes?.let { backRes ->
+                    Text(
+                        text = stringResource(
+                            backSnippetLabelRes(hit.isFlashcard),
+                            stringResource(backRes)
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (hit.isFlashcard) {
+                        Text(
+                            stringResource(R.string.r2_flashcard_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.demo_match_in_fields_paper),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(

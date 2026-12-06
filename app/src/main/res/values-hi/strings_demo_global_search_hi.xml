@@ -21,21 +21,16 @@
     <string name="demo_global_search_query">molecule</string>
 
     <!-- The result count shown under the search field (demo-only static value). -->
-    <string name="demo_global_search_result_count">1 नतीजा</string>
-
     <!-- The matching sample question (sample_paper.json: q-sci-2). -->
     <string name="demo_global_search_result_question">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
 
-    <!-- The paper the result belongs to. -->
+    <!-- वह पेपर जिसका यह नतीजा है। -->
     <string name="demo_global_search_paper_title">Sample Bank — English + हिन्दी</string>
 
-    <!-- Small subtitle line shown in the Browse view (nitty-gritty context). -->
-    <string name="demo_global_search_browse_subtitle">1 सवाल</string>
+    <!-- फ़ोकस किए गए सवाल की श्रेणी, जो अस्ली कार्ड के शीर्ष पर दिखाई जाती है (sample_paper.json: cat-science)। -->
+    <string name="demo_global_search_category">विज्ञान</string>
 
-    <!-- Label shown on the focused question in Browse. -->
-    <string name="demo_global_search_focused_label">फ़ोकस किया गया सवाल</string>
-
-    <!-- The options for the focused question (q-sci-2). -->
+    <!-- फ़ोकस किए गए सवाल के विकल्प (q-sci-2)। -->
     <string name="demo_global_search_opt_a">1</string>
     <string name="demo_global_search_opt_b">2</string>
     <string name="demo_global_search_opt_c">3</string>

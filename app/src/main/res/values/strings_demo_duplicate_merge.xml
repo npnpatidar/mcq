@@ -27,6 +27,11 @@
     <!-- Sample question preview shown for the two duplicate candidates. -->
     <string name="demo_duplicate_merge_question_preview">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
 
+    <!-- The keeper preview the real finder puts on its merge action: the
+         question above cut to the 24 characters duplicateCandidatePreview shows,
+         with no number of the scene's own. -->
+    <string name="demo_duplicate_merge_keeper_preview">A car covers 240 km in …</string>
+
     <!-- Another question shown in the Browse list so the screen looks like a real paper. -->
     <string name="demo_duplicate_merge_other_question">Which gas is most abundant in Earth\'s atmosphere?</string>
 </resources>

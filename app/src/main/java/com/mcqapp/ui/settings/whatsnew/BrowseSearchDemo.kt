@@ -23,11 +23,20 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -48,8 +57,11 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.data.repository.BrowseListFilter
 import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchKindPill
 import com.mcqapp.ui.common.toggledAllSix
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The filter-toggle button beside the search field. */
@@ -224,6 +236,8 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                 ) {
                     FakeSearchField(
                         query = query,
+                        onType = { query = it },
+                        onClear = { query = "" },
                         targets = targets,
                         modifier = Modifier.weight(1f)
                     )
@@ -335,29 +349,38 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    // The category scope, below the tag strip: a read-only field
-                    // naming the scope, at its fresh "all" value.
-                    OutlinedTextField(
-                        value = stringResource(R.string.all_categories),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.category)) },
-                        trailingIcon = {
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = null
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    // The category scope, below the tag strip: Browse's own
+                    // menu-anchored dropdown field, at its fresh "all" value.
+                    // The menu it opens lists "All categories" first, the way
+                    // Browse's does, and carries no title row of its own.
+                    FakeCategoryScopeField()
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                visible.forEach { result ->
-                    FakeQuestionRow(result = result)
+                // The bulk action Browse keeps between the filter panel and the
+                // list: it covers the whole result set, here the rows the
+                // current scope shows, and hides itself when that set is empty.
+                MatchInBulkBookmarkActions(
+                    total = visible.size,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                // The first row draws Browse's full question card: the category
+                // and match-pill header row, the stem, the option lines with
+                // their text, and the row's six actions. The second is the
+                // compact row, so the two-row scene still fits the stage.
+                visible.forEachIndexed { position, result ->
+                    FakeQuestionRow(result = result, compact = position > 0)
                     Spacer(Modifier.height(8.dp))
                 }
+
+                // (the rows follow the bulk action above)
             }
         }
 
@@ -423,52 +446,81 @@ private fun FakeBrowseTopBar() {
 
 /**
  * A drawn stand-in for Browse's search field. It is not editable: the script
- * owns the text, and the finger is theatre. The clear icon is only shown when
- * there is text to clear, the same as the real field.
+ * owns the text, and the finger is theatre.
+ *
+ * It is Browse's own OutlinedTextField rather than a drawn box, so the label is
+ * the field's own floating label and never text sitting in an empty field, and
+ * the clear action is the real trailing IconButton that clears the query and
+ * appears only when there is something to clear.
  */
 @Composable
 private fun FakeSearchField(
     query: String,
+    onType: (String) -> Unit,
+    onClear: () -> Unit,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(4.dp)
-    Row(
-        modifier = modifier
-            .height(56.dp)
-            .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .demoTarget(targets, TARGET_SEARCH)
-            .padding(start = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val label = stringResource(R.string.search_text_tags_options)
-        val showingQuery = query.isNotBlank()
-        Text(
-            text = if (showingQuery) query else label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (showingQuery) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (showingQuery) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .demoTarget(targets, TARGET_CLEAR),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.clear_search),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    OutlinedTextField(
+        value = query,
+        onValueChange = onType,
+        label = {
+            // singleLine holds the field's text to one line, but the label is
+            // a separate Text: Browse's long label (and its Hindi counterpart)
+            // must ellipsize rather than wrap the sticky header taller.
+            Text(
+                stringResource(R.string.search_text_tags_options),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        singleLine = true,
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = onClear,
+                    modifier = Modifier.demoTarget(targets, TARGET_CLEAR)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.clear_search)
+                    )
+                }
             }
-        } else {
-            Spacer(Modifier.width(8.dp))
+        },
+        modifier = modifier.demoTarget(targets, TARGET_SEARCH)
+    )
+}
+
+/**
+ * Browse's own category-scope control: a read-only field menu-anchored to an
+ * exposed dropdown, trailing icon included. The menu it opens starts at
+ * "All categories" the way Browse's does and carries no title row.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FakeCategoryScopeField() {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = stringResource(R.string.all_categories),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.category)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.all_categories)) },
+                onClick = { expanded = false }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.category)) },
+                onClick = { expanded = false }
+            )
         }
     }
 }
@@ -500,17 +552,45 @@ private fun FakeFilterChip(label: String, selected: Boolean) {
 }
 
 /**
- * A drawn stand-in for one Browse question row: index, question text and its
- * options with a correct/other marker, like the real list shows.
+ * A drawn stand-in for one Browse question row. The full card draws what the
+ * real row draws: the category and match-pill header row, the index and the
+ * stem, the option lines with their text, and the row's six actions. The
+ * compact row keeps the stem and the options only, so a two-row scene still
+ * fits the stage.
  */
 @Composable
-private fun FakeQuestionRow(result: DemoResult) {
+private fun FakeQuestionRow(result: DemoResult, compact: Boolean = false) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (!compact) {
+                // The header row: the match pill first when this row is a search
+                // hit, then the category title in tertiary, as Browse draws it.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (result.matchesWater) {
+                        MatchKindPill(
+                            kind = MatchField.QUESTION_TEXT,
+                            isFlashcard = false
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = stringResource(R.string.demo_browse_search_category_science),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.editor_index, result.index),
                     style = MaterialTheme.typography.labelLarge,
@@ -532,20 +612,59 @@ private fun FakeQuestionRow(result: DemoResult) {
                 ) {
                     Text(
                         text = if (option.correct) "✓" else "○",
-                        color = if (option.correct) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (option.correct) verdictColors().correctBorder
+                        else MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (option.correct) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.width(20.dp)
                     )
                     Text(
                         text = stringResource(option.textRes),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
+            if (!compact) {
+                Spacer(Modifier.height(8.dp))
+                FakeRowActions()
+            }
         }
+    }
+}
+
+/**
+ * One of the row actions Browse draws under the card, named for TalkBack with
+ * Browse's own string. It is a drawing, not a live control: the finger is
+ * theatre, so a focusable button that does nothing would only read as broken.
+ *
+ * Shared by the other Browse scenes (global search's opened view), so every
+ * scene draws the row's actions the same way.
+ */
+@Composable
+internal fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(labelRes),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * The row actions Browse draws under the card: move up, move down, edit, move
+ * to position, bookmark and delete, in Browse's own order.
+ */
+@Composable
+internal fun FakeRowActions() {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+        FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+        FakeRowAction(Icons.Default.Delete, R.string.delete_question)
     }
 }

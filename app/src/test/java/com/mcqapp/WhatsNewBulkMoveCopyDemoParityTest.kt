@@ -99,11 +99,94 @@ class WhatsNewBulkMoveCopyDemoParityTest {
             scene.contains("Icons.Default.SelectAll") &&
                 scene.contains("contentDescription = stringResource(R.string.select_all)")
         )
+        // The four labelled actions are the real TextButtons, and their labels
+        // clip to one line instead of wrapping the bar taller.
+        listOf("R.string.edit", "R.string.move", "R.string.export", "R.string.delete")
+            .forEach { ref ->
+                assertTrue(
+                    "$ref must be a labelled action of the bar",
+                    scene.contains("DemoSelectionBarAction($ref)") ||
+                        scene.contains("TextButton(") && scene.contains(ref)
+                )
+            }
         assertTrue(
-            "selection top bar must keep its labelled Edit, Export and Delete actions",
-            scene.contains("stringResource(R.string.edit)") &&
-                scene.contains("stringResource(R.string.export)") &&
-                scene.contains("stringResource(R.string.delete)")
+            "the labelled actions must be real TextButtons",
+            scene.contains("TextButton(")
+        )
+        assertFalse(
+            "the selection-bar labels must not wrap: plain Text is not the real button",
+            Regex("""Text\(\s*text = stringResource\(R\.string\.(edit|export|delete)\b""")
+                .containsMatchIn(scene)
+        )
+    }
+
+    @Test
+    fun theQuestionCardDrawsTheRealOptionTextAndTheSixActions() {
+        val scene = source("BulkMoveCopyDemo.kt")
+        val card = scene.substringAfter("private fun DemoQuestionCard(")
+        // The option rows carry the real option text, not a bare letter.
+        assertTrue(
+            "the option rows must draw their text",
+            scene.contains("ROW_ONE_OPTIONS") && scene.contains("ROW_TWO_OPTIONS")
+        )
+        assertFalse(
+            "the option rows must not be letter-only stand-ins",
+            scene.contains("DemoOptionRow(label = \"")
+        )
+        // The correct marker is the app's own verdict colour, not primary.
+        assertTrue(
+            "the correct-option glyph must use the app's verdict colour",
+            card.contains("verdictColors().correctBorder")
+        )
+        assertFalse(
+            "the correct-option glyph must not use the primary colour",
+            card.contains("MaterialTheme.colorScheme.primary")
+        )
+        // The six row actions, in Browse's own order.
+        assertTrue(card.contains("R.string.move_up"))
+        assertTrue(card.contains("R.string.move_down"))
+        assertTrue(card.contains("R.string.edit_question"))
+        assertTrue(card.contains("R.string.browse_move_to_position"))
+        assertTrue(card.contains("R.string.browse_add_bookmark"))
+        assertTrue(card.contains("R.string.delete_question"))
+        val up = card.indexOf("R.string.move_up")
+        val down = card.indexOf("R.string.move_down")
+        val edit = card.indexOf("R.string.edit_question")
+        val toPosition = card.indexOf("R.string.browse_move_to_position")
+        val bookmark = card.indexOf("R.string.browse_add_bookmark")
+        val delete = card.indexOf("R.string.delete_question")
+        assertTrue("move up precedes move down", up in 0 until down)
+        assertTrue("move down precedes edit", down in 0 until edit)
+        assertTrue("edit precedes move to position", edit in 0 until toPosition)
+        assertTrue("move to position precedes bookmark", toPosition in 0 until bookmark)
+        assertTrue("bookmark precedes delete", bookmark in 0 until delete)
+        // The category title the real card draws at its top, in tertiary.
+        assertTrue(
+            "the card must draw its category title",
+            card.contains("R.string.demo_bulk_move_copy_category")
+        )
+        assertTrue(
+            "the category title must be tertiary",
+            card.contains("MaterialTheme.colorScheme.tertiary")
+        )
+        // One full card and one compact row, so the two-row scene fits.
+        assertTrue(
+            "the second row must be the compact row",
+            scene.contains("compact = true")
+        )
+        // The checkbox is the real one at its own size.
+        assertFalse(
+            "the checkbox must not be drawn below its own size",
+            card.contains(".size(36.dp)")
+        )
+        // The search row is Browse's own field.
+        assertTrue(
+            "the search row must be an OutlinedTextField",
+            scene.contains("OutlinedTextField(")
+        )
+        assertFalse(
+            "the scene must not draw a rounded 44 dp search box",
+            scene.contains("height(44.dp)")
         )
     }
 

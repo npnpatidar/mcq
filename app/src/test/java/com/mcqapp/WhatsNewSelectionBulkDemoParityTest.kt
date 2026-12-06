@@ -112,10 +112,19 @@ class WhatsNewSelectionBulkDemoParityTest {
             assertTrue("selection-bar action $ref must appear as text", scene.contains(ref))
         }
         val selectAllIndex = scene.indexOf("Icons.Default.SelectAll")
-        val editIndex = scene.indexOf("stringResource(R.string.edit)")
-        val moveIndex = scene.indexOf("stringResource(R.string.move)")
-        val exportIndex = scene.indexOf("stringResource(R.string.export)")
-        val deleteIndex = scene.indexOf("stringResource(R.string.delete)")
+        // The four text buttons are the real TextButton actions, in the real
+        // bar order after the overflow and Select all.
+        listOf("R.string.edit", "R.string.move", "R.string.export", "R.string.delete")
+            .forEach { ref ->
+                assertTrue(
+                    "$ref must be a real text button",
+                    scene.contains("DemoSelectionBarAction($ref)")
+                )
+            }
+        val editIndex = scene.indexOf("DemoSelectionBarAction(R.string.edit)")
+        val moveIndex = scene.indexOf("DemoSelectionBarAction(R.string.move)")
+        val exportIndex = scene.indexOf("DemoSelectionBarAction(R.string.export)")
+        val deleteIndex = scene.indexOf("DemoSelectionBarAction(R.string.delete)")
         assertTrue(
             "the selection bar must read overflow, Select all, Edit, Move, Export, Delete",
             selectAllIndex >= 0 &&
@@ -136,6 +145,105 @@ class WhatsNewSelectionBulkDemoParityTest {
         ).forEach { ref ->
             assertTrue("bulk action $ref must appear in the menu", scene.contains(ref))
         }
+    }
+
+    @Test
+    fun theQuestionCardFollowsTheRealSelectionBehaviour() {
+        val scene = source()
+        val card = scene.substringAfter("private fun DemoBrowseQuestionCard(")
+        // The option rows carry the real option text, not a bare letter: the
+        // real card draws each option's text beside its glyph.
+        assertTrue(
+            "the option rows must draw their text",
+            scene.contains("ROW_ONE_OPTIONS") && scene.contains("ROW_TWO_OPTIONS")
+        )
+        assertFalse(
+            "the option rows must not be letter-only stand-ins",
+            scene.contains("DemoOptionRow(label = \"")
+        )
+        // The correct marker is the app's own verdict colour.
+        assertTrue(
+            "the correct-option glyph must use the app's verdict colour",
+            scene.contains("verdictColors().correctBorder")
+        )
+        // The row's action row is hidden while selecting, as Browse hides it.
+        assertTrue(
+            "the action row must be hidden while selecting",
+            card.contains("if (!selectionMode)")
+        )
+        // The checkbox is the real one at its own size, not a 36 dp stand-in.
+        assertFalse(
+            "the checkbox must not be drawn below its own size",
+            card.contains(".size(36.dp)")
+        )
+        // The index is labelLarge at the real weight, not semi-bold.
+        assertFalse(
+            "the row index must not be semi-bold",
+            card.contains("fontWeight = FontWeight.SemiBold")
+        )
+    }
+
+    @Test
+    fun theSearchRowIsBrowsesOwnFieldAndTheMenuIsAnchored() {
+        val scene = source()
+        // The search row is Browse's OutlinedTextField with its floating label
+        // and a clear button that clears it, not a drawn 44 dp box.
+        assertTrue(
+            "the search row must be an OutlinedTextField",
+            scene.contains("OutlinedTextField(")
+        )
+        assertTrue(
+            "the clear action must be a real IconButton that clears the field",
+            scene.contains("IconButton(onClick = { typed = \"\" })")
+        )
+        assertFalse(
+            "the scene must not draw a rounded 44 dp search box",
+            scene.contains("height(44.dp)")
+        )
+        // The overflow menu hangs under the button that opened it.
+        assertFalse(
+            "the menu must not be pinned by a guessed dp offset",
+            scene.contains("top = 48.dp")
+        )
+        assertTrue(
+            "the scene must measure the overflow button",
+            scene.contains("overflowBounds")
+        )
+        assertTrue(
+            "the menu must be placed from the button's measured bounds",
+            scene.contains("overflowBounds.bottom - rootBounds.top")
+        )
+    }
+
+    @Test
+    fun theBodyCopyNamesTheRealMenuAndBarActions() {
+        val en = File("src/main/res/values/strings_demo_selection_bulk.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_selection_bulk_hi.xml").readText()
+        // Move is a top-bar text button, never a menu item, so the copy must not
+        // say the menu moves them together.
+        assertFalse(
+            "the copy must not say the menu moves them together",
+            en.contains("move them together")
+        )
+        assertTrue("the copy must name bookmarking", en.contains("bookmark"))
+        assertTrue("the copy must name adding a tag", en.contains("add a tag"))
+        assertTrue("the copy must name duplicating", en.contains("duplicate"))
+        assertTrue(
+            "the copy must name the bar's move action",
+            en.contains("move")
+        )
+        assertTrue(
+            "the copy must name the bar's export action",
+            en.contains("export")
+        )
+        assertFalse(
+            "the Hindi copy must not say the menu takes them together",
+            hi.contains("\u0938\u093e\u0925 \u092e\u0947\u0902 \u0932\u0947 \u091c\u093e\u090f\u0901")
+        )
+        assertTrue(
+            "the Hindi copy must name the bar's move action",
+            hi.contains("\u0938\u094d\u0925\u093e\u0928\u093e\u0902\u0924\u0930\u093f\u0924")
+        )
     }
 
     @Test
@@ -160,7 +268,15 @@ class WhatsNewSelectionBulkDemoParityTest {
             "demo_selection_bulk_demo_description",
             "demo_selection_bulk_paper_title",
             "demo_selection_bulk_question_one",
-            "demo_selection_bulk_question_two"
+            "demo_selection_bulk_question_two",
+            "demo_selection_bulk_q1_a",
+            "demo_selection_bulk_q1_b",
+            "demo_selection_bulk_q1_c",
+            "demo_selection_bulk_q1_d",
+            "demo_selection_bulk_q2_a",
+            "demo_selection_bulk_q2_b",
+            "demo_selection_bulk_q2_c",
+            "demo_selection_bulk_q2_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

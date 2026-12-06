@@ -30,6 +30,10 @@
     <string name="demo_browse_search_q1_c">A solid has both a fixed shape and a fixed volume.</string>
     <string name="demo_browse_search_q1_d">All three states are compressible to the same degree.</string>
 
+    <!-- The category title the real Browse card draws at the top of a row,
+         read from the paper's own category (sample_paper.json: cat-science). -->
+    <string name="demo_browse_search_category_science">Science</string>
+
     <!-- Tags of the two sample rows, shown on the tag strip (sample_paper.json:
          q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question). -->
     <string name="demo_browse_search_tag_states_of_matter">states-of-matter</string>

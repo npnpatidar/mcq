@@ -1,13 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: rich blocks in the question editor. Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos. Every name is paired one-for-one in
+   values-hi/strings_demo_rich_blocks_hi.xml.
+-->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
     <string name="demo_rich_blocks_title">Rich blocks in the editor</string>
-    <string name="demo_rich_blocks_body">Add a table, formula, image, or chemistry block right inside the question editor.</string>
-    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted into the editor with a preview.</string>
+
+    <!-- Plain-language copy for adding a table, formula, image or chemistry
+         block inside the editor. Says the scene shows part of the form. -->
+    <string name="demo_rich_blocks_body">Add a table, formula, image, or chemistry block right inside the question editor. This scene shows the block list and the block menu, not the whole editor form.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted: it shows the table toolbar and one chip for every cell.</string>
+
+    <!-- Category value shown on the editor field. -->
     <string name="demo_rich_blocks_category">Science</string>
+
+    <!-- The question text block's contents. -->
     <string name="demo_rich_blocks_question_text">Compare the planets by their diameter.</string>
-    <string name="demo_rich_blocks_table_header_a">Planet</string>
-    <string name="demo_rich_blocks_table_header_b">Diameter (km)</string>
-    <string name="demo_rich_blocks_table_row1_a">Earth</string>
-    <string name="demo_rich_blocks_table_row1_b">12,742</string>
-    <string name="demo_rich_blocks_table_row2_a">Mars</string>
-    <string name="demo_rich_blocks_table_row2_b">6,779</string>
+
+    <!-- One chip per cell of the inserted table, in reading order. A real table
+         block has no header row and no dividers: every cell is the same chip. -->
+    <string name="demo_rich_blocks_table_cell_11">Planet</string>
+    <string name="demo_rich_blocks_table_cell_12">Diameter (km)</string>
+    <string name="demo_rich_blocks_table_cell_21">Earth</string>
+    <string name="demo_rich_blocks_table_cell_22">12,742</string>
+    <string name="demo_rich_blocks_table_cell_31">Mars</string>
+    <string name="demo_rich_blocks_table_cell_32">6,779</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.mcqapp
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +48,36 @@ class WhatsNewTimedWarningDemoParityTest {
     }
 
     @Test
+    fun theSceneFitsTheStageWithTheRealShapes() {
+        val scene = source()
+        // Height rule: the stage measures the scene's full content height, so
+        // an inner scroll hands the fit everything and the whole scene shrinks.
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
+        )
+        // The stem is titleMedium, as on the real screen.
+        assertTrue(
+            "the stem must use the real titleMedium style",
+            scene.contains("MaterialTheme.typography.titleMedium")
+        )
+        assertFalse(
+            "the stem must not shrink to titleSmall",
+            scene.contains("typography.titleSmall")
+        )
+        // The option text uses the theme default style, like the real row.
+        assertFalse(
+            "the option text must not pin bodyMedium",
+            scene.contains("typography.bodyMedium")
+        )
+        // The warning card carries the real inset inside the content padding.
+        assertTrue(
+            "the warning card must carry the real inset",
+            scene.contains(".padding(horizontal = 16.dp)")
+        )
+    }
+
+    @Test
     fun theSceneShowsAFullTimedTestScreenAndCountsDownToTheWarning() {
         val scene = source()
         // The scene is the main timed test screen (top bar actions + navigation),
@@ -59,6 +90,28 @@ class WhatsNewTimedWarningDemoParityTest {
         assertTrue("scene must show Previous navigation", scene.contains("R.string.previous"))
         assertTrue("scene must show Next navigation", scene.contains("R.string.next"))
         assertTrue("scene must show Submit test action", scene.contains("R.string.submit_test_2"))
+
+        // The options are selectable: a tap highlights the row exactly as the
+        // real screen does, and the row border thickens with the selection.
+        assertTrue(
+            "the option row must drive a local selection state",
+            scene.contains("var selectedKey by remember") &&
+                scene.contains("selectedKey = \"B\"")
+        )
+        assertTrue(
+            "the selected option row must use the real 2 dp border rule",
+            scene.contains("if (selected || revealed) 2.dp else 1.dp")
+        )
+        // Show answer only appears in a mode that can reveal, and it is enabled
+        // until the question is revealed.
+        assertTrue(
+            "Show answer must follow the real reveal rule",
+            scene.contains("ExamMode.canReveal(")
+        )
+        assertTrue(
+            "Show answer must be enabled until the reveal",
+            scene.contains("enabled = !revealed")
+        )
 
         // The timer counts down in steps, then crosses the 60-second mark.
         assertTrue("scene must stage a pre-warning start time", scene.contains("SECONDS_START = 72"))
@@ -85,8 +138,7 @@ class WhatsNewTimedWarningDemoParityTest {
             "demo_timed_warning_paper_title",
             "demo_timed_warning_option_a",
             "demo_timed_warning_option_b",
-            "demo_timed_warning_option_c",
-            "demo_timed_warning_option_d"
+            "demo_timed_warning_option_c"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

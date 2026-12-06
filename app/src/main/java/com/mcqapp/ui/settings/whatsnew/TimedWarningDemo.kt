@@ -42,14 +42,20 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.ExamMode
 import kotlinx.coroutines.delay
 
 /** The warning dismiss action the script points to. */
 private const val TARGET_DISMISS_WARNING = "dismiss-warning"
+
+/** The option the script selects to answer the question. */
+private const val TARGET_OPTION_B = "option-b"
 
 /** Seconds left at the start, comfortably before the one-minute warning. */
 private const val SECONDS_START = 72
@@ -66,14 +72,17 @@ private const val SECONDS_AT_WARNING = 59
 /** Dwell time shown in the question header, a small static stand-in. */
 private const val DEMO_DWELL_SECONDS = 12
 
-private data class TimedWarningOption(@StringRes val textRes: Int)
+/** The scene's mode: a normal (not strict, not practice) timed test. */
+private const val DEMO_PRACTICE_MODE = false
+private const val DEMO_STRICT_MODE = false
 
-/** The four options for the sample question. */
+private data class TimedWarningOption(val key: String, @StringRes val textRes: Int, val target: String? = null)
+
+/** The three options for the sample question. */
 private val DEMO_OPTIONS = listOf(
-    TimedWarningOption(R.string.demo_timed_warning_option_a),
-    TimedWarningOption(R.string.demo_timed_warning_option_b),
-    TimedWarningOption(R.string.demo_timed_warning_option_c),
-    TimedWarningOption(R.string.demo_timed_warning_option_d),
+    TimedWarningOption("A", R.string.demo_timed_warning_option_a),
+    TimedWarningOption("B", R.string.demo_timed_warning_option_b, TARGET_OPTION_B),
+    TimedWarningOption("C", R.string.demo_timed_warning_option_c)
 )
 
 /**
@@ -84,11 +93,11 @@ private val DEMO_OPTIONS = listOf(
  * test submits on its own; the learner can dismiss the warning and keep working.
  *
  * The scene shows that real moment on the main timed test screen: the timer is
- * running, it counts down, crosses the one-minute mark, and the warning card
- * appears. The finger then points to Dismiss. The end frame holds the warning
- * visible on the test screen, so the scene still explains the feature when it is
- * not running. The finger is theatre and never dispatches a touch; the script
- * drives the scene's own state.
+ * running, an option is picked, it counts down, crosses the one-minute mark, and
+ * the warning card appears. The finger then points to Dismiss. The end frame
+ * holds the warning visible on the test screen, so the scene still explains the
+ * feature when it is not running. The finger is theatre and never dispatches a
+ * touch; the script drives the scene's own state.
  */
 @Composable
 internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -96,6 +105,8 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var secondsLeft by remember { mutableIntStateOf(SECONDS_START) }
     var warningVisible by remember { mutableStateOf(false) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
+    var revealed by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
@@ -103,6 +114,8 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
             // The explanatory frame: the warning is on screen over the real test.
             secondsLeft = SECONDS_AT_WARNING
             warningVisible = true
+            selectedKey = "B"
+            revealed = false
             finger.hide()
         },
         script = {
@@ -110,20 +123,28 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
             // warning threshold.
             secondsLeft = SECONDS_START
             warningVisible = false
+            selectedKey = null
+            revealed = false
             finger.hide()
             delay(900)
-            // 1. The timer counts down while the test is in progress.
+            // 1. Answer the question while there is time.
+            finger.show(targets.center(TARGET_OPTION_B) + Offset(0f, 120f))
+            finger.moveTo(targets.center(TARGET_OPTION_B))
+            finger.tap()
+            selectedKey = "B"
+            delay(700)
+            // 2. The timer counts down while the test is in progress.
             secondsLeft = SECONDS_MID
             delay(700)
-            // 2. It gets closer to the one-minute mark.
+            // 3. It gets closer to the one-minute mark.
             secondsLeft = SECONDS_NEAR
             delay(700)
-            // 3. It crosses the one-minute mark: the timer turns urgent and the
+            // 4. It crosses the one-minute mark: the timer turns urgent and the
             // warning appears.
             secondsLeft = SECONDS_AT_WARNING
             warningVisible = true
             delay(900)
-            // 4. Point to the dismiss action on the real warning card.
+            // 5. Point to the dismiss action on the real warning card.
             finger.show(targets.center(TARGET_DISMISS_WARNING) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_DISMISS_WARNING))
             finger.tap()
@@ -138,6 +159,8 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
         TimedTestScreen(
             secondsLeft = secondsLeft,
             warningVisible = warningVisible,
+            selectedKey = selectedKey,
+            revealed = revealed,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
@@ -154,6 +177,8 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
 private fun TimedTestScreen(
     secondsLeft: Int,
     warningVisible: Boolean,
+    selectedKey: String?,
+    revealed: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -161,13 +186,13 @@ private fun TimedTestScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             TestTopBar(secondsLeft = secondsLeft)
 
             if (warningVisible) {
-                WarningCard(targets = targets)
                 Spacer(Modifier.height(6.dp))
+                WarningCard(targets = targets)
             } else {
                 Spacer(Modifier.height(8.dp))
             }
@@ -177,24 +202,33 @@ private fun TimedTestScreen(
 
             Text(
                 text = stringResource(R.string.demo_timed_warning_question),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
             )
 
             Spacer(Modifier.height(10.dp))
 
-            DEMO_OPTIONS.forEach { option ->
-                DemoOptionRow(textRes = option.textRes)
-                Spacer(Modifier.height(8.dp))
+            DEMO_OPTIONS.forEachIndexed { index, option ->
+                if (index > 0) {
+                    Spacer(Modifier.height(8.dp))
+                }
+                DemoOptionRow(
+                    textRes = option.textRes,
+                    selected = option.key == selectedKey,
+                    revealed = revealed,
+                    modifier = if (option.target != null) {
+                        Modifier.demoTarget(targets, option.target)
+                    } else {
+                        Modifier
+                    }
+                )
             }
 
             Spacer(Modifier.height(8.dp))
 
             BottomNavRow()
             Spacer(Modifier.height(6.dp))
-            SubmitRow()
+            SubmitRow(revealed = revealed)
         }
     }
 }
@@ -208,7 +242,7 @@ private fun TestTopBar(secondsLeft: Int) {
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = null,
+            contentDescription = stringResource(R.string.back),
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(20.dp)
         )
@@ -225,7 +259,8 @@ private fun TestTopBar(secondsLeft: Int) {
             Text(
                 text = stringResource(R.string.test_ux_save_and_exit),
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         TimerReadout(secondsLeft = secondsLeft)
@@ -285,7 +320,9 @@ private fun TimerReadout(secondsLeft: Int) {
 @Composable
 private fun WarningCard(targets: DemoTargets) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
         )
@@ -311,7 +348,7 @@ private fun WarningCard(targets: DemoTargets) {
     }
 }
 
-/** The question position / marks / dwell line, like the real QuestionHeader. */
+/** The question position / marks / dwell line, drawn as the real QuestionHeader. */
 @Composable
 private fun QuestionHeaderLine() {
     val question = stringResource(R.string.question_progress_text, 1, 10)
@@ -319,7 +356,12 @@ private fun QuestionHeaderLine() {
     val here = stringResource(R.string.dwell_here, formatDemoDwell(DEMO_DWELL_SECONDS))
     // Keep the line compact but faithful: same pieces as the real header.
     val label = "$question · $marks · $here"
-    TextButton(onClick = {}, modifier = Modifier.height(48.dp)) {
+    TextButton(
+        onClick = {},
+        modifier = Modifier
+            .height(48.dp)
+            .semantics { contentDescription = label }
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
@@ -338,22 +380,42 @@ private fun formatDemoDwell(totalSeconds: Int): String {
 
 /** A single option row, drawn like the real test option (radio + text + border). */
 @Composable
-private fun DemoOptionRow(@StringRes textRes: Int) {
+private fun DemoOptionRow(
+    @StringRes textRes: Int,
+    selected: Boolean,
+    revealed: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val container = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val border = if (selected || revealed) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outline
+    }
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(if (selected || revealed) 2.dp else 1.dp, border)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RadioButton(selected = false, onClick = {})
+            RadioButton(selected = selected, onClick = {})
             Text(
                 text = stringResource(textRes),
-                style = MaterialTheme.typography.bodyMedium
+                modifier = Modifier.weight(1f),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
             )
         }
     }
@@ -371,7 +433,7 @@ private fun BottomNavRow() {
             Text(stringResource(R.string.previous))
         }
         TextButton(onClick = {}) {
-            Text(stringResource(R.string.answered_progress_text, 0, 10))
+            Text(stringResource(R.string.answered_progress_text, 1, 10))
         }
         Button(onClick = {}) {
             Text(stringResource(R.string.next))
@@ -381,13 +443,22 @@ private fun BottomNavRow() {
 
 /** The submit action row, present on the real test screen. */
 @Composable
-private fun SubmitRow() {
+private fun SubmitRow(revealed: Boolean) {
+    // Show answer only exists in a mode that can reveal, and it stays enabled
+    // until the question has been revealed.
+    val canReveal = ExamMode.canReveal(DEMO_PRACTICE_MODE, DEMO_STRICT_MODE)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.show_answer))
+        if (canReveal) {
+            OutlinedButton(
+                onClick = {},
+                enabled = !revealed,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.show_answer))
+            }
         }
         Button(onClick = {}, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.submit_test_2))

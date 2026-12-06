@@ -1,7 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -27,6 +26,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.study.studyGradeLabelRes
 import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
@@ -54,7 +60,6 @@ private const val TARGET_ACTION = "action"
 private const val TARGET_OPTION_B = "option-b"
 
 private data class TrickyDrillOption(
-    val key: String,
     @StringRes val textRes: Int,
     val target: String? = null
 )
@@ -64,11 +69,17 @@ private data class TrickyDrillOption(
  * correct answer; the script taps it.
  */
 private val DEMO_OPTIONS = listOf(
-    TrickyDrillOption("A", R.string.demo_tricky_drill_option_a),
-    TrickyDrillOption("B", R.string.demo_tricky_drill_option_b, TARGET_OPTION_B),
-    TrickyDrillOption("C", R.string.demo_tricky_drill_option_c),
-    TrickyDrillOption("D", R.string.demo_tricky_drill_option_d)
+    TrickyDrillOption(R.string.demo_tricky_drill_option_a),
+    TrickyDrillOption(R.string.demo_tricky_drill_option_b, TARGET_OPTION_B),
+    TrickyDrillOption(R.string.demo_tricky_drill_option_c),
+    TrickyDrillOption(R.string.demo_tricky_drill_option_d)
 )
+
+/** The keys, kept beside the strings so a row can be told correct from wrong. */
+private val DEMO_OPTION_KEYS = listOf("A", "B", "C", "D")
+
+/** q-math-3 is single-correct and B is the key; the script taps it. */
+private const val CORRECT_KEY = "B"
 
 /**
  * The tricky-cards drill (leeches only) of Study, played as a small scene.
@@ -79,6 +90,11 @@ private val DEMO_OPTIONS = listOf(
  * with the real leech indicators. The learner answers the card, sees the
  * verdict and the "Now flagged as tricky" notice, moves on with Next, and the
  * one-pass drill ends on the session summary with the real one-pass note.
+ *
+ * One stand-in is stated rather than hidden: the footer plays the simplified
+ * Check/Next flow. Study runs in whichever mode the learner set, and classic
+ * mode shows Show answer plus the four grade buttons
+ * (StudyScreen.kt:643-700, StudyViewModel.kt:701).
  *
  * Drawn from the app's own composables and theme tokens so it reads in light
  * and dark, at every text size and in both languages. The stage that hosts it
@@ -167,18 +183,20 @@ private fun TrickyDrillStudyScreen(
     Column(modifier = modifier.fillMaxSize()) {
         TrickyDrillTopBar()
         SessionStatsRow()
+        // No inner scroll: the drill shows one card, so the body reports its
+        // own content height to the fit instead of its full scroll height.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .verticalScroll(rememberScrollState())
         ) {
             if (checked) {
                 LeechNoticeBlock()
             }
             QuestionCard(
                 selectedKey = selectedKey,
+                checked = checked,
                 targets = targets
             )
             if (checked) {
@@ -194,7 +212,6 @@ private fun TrickyDrillStudyScreen(
         ) {
             ActionArea(
                 checked = checked,
-                hasSelection = selectedKey != null,
                 targets = targets
             )
         }
@@ -225,14 +242,9 @@ private fun TrickyDrillTopBar() {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                // The drill scope: this sitting is the tricky-cards drill.
-                Text(
-                    text = stringResource(R.string.test_setup_type_tricky),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // No scope line: a leeches-only sitting on the whole paper is
+                // ScopeLabel.WholePaper, and Study renders nothing under the
+                // title for it (StudyViewModel.kt:661-669, StudyScreen.kt:1126).
             }
             Icon(
                 imageVector = Icons.Default.MoreVert,
@@ -253,11 +265,23 @@ private fun TrickyDrillTopBar() {
     }
 }
 
-/** Session tally on the left and the question clock on the right, like Study. */
+/**
+ * Session tally on the left and the question clock on the right, like Study.
+ *
+ * The clock follows the real rule on its own reading: 18 s is past the 6 s Easy
+ * cut and under the 60 s Hard cut, so it is the Good band.
+ */
 @Composable
 private fun SessionStatsRow() {
     val clockColors = clockBandColors()
-    val clockColor = clockColors.easy
+    val dwellBand = Study.dwellBand(18L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
     val sessionMinutes = 0
     Row(
         modifier = Modifier
@@ -290,17 +314,18 @@ private fun SessionStatsRow() {
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "18s",
+                    // The real clock formats its seconds as m:ss.
+                    text = Dwell.format(18L),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = clockColor
+                    color = clockColor,
+                    maxLines = 1
                 )
             }
             Text(
                 text = stringResource(
                     R.string.r2_study_clock_state,
                     stringResource(R.string.r2_study_pause),
-                    stringResource(R.string.r2_study_band_easy)
+                    bandLabel
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 color = clockColor,
@@ -317,6 +342,7 @@ private fun SessionStatsRow() {
 @Composable
 private fun QuestionCard(
     selectedKey: String?,
+    checked: Boolean,
     targets: DemoTargets
 ) {
     Card(
@@ -333,11 +359,13 @@ private fun QuestionCard(
             )
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DEMO_OPTIONS.forEach { option ->
+                DEMO_OPTION_KEYS.forEachIndexed { index, key ->
+                    val option = DEMO_OPTIONS[index]
                     OptionRow(
-                        key = option.key,
+                        key = key,
                         text = stringResource(option.textRes),
-                        selected = option.key == selectedKey,
+                        selected = key == selectedKey,
+                        checked = checked,
                         modifier = if (option.target != null) {
                             Modifier.demoTarget(targets, option.target)
                         } else {
@@ -407,70 +435,71 @@ private fun LeechNoticeBlock() {
     }
 }
 
-/** One option row. A selected option is highlighted; the row itself is not clickable. */
+/**
+ * One option row, drawn like Study's (StudyScreen.kt:1479-1516): the mark
+ * glyph in its 32 dp slot and the option text in bodyLarge. A picked option
+ * changes the mark only — the row keeps the plain surface colour until the
+ * reveal, and only then does the verdict colour the container. No letters.
+ */
 @Composable
 private fun OptionRow(
     key: String,
     text: String,
     selected: Boolean,
+    checked: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val container = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
+    // q-math-3 is single-correct, so its marks are circles.
+    val isCorrect = key == CORRECT_KEY
+    val container = when {
+        checked && isCorrect -> MaterialTheme.colorScheme.primaryContainer
+        checked && selected -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surface
     }
-    val border = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
+    val mark = when {
+        checked && isCorrect -> "✓"
+        checked && selected -> "✗"
+        selected -> "●"
+        else -> "○"
     }
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = container,
-        border = BorderStroke(1.dp, border)
+    val markColor = when {
+        checked && isCorrect -> MaterialTheme.colorScheme.primary
+        checked && selected -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(container, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = "$key.",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-        }
+        OptionMark(mark = mark, color = markColor)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
-/** The footer action: Check before grading, Next after. Same place, like Study. */
+/**
+ * The footer action: Check before grading, then the last-chance Change grade
+ * beside Next, exactly as the real simplified footer offers them
+ * (StudyScreen.kt:795-812, 885-925).
+ */
 @Composable
 private fun ActionArea(
     checked: Boolean,
-    hasSelection: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
     if (!checked) {
         Button(
             onClick = {},
-            enabled = hasSelection,
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -479,21 +508,35 @@ private fun ActionArea(
             Text(stringResource(R.string.check))
         }
     } else {
-        Button(
-            onClick = {},
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .demoTarget(targets, TARGET_ACTION)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.next))
+            TextButton(onClick = {}) {
+                Text(stringResource(R.string.change_grade))
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .demoTarget(targets, TARGET_ACTION)
+            ) {
+                Text(stringResource(R.string.next))
+            }
         }
     }
 }
 
-/** The verdict and "Next in ..." line the learner sees after tapping Check. */
+/**
+ * The verdict, the "Answered in Xs — grade" line and the "Next in ..." line the
+ * learner sees after tapping Check, like the real simplified result card
+ * (StudyScreen.kt:986-994).
+ */
 @Composable
 private fun ResultCard(modifier: Modifier = Modifier) {
+    val gradeLabel = stringResource(studyGradeLabelRes(ReviewGrade.GOOD))
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
@@ -502,6 +545,10 @@ private fun ResultCard(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.answered_in_xs, 18) + " — " + gradeLabel,
+                style = MaterialTheme.typography.bodySmall
+            )
             Text(
                 stringResource(
                     R.string.study_next_in,
@@ -514,14 +561,20 @@ private fun ResultCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** The end of the one-pass drill: a short summary with the one-pass note. */
+/**
+ * The end of the one-pass drill: the real summary with its counts, the time
+ * split Study prints, the one-pass note, and the two actions the real summary
+ * offers (StudyScreen.kt:1894-1939). No scroll: the summary is short, so it
+ * reports its own content height to the fit.
+ */
 @Composable
 private fun TrickyDrillSummary(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = stringResource(R.string.session_complete),
@@ -538,5 +591,31 @@ private fun TrickyDrillSummary(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // The time split, formatted by the same clock formatter the real
+        // summary uses (StudyScreen.kt:1932-1939).
+        Text(
+            text = stringResource(
+                R.string.session_time_split,
+                Dwell.format(40L),
+                Dwell.format(12L),
+                Dwell.format(52L)
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {},
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.study_again))
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {},
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.done))
+        }
     }
 }

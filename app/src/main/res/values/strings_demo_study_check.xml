@@ -30,7 +30,8 @@
     <string name="demo_study_check_option_c">A solid has both a fixed shape and a fixed volume.</string>
     <string name="demo_study_check_option_d">All three states are compressible to the same degree.</string>
 
-    <!-- A small static sample of the "Next in ..." line shown after Check. Kept
-         as a demo label so the scene stays simple and predictable. -->
-    <string name="demo_study_check_next_in_sample">Next in 1 day</string>
+    <!-- The interval half of the "Next in ..." line shown after Check. The
+         label itself is the real R.string.study_next_in; this string is only
+         the sample interval it is formatted with. -->
+    <string name="demo_study_check_next_in_sample">1 day</string>
 </resources>

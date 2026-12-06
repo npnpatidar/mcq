@@ -28,7 +28,7 @@
     <string name="demo_study_check_option_c">ठोस का आकार और आयतन, दोनों निश्चित होते हैं।</string>
     <string name="demo_study_check_option_d">तीनों अवस्थाएँ एक समान मात्रा में संपीड़ित की जा सकती हैं।</string>
 
-    <!-- Check के बाद दिखने वाली “अगला ... में” पंक्ति का छोटा स्थिर नमूना। दृश्य
-         को सरल और अनुमान-योग्य रखने के लिए डेमो लेबल के रूप में रखा गया है। -->
-    <string name="demo_study_check_next_in_sample">अगला 1 दिन में</string>
+    <!-- Check के बाद दिखने वाली “अगला ... में” पंक्ति का अंतराल भाग। लेबल असली
+         R.string.study_next_in से आता है; यह स्ट्रिंग केवल नमूना अंतराल है। -->
+    <string name="demo_study_check_next_in_sample">1 दिन</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.mcqapp
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -9,7 +10,8 @@ import java.io.File
  *
  * The scene is a hand-drawn stand-in for the real Study check flow, so these
  * read the source and pin the stable markers: the scene structure, the real
- * Check/Next strings it echoes, and the demo-string keys in both locales.
+ * Check/Next strings it echoes, the real footer shape it draws, and the
+ * demo-string keys in both locales.
  */
 class WhatsNewStudyCheckDemoParityTest {
 
@@ -34,7 +36,7 @@ class WhatsNewStudyCheckDemoParityTest {
         )
         assertTrue(
             "scene must use the real Check string",
-            scene.contains("R.string.study_check") || scene.contains("R.string.check")
+            scene.contains("R.string.check")
         )
         assertTrue(
             "scene must use the real Next string",
@@ -54,9 +56,94 @@ class WhatsNewStudyCheckDemoParityTest {
         assertTrue("scene must show the Done for now action", scene.contains("R.string.done_for_now"))
         assertTrue("scene must show the bookmark control", scene.contains("R.string.bookmark_question"))
         assertTrue("scene must show session reviewed count", scene.contains("R.string.reviewed_this_session"))
-        assertTrue("scene must show the question clock", scene.contains("R.string.question_clock"))
         assertTrue("scene must show the paper title stand-in", scene.contains("R.string.demo_study_check_paper_title"))
         assertTrue("scene must show the scope stand-in", scene.contains("R.string.demo_study_check_scope"))
+    }
+
+    @Test
+    fun theFooterMatchesTheRealSimplifiedFooter() {
+        val scene = demoSource()
+        // Pre-reveal: the Guess row sits above Check, exactly as StudyScreen.kt:885 does.
+        assertTrue(
+            "the footer must draw the real Guess row before the reveal",
+            scene.contains("R.string.guessing") && scene.contains("R.string.guessing_this_is_a_guess")
+        )
+        assertTrue("the Guess row must carry the Study Casino icon", scene.contains("Icons.Filled.Casino"))
+        // Post-check: Change grade sits beside Next, like StagedResultActions.
+        assertTrue(
+            "the footer must offer Change grade beside Next",
+            scene.contains("R.string.change_grade")
+        )
+        val changeGrade = scene.indexOf("R.string.change_grade")
+        val next = scene.indexOf("R.string.next")
+        assertTrue("Change grade must come before Next", changeGrade in 0 until next)
+        // Check is enabled with no selection, like the real button.
+        assertFalse("Check must not be gated on a selection", scene.contains("enabled = hasSelection"))
+    }
+
+    @Test
+    fun theResultCardCarriesTheAnsweredInLineAndTheRealNextIn() {
+        val scene = demoSource()
+        // The real simplified result card prints "Answered in Xs — grade" above
+        // the next-in line (StudyScreen.kt:986-994).
+        assertTrue(
+            "the result card must show the real answered-in line",
+            scene.contains("R.string.answered_in_xs")
+        )
+        assertTrue(
+            "the result card must show the grade label from Study",
+            scene.contains("studyGradeLabelRes(")
+        )
+        assertTrue(
+            "the next-in line must use the real resource",
+            scene.contains("R.string.study_next_in")
+        )
+        val nextIn = scene.indexOf("R.string.study_next_in")
+        val sample = scene.indexOf("R.string.demo_study_check_next_in_sample")
+        assertTrue(
+            "the real next-in label must be built from the demo interval string",
+            nextIn in 0 until sample
+        )
+    }
+
+    @Test
+    fun theOptionRowsDrawStudyMarksNotLetters() {
+        val scene = demoSource()
+        // The shared mark vocabulary, never letters.
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("\"▢\""))
+        assertTrue(scene.contains("\"▣\""))
+        assertTrue(scene.contains("\"✓\""))
+        assertFalse("a Study option row never prints a letter", scene.contains("text = \"\$key.\""))
+        // A pick changes the mark only: the container stays surface until the reveal.
+        assertTrue(
+            "the unanswered row must keep the plain surface colour",
+            scene.contains("checked && isCorrect -> MaterialTheme.colorScheme.primaryContainer")
+        )
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        // The Test screen's multi-correct hint never appears on a Study card.
+        assertFalse(
+            "Study never draws the Test screen's select-all hint",
+            scene.contains("R.string.multiple_correct_select_all_that_apply")
+        )
+    }
+
+    @Test
+    fun theClockReadsLikeTheRealClock() {
+        val scene = demoSource()
+        // m:ss from the real formatter, never "0s".
+        assertTrue("the clock must be formatted by Dwell.format", scene.contains("Dwell.format("))
+        assertFalse("the clock must not read \"0s\"", scene.contains("\"0s\""))
+        // The description sits on the clock column, not on the icon.
+        assertTrue(
+            "the clock column must carry the content description",
+            scene.contains("contentDescription = clockStateDescription")
+        )
+        assertTrue(
+            "the timer icon itself must carry no description",
+            scene.contains("contentDescription = null")
+        )
     }
 
     @Test
@@ -80,5 +167,8 @@ class WhatsNewStudyCheckDemoParityTest {
             assertTrue("en strings must contain $key", en.contains("name=\"$key\""))
             assertTrue("hi strings must contain $key", hi.contains("name=\"$key\""))
         }
+        // The sample string is the interval half only: the label is the real resource.
+        assertTrue("the sample must hold an interval, not a full line", en.contains(">1 day<"))
+        assertTrue("the Hindi sample must hold an interval, not a full line", hi.contains(">1 दिन<"))
     }
 }

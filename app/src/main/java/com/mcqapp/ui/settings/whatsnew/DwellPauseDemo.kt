@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -42,6 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyDwellBandRes
 import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
@@ -78,19 +83,21 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     var running by remember { mutableStateOf(true) }
-    var clockText by remember { mutableStateOf("0:08") }
+    // The reading in seconds; the display is formatted by the real clock
+    // formatter, so the scene can never show a spelling Study does not produce.
+    var clockSeconds by remember { mutableStateOf(8L) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             running = false
-            clockText = "0:18"
+            clockSeconds = 18L
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the main Study screen with the clock running.
             running = true
-            clockText = "0:08"
+            clockSeconds = 8L
             finger.hide()
             delay(1400)
             // 1. Pause the running clock.
@@ -108,7 +115,7 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_CLOCK))
             finger.tap()
             running = false
-            clockText = "0:13"
+            clockSeconds = 13L
             delay(1500)
             // 4. Resume once more to make the toggle clear.
             finger.moveTo(targets.center(TARGET_CLOCK))
@@ -119,16 +126,27 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_CLOCK))
             finger.tap()
             running = false
-            clockText = "0:18"
+            clockSeconds = 18L
             delay(1800)
             finger.hide()
             delay(700)
         }
     )
 
+    // The band comes from the real rule on the reading the scene is showing:
+    // 8 s, 13 s and 18 s are all past the 6 s Easy cut and under the 60 s Hard
+    // cut, so every one of them is the Good band (SpacedRepetition.kt:455-464).
+    // This scene used to claim the Easy band at 8 s and 18 s, which the rule
+    // never gives.
     val clockColors = clockBandColors()
-    val clockColor = clockColors.easy
-    val bandLabel = stringResource(R.string.r2_study_band_easy)
+    val dwellBand = Study.dwellBand(clockSeconds, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
     val clockVerb = stringResource(
         if (running) R.string.r2_study_pause else R.string.r2_study_resume
     )
@@ -226,7 +244,7 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = clockText,
+                                    text = Dwell.format(clockSeconds),
                                     color = clockColor,
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
@@ -253,10 +271,12 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
                 }
             }
 
-            // Question area: the main Study card.
+            // Question area: the main Study card, then the footer Study
+            // always keeps below it (StudyScreen.kt:905-923).
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -273,15 +293,10 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
                         text = stringResource(R.string.demo_dwell_pause_card_question),
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.multiple_correct_select_all_that_apply),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // No "select all that apply" line: that copy belongs to the
+                    // Test session screen and Study never draws it.
                     Spacer(Modifier.height(4.dp))
                     DEMO_OPTIONS.forEach { option ->
-                        val mark = "▢"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -294,19 +309,28 @@ internal fun DwellPauseDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = mark,
-                                style = MaterialTheme.typography.bodyMedium,
+                            OptionMark(
+                                mark = "▢",
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = stringResource(option.textRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
+                }
+            }
+            // The fixed simplified footer: an unanswered MCQ card offers Check.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.check))
                 }
             }
         }

@@ -44,6 +44,79 @@ class WhatsNewBackupRestoreDemoParityTest {
     }
 
     @Test
+    fun theSectionListsEveryActionInTheCardCopy() {
+        val scene = source()
+        val body = File("src/main/res/values/strings_demo_backup_restore.xml").readText()
+        // The real section holds six actions. The scene shows three of them, so
+        // the card copy names all six in the real order.
+        listOf(
+            "Export all data",
+            "Share all data",
+            "Backup (zip)",
+            "Share backup",
+            "Restore backup",
+            "Export logs"
+        ).forEach { action ->
+            assertTrue(
+                "the card copy must name the section's action: $action",
+                body.contains(action)
+            )
+        }
+        assertTrue(
+            "the scene must keep Backup (zip) and Restore backup as targets",
+            scene.contains("R.string.backup_full") && scene.contains("R.string.restore_backup")
+        )
+        // Every section stays on screen, exactly as the real Settings lists
+        // them, including the one that is open.
+        assertTrue(
+            "the What's new section header must always be drawn",
+            scene.contains("R.string.whats_new_settings_label")
+        )
+        assertFalse(
+            "the What's new section must not be hidden while the backup section is open",
+            scene.contains("if (!sectionExpanded)")
+        )
+        // The real section's own card padding: a 16dp card with a 4dp header
+        // row, and the title in the real titleSmall style.
+        assertTrue(
+            "the section card must use the real 16dp padding",
+            scene.contains("Column(modifier = Modifier.padding(16.dp))")
+        )
+        assertTrue(
+            "the section header row must use the real 4dp padding",
+            scene.contains(".padding(vertical = 4.dp)")
+        )
+        // The Settings top bar is the real 64dp one.
+        assertTrue(
+            "the Settings top bar must use the 64dp TopAppBar height",
+            scene.contains(".height(64.dp)")
+        )
+        assertFalse(
+            "the Settings top bar must not stay a plain padded row",
+            scene.contains(".padding(horizontal = 4.dp, vertical = 10.dp)")
+        )
+    }
+
+    @Test
+    fun theConfirmActionIsGatedOnTheManifestPreview() {
+        val scene = source()
+        // The real dialog shows "Measuring…" until the backup's manifest is
+        // read, and keeps Replace everything disabled until then.
+        assertTrue(
+            "the dialog must show the real measuring line while the manifest is read",
+            scene.contains("R.string.measuring")
+        )
+        assertTrue(
+            "Replace everything must be disabled until the manifest is read",
+            scene.contains("TextButton(\n                            onClick = {},\n                            enabled = previewReady\n                        )")
+        )
+        assertTrue(
+            "the script must read the manifest before the final frame",
+            scene.contains("previewReady = true")
+        )
+    }
+
+    @Test
     fun theSceneShowsGuardrailsWithoutPerformingARestore() {
         val scene = source()
         // The demo explains the guardrails only; it must never perform or

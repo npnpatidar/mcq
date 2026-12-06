@@ -75,20 +75,27 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var sectionExpanded by remember { mutableStateOf(false) }
     var dialogOpen by remember { mutableStateOf(false) }
+    // The backup's manifest preview, read when the confirmation opens. Until it
+    // is read the real dialog shows "Measuring…" and Replace everything stays
+    // disabled.
+    var previewReady by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the Backup & data section is open and the
-            // restore confirmation is showing the guardrails.
+            // restore confirmation is showing the guardrails, with the
+            // manifest read and the confirm action enabled.
             sectionExpanded = true
             dialogOpen = true
+            previewReady = true
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the main Settings screen.
             sectionExpanded = false
             dialogOpen = false
+            previewReady = false
             finger.hide()
             delay(700)
             // 1. On Settings: point to where Backup/Restore lives, then open it.
@@ -104,8 +111,13 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
             // 3. Tap Restore backup to open the confirmation.
             finger.moveTo(targets.center(TARGET_RESTORE))
             finger.tap()
-            // 4. The confirmation opens, showing counts and the back-up-first guardrail.
+            // 4. The confirmation opens while the manifest is still being
+            // read, so the confirm action stays disabled.
             dialogOpen = true
+            delay(900)
+            // 5. The manifest is read: the counts appear, and Replace
+            // everything becomes available beside the back-up-first guardrail.
+            previewReady = true
             delay(2400)
             // Final frame holds the guardrail dialog. No backup or restore is performed.
             finger.hide()
@@ -125,15 +137,20 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                        .height(64.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp).size(22.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.settings),
                         style = MaterialTheme.typography.titleLarge,
@@ -162,7 +179,9 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     )
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    // The real collapsible section: a 16dp card with a 4dp
+                    // header row.
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -182,8 +201,7 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.settings_section_backup_data),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.titleSmall
                             )
                         }
 
@@ -232,13 +250,12 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
                 }
 
-                // A collapsed section below, for genuine Settings context.
-                if (!sectionExpanded) {
-                    SettingsSectionHeader(
-                        titleRes = R.string.whats_new_settings_label,
-                        expanded = false
-                    )
-                }
+                // Every section stays on screen, exactly as the real Settings
+                // screen lists them, including the section that is open.
+                SettingsSectionHeader(
+                    titleRes = R.string.whats_new_settings_label,
+                    expanded = false
+                )
             }
         }
 
@@ -262,8 +279,7 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = stringResource(R.string.restore_backup),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -271,32 +287,41 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.data_honesty_restore_file,
-                            stringResource(R.string.demo_backup_restore_sample_file)
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.data_honesty_restore_manifest,
-                            stringResource(R.string.demo_backup_restore_sample_date),
-                            12,
-                            240,
-                            180
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.data_honesty_restore_current,
-                            8,
-                            150,
-                            96
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    if (!previewReady) {
+                        // What the real dialog shows while the backup's
+                        // manifest is still being read.
+                        Text(
+                            text = stringResource(R.string.measuring),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(
+                                R.string.data_honesty_restore_file,
+                                stringResource(R.string.demo_backup_restore_sample_file)
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.data_honesty_restore_manifest,
+                                stringResource(R.string.demo_backup_restore_sample_date),
+                                12,
+                                240,
+                                180
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.data_honesty_restore_current,
+                                8,
+                                150,
+                                96
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.data_honesty_restore_settings_note),
@@ -319,7 +344,10 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                             Text(stringResource(R.string.cancel))
                         }
                         Spacer(Modifier.width(4.dp))
-                        TextButton(onClick = {}) {
+                        TextButton(
+                            onClick = {},
+                            enabled = previewReady
+                        ) {
                             Text(stringResource(R.string.restore_replace_everything))
                         }
                     }
@@ -344,12 +372,13 @@ private fun SettingsSectionHeader(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             Icon(
                 imageVector = if (expanded) {
                     Icons.Default.KeyboardArrowDown
@@ -362,9 +391,9 @@ private fun SettingsSectionHeader(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.titleSmall
             )
+            }
         }
     }
 }

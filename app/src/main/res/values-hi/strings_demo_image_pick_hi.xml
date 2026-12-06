@@ -20,8 +20,10 @@
     <!-- संपादक में दिखाई गई नमूना श्रेणी। -->
     <string name="demo_image_pick_category">जीव विज्ञान</string>
 
-    <!-- चुनने के बाद चित्र फ़ील्ड में दिखाया गया नमूना फ़ाइल नाम। -->
-    <string name="demo_image_pick_sample_name">cell-diagram.jpg</string>
+    <!-- चुनने के बाद चित्र फ़ील्ड में रखा गया मान। असली फ़ील्ड चित्र को डेटा URI
+         के रूप में रखती है, कोई फ़ाइल नाम नहीं, इसलिए दृश्य उसी तरह का मान
+         (छोटा किया हुआ) दिखाता है। -->
+    <string name="demo_image_pick_sample_name">data:image/png;base64,iVBORw0KGgoAAAANSUhEUg…</string>
 
     <!-- प्रीव्यू प्लेसहोल्डर फ्रेम के अंदर दिखाया गया लेबल। -->
     <string name="demo_image_pick_preview_label">चित्र का प्रीव्यू</string>

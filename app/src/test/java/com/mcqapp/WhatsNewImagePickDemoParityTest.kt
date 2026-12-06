@@ -10,10 +10,13 @@ import java.io.File
  * Parity guards for the image-pick what's-new demo scene (id: image_pick).
  *
  * The scene redraws the editor's image-insert flow out of its own composables,
- * and nothing structural pins that redraw to what actually ships. These read the
+ * so nothing structural pins that redraw to what actually ships. These read the
  * source instead and anchor on the real editor strings the editor chrome and
- * image block use. The string files are also checked for one-for-one en/hi key
- * parity so the demo never ships a missing translation.
+ * image block use, and on the fidelity fixes the review found: the scene fits
+ * the stage, the top bar has no Save/Delete icons, the menu is a popup under the
+ * button, and the field holds a data-URI value after a pick. The string files
+ * are also checked for one-for-one en/hi key parity so the demo never ships a
+ * missing translation.
  */
 class WhatsNewImagePickDemoParityTest {
 
@@ -59,6 +62,76 @@ class WhatsNewImagePickDemoParityTest {
         assertTrue("final frame must show the picked image", scene.contains("picked = true"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
         assertTrue("the scene must render the preview placeholder label", scene.contains("R.string.demo_image_pick_preview_label"))
+    }
+
+    @Test
+    fun theTopBarCarriesNoSaveOrDeleteIcon() {
+        val scene = source()
+        val topBar = scene.substringAfter("private fun EditorTopBar()").substringBefore("private fun BlockRow")
+        // The real editor top bar is Back, the queue position and Prev/Next
+        // only: Save and Delete are bottom-row actions, and this scene keeps
+        // them out altogether.
+        assertTrue("the top bar must keep Back", topBar.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertFalse("the top bar must not draw a delete icon", topBar.contains("Icons.Default.Delete"))
+        assertFalse("the top bar must not draw a save check icon", topBar.contains("Icons.Default.Check"))
+    }
+
+    @Test
+    fun theSceneIsDrawnAsAPlainEditorScreen() {
+        val scene = source()
+        // The real editor is a plain full-width screen, not a rounded bordered
+        // "phone" surface.
+        assertFalse("the scene must not draw a rounded phone border", scene.contains("MaterialTheme.shapes.medium"))
+        assertFalse(
+            "the scene must not draw its own outline border",
+            scene.contains("BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)")
+        )
+    }
+
+    @Test
+    fun theImageFieldHoldsADataUriValue() {
+        val scene = source()
+        // The real field stores the encoded image as a data URI, so the scene's
+        // value is the same kind of value rather than a file name.
+        val en = File("src/main/res/values/strings_demo_image_pick.xml").readText()
+        assertTrue(
+            "the picked value must be a data URI",
+            en.contains("data:image/png;base64,")
+        )
+        assertFalse("the picked value must not be a file name", en.contains("cell-diagram.jpg"))
+        assertTrue(
+            "the scene must read the shared string for the field value",
+            scene.contains("R.string.demo_image_pick_sample_name")
+        )
+    }
+
+    @Test
+    fun theSceneFitsTheStageWithTheMenuAsAPopup() {
+        val scene = source()
+        // A scrolling scene hands FittedDemo its full content height, so the
+        // scene must not scroll; the menu is a popup card under the button, so
+        // it never pushes the form down either.
+        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        assertTrue(
+            "the scene must reserve room for the popup menu",
+            scene.contains("BLOCK_MENU_RESERVE")
+        )
+        assertTrue(
+            "the menu must be drawn as a popup card",
+            scene.contains("AddBlockMenuCard(targets = targets)")
+        )
+        // The menu is a sibling of the form, not a child of the form column:
+        // the form's own reserve is the last thing it draws before the overlay.
+        val reserve = scene.indexOf("Spacer(Modifier.height(BLOCK_MENU_RESERVE))")
+        val overlay = scene.indexOf("AddBlockMenuCard(targets = targets)")
+        assertTrue("the scene must reserve the menu's room", reserve > 0)
+        assertTrue(
+            "the menu must be drawn after the form column ends",
+            reserve < overlay
+        )
+        // The preview section of the editor is cut from this scene to keep the
+        // natural height near the stage height.
+        assertFalse("the scene must not draw the editor's preview section", scene.contains("R.string.preview"))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -69,8 +70,19 @@ class WhatsNewBreakReminderDemoParityTest {
         assertTrue(
             "the clock must show the real pause/resume and band labels",
             scene.contains("R.string.r2_study_pause") &&
-                scene.contains("R.string.r2_study_resume") &&
-                scene.contains("R.string.r2_study_band_good")
+                scene.contains("R.string.r2_study_resume")
+        )
+        // The band label is resolved through Study's own band resolver, so the
+        // scene can never claim a band the real rule does not give the reading
+        // it draws. This replaces the old literal-band assertion, which only
+        // checked that one band string was named somewhere in the file.
+        assertTrue(
+            "the band must come from Study's own resolver",
+            scene.contains("studyDwellBandRes(") && scene.contains("Study.dwellBand(")
+        )
+        assertFalse(
+            "the scene must not hardcode a band label",
+            scene.contains("stringResource(R.string.r2_study_band_")
         )
     }
 
@@ -87,8 +99,81 @@ class WhatsNewBreakReminderDemoParityTest {
         assertTrue("final frame must show the break state", scene.contains("onBreak = true"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
         assertTrue("scene must model the on-break state", scene.contains("var onBreak"))
-        // Nitty-gritty: the header carries the study clock icon like the real screen.
-        assertTrue("scene must draw the study timer icon", scene.contains("Icons.Outlined.Timer"))
+        // Nitty-gritty: the header carries the study clock icon like the real
+        // screen, which draws the FILLED timer. The guard used to require the
+        // outlined variant, which froze the drift instead of catching it.
+        assertTrue("scene must draw the study timer icon", scene.contains("Icons.Default.Timer"))
+        assertFalse(
+            "the clock must not draw Study's outlined timer variant",
+            scene.contains("Icons.Outlined.Timer")
+        )
+    }
+
+    @Test
+    fun theHeaderKeepsStudysIconOrder() {
+        val scene = source()
+        // Study's header order is back, title, overflow, bookmark, Done
+        // (StudyScreen.kt:1090-1241).
+        val back = scene.indexOf("Icons.AutoMirrored.Filled.ArrowBack")
+        val overflow = scene.indexOf("Icons.Default.MoreVert")
+        val bookmark = scene.indexOf("Icons.Default.BookmarkBorder")
+        assertTrue("the back arrow must come first", back >= 0)
+        assertTrue(
+            "the overflow must come before the bookmark",
+            overflow in 0 until bookmark && back < overflow
+        )
+    }
+
+    @Test
+    fun theClockTintFollowsTheBandItsReadingEarns() {
+        val scene = source()
+        // The tint comes from the band colours by band, not a blanket primary.
+        assertTrue("the clock must use the band colours", scene.contains("clockBandColors()"))
+        assertTrue("the band must come from the real rule", scene.contains("Study.dwellBand("))
+        assertFalse(
+            "the clock must not be tinted with a blanket primary",
+            scene.contains("tint = MaterialTheme.colorScheme.primary")
+        )
+        // The reading is formatted by the real clock formatter.
+        assertTrue(scene.contains("Dwell.format("))
+        assertFalse("the reading must not be a demo string", scene.contains("demo_break_reminder_clock_time"))
+    }
+
+    @Test
+    fun theHeaderShowsThePaperTitleAndNoSubtitle() {
+        val scene = source()
+        // The real header's first line is the paper title; the second line is
+        // the scope label, which a whole-paper sitting does not have.
+        assertTrue(
+            "the header must show the paper title",
+            scene.contains("R.string.demo_break_reminder_paper_title")
+        )
+        assertFalse(
+            "the header must not be titled with the mode name",
+            scene.contains("stringResource(R.string.study)")
+        )
+        assertFalse(
+            "the invented subtitle must be gone",
+            scene.contains("demo_break_reminder_paper_subtitle")
+        )
+    }
+
+    @Test
+    fun theCardDrawsTheRealStudyCard() {
+        val scene = source()
+        // The reason chip, Study's option rows and the filled Check button.
+        assertTrue("the card must carry a real reason chip", scene.contains("R.string.new_question"))
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertTrue("the footer must be the real filled Check button", scene.contains("R.string.check"))
+        assertFalse(
+            "the stand-in check label must be gone",
+            scene.contains("demo_break_reminder_check_hint")
+        )
+        assertFalse("the card must not draw a divider", scene.contains("HorizontalDivider"))
+        // The inert clock column says so.
+        assertTrue(scene.contains("stays inert on purpose"))
     }
 
     @Test
@@ -99,14 +184,12 @@ class WhatsNewBreakReminderDemoParityTest {
             "demo_break_reminder_title",
             "demo_break_reminder_body",
             "demo_break_reminder_demo_description",
-            "demo_break_reminder_paper_subtitle",
-            "demo_break_reminder_clock_time",
+            "demo_break_reminder_paper_title",
             "demo_break_reminder_card_question",
             "demo_break_reminder_option_a",
             "demo_break_reminder_option_b",
             "demo_break_reminder_option_c",
-            "demo_break_reminder_option_d",
-            "demo_break_reminder_check_hint"
+            "demo_break_reminder_option_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

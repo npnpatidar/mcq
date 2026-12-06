@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,17 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
 /** The Take a break action the script taps. */
@@ -68,6 +76,9 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var showBreak by remember { mutableStateOf(false) }
     var onBreak by remember { mutableStateOf(false) }
+    // The reading the clock shows; the display is formatted by the real clock
+    // formatter, so the scene cannot drift into a spelling Study does not write.
+    var clockSeconds by remember { mutableStateOf(34L) }
 
     DemoLoop(
         active = active,
@@ -105,6 +116,7 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
             StudyHeader(
                 showBreak = showBreak,
                 onBreak = onBreak,
+                clockSeconds = clockSeconds,
                 targets = targets
             )
             StudyQuestionCard(
@@ -127,9 +139,22 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
 private fun StudyHeader(
     showBreak: Boolean,
     onBreak: Boolean,
+    clockSeconds: Long,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
+    // The clock wears the band its own reading earns under the real rule:
+    // 34 s is past the 6 s Easy cut and under the 60 s Hard cut, so it is the
+    // Good band — never a blanket primary tint (StudyScreen.kt:1068-1080).
+    val clockColors = clockBandColors()
+    val dwellBand = Study.dwellBand(clockSeconds, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -140,7 +165,8 @@ private fun StudyHeader(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            // Top bar: back, paper title, bookmark, and Done for now.
+            // Top bar, in Study's order: back, paper title, overflow, bookmark,
+            // Done for now (StudyScreen.kt:1090-1241).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -150,29 +176,24 @@ private fun StudyHeader(
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.study),
+                        text = stringResource(R.string.demo_break_reminder_paper_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = stringResource(R.string.demo_break_reminder_paper_subtitle),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // No second line: the real header shows the scope label here,
+                    // and a whole-paper sitting has none.
                 }
                 Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.bookmark_question),
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.suspend_card_actions),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = null,
+                    imageVector = Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(R.string.bookmark_question),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
@@ -206,18 +227,27 @@ private fun StudyHeader(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                // The clock column stays inert on purpose: the real clock is a
+                // 48 dp tap target that pauses the time, and this scene's
+                // subject is the break strip, so it draws the tap target and
+                // says here that it does not fire.
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Outlined.Timer,
+                            // The same filled Timer the Study clock draws
+                            // (StudyScreen.kt:1312).
+                            imageVector = Icons.Default.Timer,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = clockColor,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.demo_break_reminder_clock_time),
-                            color = MaterialTheme.colorScheme.primary,
+                            text = Dwell.format(clockSeconds),
+                            color = clockColor,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
                         )
@@ -227,17 +257,17 @@ private fun StudyHeader(
                             stringResource(
                                 R.string.r2_study_clock_state_paused,
                                 stringResource(R.string.r2_study_resume),
-                                stringResource(R.string.r2_study_band_good),
+                                bandLabel,
                                 stringResource(R.string.clock_paused)
                             )
                         } else {
                             stringResource(
                                 R.string.r2_study_clock_state,
                                 stringResource(R.string.r2_study_pause),
-                                stringResource(R.string.r2_study_band_good)
+                                bandLabel
                             )
                         },
-                        color = MaterialTheme.colorScheme.primary,
+                        color = clockColor,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -286,56 +316,69 @@ private fun StudyHeader(
     }
 }
 
-/** A stand-in for the study question card visible behind the break reminder. */
+/**
+ * The question card behind the break reminder, drawn like the real Study card:
+ * the reason chip Study draws above a new question, Study's option rows, and
+ * the filled Check button of the fixed footer (StudyScreen.kt:1437-1536 and
+ * 905-923). No divider and no stand-in label.
+ */
 @Composable
 private fun StudyQuestionCard(modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = stringResource(R.string.demo_break_reminder_card_question),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(10.dp))
-            DemoOption(R.string.demo_break_reminder_option_a)
-            DemoOption(R.string.demo_break_reminder_option_b)
-            DemoOption(R.string.demo_break_reminder_option_c)
-            DemoOption(R.string.demo_break_reminder_option_d)
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.demo_break_reminder_check_hint),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
-            )
+    Column(modifier = modifier) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = stringResource(R.string.new_question),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.demo_break_reminder_card_question),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                DemoOption(R.string.demo_break_reminder_option_a)
+                DemoOption(R.string.demo_break_reminder_option_b)
+                DemoOption(R.string.demo_break_reminder_option_c)
+                DemoOption(R.string.demo_break_reminder_option_d)
+            }
+        }
+        // The fixed footer Study keeps below the card.
+        Button(
+            onClick = {},
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Text(stringResource(R.string.check))
         }
     }
 }
 
-/** One quiet answer-option row, to make the study card read like a real one. */
+/** One option row, drawn like Study's: the shared mark in its 32 dp slot and
+    bodyLarge text over a 48 dp minimum height. */
 @Composable
 private fun DemoOption(textRes: Int, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.extraSmall,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.size(18.dp)
-        ) {}
-        Spacer(Modifier.width(10.dp))
+        OptionMark(mark = "○", color = MaterialTheme.colorScheme.onSurface)
         Text(
             text = stringResource(textRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
         )
     }
 }

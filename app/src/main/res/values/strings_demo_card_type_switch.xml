@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_card_type_switch_demo_description">Live demo: the Browse list of a paper. A multiple-choice question is opened in the editor, the Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard with its answer on the back.</string>
+    <string name="demo_card_type_switch_demo_description">Live demo: the Browse list of a paper. A multiple-choice question is opened in the editor, the Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard: the options are gone and the back is empty, ready for the answer.</string>
 
     <!-- Paper name shown on the Browse screen in the demo. -->
     <string name="demo_card_type_switch_paper_name">Science</string>
@@ -29,4 +29,10 @@
     <string name="demo_card_type_switch_other_question">How many planets are in the Solar System?</string>
     <string name="demo_card_type_switch_other_option_one">Seven</string>
     <string name="demo_card_type_switch_other_option_two">Eight</string>
+
+    <!-- A third question in the Browse list, so the two scene phases stay near
+         one height and the stage does not rescale between them. -->
+    <string name="demo_card_type_switch_third_question">Which gas do plants absorb from the air?</string>
+    <string name="demo_card_type_switch_third_option_one">Oxygen</string>
+    <string name="demo_card_type_switch_third_option_two">Carbon dioxide</string>
 </resources>

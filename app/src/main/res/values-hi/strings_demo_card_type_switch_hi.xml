@@ -14,7 +14,7 @@
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
          सकता। -->
-    <string name="demo_card_type_switch_demo_description">सजीव डेमो: किसी पेपर की Browse सूची। एक बहुविकल्पीय सवाल संपादक में खोला जाता है, फ़्लैशकार्ड प्रकार टैप किया जाता है, विकल्प हटाने से पहले पुष्टि पूछी जाती है, बदलें टैप होता है, और सवाल फ़्लैशकार्ड बन जाता है जिसका उत्तर पीछे लिखा होता है।</string>
+    <string name="demo_card_type_switch_demo_description">सजीव डेमो: किसी पेपर की Browse सूची। एक बहुविकल्पीय सवाल संपादक में खोला जाता है, फ़्लैशकार्ड प्रकार टैप किया जाता है, विकल्प हटाने से पहले पुष्टि पूछी जाती है, बदलें टैप होता है, और सवाल फ़्लैशकार्ड बन जाता है: विकल्प चले जाते हैं और पीछे खाली होता है, जो उत्तर के लिए तैयार है।</string>
 
     <!-- डेमो में Browse स्क्रीन पर दिखने वाला पेपर नाम। -->
     <string name="demo_card_type_switch_paper_name">विज्ञान</string>
@@ -28,4 +28,10 @@
     <string name="demo_card_type_switch_other_question">सौरमंडल में कितने ग्रह हैं?</string>
     <string name="demo_card_type_switch_other_option_one">सात</string>
     <string name="demo_card_type_switch_other_option_two">आठ</string>
+
+    <!-- Browse सूची में तीसरा सवाल, ताकि दोनों दृश्य चरण एक ही ऊँचाई के करीब
+         रहें और मंच के बीच स्केल न बदले। -->
+    <string name="demo_card_type_switch_third_question">पौधे हवा से कौन-सी गैस लेते हैं?</string>
+    <string name="demo_card_type_switch_third_option_one">ऑक्सीजन</string>
+    <string name="demo_card_type_switch_third_option_two">कार्बन डाइऑक्साइड</string>
 </resources>

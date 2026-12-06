@@ -193,6 +193,18 @@ private fun FakeBrowseScreen(targets: DemoTargets) {
                 ),
                 modifier = Modifier
             )
+            Spacer(Modifier.height(8.dp))
+            // A third row keeps the Browse phase near the editor phase's
+            // height, so the stage does not rescale when the question opens.
+            FakeBrowseQuestionRow(
+                index = 3,
+                questionRes = R.string.demo_card_type_switch_third_question,
+                optionResList = listOf(
+                    R.string.demo_card_type_switch_third_option_one,
+                    R.string.demo_card_type_switch_third_option_two
+                ),
+                modifier = Modifier
+            )
         }
     }
 }
@@ -360,17 +372,18 @@ private fun FakeEditorScreen(
                     readOnly = true,
                     label = { Text(stringResource(R.string.question)) },
                     modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall,
                     minLines = 2,
                     maxLines = 3
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = stringResource(R.string.r2_editor_card_type),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !isFlashcard,
@@ -385,7 +398,7 @@ private fun FakeEditorScreen(
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
                 if (!isFlashcard) {
                     Text(
                         text = stringResource(R.string.options),
@@ -397,7 +410,7 @@ private fun FakeEditorScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
 
                     FakeOptionRow(
                         label = "A",
@@ -416,37 +429,64 @@ private fun FakeEditorScreen(
                         canMoveDown = false,
                         canRemove = false
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = {}) {
-                        Text(stringResource(R.string.add_option))
-                    }
                 } else {
+                    // The switch clears the options; the back is the card's
+                    // answer and it starts empty, exactly as the editor leaves
+                    // it. It is never pre-filled with a cleared option's text.
                     HorizontalDivider()
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.r2_editor_flashcard_back),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     OutlinedTextField(
-                        value = stringResource(R.string.demo_card_type_switch_option_two),
+                        value = "",
                         onValueChange = {},
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 2,
-                        maxLines = 3
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        minLines = 1,
+                        maxLines = 2
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.save))
+                // The real editor keeps difficulty and marks on the same form
+                // as the card-type picker, before the save row.
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FakeEditorField(
+                        label = stringResource(R.string.difficulty),
+                        value = stringResource(R.string.r2_editor_difficulty_medium),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FakeEditorField(
+                        label = stringResource(R.string.marks_default_1),
+                        value = "1",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                // Save and Delete both live in the bottom row, as in the real
+                // editor: the delete is an icon whose accessible name comes
+                // from the real string.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.save))
+                    }
+                    OutlinedButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete_question)
+                        )
+                    }
                 }
             }
         }
@@ -555,12 +595,55 @@ private fun FakeOptionRow(
             value = text,
             onValueChange = {},
             readOnly = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = MaterialTheme.typography.bodySmall,
             minLines = 1,
             maxLines = 2
         )
+    }
+}
+
+/**
+ * A compact read-only field that looks like the editor's dropdown/text fields:
+ * a label and a value with a trailing arrow, both drawn with the real tokens.
+ */
+@Composable
+private fun FakeEditorField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(4.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

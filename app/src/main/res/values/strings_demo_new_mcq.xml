@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_new_mcq_demo_description">Live demo: the Browse screen for a paper shows the question list and the Add question action. The finger taps Add question, the new-question editor opens, the question and answer choices are typed in, the correct answer is ticked, and Save is tapped to show a Saved confirmation.</string>
+    <string name="demo_new_mcq_demo_description">Live demo: the Browse screen for a paper shows the question list and the Add question action. The finger taps Add question, the new-question editor opens, the question and answer choices are typed in, the correct answer is ticked, and Save is tapped, which returns to the paper\'s list with the new question in it.</string>
 
     <!-- Paper title shown on the demo Browse screen. -->
     <string name="demo_new_mcq_paper_title">Science</string>
@@ -22,6 +22,7 @@
     <!-- Existing question rows shown in the demo Browse list. -->
     <string name="demo_new_mcq_list_q1">Which gas do plants absorb from the air?</string>
     <string name="demo_new_mcq_list_q2">What is the boiling point of water?</string>
+    <string name="demo_new_mcq_list_q3">Why is the sky blue?</string>
 
     <!-- Sample question text typed in the editor. -->
     <string name="demo_new_mcq_question_text">Which planet is known as the Red Planet?</string>
@@ -29,5 +30,4 @@
     <!-- Sample answer choices typed in the editor. -->
     <string name="demo_new_mcq_option_a">Venus</string>
     <string name="demo_new_mcq_option_b">Mars</string>
-    <string name="demo_new_mcq_option_c">Jupiter</string>
 </resources>

@@ -12,7 +12,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_new_mcq_demo_description">लाइव डेमो: पेपर की ब्राउज़ स्क्रीन प्रश्न सूची और प्रश्न जोड़ें कार्रवाई दिखाती है। उँगली प्रश्न जोड़ें टैप करती है, नया-प्रश्न संपादक खुलता है, प्रश्न और उत्तर विकल्प टाइप किए जाते हैं, सही उत्तर पर निशान लगता है, और सहेजा गया पुष्टि दिखाने के लिए सहेजें टैप किया जाता है।</string>
+    <string name="demo_new_mcq_demo_description">लाइव डेमो: पेपर की ब्राउज़ स्क्रीन प्रश्न सूची और प्रश्न जोड़ें कार्रवाई दिखाती है। उँगली प्रश्न जोड़ें टैप करती है, नया-प्रश्न संपादक खुलता है, प्रश्न और उत्तर विकल्प टाइप किए जाते हैं, सही उत्तर पर निशान लगता है, और सहेजें टैप होता है, जिससे नए प्रश्न के साथ पेपर की सूची पर वापस आ जाते हैं।</string>
 
     <!-- Paper title shown on the demo Browse screen. -->
     <string name="demo_new_mcq_paper_title">विज्ञान</string>
@@ -20,6 +20,7 @@
     <!-- Existing question rows shown in the demo Browse list. -->
     <string name="demo_new_mcq_list_q1">पौधे हवा से कौन-सी गैस लेते हैं?</string>
     <string name="demo_new_mcq_list_q2">पानी का क्वथनांक क्या है?</string>
+    <string name="demo_new_mcq_list_q3">आकाश नीला क्यों दिखता है?</string>
 
     <!-- Sample question text typed in the editor. -->
     <string name="demo_new_mcq_question_text">किस ग्रह को लाल ग्रह कहा जाता है?</string>
@@ -27,5 +28,4 @@
     <!-- Sample answer choices typed in the editor. -->
     <string name="demo_new_mcq_option_a">शुक्र</string>
     <string name="demo_new_mcq_option_b">मंगल</string>
-    <string name="demo_new_mcq_option_c">बृहस्पति</string>
 </resources>

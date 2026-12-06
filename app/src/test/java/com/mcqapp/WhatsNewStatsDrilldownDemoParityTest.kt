@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -72,9 +73,14 @@ class WhatsNewStatsDrilldownDemoParityTest {
     @Test
     fun theSceneDrillsDownAndEndsOnTheDetailSheet() {
         val scene = source()
-        // The script starts on the Progress tab (main stats screen), then
-        // narrows scope, opens Retention, taps a category row, and shows details.
-        assertTrue("the scene must start on the Progress tab", scene.contains("tab = TAB_PROGRESS"))
+        // The script starts on the Overview tab (the real default), then switches
+        // to Progress, narrows scope, opens Retention, taps a category row, and
+        // shows details.
+        assertTrue(
+            "the scene must start on the Overview tab",
+            scene.contains("var tab by remember { mutableIntStateOf(TAB_OVERVIEW) }")
+        )
+        assertTrue("the script must switch to the Progress tab", scene.contains("tab = TAB_PROGRESS"))
         assertTrue("the scene must switch to the paper scope", scene.contains("scopePaperSelected = true"))
         assertTrue("the scene must open the Retention tab", scene.contains("tab = TAB_RETENTION"))
         assertTrue("the scene must open the detail sheet", scene.contains("showSheet = true"))
@@ -90,6 +96,19 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "the scene must point at the category row target",
             scene.contains("TARGET_CATEGORY_ROW")
         )
+        // The tab row lists all nine Statistics tabs.
+        val tabs = listOf(
+            "tab_overview", "tab_retention", "tab_workload", "tab_sessions",
+            "tab_memory", "tab_cards", "tab_guessing", "tab_tests", "tab_progress"
+        )
+        tabs.forEach { tab ->
+            assertTrue("the tab row must list $tab", scene.contains("R.string.$tab"))
+        }
+        // The tab row keeps its default divider, like the real screen.
+        assertFalse(
+            "the tab row must not drop its divider",
+            scene.contains("divider = {}")
+        )
         // The final frame is the explanatory frame: the detail sheet stays open
         // with the finger hidden.
         val finalFrame = scene.substringAfter("finalFrame = {").substringBefore("script = {")
@@ -97,6 +116,50 @@ class WhatsNewStatsDrilldownDemoParityTest {
         assertTrue("final frame must select the Retention tab", finalFrame.contains("tab = TAB_RETENTION"))
         assertTrue("final frame must show the detail sheet", finalFrame.contains("showSheet = true"))
         assertTrue("final frame must hide the finger", finalFrame.contains("finger.hide()"))
+    }
+
+    @Test
+    fun theSceneAndItsSheetMatchTheRealScreen() {
+        val scene = source()
+        // The detail sheet carries the three lines the real sheet shows: the
+        // fast stability and the two history summary lines.
+        assertTrue(
+            "the sheet must show the real fast-stability label",
+            scene.contains("R.string.stats_stability_fast_label")
+        )
+        assertTrue(
+            "the sheet must show the real again-rate summary line",
+            scene.contains("R.string.stats_card_again_rate")
+        )
+        assertTrue(
+            "the sheet must show the real mean-time summary line",
+            scene.contains("R.string.stats_card_mean_time")
+        )
+        // The real sheet is a modal bottom sheet: no drag handle.
+        assertFalse(
+            "the sheet must not draw a drag handle",
+            scene.contains("width(32.dp)") && scene.contains("height(4.dp)")
+        )
+        // The KPI tile keeps the real shape: no two-line cap, and the delta row.
+        assertFalse(
+            "the KPI tile must not cap its label at two lines",
+            scene.contains("maxLines = 2")
+        )
+        // The Overview tab shows a real stats string, not the what's-new body.
+        assertFalse(
+            "the Overview preview must not re-use the what's-new card body",
+            scene.contains("R.string.demo_stats_drilldown_body")
+        )
+        assertTrue(
+            "the Overview preview must use a real stats string",
+            scene.contains("R.string.stats_honest_headline_title")
+        )
+        // Height rule: the stage measures the scene's full content height, so an
+        // inner scroll hands the fit everything and the whole scene shrinks.
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
+        )
     }
 
     @Test

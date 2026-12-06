@@ -14,21 +14,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +44,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,9 @@ private const val TARGET_CELL_5 = "jump-cell-5"
 
 /** The option the finger selects after jumping to question 9. */
 private const val TARGET_Q9_OPTION = "q9-option-a"
+
+/** The bookmark toggle in the top bar. */
+private const val TARGET_BOOKMARK = "bookmark"
 
 /** Number of questions shown in the demo grid. */
 private const val QUESTION_COUNT = 12
@@ -79,15 +85,13 @@ private data class StrictJumpGridQuestion(
 private val Q5_OPTIONS = listOf(
     StrictJumpGridOption("A", R.string.demo_strict_jump_grid_q5_a),
     StrictJumpGridOption("B", R.string.demo_strict_jump_grid_q5_b),
-    StrictJumpGridOption("C", R.string.demo_strict_jump_grid_q5_c),
-    StrictJumpGridOption("D", R.string.demo_strict_jump_grid_q5_d)
+    StrictJumpGridOption("C", R.string.demo_strict_jump_grid_q5_c)
 )
 
 private val Q9_OPTIONS = listOf(
     StrictJumpGridOption("A", R.string.demo_strict_jump_grid_q9_a, TARGET_Q9_OPTION),
     StrictJumpGridOption("B", R.string.demo_strict_jump_grid_q9_b),
-    StrictJumpGridOption("C", R.string.demo_strict_jump_grid_q9_c),
-    StrictJumpGridOption("D", R.string.demo_strict_jump_grid_q9_d)
+    StrictJumpGridOption("C", R.string.demo_strict_jump_grid_q9_c)
 )
 
 private val QUESTIONS = listOf(
@@ -117,6 +121,7 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
     var showGrid by remember { mutableStateOf(false) }
     var currentNumber by remember { mutableIntStateOf(5) }
     var q9Selected by remember { mutableStateOf<String?>(null) }
+    var bookmarked by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
@@ -124,6 +129,7 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
             // The explanatory frame: jumped to Q9 and the neutral grid is open.
             currentNumber = 9
             q9Selected = "A"
+            bookmarked = true
             showGrid = true
             finger.hide()
         },
@@ -131,6 +137,7 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
             showGrid = false
             currentNumber = 5
             q9Selected = null
+            bookmarked = false
             finger.hide()
             delay(900)
             // 1. Open the jump grid from the strict-mode toggle.
@@ -152,19 +159,24 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.tap()
             q9Selected = "A"
             delay(900)
-            // 5. Open the grid again to move to another question.
+            // 5. Bookmark it, so the top-bar toggle is seen in its set state.
+            finger.moveTo(targets.center(TARGET_BOOKMARK))
+            finger.tap()
+            bookmarked = true
+            delay(900)
+            // 6. Open the grid again to move to another question.
             finger.moveTo(targets.center(TARGET_TOGGLE))
             finger.tap()
             showGrid = true
             delay(900)
-            // 6. Jump back to question 5; the grid stays neutral.
+            // 7. Jump back to question 5; the grid stays neutral.
             finger.moveTo(targets.center(TARGET_CELL_5))
             delay(500)
             finger.tap()
             currentNumber = 5
             showGrid = false
             delay(900)
-            // 7. Open the grid one last time — the final resting state.
+            // 8. Open the grid one last time — the final resting state.
             finger.moveTo(targets.center(TARGET_TOGGLE))
             finger.tap()
             showGrid = true
@@ -183,7 +195,7 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
                 .fillMaxSize()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
-            StrictTopBar()
+            StrictTopBar(bookmarked = bookmarked, targets = targets)
             Spacer(Modifier.height(4.dp))
 
             if (showGrid) {
@@ -194,10 +206,8 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
             StrictQuestionBody(
                 question = question,
                 selectedKey = selectedKey,
-                targets = targets,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                compact = showGrid,
+                targets = targets
             )
 
             Spacer(Modifier.height(6.dp))
@@ -214,7 +224,7 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /** Top bar like the real strict test screen: back, title, save & exit, timer, bookmark. */
 @Composable
-private fun StrictTopBar() {
+private fun StrictTopBar(bookmarked: Boolean, targets: DemoTargets) {
     val timerLabel = stringResource(R.string.r2_test_time_remaining, 9, 42)
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -261,41 +271,66 @@ private fun StrictTopBar() {
             )
         }
         Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.Filled.BookmarkBorder,
-            contentDescription = stringResource(R.string.bookmark_question),
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp)
-        )
+        // The real toggle swaps to the filled bookmark with the primary tint.
+        IconToggleButton(
+            checked = bookmarked,
+            onCheckedChange = {},
+            modifier = Modifier
+                .size(48.dp)
+                .demoTarget(targets, TARGET_BOOKMARK)
+        ) {
+            Icon(
+                imageVector = if (bookmarked) Icons.Default.Bookmark
+                else Icons.Filled.BookmarkBorder,
+                contentDescription = stringResource(R.string.bookmark_question),
+                tint = if (bookmarked) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
-/** The question body: header, strict label, stem and options. */
+/**
+ * The question body: the dwell-clock header, the strict label, the stem, and
+ * the options. While the grid is open the body is compact — the learner is
+ * choosing a question, so the stage keeps the grid and the stem only.
+ */
 @Composable
 private fun StrictQuestionBody(
     question: StrictJumpGridQuestion,
     selectedKey: String?,
-    targets: DemoTargets,
-    modifier: Modifier = Modifier
+    compact: Boolean,
+    targets: DemoTargets
 ) {
     val progress = stringResource(R.string.question_progress_text, question.number, QUESTION_COUNT)
     val marks = stringResource(R.string.marks_one, "1")
     val here = stringResource(R.string.dwell_here, "0:42")
+    // The clock control's spoken label, hoisted out of the semantics lambda
+    // (that lambda is not composable).
+    val clockLabel = stringResource(R.string.question_clock)
+    val clockState = stringResource(R.string.clock_running)
     Card(
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors()
     ) {
-        Column(
-            modifier = Modifier
-                .padding(10.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = "$progress · $marks · $here",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(2.dp))
+        Column(modifier = Modifier.padding(10.dp)) {
+            // The real header is a 48 dp control that pauses the dwell clock.
+            TextButton(
+                onClick = {},
+                modifier = Modifier
+                    .height(48.dp)
+                    .semantics {
+                        contentDescription = clockLabel
+                        stateDescription = clockState
+                    }
+            ) {
+                Text(
+                    text = "$progress · $marks · $here",
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
                 text = stringResource(R.string.strict_exam_aids_hidden_until_submit),
                 style = MaterialTheme.typography.labelSmall,
@@ -307,29 +342,29 @@ private fun StrictQuestionBody(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                question.options.forEach { option ->
-                    OptionRow(
-                        key = option.key,
-                        text = stringResource(option.textRes),
-                        selected = option.key == selectedKey,
-                        modifier = if (option.target != null) {
-                            Modifier.demoTarget(targets, option.target)
-                        } else {
-                            Modifier
-                        }
-                    )
+            if (!compact) {
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    question.options.forEach { option ->
+                        OptionRow(
+                            text = stringResource(option.textRes),
+                            selected = option.key == selectedKey,
+                            modifier = if (option.target != null) {
+                                Modifier.demoTarget(targets, option.target)
+                            } else {
+                                Modifier
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** One option row. Drawn like the real test option row (radio + text). */
+/** One option row, drawn like the real test option row (radio + text, no letters). */
 @Composable
 private fun OptionRow(
-    key: String,
     text: String,
     selected: Boolean,
     modifier: Modifier = Modifier
@@ -349,41 +384,41 @@ private fun OptionRow(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    Surface(
+    Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = container,
-        border = BorderStroke(1.dp, border)
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(selected = selected, onClick = null)
-            Spacer(Modifier.width(2.dp))
-            Text(
-                text = "$key.",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor
-            )
-            Spacer(Modifier.width(6.dp))
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = contentColor
+                style = MaterialTheme.typography.bodyLarge,
+                color = contentColor,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 /**
- * The strict-mode jump grid. Every cell uses the same neutral surface, like the
- * real test: no answered/flagged feedback, only question numbers.
+ * The strict-mode jump grid, built with the real palette's own rule: an
+ * adaptive 44 dp column grid in a fixed 180 dp box, so the visible rows follow
+ * the device width exactly as they do on the test screen. Every cell uses the
+ * same neutral surface, like strict mode: only the position is shown, never
+ * answered or flagged status.
  */
 @Composable
 private fun StrictJumpGridCard(targets: DemoTargets) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors()
+    ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Text(
                 text = stringResource(R.string.questions),
@@ -392,37 +427,33 @@ private fun StrictJumpGridCard(targets: DemoTargets) {
             Spacer(Modifier.height(8.dp))
             val cellBg = MaterialTheme.colorScheme.surfaceVariant
             val cellFg = MaterialTheme.colorScheme.onSurfaceVariant
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (rowStart in 0 until QUESTION_COUNT step 4) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(44.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(
+                    count = QUESTION_COUNT,
+                    key = { index -> index + 1 }
+                ) { index ->
+                    val number = index + 1
+                    val cellModifier = when (number) {
+                        9 -> Modifier.size(48.dp).demoTarget(targets, TARGET_CELL_9)
+                        5 -> Modifier.size(48.dp).demoTarget(targets, TARGET_CELL_5)
+                        else -> Modifier.size(48.dp)
+                    }
+                    Box(
+                        modifier = cellModifier.background(cellBg, RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        for (offset in 0 until 4) {
-                            val number = rowStart + offset + 1
-                            if (number <= QUESTION_COUNT) {
-                                val cellModifier = when (number) {
-                                    9 -> Modifier.size(48.dp).demoTarget(targets, TARGET_CELL_9)
-                                    5 -> Modifier.size(48.dp).demoTarget(targets, TARGET_CELL_5)
-                                    else -> Modifier.size(48.dp)
-                                }
-                                Box(
-                                    modifier = cellModifier.background(
-                                        cellBg,
-                                        RoundedCornerShape(8.dp)
-                                    ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = (number).toString(),
-                                        color = cellFg,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            } else {
-                                Spacer(Modifier.size(48.dp))
-                            }
-                        }
+                        Text(
+                            text = number.toString(),
+                            color = cellFg,
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
             }
@@ -430,13 +461,14 @@ private fun StrictJumpGridCard(targets: DemoTargets) {
     }
 }
 
-/** Bottom bar like the real strict test screen: Previous, jump toggle + position, Next. */
+/** Bottom bar like the real strict test screen: Previous, jump toggle + position, Next or Submit. */
 @Composable
 private fun StrictBottomBar(
     currentNumber: Int,
     showGrid: Boolean,
     targets: DemoTargets
 ) {
+    val isLast = currentNumber == QUESTION_COUNT
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -467,12 +499,23 @@ private fun StrictBottomBar(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Button(onClick = {}) {
-            Text(
-                text = stringResource(R.string.next),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        // The real bottom bar offers Submit on the last question.
+        if (isLast) {
+            Button(onClick = {}) {
+                Text(
+                    text = stringResource(R.string.submit),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Button(onClick = {}) {
+                Text(
+                    text = stringResource(R.string.next),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

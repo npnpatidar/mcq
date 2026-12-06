@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -23,10 +22,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,12 +49,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.FsrsOptimizer
 import kotlinx.coroutines.delay
 
 /** The "Restore defaults" action in the FSRS area. */
 private const val TARGET_RESTORE_DEFAULTS = "restore-defaults"
 /** Fixed anchor (outside the scrolled content) for scroll-gesture positioning. */
 private const val TARGET_SCENE_CENTER = "scene-center"
+
+/**
+ * The visible height of the settings content. The whole Settings screen is far
+ * longer than the What's-new stage, so the scene shows it through a fixed
+ * viewport and scrolls the FSRS area into view — the same reading a learner
+ * gets by scrolling the real screen.
+ */
+private const val SETTINGS_VIEWPORT = 420
+
+/** The review count the scene's fitted result is built on: above the real gate. */
+private const val DEMO_FIT_POINTS = 1240
+private const val DEMO_FIT_CARDS = 180
+
+/** The review-log count the scene reports, also above the real gate. */
+private const val DEMO_REVIEW_COUNT = DEMO_FIT_POINTS
 
 /**
  * The FSRS reset guardrail, played as a scene a script loops through.
@@ -64,9 +83,15 @@ private const val TARGET_SCENE_CENTER = "scene-center"
  * dialog with the warning visible. No reset is performed; the final frame holds
  * the guardrail dialog so the warning stays readable at rest.
  *
- * The scene uses the same strings the real Settings screen uses. The stage it
- * sits in clears the semantics and carries the written description instead,
- * because an animation cannot be read. The finger is theatre and never
+ * The scene uses the same strings the real Settings screen uses, and the real
+ * gate: the Optimize button only unlocks after FsrsOptimizer.MIN_REVIEWS reviews,
+ * so the fitted result on screen sits above that gate. The Appearance and Tests
+ * sections are drawn collapsed as stand-ins: the real screen expands them, and
+ * the FSRS-7 upgrade notice only appears after an upgrade that could not convert
+ * the old weights, so the scene does not claim that state.
+ *
+ * The stage it sits in clears the semantics and carries the written description
+ * instead, because an animation cannot be read. The finger is theatre and never
  * dispatches a touch; the script drives the scene's own state.
  */
 @Composable
@@ -143,7 +168,7 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.back),
                     modifier = Modifier.padding(12.dp).size(24.dp),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -155,11 +180,12 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                 )
             }
 
-            // Scrollable settings content (scroll is driven by the script).
+            // Scrollable settings content, shown through the fixed viewport (the
+            // scroll itself is driven by the script).
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .height(SETTINGS_VIEWPORT.dp)
                     .clipToBounds()
             ) {
                 Column(
@@ -221,6 +247,17 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             )
 
                             Spacer(Modifier.height(8.dp))
+                            // The daily goal block the real section carries above
+                            // the study-tuning controls.
+                            DemoSwitchRow(
+                                label = stringResource(R.string.daily_goal_title),
+                                help = stringResource(R.string.daily_goal_switch_help),
+                                checked = true
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            DailyGoalCountRow()
+
+                            Spacer(Modifier.height(8.dp))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(Modifier.height(8.dp))
 
@@ -234,9 +271,12 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                                 text = stringResource(R.string.target_retention_value, 90),
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            Spacer(Modifier.height(2.dp))
-                            // A static slider track to suggest the real control.
-                            DemoSliderTrack(fraction = 0.68f)
+                            Slider(
+                                value = 0.90f,
+                                onValueChange = {},
+                                valueRange = 0.75f..0.97f,
+                                steps = 21
+                            )
                             Text(
                                 text = stringResource(R.string.target_retention_help),
                                 style = MaterialTheme.typography.bodySmall,
@@ -250,13 +290,15 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             )
                             Spacer(Modifier.height(4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DemoFilterChip(
-                                    label = stringResource(R.string.memory_first),
-                                    selected = true
+                                FilterChip(
+                                    selected = true,
+                                    onClick = {},
+                                    label = { Text(stringResource(R.string.memory_first)) }
                                 )
-                                DemoFilterChip(
-                                    label = stringResource(R.string.explore_new_cards),
-                                    selected = false
+                                FilterChip(
+                                    selected = false,
+                                    onClick = {},
+                                    label = { Text(stringResource(R.string.explore_new_cards)) }
                                 )
                             }
                             Spacer(Modifier.height(2.dp))
@@ -291,14 +333,21 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = stringResource(R.string.optimize_fsrs_parameters_help, 400),
+                                // The real gate, straight from the optimizer: the
+                                // button unlocks after MIN_REVIEWS reviews.
+                                text = stringResource(
+                                    R.string.optimize_fsrs_parameters_help,
+                                    FsrsOptimizer.MIN_REVIEWS
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(6.dp))
                             Button(
                                 onClick = {},
-                                enabled = true,
+                                // The real button is disabled below the gate; the
+                                // scene's count sits above it.
+                                enabled = DEMO_REVIEW_COUNT >= FsrsOptimizer.MIN_REVIEWS,
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = ButtonDefaults.buttonColors()
                             ) {
@@ -306,10 +355,12 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
+                                // A fitted result the real screen can actually
+                                // show: above the MIN_REVIEWS gate.
                                 text = stringResource(
                                     R.string.optimize_fsrs_done,
-                                    120,
-                                    45,
+                                    DEMO_FIT_POINTS,
+                                    DEMO_FIT_CARDS,
                                     "0.3200",
                                     "0.2800"
                                 ),
@@ -448,7 +499,7 @@ private fun SectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
     }
 }
 
-/** A static switch row, mirroring the real settings switch row look. */
+/** A static switch row, mirroring the real settings switch row look. Help text renders in full, as on the real row. */
 @Composable
 private fun DemoSwitchRow(label: String, help: String, checked: Boolean) {
     Row(
@@ -460,9 +511,7 @@ private fun DemoSwitchRow(label: String, help: String, checked: Boolean) {
             Text(
                 help,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -470,62 +519,42 @@ private fun DemoSwitchRow(label: String, help: String, checked: Boolean) {
     }
 }
 
-/** A static slider track stand-in (visual only, no interaction). */
+/** The daily goal count row, drawn like the real stepper: field between Add and Remove. */
 @Composable
-private fun DemoSliderTrack(fraction: Float) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(20.dp),
-        contentAlignment = Alignment.CenterStart
+private fun DailyGoalCountRow() {
+    val label = stringResource(R.string.daily_goal_count_label)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Track.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(2.dp)
-                )
-        )
-        // Filled portion.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .height(4.dp)
-                .background(
-                    MaterialTheme.colorScheme.primary,
-                    RoundedCornerShape(2.dp)
-                )
-        )
-        // Thumb.
-        Box(modifier = Modifier.fillMaxWidth(fraction)) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(20.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.daily_goal_count_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-}
-
-/** A small static filter chip stand-in. */
-@Composable
-private fun DemoFilterChip(label: String, selected: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surface,
-        border = if (selected) null else ButtonDefaults.outlinedButtonBorder(enabled = true)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.Remove,
+                contentDescription = stringResource(R.string.decrease_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedTextField(
+            value = "20",
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            modifier = Modifier.width(88.dp)
         )
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = stringResource(R.string.increase_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

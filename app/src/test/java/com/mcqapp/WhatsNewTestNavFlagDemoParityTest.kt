@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -91,17 +92,137 @@ class WhatsNewTestNavFlagDemoParityTest {
         // must pass all five arguments — with only two, opening the demo crashed
         // with MissingFormatArgumentException for %3$d. Pure-JVM tests cannot
         // format Android resources, so this guards the call by source parity:
-        // both call sites (submit confirmation and summary) must pass
-        // answeredCount, questionCount, correctCount, wrongCount, skippedCount.
+        // the summary's call must pass answeredCount, questionCount,
+        // correctCount, wrongCount, skippedCount.
         val scene = source("TestNavFlagDemo.kt")
         val normalized = scene.replace(Regex("\\s+"), " ")
         val call =
             "R.string.report_answered_line, answeredCount, questionCount, " +
                 "correctCount, wrongCount, skippedCount"
         assertEquals(
-            "both report_answered_line calls must pass all 5 arguments",
-            2,
+            "the report_answered_line call must pass all 5 arguments",
+            1,
             normalized.split(call).size - 1
+        )
+    }
+
+    @Test
+    fun theSubmitDialogUsesTheTestDialogsOwnLines() {
+        val scene = source("TestNavFlagDemo.kt")
+        // The real dialog builds its body from SubmitSummary.parts, so every
+        // line string it can render is the dialog's own — not the result
+        // screen's report_answered_line / report_score_line.
+        assertTrue(
+            "the dialog must render the dialog's own answered line",
+            scene.contains("R.string.submit_answered_line")
+        )
+        assertTrue(
+            "the dialog must render the dialog's own unanswered line",
+            scene.contains("R.string.submit_unanswered_line")
+        )
+        assertTrue(
+            "the dialog must render the dialog's own flagged line",
+            scene.contains("R.string.submit_flagged_line")
+        )
+        assertTrue(
+            "the dialog must render the dialog's own slowest line",
+            scene.contains("R.string.submit_slowest_line")
+        )
+        assertTrue(
+            "the dialog must build its lines from SubmitSummary.parts",
+            scene.contains("SubmitSummary.parts(")
+        )
+        val dialog = scene.substringAfter("private fun SubmitConfirmCard(")
+            .substringBefore("private fun SummaryFrame(")
+        assertFalse(
+            "the dialog must not borrow the result screen's answered line",
+            dialog.contains("R.string.report_answered_line")
+        )
+        assertFalse(
+            "the dialog must not borrow the result screen's score line",
+            dialog.contains("R.string.report_score_line")
+        )
+    }
+
+    @Test
+    fun theDialogDismissOpensTheFlaggedReviewWhenAQuestionIsFlagged() {
+        val scene = source("TestNavFlagDemo.kt")
+        // The scene flags question 1, so the real dialog would dismiss with
+        // "Review flagged" rather than a plain Cancel.
+        assertTrue(
+            "the dialog must offer the real review-flagged dismiss action",
+            scene.contains("R.string.review_flagged")
+        )
+        assertTrue(
+            "the dismiss choice must depend on the flagged count",
+            scene.contains("if (flaggedCount > 0) R.string.review_flagged else R.string.cancel")
+        )
+        assertTrue(
+            "the dialog must keep Review answers inside the dialog body",
+            scene.contains("R.string.review_answers")
+        )
+    }
+
+    @Test
+    fun theSummaryFrameCarriesNoReviewAnswersControl() {
+        val scene = source("TestNavFlagDemo.kt")
+        // The real test screen navigates to the result screen on submit; the
+        // result screen has no "Review answers" control at all (the string
+        // lives only in the test submit dialog). The parked summary frame is a
+        // stand-in for that result screen, so it must not invent the control.
+        val summary = scene.substringAfter("private fun SummaryFrame(")
+        assertTrue(
+            "the summary frame must not draw a Review answers control",
+            !summary.contains("R.string.review_answers")
+        )
+        assertTrue(
+            "the summary frame must still show the real score line",
+            summary.contains("R.string.report_score_line")
+        )
+    }
+
+    @Test
+    fun theTopBarAndOptionsMatchTheRealTestScreen() {
+        val scene = source("TestNavFlagDemo.kt")
+        // A live sitting always shows Save & exit.
+        assertTrue(
+            "the top bar must show the real Save & exit action",
+            scene.contains("R.string.test_ux_save_and_exit")
+        )
+        // The countdown is the real mm:ss format with the real timer semantics.
+        assertTrue(
+            "the timer must use the real mm:ss format",
+            scene.contains("R.string.l_02d_02d")
+        )
+        assertTrue(
+            "the timer must carry the real time-remaining description",
+            scene.contains("R.string.r2_test_time_remaining")
+        )
+        // The real option row draws a radio button and the option text only;
+        // letters live in the export writers, never on screen.
+        assertFalse(
+            "the scene must not prefix option rows with letters",
+            scene.contains("text = \"\$key.\"")
+        )
+        // The real screen's second bottom row: Show answer + Submit test.
+        assertTrue(
+            "the in-progress view must show the real Show answer action",
+            scene.contains("R.string.show_answer")
+        )
+        assertTrue(
+            "the in-progress view must show the real Submit test action",
+            scene.contains("R.string.submit_test_2")
+        )
+    }
+
+    @Test
+    fun theSceneDoesNotScrollAnInnerBlock() {
+        val scene = source("TestNavFlagDemo.kt")
+        // Height rule: the stage measures the scene's full content height, so
+        // an inner scroll hands the fit everything and the whole scene shrinks.
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
         )
     }
 

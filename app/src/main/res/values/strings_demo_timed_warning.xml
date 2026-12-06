@@ -13,8 +13,8 @@
     <string name="demo_timed_warning_body">During a timed test, you get a warning when 1 minute is left before the test submits on its own.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. -->
-    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen, the timer counts down, turns red near the end, and a one-minute warning appears with a Dismiss button.</string>
+         read. A real run can join several thresholds into one warning line. -->
+    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen an option is selected, the timer counts down, turns red near the end, and a one-minute warning appears with a Dismiss button. A real run can show more than one warning on the same card.</string>
 
     <!-- The scene's own sample paper name, shown in the top bar like a real
          timed test. -->
@@ -28,5 +28,4 @@
     <string name="demo_timed_warning_option_a">2 atoms</string>
     <string name="demo_timed_warning_option_b">3 atoms</string>
     <string name="demo_timed_warning_option_c">4 atoms</string>
-    <string name="demo_timed_warning_option_d">5 atoms</string>
 </resources>

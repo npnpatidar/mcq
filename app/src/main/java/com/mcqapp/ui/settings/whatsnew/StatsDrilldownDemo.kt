@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,18 +15,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 /** The paper scope chip the script taps to narrow the statistics. */
 private const val TARGET_SCOPE_PAPER = "scope-paper"
 
-/** The Progress tab (initial screen) target. */
+/** The Progress tab the script switches to. */
 private const val TARGET_TAB_PROGRESS = "tab-progress"
 
 /** The Retention tab the script switches to. */
@@ -83,11 +83,12 @@ private const val TAB_PROGRESS = 8
  * shows that card's memory and review history. Each section appears only when
  * there is data to show.
  *
- * The scene starts on the main Statistics screen at the Progress tab, narrows
- * the scope to one paper, switches to the Retention tab, taps a weak category
- * row, and ends on the card details. The final frame holds the detail view so a
- * parked stage still shows the feature. The finger is theatre and never
- * dispatches a touch; the script drives the scene's own state.
+ * The scene starts on the main Statistics screen at the Overview tab — the tab
+ * the real screen opens on — switches to Progress, narrows the scope to one
+ * paper, switches to the Retention tab, taps a weak category row, and ends on
+ * the card details. The final frame holds the detail view so a parked stage
+ * still shows the feature. The finger is theatre and never dispatches a touch;
+ * the script drives the scene's own state.
  */
 @Composable
 internal fun StatsDrilldownDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -95,7 +96,7 @@ internal fun StatsDrilldownDemo(active: Boolean, modifier: Modifier = Modifier) 
     val targets = remember { DemoTargets() }
     var scopePaperSelected by remember { mutableStateOf(false) }
     var range by remember { mutableStateOf(StatsAggregator.Range.D30) }
-    var tab by remember { mutableIntStateOf(TAB_PROGRESS) }
+    var tab by remember { mutableIntStateOf(TAB_OVERVIEW) }
     var showSheet by remember { mutableStateOf(false) }
 
     DemoLoop(
@@ -113,34 +114,36 @@ internal fun StatsDrilldownDemo(active: Boolean, modifier: Modifier = Modifier) 
             // One pass. Reset at the top so a restart is identical to the first run.
             scopePaperSelected = false
             range = StatsAggregator.Range.D30
-            tab = TAB_PROGRESS
+            tab = TAB_OVERVIEW
             showSheet = false
             finger.hide()
             delay(900)
-            // 1. Start on the main Progress/Stats screen (Progress tab) so the
-            // learner sees the stats before drilling in.
+            // 1. Start on the main Statistics screen, on the tab it opens on.
             finger.show(targets.center(TARGET_TAB_PROGRESS) + Offset(0f, 140f))
             delay(700)
-            finger.hide()
-            delay(500)
-            // 2. Narrow the statistics to one paper.
+            // 2. Switch to the Progress tab to see the stats it carries.
+            finger.moveTo(targets.center(TARGET_TAB_PROGRESS))
+            finger.tap()
+            tab = TAB_PROGRESS
+            delay(1100)
+            // 3. Narrow the statistics to one paper.
             finger.show(targets.center(TARGET_SCOPE_PAPER) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_SCOPE_PAPER))
             finger.tap()
             scopePaperSelected = true
             delay(900)
-            // 3. Switch to the Retention tab to inspect categories.
+            // 4. Switch to the Retention tab to inspect categories.
             finger.moveTo(targets.center(TARGET_TAB_RETENTION))
             finger.tap()
             tab = TAB_RETENTION
             showSheet = false
             delay(1000)
-            // 4. Tap a weak category row to drill down into details.
+            // 5. Tap a weak category row to drill down into details.
             finger.moveTo(targets.center(TARGET_CATEGORY_ROW))
             finger.tap()
             showSheet = true
             delay(900)
-            // 5. Point at the Study action in the details, then settle.
+            // 6. Point at the Study action in the details, then settle.
             finger.moveTo(targets.center(TARGET_DETAIL_STUDY))
             delay(900)
             finger.hide()
@@ -253,109 +256,98 @@ private fun ScopeRow(paperSelected: Boolean, targets: DemoTargets) {
     }
 }
 
-/** A tab row modelled on the real Statistics tabs. */
+/** A tab row modelled on the real Statistics tabs: nine tabs, default divider. */
 @Composable
 private fun StatsTabRow(selectedTab: Int, targets: DemoTargets) {
+    val tabs = listOf(
+        R.string.tab_overview,
+        R.string.tab_retention,
+        R.string.tab_workload,
+        R.string.tab_sessions,
+        R.string.tab_memory,
+        R.string.tab_cards,
+        R.string.tab_guessing,
+        R.string.tab_tests,
+        R.string.tab_progress
+    )
     PrimaryScrollableTabRow(
         selectedTabIndex = selectedTab,
         edgePadding = 0.dp,
-        containerColor = MaterialTheme.colorScheme.surface,
-        divider = {}
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Tab(
-            selected = selectedTab == TAB_OVERVIEW,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_overview), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_RETENTION,
-            onClick = {},
-            modifier = Modifier.demoTarget(targets, TARGET_TAB_RETENTION),
-            text = { Text(stringResource(R.string.tab_retention), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_WORKLOAD,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_workload), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_SESSIONS,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_sessions), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_MEMORY,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_memory), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_CARDS,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_cards), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_GUESSING,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_guessing), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_TESTS,
-            onClick = {},
-            text = { Text(stringResource(R.string.tab_tests), maxLines = 1) }
-        )
-        Tab(
-            selected = selectedTab == TAB_PROGRESS,
-            onClick = {},
-            modifier = Modifier.demoTarget(targets, TARGET_TAB_PROGRESS),
-            text = { Text(stringResource(R.string.tab_progress), maxLines = 1) }
-        )
+        tabs.forEachIndexed { index, labelRes ->
+            val target = when (index) {
+                TAB_RETENTION -> TARGET_TAB_RETENTION
+                TAB_PROGRESS -> TARGET_TAB_PROGRESS
+                else -> null
+            }
+            Tab(
+                selected = selectedTab == index,
+                onClick = {},
+                modifier = if (target != null) Modifier.demoTarget(targets, target) else Modifier,
+                text = { Text(stringResource(labelRes), maxLines = 1) }
+            )
+        }
     }
 }
 
-/** The Progress tab content: real-looking KPI grid showing stats to drill into. */
+/** The Progress tab content: the totals card, with its deltas against the previous window. */
 @Composable
 private fun ProgressPreview() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         DemoCard(titleRes = R.string.stats_progress_title, subtitleRes = R.string.stats_progress_help) {
             Row(Modifier.fillMaxWidth()) {
-                KpiTile(label = stringResource(R.string.stats_reviews), value = "148", modifier = Modifier.weight(1f))
-                KpiTile(label = stringResource(R.string.stats_introduced), value = "24", modifier = Modifier.weight(1f))
+                KpiTile(
+                    label = stringResource(R.string.stats_reviews),
+                    value = "148",
+                    delta = "+22",
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = stringResource(R.string.stats_introduced),
+                    value = "24",
+                    modifier = Modifier.weight(1f)
+                )
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                KpiTile(label = stringResource(R.string.stats_progress_graduated), value = "18", modifier = Modifier.weight(1f))
-                KpiTile(label = stringResource(R.string.stats_progress_relapsed), value = "6", modifier = Modifier.weight(1f))
+                KpiTile(
+                    label = stringResource(R.string.stats_progress_graduated),
+                    value = "18",
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = stringResource(R.string.stats_progress_relapsed),
+                    value = "6",
+                    modifier = Modifier.weight(1f)
+                )
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
-                KpiTile(label = stringResource(R.string.stats_progress_again), value = "12%", modifier = Modifier.weight(1f))
-                KpiTile(label = stringResource(R.string.stats_progress_lapse_rate), value = "8%", modifier = Modifier.weight(1f))
-            }
-        }
-        DemoCard(
-            titleRes = R.string.stats_progress_comparison_title,
-            subtitleRes = R.string.stats_progress_comparison_help
-        ) {
-            Row(Modifier.fillMaxWidth()) {
-                KpiTile(label = stringResource(R.string.stats_progress_reviews_vs), value = "148 (+22)", modifier = Modifier.weight(1f))
-                KpiTile(label = stringResource(R.string.stats_progress_pass_vs), value = "88% (+3 pts)", modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                KpiTile(label = stringResource(R.string.stats_progress_time_vs), value = "1h 12m (-6m)", modifier = Modifier.weight(1f))
-                KpiTile(label = stringResource(R.string.stats_progress_days_vs), value = "5 (+1)", modifier = Modifier.weight(1f))
+                KpiTile(
+                    label = stringResource(R.string.stats_progress_again),
+                    value = "12%",
+                    modifier = Modifier.weight(1f)
+                )
+                KpiTile(
+                    label = stringResource(R.string.stats_progress_lapse_rate),
+                    value = "8%",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
-/** A small Overview placeholder so other tabs feel real when visited. */
+/**
+ * The Overview tab: the honest headline, the same card the real tab opens with.
+ * The stage shows this one card; the real tab holds more.
+ */
 @Composable
 private fun OverviewPreview() {
     Column(
@@ -364,9 +356,12 @@ private fun OverviewPreview() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        DemoCard(titleRes = R.string.tab_overview) {
+        DemoCard(titleRes = R.string.stats_honest_headline_title) {
             Text(
-                text = stringResource(R.string.demo_stats_drilldown_body),
+                text = stringResource(
+                    R.string.stats_honest_headline_value,
+                    "71%"
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -380,7 +375,6 @@ private fun RetentionPreview(targets: DemoTargets) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -412,26 +406,6 @@ private fun RetentionPreview(targets: DemoTargets) {
                 label = stringResource(R.string.demo_stats_drilldown_category_mid),
                 retention = 0.76,
                 reviews = 53,
-                onClick = null
-            )
-        }
-        DemoCard(titleRes = R.string.stats_by_interval, subtitleRes = R.string.stats_by_interval_help) {
-            Text(
-                text = stringResource(R.string.stats_group_bar_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            RetentionBarRow(
-                label = stringResource(R.string.stats_interval_1_7),
-                retention = 0.84,
-                reviews = 38,
-                onClick = null
-            )
-            RetentionBarRow(
-                label = stringResource(R.string.stats_interval_8_21),
-                retention = 0.71,
-                reviews = 29,
                 onClick = null
             )
         }
@@ -469,8 +443,14 @@ private fun DemoCard(
     }
 }
 
+/** One KPI tile, drawn like the real one: value, caption, and the signed delta. */
 @Composable
-private fun KpiTile(label: String, value: String, modifier: Modifier = Modifier) {
+private fun KpiTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    delta: String? = null
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
@@ -481,10 +461,15 @@ private fun KpiTile(label: String, value: String, modifier: Modifier = Modifier)
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (delta != null) {
+            Text(
+                text = delta,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -548,11 +533,15 @@ private fun RetentionBarRow(
     Spacer(Modifier.height(4.dp))
 }
 
-/** The card details sheet preview, modelled on the real CardInfoSheet. */
+/**
+ * The card details sheet, modelled on the real CardInfoSheet: the memory state
+ * lines, then the history summary and the logged reviews. No drag handle — the
+ * real sheet is a modal bottom sheet.
+ */
 @Composable
 private fun CardDetailPreview(modifier: Modifier = Modifier, targets: DemoTargets) {
     Card(
-        modifier = modifier.padding(top = 56.dp),
+        modifier = modifier.padding(top = 32.dp),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
@@ -560,17 +549,8 @@ private fun CardDetailPreview(modifier: Modifier = Modifier, targets: DemoTarget
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(32.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-            )
-            Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.demo_stats_drilldown_card_question),
                 style = MaterialTheme.typography.titleSmall
@@ -580,6 +560,7 @@ private fun CardDetailPreview(modifier: Modifier = Modifier, targets: DemoTarget
             DetailLine(label = stringResource(R.string.stats_interval_label), value = "18 d")
             DetailLine(label = stringResource(R.string.stats_due_label), value = "5 Dec 26, 08:00")
             DetailLine(label = stringResource(R.string.stats_stability_label), value = "14.2")
+            DetailLine(label = stringResource(R.string.stats_stability_fast_label), value = "—")
             DetailLine(label = stringResource(R.string.stats_difficulty_label), value = "5.8")
             DetailLine(label = stringResource(R.string.stats_predicted), value = "72%")
             DetailLine(label = stringResource(R.string.stats_lapses), value = "3")
@@ -593,40 +574,28 @@ private fun CardDetailPreview(modifier: Modifier = Modifier, targets: DemoTarget
                 style = MaterialTheme.typography.titleSmall
             )
             Spacer(Modifier.height(6.dp))
+            // The two summary lines the real sheet shows above the rows.
+            DetailLine(label = stringResource(R.string.stats_card_again_rate), value = "18%")
+            DetailLine(label = stringResource(R.string.stats_card_mean_time), value = "9.2s")
+
+            Spacer(Modifier.height(4.dp))
             HistoryRowPreview(date = "4 Dec 26, 09:10", gradeRes = R.string.grade_again, gradeColor = MaterialTheme.colorScheme.error, detail = "12s · S 9.1 · D 5.6 · I 1d")
-            HistoryRowPreview(date = "28 Nov 26, 07:40", gradeRes = R.string.grade_good, gradeColor = MaterialTheme.colorScheme.primary, detail = "8s · S 7.4 · D 5.4 · I 6d")
 
             Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    modifier = Modifier.weight(1f).demoTarget(targets, TARGET_DETAIL_STUDY),
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(20.dp)
+                Button(
+                    onClick = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .demoTarget(targets, TARGET_DETAIL_STUDY)
                 ) {
-                    Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.stats_action_study),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
+                    Text(stringResource(R.string.stats_action_study))
                 }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.stats_action_retest),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.stats_action_retest))
                 }
             }
         }

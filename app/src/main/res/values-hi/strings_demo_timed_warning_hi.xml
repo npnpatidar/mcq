@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_timed_warning_demo_description">लाइव डेमो: मुख्य समय-सीमित टेस्ट स्क्रीन पर, टाइमर उल्टी गिनती करता है, अंत के पास लाल हो जाता है, और खारिज करें बटन के साथ एक मिनट की चेतावनी दिखती है।</string>
+    <string name="demo_timed_warning_demo_description">लाइव डेमो: मुख्य समय-सीमित टेस्ट स्क्रीन पर एक विकल्प चुना जाता है, टाइमर उल्टी गिनती करता है, अंत के पास लाल हो जाता है, और खारिज करें बटन के साथ एक मिनट की चेतावनी दिखती है। असली रन में उसी कार्ड पर एक से ज़्यादा चेतावनी दिख सकती है।</string>
 
     <!-- The scene's own sample paper name, shown in the top bar like a real
          timed test. -->
@@ -28,5 +28,4 @@
     <string name="demo_timed_warning_option_a">2 परमाणु</string>
     <string name="demo_timed_warning_option_b">3 परमाणु</string>
     <string name="demo_timed_warning_option_c">4 परमाणु</string>
-    <string name="demo_timed_warning_option_d">5 परमाणु</string>
 </resources>

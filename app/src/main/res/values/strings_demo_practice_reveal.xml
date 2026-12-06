@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_practice_reveal_demo_description">Animation: the main practice screen shows a question. The finger selects an option, taps Show answer, and the correct option is highlighted with the explanation. The finger then taps Good to move to the next question. The last frame leaves the answer and explanation visible.</string>
+    <string name="demo_practice_reveal_demo_description">Animation: the main Study screen shows a question. The finger selects an option, taps Show answer, and the correct option is highlighted with the explanation. The finger then taps Good to grade the card. The last frame leaves the answer and explanation visible.</string>
 
     <!-- The paper title shown in the demo top bar. -->
     <string name="demo_practice_reveal_paper_title">General Science</string>
@@ -24,23 +24,13 @@
     <string name="demo_practice_reveal_scope">All questions</string>
 
     <!-- The scene's own sample question. -->
-    <string name="demo_practice_reveal_question">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+    <string name="demo_practice_reveal_question">A car covers 240 km in 4 hours, then 150 km in 2 hours. What is its average speed?</string>
 
     <!-- Sample options for the question. Option B is the correct one. -->
     <string name="demo_practice_reveal_option_a">60 km/h</string>
     <string name="demo_practice_reveal_option_b">65 km/h</string>
     <string name="demo_practice_reveal_option_c">70 km/h</string>
-    <string name="demo_practice_reveal_option_d">75 km/h</string>
 
     <!-- Sample explanation shown after reveal. -->
-    <string name="demo_practice_reveal_explanation">Average speed is total distance over total time, 390 \u00f7 6, which is 65 km/h. Taking the mean of the two leg speeds instead gives 67.5 km/h, which is wrong because the faster leg covered less time.</string>
-
-    <!-- The next question shown after moving on. -->
-    <string name="demo_practice_reveal_question_2">Which gas makes up most of Earth\u2019s atmosphere?</string>
-
-    <!-- Sample options for the next question. Option C is the correct one. -->
-    <string name="demo_practice_reveal_q2_option_a">Oxygen</string>
-    <string name="demo_practice_reveal_q2_option_b">Carbon dioxide</string>
-    <string name="demo_practice_reveal_q2_option_c">Nitrogen</string>
-    <string name="demo_practice_reveal_q2_option_d">Hydrogen</string>
+    <string name="demo_practice_reveal_explanation">Average speed is total distance over total time: 390 \u00f7 6 = 65 km/h. The mean of the two leg speeds would be wrong, because the legs took different times.</string>
 </resources>

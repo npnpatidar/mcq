@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -28,28 +29,36 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.ui.theme.AppTheme
+import com.mcqapp.util.FontScale
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private const val TARGET_APPEARANCE_HEADER = "appearance-header"
 private const val TARGET_THEME_DARK = "theme-dark"
@@ -58,16 +67,26 @@ private const val TARGET_THEME_NORD = "theme-nord"
 private const val TARGET_LANGUAGE_HINDI = "language-hindi"
 
 /**
- * Appearance settings, played as a scene. The learner sees the main Settings
- * screen, opens the Appearance section, switches to Dark mode, picks a colour
- * theme, and changes the app language to Hindi. The theme preview updates as the
- * choices change, the same way the real settings do.
+ * The visible height of the settings content. The whole Appearance section is
+ * longer than the What's-new stage, so the scene shows it through a fixed
+ * viewport and scrolls the part being acted on into view — the same reading a
+ * learner gets by scrolling the real screen.
+ */
+private const val APPEARANCE_VIEWPORT = 420
+
+/**
+ * Appearance settings, played as a scene. The real Settings screen opens with
+ * its Appearance section already expanded, so the scene starts there: the
+ * learner switches to Dark mode, picks a colour theme, and changes the app
+ * language to Hindi. The theme preview updates as the choices change, the same
+ * way the real settings do, and the language rows follow the chosen language.
  *
- * The scene is a faithful, full-screen stand-in of the real Settings screen:
- * the top app bar and the section cards in order, with the Appearance section
- * showing the real controls (theme mode, language, colour theme, text size,
- * privacy, and feedback). The stage clears semantics and carries the written
- * description instead, because an animation cannot be read.
+ * The scene draws the real section in the real order — theme, language, colour
+ * theme, text size, privacy and feedback — with the real controls, so the four
+ * text-size options and the preview sentence are the real ones. The stage cannot
+ * fit the whole card, so the scene shows the part it acts on through the fixed
+ * viewport; Settings itself opens with its sections already open, which the card
+ * copy says.
  *
  * The final frame leaves Appearance open with Dark, Nord, and Hindi selected, so
  * a parked stage still shows the result.
@@ -76,17 +95,29 @@ private const val TARGET_LANGUAGE_HINDI = "language-hindi"
 internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    var appearanceExpanded by remember { mutableStateOf(false) }
     var themeMenuExpanded by remember { mutableStateOf(false) }
     var themeMode by remember { mutableStateOf("system") }
     var language by remember { mutableStateOf("system") }
     var selectedTheme by remember { mutableStateOf(AppTheme.MATERIAL) }
+    // Root-space tops, used to scroll the acted-on part into the viewport. The
+    // difference between them is independent of the scroll offset itself.
+    var viewportTop by remember { mutableFloatStateOf(0f) }
+    var menuTop by remember { mutableFloatStateOf(0f) }
+
+    val density = LocalDensity.current
+    val scrollDp by animateDpAsState(
+        targetValue = if (themeMenuExpanded && menuTop > 0f) {
+            with(density) { -(menuTop - viewportTop).toDp() + 12.dp }
+        } else {
+            0.dp
+        },
+        label = "appearanceDemoScroll"
+    )
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: Appearance is open with the chosen values visible.
-            appearanceExpanded = true
             themeMenuExpanded = false
             themeMode = "dark"
             selectedTheme = AppTheme.NORD
@@ -94,8 +125,7 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
             finger.hide()
         },
         script = {
-            // Reset so every pass starts on the main Settings screen.
-            appearanceExpanded = false
+            // Reset so every pass starts on the real default state.
             themeMenuExpanded = false
             themeMode = "system"
             language = "system"
@@ -103,12 +133,10 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
             finger.hide()
             delay(700)
 
-            // 1. On Settings: open the Appearance section.
+            // 1. On Settings: the Appearance section is already open.
             finger.show(targets.center(TARGET_APPEARANCE_HEADER) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_APPEARANCE_HEADER))
-            finger.tap()
-            appearanceExpanded = true
-            delay(900)
+            delay(700)
 
             // 2. Switch to Dark mode.
             finger.moveTo(targets.center(TARGET_THEME_DARK))
@@ -116,11 +144,11 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
             themeMode = "dark"
             delay(900)
 
-            // 3. Open the colour theme picker.
+            // 3. Open the colour theme picker; the menu scrolls into view.
             finger.moveTo(targets.center(TARGET_THEME_PICKER))
             finger.tap()
             themeMenuExpanded = true
-            delay(800)
+            delay(900)
 
             // 4. Pick the Nord colour theme.
             finger.moveTo(targets.center(TARGET_THEME_NORD))
@@ -139,19 +167,6 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
         }
     )
 
-    // Scroll the content so the part being acted on stays in view.
-    val scrollDp by animateDpAsState(
-        targetValue = when {
-            themeMenuExpanded -> (-320).dp
-            language == "hi" -> (-360).dp
-            selectedTheme == AppTheme.NORD -> (-260).dp
-            themeMode == "dark" -> (-120).dp
-            appearanceExpanded -> (-40).dp
-            else -> 0.dp
-        },
-        label = "appearanceDemoScroll"
-    )
-
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(
             modifier = Modifier
@@ -168,7 +183,7 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.back),
                     modifier = Modifier.padding(12.dp),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -181,17 +196,24 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
                 )
             }
 
-            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
+            // The settings list, shown through a fixed viewport.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(APPEARANCE_VIEWPORT.dp)
+                    .clipToBounds()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset { IntOffset(0, scrollDp.roundToPx()) }
+                        .onGloballyPositioned { viewportTop = it.boundsInRoot().top }
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SettingsSectionCard(
                         titleRes = R.string.settings_section_appearance,
-                        expanded = appearanceExpanded,
+                        expanded = true,
                         modifier = Modifier.demoTarget(targets, TARGET_APPEARANCE_HEADER)
                     ) {
                         AppearanceSectionContent(
@@ -200,16 +222,10 @@ internal fun AppearanceSettingsDemo(active: Boolean, modifier: Modifier = Modifi
                             selectedTheme = selectedTheme,
                             darkPreview = themeMode == "dark",
                             themeMenuExpanded = themeMenuExpanded,
+                            onMenuPositioned = { menuTop = it },
                             targets = targets
                         )
                     }
-
-                    CollapsedSectionCard(titleRes = R.string.settings_section_tests)
-                    CollapsedSectionCard(titleRes = R.string.settings_section_study)
-                    CollapsedSectionCard(titleRes = R.string.settings_section_backup_data)
-                    CollapsedSectionCard(titleRes = R.string.ai_schema_settings_title)
-                    CollapsedSectionCard(titleRes = R.string.whats_new_settings_label)
-                    CollapsedSectionCard(titleRes = R.string.settings_section_about)
                 }
             }
         }
@@ -255,32 +271,7 @@ private fun SettingsSectionCard(
     }
 }
 
-@Composable
-private fun CollapsedSectionCard(@StringRes titleRes: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
+/** The Appearance body, in the real section's order and with its real controls. */
 @Composable
 private fun AppearanceSectionContent(
     themeMode: String,
@@ -288,12 +279,13 @@ private fun AppearanceSectionContent(
     selectedTheme: AppTheme,
     darkPreview: Boolean,
     themeMenuExpanded: Boolean,
+    onMenuPositioned: (Float) -> Unit,
     targets: DemoTargets
 ) {
     val selectedColors = selectedTheme.previewColors(darkPreview)
 
     Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(8.dp))
     RadioRow(label = stringResource(R.string.theme_system_default), selected = themeMode == "system")
     RadioRow(label = stringResource(R.string.theme_light), selected = themeMode == "light")
     RadioRow(
@@ -302,13 +294,26 @@ private fun AppearanceSectionContent(
         modifier = Modifier.demoTarget(targets, TARGET_THEME_DARK)
     )
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(6.dp))
-    RadioRow(label = stringResource(R.string.language_system), selected = language == "system")
-    RadioRow(label = stringResource(R.string.language_english), selected = language == "en")
+    Spacer(Modifier.height(8.dp))
+    // Once the app language is Hindi, the rows read in Hindi, exactly as the
+    // real section does: the labels come from that locale's own resources.
+    val hindiResources = rememberHindiResources()
+    val hindi = language == "hi"
     RadioRow(
-        label = stringResource(R.string.language_hindi),
+        label = if (hindi) hindiResources.getString(R.string.language_system)
+        else stringResource(R.string.language_system),
+        selected = language == "system"
+    )
+    RadioRow(
+        label = if (hindi) hindiResources.getString(R.string.language_english)
+        else stringResource(R.string.language_english),
+        selected = language == "en"
+    )
+    RadioRow(
+        label = if (hindi) hindiResources.getString(R.string.language_hindi)
+        else stringResource(R.string.language_hindi),
         selected = language == "hi",
         modifier = Modifier.demoTarget(targets, TARGET_LANGUAGE_HINDI)
     )
@@ -318,7 +323,7 @@ private fun AppearanceSectionContent(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     Text(stringResource(R.string.color_theme), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(8.dp))
     ThemePickerField(
@@ -333,6 +338,7 @@ private fun AppearanceSectionContent(
         ThemeMenu(
             selectedTheme = selectedTheme,
             darkPreview = darkPreview,
+            onMenuPositioned = onMenuPositioned,
             targets = targets
         )
     }
@@ -343,6 +349,58 @@ private fun AppearanceSectionContent(
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(4.dp))
+    ImportThemeRow()
+    Spacer(Modifier.height(2.dp))
+    Text(
+        text = stringResource(R.string.theme_import_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    Spacer(Modifier.height(12.dp))
+    Text(stringResource(R.string.text_size), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    // The real options, each previewed at its own size the way the real rows
+    // do. The size goes via dp so the ambient font scale cancels out first,
+    // exactly as the real rows do.
+    val baseSize = with(LocalDensity.current) {
+        MaterialTheme.typography.bodyLarge.fontSize.value.dp.toSp()
+    }
+    FontScale.OPTIONS.forEach { (scale, label) ->
+        RadioRow(
+            label = label,
+            selected = scale == FontScale.DEFAULT,
+            fontSize = baseSize * (scale / FontScale.DEFAULT)
+        )
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = stringResource(R.string.preview_the_quick_brown_fox_jumps_over_13_lazy_dogs),
+        style = MaterialTheme.typography.bodySmall
+    )
+
+    Spacer(Modifier.height(12.dp))
+    Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    SwitchRow(
+        label = stringResource(R.string.load_remote_images),
+        help = stringResource(R.string.when_off_pictures_from_the_web_stay_hidden_so_whoever_aut),
+        checked = true
+    )
+
+    Spacer(Modifier.height(12.dp))
+    Text(stringResource(R.string.feedback), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    SwitchRow(
+        label = stringResource(R.string.haptic_feedback),
+        help = stringResource(R.string.haptic_feedback_help),
+        checked = false
+    )
+}
+
+/** The import-theme action, drawn like the real row (icon + label). */
+@Composable
+private fun ImportThemeRow() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             Icons.Default.Add,
@@ -357,51 +415,59 @@ private fun AppearanceSectionContent(
             color = MaterialTheme.colorScheme.primary
         )
     }
-    Spacer(Modifier.height(2.dp))
-    Text(
-        text = stringResource(R.string.theme_import_help),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+}
 
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.text_size), style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(6.dp))
-    RadioRow(label = "100% (Default)", selected = true)
+/** One switch row, drawn like the real settings row. */
+@Composable
+private fun SwitchRow(
+    label: String,
+    help: String,
+    checked: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = help,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
 
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.privacy), style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(6.dp))
-    SwitchRow(
-        label = stringResource(R.string.load_remote_images),
-        help = stringResource(R.string.when_off_pictures_from_the_web_stay_hidden_so_whoever_aut),
-        checked = true
-    )
-
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.feedback), style = MaterialTheme.typography.titleSmall)
-    Spacer(Modifier.height(6.dp))
-    SwitchRow(
-        label = stringResource(R.string.haptic_feedback),
-        help = stringResource(R.string.haptic_feedback_help),
-        checked = false
-    )
+/** The resources of another locale, so a language change is visible in the scene. */
+@Composable
+private fun rememberHindiResources(): android.content.res.Resources {
+    val context = LocalContext.current
+    return remember {
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(Locale.forLanguageTag("hi"))
+        context.createConfigurationContext(config).resources
+    }
 }
 
 @Composable
 private fun RadioRow(
     label: String,
     selected: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit? = null
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(selected = selected, onClick = null)
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+            fontSize = fontSize ?: TextUnit.Unspecified,
             modifier = Modifier.padding(start = 8.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -409,54 +475,57 @@ private fun RadioRow(
     }
 }
 
+/**
+ * The colour theme picker, drawn with the real field: a labelled, read-only text
+ * field with the theme swatches in front and the dropdown arrow behind. The real
+ * section wraps this field in an exposed dropdown menu box; the scene keeps the
+ * list as an inline card below it, and the card copy names that stand-in.
+ */
 @Composable
 private fun ThemePickerField(
     name: String,
     colors: List<Color>,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(4.dp)
+    OutlinedTextField(
+        value = name,
+        onValueChange = {},
+        readOnly = true,
+        singleLine = true,
+        label = { Text(stringResource(R.string.color_theme)) },
+        leadingIcon = { ThemeSwatches(colors = colors) },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ThemeSwatches(colors = colors)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+        },
+        modifier = modifier
+    )
 }
 
+/**
+ * The colour theme menu. The real section opens the app's own exposed dropdown
+ * over `AppTheme.entries`, so the scene lists every entry rather than a
+ * hand-picked four.
+ */
 @Composable
 private fun ThemeMenu(
     selectedTheme: AppTheme,
     darkPreview: Boolean,
+    onMenuPositioned: (Float) -> Unit,
     targets: DemoTargets
 ) {
-    val options = listOf(AppTheme.MATERIAL, AppTheme.DRACULA, AppTheme.NORD, AppTheme.CATPPUCCIN)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { onMenuPositioned(it.boundsInRoot().top) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         shape = RoundedCornerShape(4.dp)
     ) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            options.forEach { theme ->
+            AppTheme.entries.forEach { theme ->
                 val isSelected = theme == selectedTheme
                 val rowModifier = if (theme == AppTheme.NORD) {
                     Modifier.demoTarget(targets, TARGET_THEME_NORD)
@@ -470,7 +539,7 @@ private fun ThemeMenu(
                             if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
                             else Color.Transparent
                         )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ThemeSwatches(colors = theme.previewColors(darkPreview))
@@ -505,7 +574,7 @@ private fun ThemeMenu(
 @Composable
 private fun ThemeSwatches(colors: List<Color>) {
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        colors.take(5).forEach { color ->
+        colors.forEach { color ->
             Box(
                 modifier = Modifier
                     .size(10.dp)
@@ -514,28 +583,5 @@ private fun ThemeSwatches(colors: List<Color>) {
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             )
         }
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    label: String,
-    help: String,
-    checked: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = help,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = null)
     }
 }

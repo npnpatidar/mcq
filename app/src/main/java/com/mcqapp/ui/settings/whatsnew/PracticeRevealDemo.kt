@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -41,13 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
 import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyOptionStateRes
 import com.mcqapp.ui.theme.gradePaletteFor
-import com.mcqapp.ui.theme.verdictColors
+import com.mcqapp.util.IntervalFormat
 import kotlinx.coroutines.delay
 
 /** The option the learner taps before revealing. */
@@ -56,10 +58,28 @@ private const val TARGET_OPTION_B = "option-b"
 /** The Show answer button the script taps to reveal the answer. */
 private const val TARGET_SHOW_ANSWER = "show-answer"
 
-/** The Good grade button the script taps to move to the next question. */
+/** The Good grade button the script taps to grade the card. */
 private const val TARGET_GRADE_GOOD = "grade-good"
 
+/**
+ * The sample interval each grade pill shows, the way the real grade buttons do.
+ * A button previews the delay that grade would schedule; the scene shows the
+ * formatter's output for a representative delay instead of a computed schedule.
+ */
+private val GRADE_PREVIEWS = mapOf(
+    ReviewGrade.AGAIN to 10 * 60 * 1000L,
+    ReviewGrade.HARD to 2 * 24 * 60 * 60 * 1000L,
+    ReviewGrade.GOOD to 6 * 24 * 60 * 60 * 1000L,
+    ReviewGrade.EASY to 15 * 24 * 60 * 60 * 1000L
+)
+
 private data class PracticeRevealOption(val key: String, val textRes: Int, val target: String? = null)
+
+private val DEMO_OPTIONS = listOf(
+    PracticeRevealOption("A", R.string.demo_practice_reveal_option_a),
+    PracticeRevealOption("B", R.string.demo_practice_reveal_option_b, TARGET_OPTION_B),
+    PracticeRevealOption("C", R.string.demo_practice_reveal_option_c)
+)
 
 /**
  * Practice-mode reveal, played as a scene. In practice (not a strict exam) the
@@ -67,41 +87,35 @@ private data class PracticeRevealOption(val key: String, val textRes: Int, val t
  * explanation appears, so they can learn from the question right away.
  *
  * The script starts on the main Study screen, selects an option, reveals the
- * answer and explanation, then grades to move to the next question. The end
- * frame holds the revealed state with the correct option highlighted and the
- * explanation visible, so the scene still explains the feature when it is not
- * running. The finger is theatre and never dispatches a touch; the script
- * drives the scene's own state.
+ * answer and explanation, then grades the card. The end frame holds the
+ * revealed state with the correct option highlighted and the explanation
+ * visible, so the scene still explains the feature when it is not running. The
+ * finger is theatre and never dispatches a touch; the script drives the scene's
+ * own state.
  */
 @Composable
 internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    var questionIndex by remember { mutableStateOf(0) }
     var selectedKey by remember { mutableStateOf<String?>(null) }
     var revealed by remember { mutableStateOf(false) }
     var graded by remember { mutableStateOf<ReviewGrade?>(null) }
-    var reviewedCount by remember { mutableStateOf(0) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the answer is revealed, so a parked stage
             // shows the correct highlight and the explanation.
-            questionIndex = 0
             selectedKey = "B"
             revealed = true
             graded = null
-            reviewedCount = 0
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the unanswered question.
-            questionIndex = 0
             selectedKey = null
             revealed = false
             graded = null
-            reviewedCount = 0
             finger.hide()
             delay(900)
             // 1. Select an option.
@@ -116,54 +130,27 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.tap()
             revealed = true
             delay(1800)
-            // 3. Grade to move to the next question.
+            // 3. Grade the card: the chosen grade is previewed by its interval.
             finger.moveTo(targets.center(TARGET_GRADE_GOOD))
             finger.tap()
             graded = ReviewGrade.GOOD
-            delay(700)
-            // 4. Next question appears.
-            questionIndex = 1
-            selectedKey = null
-            revealed = false
-            graded = null
-            reviewedCount = 1
-            delay(1800)
+            delay(1600)
             finger.hide()
-            delay(500)
+            delay(600)
         }
     )
 
-    val questionRes = if (questionIndex == 0) {
-        R.string.demo_practice_reveal_question
-    } else {
-        R.string.demo_practice_reveal_question_2
-    }
-    val options = if (questionIndex == 0) {
-        listOf(
-            PracticeRevealOption("A", R.string.demo_practice_reveal_option_a),
-            PracticeRevealOption("B", R.string.demo_practice_reveal_option_b, TARGET_OPTION_B),
-            PracticeRevealOption("C", R.string.demo_practice_reveal_option_c),
-            PracticeRevealOption("D", R.string.demo_practice_reveal_option_d)
-        )
-    } else {
-        listOf(
-            PracticeRevealOption("A", R.string.demo_practice_reveal_q2_option_a),
-            PracticeRevealOption("B", R.string.demo_practice_reveal_q2_option_b),
-            PracticeRevealOption("C", R.string.demo_practice_reveal_q2_option_c),
-            PracticeRevealOption("D", R.string.demo_practice_reveal_q2_option_d)
-        )
-    }
-    val correctKey = if (questionIndex == 0) "B" else "C"
+    val correctKey = "B"
+    val selected = DEMO_OPTIONS.firstOrNull { it.key == selectedKey }
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DemoPracticeHeader(reviewedCount = reviewedCount)
+            DemoPracticeHeader()
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
                 Spacer(Modifier.height(12.dp))
@@ -175,19 +162,17 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = stringResource(R.string.new_question),
+                            text = stringResource(R.string.learning_step),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = stringResource(questionRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
+                            text = stringResource(R.string.demo_practice_reveal_question),
+                            style = MaterialTheme.typography.bodyLarge
                         )
                         Spacer(Modifier.height(10.dp))
-                        options.forEach { option ->
+                        DEMO_OPTIONS.forEach { option ->
                             DemoPracticeOptionRow(
                                 label = stringResource(option.textRes),
                                 selected = selectedKey == option.key,
@@ -199,11 +184,10 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                                     Modifier
                                 }
                             )
-                            Spacer(Modifier.height(8.dp))
                         }
 
-                        if (revealed && questionIndex == 0) {
-                            Spacer(Modifier.height(4.dp))
+                        if (revealed) {
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = stringResource(R.string.explanation),
                                 style = MaterialTheme.typography.labelMedium,
@@ -213,10 +197,8 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = stringResource(R.string.demo_practice_reveal_explanation),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 5,
-                                overflow = TextOverflow.Ellipsis
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -244,42 +226,53 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DemoGradePill(
-                            label = stringResource(R.string.grade_again),
-                            selected = graded == ReviewGrade.AGAIN,
-                            grade = ReviewGrade.AGAIN,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DemoGradePill(
-                            label = stringResource(R.string.grade_hard),
-                            selected = graded == ReviewGrade.HARD,
-                            grade = ReviewGrade.HARD,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DemoGradePill(
-                            label = stringResource(R.string.grade_good),
-                            selected = graded == ReviewGrade.GOOD,
-                            grade = ReviewGrade.GOOD,
-                            modifier = Modifier
-                                .weight(1f)
-                                .demoTarget(targets, TARGET_GRADE_GOOD)
-                        )
-                        DemoGradePill(
-                            label = stringResource(R.string.grade_easy),
-                            selected = graded == ReviewGrade.EASY,
-                            grade = ReviewGrade.EASY,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    DemoGradePills(graded = graded, targets = targets)
                 }
             }
         }
         finger.Draw()
     }
+}
+
+/** The grade row, drawn like the real Study row: two rows of two buttons, each previewing its interval. */
+@Composable
+private fun DemoGradePills(graded: ReviewGrade?, targets: DemoTargets) {
+    val rows = listOf(
+        listOf(ReviewGrade.AGAIN, ReviewGrade.HARD),
+        listOf(ReviewGrade.GOOD, ReviewGrade.EASY)
+    )
+    rows.forEachIndexed { index, grades ->
+        if (index > 0) {
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            grades.forEach { grade ->
+                DemoGradePill(
+                    label = stringResource(gradeLabelRes(grade)),
+                    preview = IntervalFormat.format(GRADE_PREVIEWS.getValue(grade)),
+                    selected = graded == grade,
+                    grade = grade,
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (grade == ReviewGrade.GOOD) {
+                                Modifier.demoTarget(targets, TARGET_GRADE_GOOD)
+                            } else {
+                                Modifier
+                            }
+                        )
+                )
+            }
+        }
+    }
+}
+
+/** The label of one grade button, the same resources the real row uses. */
+private fun gradeLabelRes(grade: ReviewGrade): Int = when (grade) {
+    ReviewGrade.AGAIN -> R.string.grade_again
+    ReviewGrade.HARD -> R.string.grade_hard
+    ReviewGrade.GOOD -> R.string.grade_good
+    ReviewGrade.EASY -> R.string.grade_easy
 }
 
 /**
@@ -288,7 +281,7 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
  * visual only; the real screen owns the behaviour.
  */
 @Composable
-private fun DemoPracticeHeader(reviewedCount: Int, modifier: Modifier = Modifier) {
+private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -348,7 +341,7 @@ private fun DemoPracticeHeader(reviewedCount: Int, modifier: Modifier = Modifier
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.reviewed_this_session, reviewedCount),
+                        text = stringResource(R.string.reviewed_this_session, 0),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -371,7 +364,7 @@ private fun DemoPracticeHeader(reviewedCount: Int, modifier: Modifier = Modifier
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "0:18",
+                            text = Dwell.format(18L),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -394,10 +387,10 @@ private fun DemoPracticeHeader(reviewedCount: Int, modifier: Modifier = Modifier
 }
 
 /**
- * One option row, drawn to match the real Study question card: a text marker,
- * rounded tinted background on reveal, and the verdict colours the real screen
- * uses. The scene never dispatches a click; selection and reveal are visual
- * moments the script drives.
+ * One option row, drawn to match the real Study question card: the real
+ * `OptionMark` in a 32 dp column, rounded tinted background on reveal, and the
+ * verdict colours the real screen uses. The row never dispatches a click;
+ * selection and reveal are visual moments the script drives.
  */
 @Composable
 private fun DemoPracticeOptionRow(
@@ -407,7 +400,6 @@ private fun DemoPracticeOptionRow(
     isCorrectOption: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val verdicts = verdictColors()
     val containerColor = when {
         revealed && isCorrectOption -> MaterialTheme.colorScheme.primaryContainer
         revealed && selected -> MaterialTheme.colorScheme.errorContainer
@@ -424,21 +416,21 @@ private fun DemoPracticeOptionRow(
         revealed && selected -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val optionState = stringResource(
+        studyOptionStateRes(revealed = revealed, isCorrect = isCorrectOption, isSelected = selected)
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(top = 8.dp)
             .heightIn(min = 48.dp)
             .background(containerColor, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .semantics { stateDescription = optionState },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = mark,
-            style = MaterialTheme.typography.titleMedium,
-            color = markColor,
-            modifier = Modifier.width(28.dp)
-        )
+        OptionMark(mark = mark, color = markColor)
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
@@ -449,29 +441,20 @@ private fun DemoPracticeOptionRow(
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            modifier = Modifier.weight(1f)
         )
-        if (revealed && isCorrectOption) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = stringResource(R.string.correct_answer),
-                tint = verdicts.correctBorder,
-                modifier = Modifier.size(20.dp)
-            )
-        }
     }
 }
 
 /**
  * One grade button, drawn with the same role pair the real Study grade buttons
- * use. The scene never dispatches a click; selection is a visual moment the
- * script drives.
+ * use, and previewing the interval that grade would schedule. The scene never
+ * dispatches a click; selection is a visual moment the script drives.
  */
 @Composable
 private fun DemoGradePill(
     label: String,
+    preview: String,
     selected: Boolean,
     grade: ReviewGrade,
     modifier: Modifier = Modifier
@@ -488,6 +471,14 @@ private fun DemoGradePill(
             disabledContentColor = content
         )
     ) {
-        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = preview,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

@@ -11,11 +11,11 @@
 
     <!-- Plain-language copy for the daily goal: a reporting-only count shown on
          Statistics and Library, with the target set in Settings. -->
-    <string name="demo_daily_goal_body">On the Progress screen you can see how many reviews you’ve done today against a goal you set, like 20 / 25 reviews today. When you reach the goal the bar fills up, and you can change the target in Settings any time. It is only a report — you can keep studying past the goal.</string>
+    <string name="demo_daily_goal_body">On the Statistics screen (Overview tab) you can see how many reviews you’ve done today against a goal you set, like 20 / 25 reviews today. When you reach the goal the bar fills up, and you can change the target in Settings any time. It is only a report — you can keep studying past the goal.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_daily_goal_demo_description">Live demo: the Statistics screen shows today’s daily goal progress on the Overview tab, the review count rises until the goal is reached, then Settings opens and the daily goal target is adjusted before returning to the Progress screen.</string>
+    <string name="demo_daily_goal_demo_description">Live demo: the Statistics screen shows today’s daily goal progress on the Overview tab, the review count rises until the goal is reached, then Settings opens and the daily goal target is adjusted before returning to the Statistics screen.</string>
 
     <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
     <string name="demo_daily_goal_paper_name">General studies</string>

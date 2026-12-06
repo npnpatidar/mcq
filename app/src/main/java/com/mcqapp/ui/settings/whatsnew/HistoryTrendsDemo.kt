@@ -1,7 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.QueryStats
@@ -34,13 +33,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.ReportFamily
+import com.mcqapp.domain.TestType
+import com.mcqapp.ui.common.familyLabel
+import com.mcqapp.ui.common.testTypeLabel
+import com.mcqapp.ui.history.formatPercent
 import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
@@ -60,7 +69,7 @@ private const val TARGET_WEAKEST = "weakest"
  * to retest a mistakes pool (not the one exact question). The scene starts on
  * the main History screen showing the trends and history list, highlights a
  * trend, scrolls down to the weakest/hardest rows, then taps the weakest row and
- * opens the Study screen scoped to that category.
+ * shows the Study screen it opens, scoped to that category.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light and
  * dark, at every text size and in both languages. The stage that hosts it
@@ -101,11 +110,11 @@ internal fun HistoryTrendsDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.hide()
             delay(900)
 
-            // 1. Move to the trend card and highlight it.
+            // 1. Move to the trend card and highlight it. The real trend card
+            // has no tap, so the scene only marks it.
             finger.show(targets.center(TARGET_TREND) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_TREND))
             trendHighlighted = true
-            finger.tap()
             delay(1200)
 
             // 2. Scroll down to reveal weakest categories and hardest questions.
@@ -146,7 +155,7 @@ internal fun HistoryTrendsDemo(active: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun HistoryOverview(
     targets: DemoTargets,
-    scrollOffset: androidx.compose.ui.unit.Dp,
+    scrollOffset: Dp,
     trendHighlighted: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -155,30 +164,31 @@ private fun HistoryOverview(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Text(
                 text = stringResource(R.string.history),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Icon(
-                imageVector = Icons.Default.QueryStats,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.QueryStats,
+                    contentDescription = stringResource(R.string.stats),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         HorizontalDivider()
 
@@ -199,73 +209,14 @@ private fun HistoryOverview(
             )
 
             SectionLabel(label = stringResource(R.string.weakest_categories))
-            Card(
+            WeakestRowDemo(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .demoTarget(targets, TARGET_WEAKEST),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_weakest_category),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_weakest_meta),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { 0.4f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.r2_res_study_weakest_category),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+                    .demoTarget(targets, TARGET_WEAKEST)
+            )
 
             SectionLabel(label = stringResource(R.string.hardest_questions))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_hardest_question),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_hardest_meta),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.r2_res_retest_hardest_question),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+            HardestRowDemo()
 
             SectionLabel(label = stringResource(R.string.attempts))
             AttemptRowDemo()
@@ -273,7 +224,7 @@ private fun HistoryOverview(
     }
 }
 
-/** A trend card that mirrors the real History trend row (title, scope/meta, latest + delta). */
+/** A trend card that mirrors the real History trend row (title, meta, attempts/best, latest + delta). */
 @Composable
 private fun TrendCardDemo(highlighted: Boolean, modifier: Modifier = Modifier) {
     val container = if (highlighted) {
@@ -281,6 +232,8 @@ private fun TrendCardDemo(highlighted: Boolean, modifier: Modifier = Modifier) {
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
+    // The meta line is built from the same pieces the real row uses: the family
+    // label, the type line, the pool plural and the scope suffix.
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = container)
@@ -294,55 +247,40 @@ private fun TrendCardDemo(highlighted: Boolean, modifier: Modifier = Modifier) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.demo_history_trends_trend_title),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_trend_meta),
+                    text = familyLabel(ReportFamily.MOCK) + " · " + testTypeLabel(TestType.RANDOM) +
+                        " · " + pluralStringResource(R.plurals.test_setup_pool_questions, 10, 10) +
+                        " · " + stringResource(R.string.stats_trend_scope_whole),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(4.dp))
-                // Small trend bars to make the "trend/chart area" visible at a glance.
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    val bars = listOf(0.45f, 0.55f, 0.72f)
-                    bars.forEachIndexed { index, value ->
-                        val barColor = if (index == bars.lastIndex) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(10.dp)
-                                .height((10 + (value * 18)).dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(barColor)
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(
+                        R.string.history_trend_attempts_best,
+                        pluralStringResource(R.plurals.attempts_count, 3, 3),
+                        formatPercent(72.0)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = stringResource(R.string.demo_history_trends_trend_latest),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = formatPercent(72.0),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_trend_avg),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.demo_history_trends_trend_delta),
+                    text = "▲ " + stringResource(R.string.test_ux_history_delta_line, "+", "12"),
                     style = MaterialTheme.typography.labelSmall,
                     color = verdictColors().rising,
                     fontWeight = FontWeight.Medium
@@ -352,11 +290,117 @@ private fun TrendCardDemo(highlighted: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The weakest row, drawn like the real card: category title, mastery line and a
+ * progress bar. The scoped-study action stays a TalkBack action label, as on the
+ * real screen — it is never drawn as visible text.
+ */
+@Composable
+private fun WeakestRowDemo(modifier: Modifier = Modifier) {
+    val studyLabel = stringResource(R.string.r2_res_study_weakest_category)
+    val masteryProgressLabel = stringResource(
+        R.string.r2_res_mastery_progress,
+        formatPercent(40.0)
+    )
+    val categoryTitle = stringResource(R.string.demo_history_trends_weakest_category)
+    Card(
+        modifier = modifier
+            .clickable(
+                onClickLabel = studyLabel,
+                role = Role.Button,
+                onClick = {}
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = masteryProgressLabel
+                stateDescription = categoryTitle
+            },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = stringResource(R.string.demo_history_trends_weakest_category),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stringResource(
+                    R.string.history_mastery_line,
+                    stringResource(R.string.demo_history_trends_weakest_paper),
+                    formatPercent(40.0),
+                    2,
+                    5
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { 0.4f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/**
+ * The hardest row, drawn like the real card: the question and its wrong/skipped
+ * line. The mistakes-retest action stays a TalkBack action label.
+ */
+@Composable
+private fun HardestRowDemo(modifier: Modifier = Modifier) {
+    val retestLabel = stringResource(R.string.r2_res_retest_hardest_question)
+    val questionText = stringResource(R.string.demo_history_trends_hardest_question)
+    Card(
+        modifier = modifier
+            .clickable(
+                onClickLabel = retestLabel,
+                role = Role.Button,
+                onClick = {}
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = retestLabel
+                stateDescription = questionText
+            },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = stringResource(R.string.demo_history_trends_hardest_question),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stringResource(
+                    R.string.history_wrong_skipped_line,
+                    formatPercent(70.0),
+                    formatPercent(10.0),
+                    10
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /** A sample attempt row, like the real History attempts list (tap to open again). */
 @Composable
-private fun AttemptRowDemo() {
+private fun AttemptRowDemo(modifier: Modifier = Modifier) {
+    val openLabel = stringResource(R.string.r2_res_open_attempt)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = openLabel,
+                role = Role.Button,
+                onClick = {}
+            ),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -370,31 +414,33 @@ private fun AttemptRowDemo() {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.demo_history_trends_attempt_title),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_attempt_meta),
+                    text = familyLabel(ReportFamily.PRACTICE) + " · " +
+                        stringResource(R.string.report_type_fixed_panel),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.tertiary
                 )
                 Text(
                     text = stringResource(R.string.demo_history_trends_attempt_date),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "72%",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = formatPercent(72.0),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_attempt_score),
+                    text = stringResource(
+                        R.string.history_correct_line,
+                        18,
+                        25
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -403,17 +449,18 @@ private fun AttemptRowDemo() {
     }
 }
 
+/** A section header, styled like the real History screen. */
 @Composable
 private fun SectionLabel(label: String) {
     Text(
         text = label,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.SemiBold
     )
 }
 
-/** The result of tapping a weakest row: Study opened scoped to that category. */
+/** The result of tapping a weakest row: the Study screen, opened scoped to that category. */
 @Composable
 private fun StudyScopedCue(modifier: Modifier = Modifier) {
     Column(

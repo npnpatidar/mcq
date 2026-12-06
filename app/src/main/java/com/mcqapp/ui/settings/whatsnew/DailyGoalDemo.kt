@@ -1,5 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,28 +9,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,25 +52,31 @@ import com.mcqapp.domain.DailyGoal
 import com.mcqapp.domain.stats.StatsAggregator
 import com.mcqapp.ui.common.DailyGoalIndicator
 import com.mcqapp.ui.common.StatsRangeChips
+import com.mcqapp.ui.stats.KpiGrid
+import com.mcqapp.ui.stats.KpiItem
+import com.mcqapp.ui.stats.charts.formatPct
 import kotlinx.coroutines.delay
 
 private const val TARGET_GOAL_GAUGE = "goal-gauge"
 private const val TARGET_GOAL_SETTING = "goal-setting"
 private const val TARGET_GOAL_PLUS = "goal-plus"
 
-/** The full-screen Progress/Stats view is shown first; Settings shows the adjust control. */
+/** The full-screen Statistics view is shown first; Settings shows the adjust control. */
 private enum class DailyGoalScreen { STATS, SETTINGS }
+
+/** The papers the scene's library holds: the scope selector only shows with more than one. */
+private val DEMO_PAPERS = listOf(R.string.stats_all_papers, R.string.demo_daily_goal_paper_name)
 
 /**
  * The reporting-only daily goal, played as a full-screen scene.
  *
- * It starts on the main Progress/Statistics screen (Overview tab) so the learner
- * sees the goal exactly where it lives: the "x / y reviews today" gauge at the
- * top of Overview. The script then shows progress climbing, celebrates the goal
- * being reached, and moves to Settings to adjust the target — making clear that
- * the goal is a report you set yourself, not a limit.
+ * It starts on the main Statistics screen (Overview tab) so the learner sees the
+ * goal exactly where it lives: the "x / y reviews today" gauge at the top of
+ * Overview. The script then shows progress climbing, celebrates the goal being
+ * reached, and moves to Settings to adjust the target — making clear that the
+ * goal is a report you set yourself, not a limit.
  *
- * The final frame rests on the Progress screen with the adjusted goal and
+ * The final frame rests on the Statistics screen with the adjusted goal and
  * today's progress visible, so a parked stage still explains the feature. The
  * finger is theatre and never dispatches a touch; the script drives the scene.
  */
@@ -77,41 +88,30 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
     var reviews by remember { mutableIntStateOf(8) }
     var goalCount by remember { mutableIntStateOf(20) }
     var goalEnabled by remember { mutableStateOf(true) }
-    var gaugeHighlighted by remember { mutableStateOf(false) }
-    var settingHighlighted by remember { mutableStateOf(false) }
-    var plusHighlighted by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // Meaningful still: the Progress screen shows today's count against
+            // Meaningful still: the Statistics screen shows today's count against
             // the adjusted goal, so the gauge and its "report only" nature read.
             screen = DailyGoalScreen.STATS
             reviews = 20
             goalCount = 25
             goalEnabled = true
-            gaugeHighlighted = false
-            settingHighlighted = false
-            plusHighlighted = false
             finger.hide()
         },
         script = {
-            // Reset: start on the main Progress/Stats screen.
+            // Reset: start on the main Statistics screen.
             screen = DailyGoalScreen.STATS
             reviews = 8
             goalCount = 20
             goalEnabled = true
-            gaugeHighlighted = false
-            settingHighlighted = false
-            plusHighlighted = false
             finger.hide()
             delay(900)
 
-            // 1. Point to the daily-goal gauge on the Progress screen.
+            // 1. Point to the daily-goal gauge on the Statistics screen.
             finger.show(targets.center(TARGET_GOAL_GAUGE) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_GOAL_GAUGE))
-            finger.tap()
-            gaugeHighlighted = true
             delay(900)
 
             // 2. Progress grows as reviews are done today.
@@ -125,36 +125,35 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(1600)
 
             // 4. Move to Settings to adjust the goal target.
-            gaugeHighlighted = false
             screen = DailyGoalScreen.SETTINGS
             delay(500)
             finger.show(targets.center(TARGET_GOAL_SETTING) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_GOAL_SETTING))
-            finger.tap()
-            settingHighlighted = true
             delay(1000)
 
-            // 5. Adjust the target upward.
+            // 5. Adjust the target upward, one step per tap like the real stepper.
             finger.moveTo(targets.center(TARGET_GOAL_PLUS))
             finger.tap()
-            plusHighlighted = true
             goalCount = 21
+            delay(450)
+            finger.tap()
+            goalCount = 22
             delay(450)
             finger.tap()
             goalCount = 23
             delay(450)
             finger.tap()
+            goalCount = 24
+            delay(450)
+            finger.tap()
             goalCount = 25
             delay(1100)
 
-            // 6. Back to Progress: the same 20 reviews now sit against 25.
-            plusHighlighted = false
-            settingHighlighted = false
+            // 6. Back to Statistics: the same 20 reviews now sit against 25.
             screen = DailyGoalScreen.STATS
             delay(500)
             finger.show(targets.center(TARGET_GOAL_GAUGE) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_GOAL_GAUGE))
-            gaugeHighlighted = true
             delay(1600)
 
             finger.hide()
@@ -168,15 +167,12 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
                 reviews = reviews,
                 goalCount = goalCount,
                 goalEnabled = goalEnabled,
-                gaugeHighlighted = gaugeHighlighted,
                 targets = targets
             )
 
             DailyGoalScreen.SETTINGS -> SettingsGoalScreen(
                 goalEnabled = goalEnabled,
                 goalCount = goalCount,
-                settingHighlighted = settingHighlighted,
-                plusHighlighted = plusHighlighted,
                 targets = targets
             )
         }
@@ -184,13 +180,12 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A faithful, full-screen redraw of the Statistics (Progress) screen, Overview tab. */
+/** A faithful, full-screen redraw of the Statistics screen, Overview tab. */
 @Composable
 private fun StatsProgressScreen(
     reviews: Int,
     goalCount: Int,
     goalEnabled: Boolean,
-    gaugeHighlighted: Boolean,
     targets: DemoTargets
 ) {
     Column(
@@ -218,21 +213,24 @@ private fun StatsProgressScreen(
             )
         }
 
-        // Scope selector (faithful when more than one paper exists).
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DemoFilterChip(label = stringResource(R.string.stats_all_papers), selected = true)
-            DemoFilterChip(
-                label = stringResource(R.string.demo_daily_goal_paper_name),
-                selected = false
-            )
+        // Scope selector, shown only when the library holds more than one paper.
+        if (DEMO_PAPERS.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DEMO_PAPERS.forEachIndexed { index, labelRes ->
+                    DemoFilterChip(
+                        label = stringResource(labelRes),
+                        selected = index == 0
+                    )
+                }
+            }
         }
 
-        // Tab row: Overview is selected.
+        // Tab row: the real scrollable row, with all nine Statistics tabs.
         StatsTabRow()
 
         // Range selector (real composable), 30 days selected like a common default.
@@ -245,23 +243,18 @@ private fun StatsProgressScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // The daily goal gauge — the feature, right where it lives.
-            val gaugeBorder = if (gaugeHighlighted) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                null
-            }
+            // The daily goal gauge — the feature, right where it lives. No
+            // highlight border: the real indicator has none, and the finger
+            // alone marks the part being pointed at.
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .demoTarget(targets, TARGET_GOAL_GAUGE),
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = gaugeBorder
+                color = MaterialTheme.colorScheme.surface
             ) {
                 DailyGoalIndicator(
                     progress = DailyGoal.Progress(
@@ -272,15 +265,16 @@ private fun StatsProgressScreen(
                 )
             }
 
-            // Today card (faithful compact summary below the goal).
-            TodayPreviewCard(reviews = reviews)
+            // The honest headline the real Overview puts directly under the gauge.
+            HonestHeadlineCard()
 
-            // A peek of the next Overview card so the screen reads as full.
-            KpisPeekCard()
+            // The Today card (the real KPI grid, two columns).
+            TodayCard(reviews = reviews)
         }
     }
 }
 
+/** The real Statistics tab row: nine tabs in a scrollable row. */
 @Composable
 private fun StatsTabRow() {
     val tabs = listOf(
@@ -289,43 +283,88 @@ private fun StatsTabRow() {
         R.string.tab_workload,
         R.string.tab_sessions,
         R.string.tab_memory,
-        R.string.tab_cards
+        R.string.tab_cards,
+        R.string.tab_guessing,
+        R.string.tab_tests,
+        R.string.tab_progress
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 2.dp),
-        verticalAlignment = Alignment.Bottom
+    PrimaryScrollableTabRow(
+        selectedTabIndex = 0,
+        edgePadding = 0.dp
     ) {
         tabs.forEachIndexed { index, labelRes ->
-            val selected = index == 0
-            Column(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .height(3.dp)
-                        .width(28.dp)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surface,
-                            RoundedCornerShape(2.dp)
-                        )
-                )
-            }
+            Tab(
+                selected = index == 0,
+                onClick = {},
+                text = { Text(stringResource(labelRes), maxLines = 1) }
+            )
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+}
+
+/** The honest headline card, drawn with the same strings the real Overview uses. */
+@Composable
+private fun HonestHeadlineCard() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.stats_honest_headline_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.stats_honest_headline_value, formatPct(0.71)),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = stringResource(R.string.stats_honest_headline_gap, formatPct(0.90), "-19 pts"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** The Today card, with the real KPI grid: two columns per row. */
+@Composable
+private fun TodayCard(reviews: Int) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.period_today),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(10.dp))
+            KpiGrid(
+                items = listOf(
+                    KpiItem(R.string.stats_reviews, reviews.toString()),
+                    KpiItem(R.string.stats_recall, "78%"),
+                    KpiItem(R.string.stats_time_studied, "12m"),
+                    KpiItem(R.string.stats_introduced, "4"),
+                    KpiItem(R.string.stats_due_now, "6"),
+                    KpiItem(
+                        R.string.stats_backlog,
+                        "2",
+                        valueColor = MaterialTheme.colorScheme.error
+                    )
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.stats_today_kinds, 5, 9, 0),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -352,132 +391,11 @@ private fun DemoFilterChip(label: String, selected: Boolean) {
     }
 }
 
-/** A compact, faithful Today card (Overview) so the Progress screen reads as real. */
-@Composable
-private fun TodayPreviewCard(reviews: Int) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = stringResource(R.string.period_today),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                KpiCell(
-                    label = stringResource(R.string.stats_reviews),
-                    value = reviews.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_recall),
-                    value = "78%",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_time_studied),
-                    value = "12m",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                KpiCell(
-                    label = stringResource(R.string.stats_introduced),
-                    value = "4",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_due_now),
-                    value = "6",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_backlog),
-                    value = "2",
-                    valueColor = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.stats_today_kinds, 5, 9, 0),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun KpiCell(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
-) {
-    Column(modifier = modifier.padding(end = 8.dp)) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = valueColor
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-/** A small peek of the next Overview card so the screen feels full, not a snippet. */
-@Composable
-private fun KpisPeekCard() {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = stringResource(R.string.stats_overview),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                KpiCell(
-                    label = stringResource(R.string.stats_retention),
-                    value = "82%",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_streak_current_days),
-                    value = "5",
-                    modifier = Modifier.weight(1f)
-                )
-                KpiCell(
-                    label = stringResource(R.string.stats_reviews_total),
-                    value = "148",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
 /** A faithful Settings view showing the Daily goal control where the target is adjusted. */
 @Composable
 private fun SettingsGoalScreen(
     goalEnabled: Boolean,
     goalCount: Int,
-    settingHighlighted: Boolean,
-    plusHighlighted: Boolean,
     targets: DemoTargets
 ) {
     Column(
@@ -509,10 +427,13 @@ private fun SettingsGoalScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Appearance comes before Study on the real Settings screen, so the
+            // collapsed peek sits above the Study card.
+            CollapsedSectionCard(titleRes = R.string.settings_section_appearance)
+
             // The Study / Spaced repetition section, expanded (faithful card).
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -520,10 +441,11 @@ private fun SettingsGoalScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "▾",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -535,7 +457,32 @@ private fun SettingsGoalScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Context row above (real setting) so the screen feels genuine.
+                    // The "Spaced repetition" heading, with the section's Reset.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.spaced_repetition),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {}) {
+                            Text(stringResource(R.string.reset))
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Context rows above (real settings) so the screen reads real.
+                    SwitchSettingPreview(
+                        label = stringResource(R.string.simplified_study),
+                        help = stringResource(R.string.grade_study_cards_automatically_from_your_answers_instead_of_),
+                        checked = true
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
                     SwitchSettingPreview(
                         label = stringResource(R.string.confirm_grade_before_next),
                         help = stringResource(R.string.confirm_grade_before_next_help),
@@ -544,19 +491,14 @@ private fun SettingsGoalScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // The daily goal controls (the feature being adjusted).
-                    val settingBorder = if (settingHighlighted) {
-                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        null
-                    }
+                    // The daily goal controls (the feature being adjusted). No
+                    // highlight border: the real row has none.
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .demoTarget(targets, TARGET_GOAL_SETTING),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(8.dp),
-                        border = settingBorder
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                             SwitchSettingPreview(
@@ -568,7 +510,6 @@ private fun SettingsGoalScreen(
                                 Spacer(Modifier.height(8.dp))
                                 GoalCountRow(
                                     count = goalCount,
-                                    plusHighlighted = plusHighlighted,
                                     targets = targets
                                 )
                             }
@@ -576,29 +517,31 @@ private fun SettingsGoalScreen(
                     }
                 }
             }
+        }
+    }
+}
 
-            // A peek of another settings section below for full-screen feel.
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "▸",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.settings_section_appearance),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
+/** A collapsed settings section card (real chevron icon + title). */
+@Composable
+private fun CollapsedSectionCard(@StringRes titleRes: Int) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(titleRes), style = MaterialTheme.typography.titleSmall)
         }
     }
 }
@@ -628,22 +571,26 @@ private fun SwitchSettingPreview(
     }
 }
 
+/**
+ * The daily-goal count row, drawn like the real stepper: the label and help, a
+ * Remove and an Add IconButton with their content descriptions, and an 88 dp
+ * text field between them. One tap moves the count by one step.
+ */
 @Composable
 private fun GoalCountRow(
     count: Int,
-    plusHighlighted: Boolean,
     targets: DemoTargets
 ) {
+    val label = stringResource(R.string.daily_goal_count_label)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .demoTarget(targets, TARGET_GOAL_PLUS)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.daily_goal_count_label),
+                text = label,
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
@@ -652,39 +599,31 @@ private fun GoalCountRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Icon(
-            imageVector = Icons.Default.Remove,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Default.Remove,
+                contentDescription = stringResource(R.string.decrease_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.width(6.dp))
-        val plusTint = if (plusHighlighted) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant
-        Surface(
-            modifier = Modifier.demoTarget(targets, TARGET_GOAL_PLUS),
-            shape = RoundedCornerShape(12.dp),
-            color = if (plusHighlighted) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surface,
-            border = if (plusHighlighted) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+        OutlinedTextField(
+            value = count.toString(),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            modifier = Modifier.width(88.dp)
+        )
+        // Registered here only: the real row targets the Add button.
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .demoTarget(targets, TARGET_GOAL_PLUS),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = null,
-                tint = plusTint,
-                modifier = Modifier.padding(4.dp).size(24.dp)
+                contentDescription = stringResource(R.string.increase_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

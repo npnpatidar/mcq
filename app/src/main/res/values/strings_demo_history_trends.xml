@@ -18,26 +18,23 @@
          read. -->
     <string name="demo_history_trends_demo_description">Live demo: the main History screen shows trends and the attempts list. A trend is highlighted, then the list scrolls to the weakest categories and hardest questions. The weakest category row is tapped, and Study opens scoped to that category only.</string>
 
-    <!-- Sample trend row. -->
+    <!-- Sample trend row. Its meta, attempts/best and delta lines are built
+         from the real History strings; only the trend's own title is demo copy. -->
     <string name="demo_history_trends_trend_title">Sample Paper</string>
-    <string name="demo_history_trends_trend_meta">Tests · 3 attempts · Whole paper</string>
-    <string name="demo_history_trends_trend_latest">72%</string>
-    <string name="demo_history_trends_trend_avg">Best 72% · Avg 65%</string>
-    <string name="demo_history_trends_trend_delta">▲ +12 since first</string>
 
-    <!-- Sample weakest category row. -->
+    <!-- Sample weakest category row. The mastery line is the real
+         history_mastery_line; only the category and paper names are demo copy. -->
     <string name="demo_history_trends_weakest_category">Algebra</string>
-    <string name="demo_history_trends_weakest_meta">Sample Paper · 40% · 2/5</string>
+    <string name="demo_history_trends_weakest_paper">Sample Paper</string>
 
-    <!-- Sample hardest question row. -->
+    <!-- Sample hardest question row. Its wrong/skipped line is the real
+         history_wrong_skipped_line. -->
     <string name="demo_history_trends_hardest_question">Which gas is needed for photosynthesis?</string>
-    <string name="demo_history_trends_hardest_meta">70% wrong · 10% skipped · 10 attempts</string>
 
-    <!-- Sample attempt row (resume an attempt). -->
+    <!-- Sample attempt row (resume an attempt). Its family · type line and
+         correct count are the real History strings. -->
     <string name="demo_history_trends_attempt_title">Sample Paper</string>
-    <string name="demo_history_trends_attempt_meta">Full paper · Fixed</string>
     <string name="demo_history_trends_attempt_date">05 Dec 2026, 10:30</string>
-    <string name="demo_history_trends_attempt_score">18/25</string>
 
     <!-- The scoped Study view shown after tapping the weakest row. -->
     <string name="demo_history_trends_study_scope">Algebra</string>

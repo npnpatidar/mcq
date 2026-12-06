@@ -11,11 +11,11 @@
 
     <!-- Plain-language copy for the daily goal: a reporting-only count shown on
          Statistics and Library, with the target set in Settings. -->
-    <string name="demo_daily_goal_body">Progress स्क्रीन पर आप देख सकते हैं कि आज आपने अपने तय किए लक्ष्य के मुकाबले कितनी समीक्षा की, जैसे आज 20 / 25 समीक्षा। लक्ष्य पूरा होने पर बार भर जाता है, और आप Settings में कभी भी लक्ष्य बदल सकते हैं। यह सिर्फ़ एक रिपोर्ट है — लक्ष्य पार होने के बाद भी आप पढ़ाई जारी रख सकते हैं।</string>
+    <string name="demo_daily_goal_body">Statistics स्क्रीन (Overview टैब) पर आप देख सकते हैं कि आज आपने अपने तय किए लक्ष्य के मुकाबले कितनी समीक्षा की, जैसे आज 20 / 25 समीक्षा। लक्ष्य पूरा होने पर बार भर जाता है, और आप Settings में कभी भी लक्ष्य बदल सकते हैं। यह सिर्फ़ एक रिपोर्ट है — लक्ष्य पार होने के बाद भी आप पढ़ाई जारी रख सकते हैं।</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_daily_goal_demo_description">लाइव डेमो: Statistics स्क्रीन के Overview टैब पर आज की दैनिक लक्ष्य प्रगति दिखती है, समीक्षा की गिनती बढ़कर लक्ष्य तक पहुँचती है, फिर Settings खुलती है और दैनिक लक्ष्य बदला जाता है, उसके बाद Progress स्क्रीन वापस दिखती है।</string>
+    <string name="demo_daily_goal_demo_description">लाइव डेमो: Statistics स्क्रीन के Overview टैब पर आज की दैनिक लक्ष्य प्रगति दिखती है, समीक्षा की गिनती बढ़कर लक्ष्य तक पहुँचती है, फिर Settings खुलती है और दैनिक लक्ष्य बदला जाता है, उसके बाद Statistics स्क्रीन वापस दिखती है।</string>
 
     <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
     <string name="demo_daily_goal_paper_name">सामान्य अध्ययन</string>

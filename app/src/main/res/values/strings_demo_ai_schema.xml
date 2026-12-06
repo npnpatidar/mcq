@@ -14,11 +14,5 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_ai_schema_demo_description">Live demo: the Settings screen shows the AI question schemas section. The finger opens the section and taps Open generator. On the schema screen it turns the Math option on, the preview and size update, then it taps Copy schema.</string>
-
-    <!-- Short schema preview before Math is turned on. -->
-    <string name="demo_ai_schema_preview_without_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;]\n}</string>
-
-    <!-- Short schema preview after Math is turned on. -->
-    <string name="demo_ai_schema_preview_with_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;, &quot;math&quot;]\n}</string>
+    <string name="demo_ai_schema_demo_description">Live demo: the Settings screen shows the AI question schemas section, between Backup &amp; data and What\'s new. The finger opens the section and taps Open generator. On the schema screen it turns the Math option on, the output size updates, then it taps Copy schema.</string>
 </resources>

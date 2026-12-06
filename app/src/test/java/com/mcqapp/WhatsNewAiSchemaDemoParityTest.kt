@@ -10,11 +10,12 @@ import java.io.File
  * Parity guards for the AI schema generator what's-new demo.
  *
  * The scene redraws the schema generator screen out of its own composables,
- * and nothing structural pins that redraw to what actually ships. These read
+ * so nothing structural pins that redraw to what actually ships. These read
  * the source and the string resources instead and anchor on stable names: the
- * real AI-schema strings the generator uses, and the demo-target ids the
- * script taps. The string files are also checked for one-for-one en/hi key
- * parity so the demo never ships a missing translation.
+ * real AI-schema strings the generator uses, the demo-target ids the script
+ * taps, and the fidelity fixes the review found. The invented schema preview
+ * and the invented character count are gone: the scene reads both from the
+ * app's own [com.mcqapp.domain.ai.AiSchemaGenerator].
  */
 class WhatsNewAiSchemaDemoParityTest {
 
@@ -30,7 +31,7 @@ class WhatsNewAiSchemaDemoParityTest {
     fun theSceneUsesTheRealAiSchemaGeneratorStrings() {
         val scene = source()
         // The demo mirrors the real generator: question type, content block
-        // toggles, the size line, the schema preview label, and Copy/Save.
+        // toggles, the size line, the schema output label, and the actions.
         assertTrue(scene.contains("R.string.ai_schema_question_type"))
         assertTrue(scene.contains("R.string.ai_schema_kind_flashcards"))
         assertTrue(scene.contains("R.string.ai_schema_kind_mcq"))
@@ -48,12 +49,124 @@ class WhatsNewAiSchemaDemoParityTest {
     }
 
     @Test
-    fun theSceneTargetsTheMathToggleAndCopyAction() {
+    fun theOutputAndSizeComeFromTheRealGenerator() {
         val scene = source()
-        // The script toggles a content option and then moves to Copy/Save.
+        // The invented schema preview (a root "blocks" array the generator
+        // never emits) and the invented character count are both gone: the
+        // scene reads the app's own generator.
+        assertTrue(
+            "the scene must build its output with the real generator",
+            scene.contains("AiSchemaGenerator.generate(")
+        )
+        assertTrue(
+            "the scene must read the real character count",
+            scene.contains("generated.characterCount")
+        )
+        assertTrue(
+            "the schema card must show the generated schema's own keys",
+            scene.contains("generated.schema.take(SCHEMA_PREVIEW_CHARS)")
+        )
+        assertFalse(
+            "the scene must not invent a schema preview",
+            scene.contains("demo_ai_schema_preview_")
+        )
+        assertFalse(
+            "the scene must not hardcode a character count",
+            scene.contains("1248") || scene.contains("986")
+        )
+        val en = res("values/strings_demo_ai_schema.xml")
+        val hi = res("values-hi/strings_demo_ai_schema_hi.xml")
+        assertFalse(
+            "the string files must not carry an invented preview",
+            en.contains("demo_ai_schema_preview_") || hi.contains("demo_ai_schema_preview_")
+        )
+        assertFalse(
+            "the string files must not teach the invented blocks key",
+            en.contains("blocks") || hi.contains("blocks")
+        )
+    }
+
+    @Test
+    fun theSettingsSectionsKeepTheRealOrder() {
+        val scene = source()
+        // The real Settings order is Appearance, Backup & data, AI question
+        // schemas, What's new.
+        val appearance = scene.indexOf("R.string.settings_section_appearance")
+        val backup = scene.indexOf("R.string.settings_section_backup_data")
+        val ai = scene.indexOf("R.string.ai_schema_settings_title")
+        val whatsNew = scene.indexOf("R.string.whats_new_settings_label")
+        assertTrue("the scene must draw all four sections", listOf(appearance, backup, ai, whatsNew).all { it > 0 })
+        assertTrue("Appearance must come before Backup & data", appearance < backup)
+        assertTrue("Backup & data must come before AI question schemas", backup < ai)
+        assertTrue("AI question schemas must come before What's new", ai < whatsNew)
+    }
+
+    @Test
+    fun theActionRowsMirrorTheRealScreen() {
+        val scene = source()
+        // The real screen pairs Copy schema with Copy all, then Copy prompt
+        // with Save, and keeps a full-width Share.
+        assertTrue(scene.contains("R.string.ai_schema_copy_all"))
+        assertTrue(scene.contains("R.string.ai_schema_copy_prompt"))
+        assertTrue(scene.contains("R.string.ai_schema_share"))
+        val copySchema = scene.indexOf("R.string.ai_schema_copy_schema")
+        val copyAll = scene.indexOf("R.string.ai_schema_copy_all")
+        val copyPrompt = scene.indexOf("R.string.ai_schema_copy_prompt")
+        val save = scene.indexOf("R.string.ai_schema_save")
+        assertTrue("Copy schema must pair with Copy all", copySchema < copyAll)
+        assertTrue("Copy prompt must pair with Save", copyPrompt < save)
+    }
+
+    @Test
+    fun theBlockChipsAreOneRowAndTheSectionCardsUseTheRealTokens() {
+        val scene = source()
+        // The real control card keeps one horizontally-scrollable row of five
+        // chips, so the scene must not split them into two rows.
+        assertTrue(
+            "the chip rows must scroll horizontally",
+            scene.contains("horizontalScroll(rememberScrollState())")
+        )
+        assertEquals(
+            "the two control cards each scroll one row of chips",
+            2,
+            Regex("""horizontalScroll\(rememberScrollState\(\)\)""").findAll(scene).count()
+        )
+        // The real section is a default Card with 16 dp padding and a plain
+        // titleSmall title.
+        assertFalse(
+            "the section cards must not use the low container colour",
+            scene.contains("surfaceContainerLow,\n                modifier = Modifier.fillMaxWidth()") ||
+                scene.contains("containerColor = MaterialTheme.colorScheme.surfaceContainerLow")
+        )
+        assertTrue(
+            "the section padding must be 16 dp",
+            scene.contains("Modifier.padding(16.dp)")
+        )
+        assertFalse(
+            "the section title must not be SemiBold",
+            scene.contains("fontWeight = FontWeight.SemiBold")
+        )
+        // The size line uses the real screen's labelMedium, not labelSmall.
+        assertTrue(
+            "the size line must use labelMedium",
+            scene.contains("style = MaterialTheme.typography.labelMedium")
+        )
+        assertFalse(
+            "the size line must not use labelSmall",
+            scene.contains("style = MaterialTheme.typography.labelSmall")
+        )
+    }
+
+    @Test
+    fun theSceneTargetsTheMathToggleTheSizeLineAndCopyAction() {
+        val scene = source()
         assertTrue(
             "math toggle must be a demo target",
             scene.contains("demoTarget(targets, TARGET_MATH)")
+        )
+        assertTrue(
+            "the size line must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_SIZE)")
         )
         assertTrue(
             "copy schema action must be a demo target",
@@ -62,10 +175,10 @@ class WhatsNewAiSchemaDemoParityTest {
     }
 
     @Test
-    fun theFinalFrameShowsToggledPreviewWithCopySaveVisible() {
+    fun theFinalFrameShowsToggledOutputWithCopySaveVisible() {
         val scene = source()
         // The explanatory frame holds the end state: Math on, finger hidden,
-        // and the Copy/Save actions present in the layout.
+        // and the actions present in the layout.
         assertTrue("final frame must turn Math on", scene.contains("mathOn = true"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
         assertTrue("scene must show the Copy schema action", scene.contains("R.string.ai_schema_copy_schema"))
@@ -73,15 +186,29 @@ class WhatsNewAiSchemaDemoParityTest {
     }
 
     @Test
-    fun theSceneTogglesMathToUpdateThePreview() {
+    fun theSceneTogglesMathToUpdateTheOutput() {
         val scene = source()
-        // The script turns Math on mid-demo so the preview/size visibly update.
+        // The script turns Math on mid-demo so the size visibly updates.
         assertTrue("script must toggle Math on", scene.contains("mathOn = true"))
         assertTrue("script must start with Math off", scene.contains("mathOn = false"))
         assertTrue(
-            "preview must switch based on Math toggle",
-            scene.contains("R.string.demo_ai_schema_preview_with_math") &&
-                scene.contains("R.string.demo_ai_schema_preview_without_math")
+            "the output must be derived from the Math toggle",
+            scene.contains("remember(mathOn)")
+        )
+    }
+
+    @Test
+    fun theCopiedConfirmationIsASnackbar() {
+        val scene = source()
+        // The real screen sends a snackbar, so the copy confirmation is drawn
+        // as one, not as an inline line of coloured text.
+        assertTrue(
+            "the copy confirmation must be drawn as a snackbar",
+            scene.contains("R.string.ai_schema_schema_copied") && scene.contains("inverseSurface")
+        )
+        assertFalse(
+            "the copy confirmation must not be an inline coloured line",
+            scene.contains("color = MaterialTheme.colorScheme.primary,\n                    fontWeight = FontWeight.Medium")
         )
     }
 
@@ -101,9 +228,7 @@ class WhatsNewAiSchemaDemoParityTest {
         val expected = listOf(
             "demo_ai_schema_title",
             "demo_ai_schema_body",
-            "demo_ai_schema_demo_description",
-            "demo_ai_schema_preview_without_math",
-            "demo_ai_schema_preview_with_math"
+            "demo_ai_schema_demo_description"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

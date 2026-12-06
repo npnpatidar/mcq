@@ -4,19 +4,14 @@
    Every name is paired one-for-one in values/strings_demo_ai_schema.xml.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
-    <!-- Feature title shown on the what's-new card. -->
+    <!-- सुविधा का शीर्षक। -->
     <string name="demo_ai_schema_title">AI प्रश्न स्कीमा बनाएँ</string>
 
-    <!-- Plain-language copy for the AI schema generator. -->
-    <string name="demo_ai_schema_body">प्रश्न लिखने में AI से मदद चाहिए? Settings से AI question schemas खोलें। प्रश्न प्रकार और जो सामग्री चाहिए, जैसे गणित, चुनें। स्क्रीन एक तैयार स्कीमा, एक प्रॉम्प्ट और एक उदाहरण बनाती है, जो आपके विकल्प बदलने पर अपने-आप अपडेट होते हैं। जब सब सही लगे, तो उसे कॉपी करें या सेव करें और AI के साथ साझा करें।</string>
+    <!-- AI स्कीमा जनरेटर की सरल भाषा में व्याख्या। सेक्शन का नाम असली सेटिंग्स
+         सेक्शन के हिंदी शीर्षक जैसा ही है। -->
+    <string name="demo_ai_schema_body">प्रश्न लिखने में AI से मदद चाहिए? सेटिंग्स से AI प्रश्न स्कीमाएँ खोलें। प्रश्न प्रकार और जो सामग्री चाहिए, जैसे गणित, चुनें। स्क्रीन एक तैयार स्कीमा, एक प्रॉम्प्ट और एक उदाहरण बनाती है, जो आपके विकल्प बदलने पर अपने-आप अपडेट होते हैं। जब सब सही लगे, तो उसे कॉपी करें या सेव करें और AI के साथ साझा करें।</string>
 
-    <!-- What the demo shows, for screen readers: the animation itself is not
-         read. -->
-    <string name="demo_ai_schema_demo_description">लाइव डेमो: Settings स्क्रीन पर AI question schemas सेक्शन दिखता है। उँगली सेक्शन खोलती है और Open generator पर टैप करती है। स्कीमा स्क्रीन पर वह Math विकल्प चालू करती है, झलक और आकार अपडेट होते हैं, फिर वह Copy schema पर टैप करती है।</string>
-
-    <!-- Short schema preview before Math is turned on. -->
-    <string name="demo_ai_schema_preview_without_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;]\n}</string>
-
-    <!-- Short schema preview after Math is turned on. -->
-    <string name="demo_ai_schema_preview_with_math" tools:ignore="TypographyEllipsis">{\n  &quot;questions&quot;: [ ... ],\n  &quot;blocks&quot;: [&quot;text&quot;, &quot;math&quot;]\n}</string>
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_ai_schema_demo_description">लाइव डेमो: सेटिंग्स स्क्रीन पर AI प्रश्न स्कीमाएँ सेक्शन दिखता है, जो बैकअप और डेटा तथा नया क्या है के बीच है। उँगली सेक्शन खोलती है और जनरेटर खोलें पर टैप करती है। स्कीमा स्क्रीन पर वह गणित विकल्प चालू करती है, आउटपुट का आकार अपडेट होता है, फिर वह स्कीमा कॉपी करें पर टैप करती है।</string>
 </resources>

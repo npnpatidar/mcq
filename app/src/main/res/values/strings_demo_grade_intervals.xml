@@ -21,9 +21,10 @@
          (sample_paper.json: q-fc-table) so the demo stays recognisable. -->
     <string name="demo_grade_intervals_card_question">What is the SI unit of force, and what is its symbol?</string>
 
-    <!-- Label shown above the revealed answer in the demo scene. -->
-    <string name="demo_grade_intervals_answer_label">Answer shown</string>
-
     <!-- The revealed answer text for the sample flashcard. -->
     <string name="demo_grade_intervals_card_answer">Force is measured in newtons, written N.</string>
+
+    <!-- The sitting's paper title, shown where the real Study header shows it.
+         The header carries no card counter: Study never numbers the cards. -->
+    <string name="demo_grade_intervals_paper_title">Science basics</string>
 </resources>

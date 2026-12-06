@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.util.IntervalFormat
 import com.mcqapp.ui.theme.gradePaletteFor
 import kotlinx.coroutines.delay
 
@@ -106,9 +106,13 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             DemoStudyTopBar()
+            // weight(1f), like the other study scenes: a fillMaxSize column
+            // inside a stacked Column measures past the stage and leaves its
+            // placement fragile under the fit.
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .weight(1f)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -126,13 +130,13 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                             overflow = TextOverflow.Ellipsis
                         )
                         if (revealed) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
+                            // No divider, no invented label: the revealed card
+                            // shows the real answer heading alone
+                            // (StudyScreen.kt:1544-1560).
+                            Spacer(Modifier.height(10.dp))
                             Text(
-                                text = stringResource(R.string.demo_grade_intervals_answer_label),
-                                style = MaterialTheme.typography.labelSmall,
+                                text = stringResource(R.string.r2_study_answer_heading),
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -163,9 +167,12 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // The previews come from the app's own interval formatter
+                        // (IntervalFormat.kt:32-46), so the scene can never show
+                        // a spelling the real grade row cannot produce.
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.AGAIN,
-                            preview = "<10m",
+                            preview = IntervalFormat.format(10 * 60 * 1000L),
                             selected = selectedGrade == ReviewGrade.AGAIN,
                             modifier = Modifier
                                 .weight(1f)
@@ -173,7 +180,7 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         )
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.HARD,
-                            preview = "2d",
+                            preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
                             selected = selectedGrade == ReviewGrade.HARD,
                             modifier = Modifier
                                 .weight(1f)
@@ -184,7 +191,7 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.GOOD,
-                            preview = "5d",
+                            preview = IntervalFormat.format(5 * 24 * 60 * 60 * 1000L),
                             selected = selectedGrade == ReviewGrade.GOOD,
                             modifier = Modifier
                                 .weight(1f)
@@ -192,7 +199,7 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         )
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.EASY,
-                            preview = "12d",
+                            preview = IntervalFormat.format(12 * 24 * 60 * 60 * 1000L),
                             selected = selectedGrade == ReviewGrade.EASY,
                             modifier = Modifier
                                 .weight(1f)
@@ -232,18 +239,17 @@ private fun DemoStudyTopBar(modifier: Modifier = Modifier) {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.study),
+                    // The real header shows the sitting's paper title, never
+                    // the generic mode name and never a card counter
+                    // (StudyScreen.kt:1116-1132).
+                    text = stringResource(R.string.demo_grade_intervals_paper_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = "0:08  ·  1 / 5",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
+                // No second line: this is a whole-paper sitting, and Study
+                // renders no scope line for one.
             }
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(

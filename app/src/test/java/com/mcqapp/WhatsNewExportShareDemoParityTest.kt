@@ -166,6 +166,99 @@ class WhatsNewExportShareDemoParityTest {
     }
 
     @Test
+    fun theChooserKeepsNoInnerScrollAndAlwaysOffersCancel() {
+        val scene = source()
+        // Three format rows fit without one: an inner scroll would hand the
+        // stage the full content height and shrink the scene.
+        assertFalse(
+            "the chooser body must not scroll inside the scene",
+            scene.contains("verticalScroll(")
+        )
+        // The real dialog always offers a way out.
+        assertTrue(
+            "the chooser must offer Cancel",
+            scene.contains("R.string.cancel")
+        )
+        val save = scene.indexOf("R.string.share_save")
+        val share = scene.indexOf("R.string.share_share")
+        val cancel = scene.indexOf("R.string.cancel")
+        assertTrue("Cancel must be a chooser action", cancel >= 0)
+        assertTrue("Save must be a chooser action", save >= 0)
+        assertTrue("Share must be a chooser action", share >= 0)
+        assertTrue("Cancel precedes Save", cancel < save)
+        assertTrue("Save precedes Share", save < share)
+    }
+
+    @Test
+    fun theSceneDrawsTheRealPaperNameTopBarFieldAndOptionText() {
+        val scene = source()
+        // 64 dp, the real TopAppBar's own height.
+        assertFalse(
+            "the top bars must be 64 dp, not 56 dp rows",
+            scene.contains("height(56.dp)")
+        )
+        assertTrue(
+            "the top bars must be 64 dp",
+            scene.contains("height(64.dp)")
+        )
+        // The paper name is the top-bar title only: no second label under the
+        // search row.
+        assertFalse(
+            "the scene must not draw the paper name twice",
+            scene.contains("Style" + " = MaterialTheme.typography.labelSmall") &&
+                scene.contains("R.string.demo_export_share_paper_name")
+        )
+        val paperNameUses = Regex("""demo_export_share_paper_name""").findAll(scene).count()
+        assertEquals("the paper name must appear once in the source", 1, paperNameUses)
+        // The search row is Browse's own field, with a clear button that clears.
+        assertTrue(
+            "the search row must be an OutlinedTextField",
+            scene.contains("OutlinedTextField(")
+        )
+        assertTrue(
+            "the clear action must clear the field",
+            scene.contains("IconButton(onClick = { typed = \"\" })")
+        )
+        assertFalse(
+            "the scene must not draw a rounded 52 dp search box",
+            scene.contains("height(52.dp)")
+        )
+        // The option rows carry the real option text, in the app's verdict colour.
+        val card = scene.substringAfter("private fun DemoQuestionCard(")
+            .substringBefore("private fun BrowseTopBar")
+        assertTrue(
+            "the option rows must draw their text",
+            scene.contains("ROW_ONE_OPTIONS") && scene.contains("ROW_TWO_OPTIONS")
+        )
+        assertFalse(
+            "the option rows must not be letter-only stand-ins",
+            scene.contains("options = listOf(")
+        )
+        assertTrue(
+            "the correct-option glyph must use the app's verdict colour",
+            card.contains("verdictColors().correctBorder")
+        )
+        assertFalse(
+            "the correct-option glyph must not use the primary colour",
+            card.contains("MaterialTheme.colorScheme.primary")
+        )
+        // The category title the real card draws at its top, and the six row actions.
+        assertTrue(
+            "the cards must draw their category title",
+            card.contains("R.string.demo_export_share_category")
+        )
+        assertTrue(
+            "the cards must draw Browse's six row actions",
+            card.contains("R.string.move_up") && card.contains("R.string.delete_question")
+        )
+        // The second row is the compact row, so the scene fits the stage.
+        assertTrue(
+            "the second card must be the compact row",
+            scene.contains("compact = true")
+        )
+    }
+
+    @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_export_share.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_export_share_hi.xml")
@@ -175,7 +268,16 @@ class WhatsNewExportShareDemoParityTest {
             "demo_export_share_demo_description",
             "demo_export_share_paper_name",
             "demo_export_share_question_one",
-            "demo_export_share_question_two"
+            "demo_export_share_question_two",
+            "demo_export_share_category",
+            "demo_export_share_opt_a",
+            "demo_export_share_opt_b",
+            "demo_export_share_opt_c",
+            "demo_export_share_opt_d",
+            "demo_export_share_opt_e",
+            "demo_export_share_opt_f",
+            "demo_export_share_opt_g",
+            "demo_export_share_opt_h"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

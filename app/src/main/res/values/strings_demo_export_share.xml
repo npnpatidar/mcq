@@ -20,4 +20,21 @@
     <string name="demo_export_share_paper_name">Sample Bank — English + हिन्दी</string>
     <string name="demo_export_share_question_one">Which two statements about the states of matter are correct?</string>
     <string name="demo_export_share_question_two">What is the SI unit of force, and what is its symbol?</string>
+
+    <!-- The category the real question card draws at its top
+         (sample_paper.json: cat-science). -->
+    <string name="demo_export_share_category">Science</string>
+
+    <!-- The option lines of the two rows, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements of the
+         first row; the newton, whose symbol is N, is the correct answer of the
+         second. -->
+    <string name="demo_export_share_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_export_share_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_export_share_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_export_share_opt_d">All three states are compressible to the same degree.</string>
+    <string name="demo_export_share_opt_e">The watt, W.</string>
+    <string name="demo_export_share_opt_f">The newton, N.</string>
+    <string name="demo_export_share_opt_g">The pascal, Pa.</string>
+    <string name="demo_export_share_opt_h">The joule, J.</string>
 </resources>

@@ -18,4 +18,20 @@
     <string name="demo_export_share_paper_name">Sample Bank — English + हिन्दी</string>
     <string name="demo_export_share_question_one">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
     <string name="demo_export_share_question_two">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
+
+    <!-- असली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है
+         (sample_paper.json: cat-science)। -->
+    <string name="demo_export_share_category">विज्ञान</string>
+
+    <!-- दोनों पंक्तियों के विकल्प-पंक्तियाँ, जो असली कार्ड की तरह अपने पाठ के
+         साथ दिखाई जाती हैं। पहली पंक्ति में तरल और ठोस के कथन सही हैं; दूसरी
+         पंक्ति में न्यूटन, जिसका प्रतीक N है, सही उत्तर है। -->
+    <string name="demo_export_share_opt_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_export_share_opt_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_export_share_opt_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_export_share_opt_d">तीनों अवस्थाएँ समान मात्रा में संपीड़ित हो सकती हैं।</string>
+    <string name="demo_export_share_opt_e">वाट, W।</string>
+    <string name="demo_export_share_opt_f">न्यूटन, N।</string>
+    <string name="demo_export_share_opt_g">पास्कल, Pa।</string>
+    <string name="demo_export_share_opt_h">जूल, J।</string>
 </resources>

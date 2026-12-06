@@ -90,7 +90,8 @@ class WhatsNewQuickCaptureDemoParityTest {
         // the menu, rather than drawing a bare icon.
         assertTrue(
             "the paper selector must wrap its icon in an IconButton",
-            scene.contains("IconButton(onClick = {}) {")
+            Regex("""IconButton\(onClick = \{\}, modifier = Modifier\.size\(48\.dp\)\) \{""")
+                .containsMatchIn(scene)
         )
         assertFalse(
             "no selector may draw a bare ArrowDropDown icon",

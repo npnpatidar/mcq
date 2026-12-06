@@ -565,7 +565,7 @@ private fun QuickCaptureDialogFrame(
                 readOnly = true,
                 label = { Text(stringResource(R.string.of_quick_capture_paper)) },
                 trailingIcon = {
-                    IconButton(onClick = {}) {
+                    IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
                             contentDescription = null
@@ -584,7 +584,7 @@ private fun QuickCaptureDialogFrame(
                 readOnly = true,
                 label = { Text(stringResource(R.string.of_quick_capture_category)) },
                 trailingIcon = {
-                    IconButton(onClick = {}) {
+                    IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
                             contentDescription = null

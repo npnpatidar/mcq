@@ -26,7 +26,22 @@
     <string name="demo_delete_undo_card_question">Which two statements about the states of matter are correct?</string>
     <string name="demo_delete_undo_card_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
 
-    <!-- Short explanation line shown under a question row, for a genuine
+    <!-- The category the real question card draws at its top
+         (sample_paper.json: cat-science). -->
+    <string name="demo_delete_undo_category">Science</string>
+
+    <!-- Short explanation line shown under the first question row, for a genuine
          Browse look. -->
     <string name="demo_delete_undo_explanation">A gas spreads to fill its container; a solid keeps its shape.</string>
+
+    <!-- The second row's own explanation: the real card shows each question's
+         own back, never one shared line. -->
+    <string name="demo_delete_undo_explanation_two">Water has three atoms in each molecule, so the answer is three.</string>
+
+    <!-- The option lines of the first row, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements. -->
+    <string name="demo_delete_undo_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_delete_undo_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_delete_undo_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_delete_undo_opt_d">All three states are compressible to the same degree.</string>
 </resources>

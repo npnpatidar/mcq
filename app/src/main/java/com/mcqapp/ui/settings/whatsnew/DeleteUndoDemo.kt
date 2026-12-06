@@ -2,7 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -29,7 +28,9 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
 /** The delete icon on the first question row the learner taps. */
@@ -58,6 +59,17 @@ private const val TARGET_CONFIRM_DELETE = "confirm-delete"
 
 /** The Undo action on the snackbar after the row is deleted. */
 private const val TARGET_UNDO = "undo-action"
+
+/** The option lines of the full row, drawn with their text. */
+private val ROW_OPTIONS = listOf(
+    R.string.demo_delete_undo_opt_a,
+    R.string.demo_delete_undo_opt_b,
+    R.string.demo_delete_undo_opt_c,
+    R.string.demo_delete_undo_opt_d
+)
+
+/** A liquid and a solid are the correct statements. */
+private val ROW_CORRECT = listOf(false, true, true, false)
 
 /**
  * The per-row delete flow in Browse, played as a scene. Deleting a question is
@@ -135,15 +147,20 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
                 DemoBrowseQuestionCard(
                     index = 1,
                     questionRes = R.string.demo_delete_undo_card_question,
+                    explanationRes = R.string.demo_delete_undo_explanation,
                     targets = targets,
                     deleteTargetName = TARGET_DELETE
                 )
             }
+            // The compact row: its own stem and its own explanation, no option
+            // lines and no action row, so the scene stays readable at unity.
             DemoBrowseQuestionCard(
                 index = if (deleted) 1 else 2,
                 questionRes = R.string.demo_delete_undo_card_question_two,
+                explanationRes = R.string.demo_delete_undo_explanation_two,
                 targets = targets,
-                deleteTargetName = null
+                deleteTargetName = null,
+                compact = true
             )
         }
 
@@ -219,34 +236,43 @@ private fun DemoBrowseTopBar() {
     }
 }
 
-/** A small stand-in for Browse's search row, giving the normal-list context. */
+/**
+ * Browse's own search row: the field with its floating label and its trailing
+ * clear button, and the filter toggle beside it. A drawn 44 dp box read as the
+ * label sitting inside an empty field, which Browse never draws.
+ */
 @Composable
 private fun DemoSearchRow() {
+    var typed by remember { mutableStateOf("") }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val shape = RoundedCornerShape(6.dp)
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.search_text_tags_options),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            label = {
+                Text(
+                    text = stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            trailingIcon = {
+                if (typed.isNotEmpty()) {
+                    IconButton(onClick = { typed = "" }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.clear_search)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(6.dp))
         Icon(
             Icons.Default.KeyboardArrowDown,
@@ -257,13 +283,21 @@ private fun DemoSearchRow() {
     }
 }
 
-/** A Browse-style question card with the action row, like a real list row. */
+/**
+ * A Browse-style question card. The full card draws what the real question card
+ * draws: its category title at the top, the index and the stem, the option lines
+ * with their text, the explanation with its lightbulb, and the row's six
+ * actions. The compact row keeps the category, the stem and its own
+ * explanation, so the scene still fits the stage.
+ */
 @Composable
 private fun DemoBrowseQuestionCard(
     index: Int,
     @StringRes questionRes: Int,
+    @StringRes explanationRes: Int,
     targets: DemoTargets,
-    deleteTargetName: String?
+    deleteTargetName: String?,
+    compact: Boolean = false
 ) {
     Card(
         modifier = Modifier
@@ -272,28 +306,40 @@ private fun DemoBrowseQuestionCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // The category title the real card draws at its top, in tertiary.
+            Text(
+                text = stringResource(R.string.demo_delete_undo_category),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(
                     text = stringResource(R.string.editor_index, index),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(end = 8.dp, top = 2.dp)
                 )
                 Text(
                     text = stringResource(questionRes),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
-            DemoOptionRow(label = "A", correct = false)
-            DemoOptionRow(label = "B", correct = true)
-            DemoOptionRow(label = "C", correct = true)
-            DemoOptionRow(label = "D", correct = false)
+            if (!compact) {
+                Spacer(Modifier.height(8.dp))
+                ROW_OPTIONS.forEachIndexed { position, optionRes ->
+                    DemoOptionRow(
+                        text = stringResource(optionRes),
+                        correct = ROW_CORRECT[position]
+                    )
+                }
+            }
 
             Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -307,7 +353,8 @@ private fun DemoBrowseQuestionCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.demo_delete_undo_explanation),
+                    // Each row shows its own back, as the real card does.
+                    text = stringResource(explanationRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -316,65 +363,68 @@ private fun DemoBrowseQuestionCard(
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.move_up),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(6.dp).size(20.dp)
-                )
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.move_down),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(6.dp).size(20.dp)
-                )
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(6.dp).size(20.dp)
-                )
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.browse_move_to_position),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(6.dp).size(20.dp)
-                )
-                Icon(
-                    Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.browse_add_bookmark),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(6.dp).size(20.dp)
-                )
-                val deleteModifier = if (deleteTargetName != null) {
-                    Modifier
-                        .padding(6.dp)
-                        .size(20.dp)
-                        .demoTarget(targets, TARGET_DELETE)
-                } else {
-                    Modifier.padding(6.dp).size(20.dp)
+            if (!compact) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.move_up),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(20.dp)
+                    )
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.move_down),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(20.dp)
+                    )
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(20.dp)
+                    )
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.browse_move_to_position),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(20.dp)
+                    )
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.browse_add_bookmark),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(20.dp)
+                    )
+                    val deleteModifier = if (deleteTargetName != null) {
+                        Modifier
+                            .padding(6.dp)
+                            .size(20.dp)
+                            .demoTarget(targets, TARGET_DELETE)
+                    } else {
+                        Modifier.padding(6.dp).size(20.dp)
+                    }
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.delete_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = deleteModifier
+                    )
                 }
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = deleteModifier
-                )
             }
         }
     }
 }
 
-/** One option line with a correct/incorrect marker, like Browse shows. */
+/** One option line: the real option text with its correct/other marker. */
 @Composable
-private fun DemoOptionRow(label: String, correct: Boolean) {
-    val color = if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+private fun DemoOptionRow(text: String, correct: Boolean) {
+    val color = if (correct) verdictColors().correctBorder
+    else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -382,14 +432,16 @@ private fun DemoOptionRow(label: String, correct: Boolean) {
         Text(
             text = if (correct) "✓" else "○",
             color = color,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (correct) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.width(20.dp)
         )
         Text(
-            text = label,
+            text = text,
             color = color,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

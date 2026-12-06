@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -52,6 +53,75 @@ class WhatsNewWelcomeChooserDemoParityTest {
     }
 
     @Test
+    fun theSampleOutcomeAndCardMatchTheRealOnes() {
+        val scene = source("WelcomeChooserDemo.kt")
+        // "Try the sample" loads the sample and then opens Study; the scene
+        // plays the loaded library and its card copy says where the app goes.
+        val body = File("src/main/res/values/strings_demo_welcome_chooser.xml").readText()
+        assertTrue(
+            "the card copy must say the sample opens in Study",
+            body.contains("Study")
+        )
+        assertTrue(
+            "the description must say the app leaves the library for Study",
+            body.contains("first card") && body.contains("Study")
+        )
+        // The sample paper is the real paper card, not a two-line stand-in.
+        assertTrue(
+            "the sample card must show the real Study action",
+            scene.contains("Icon(Icons.Default.PlayArrow, contentDescription = null)")
+        )
+        assertTrue(
+            "the sample card must show the real Test action",
+            scene.contains("Text(stringResource(R.string.of_test))")
+        )
+        assertTrue(
+            "the sample card must show the real Browse action",
+            scene.contains("Text(stringResource(R.string.of_browse))")
+        )
+        assertTrue(
+            "the sample card's summary must use the real question plural",
+            scene.contains("R.plurals.r2_lib_questions_count")
+        )
+        val metaKeys = stringKeys("src/main/res/values/strings_demo_welcome_chooser.xml")
+        assertFalse(
+            "the two-line demo meta string must be gone",
+            metaKeys.contains("demo_welcome_chooser_sample_meta")
+        )
+    }
+
+    @Test
+    fun theChooserIsTheRealFirstRunAlertDialog() {
+        val scene = source("WelcomeChooserDemo.kt")
+        // The real first-run chooser is a Material 3 AlertDialog, with "Try
+        // the sample" as the confirm action and Create/Import in the dismiss
+        // column.
+        assertTrue(
+            "the chooser must be the real AlertDialog",
+            scene.contains("AlertDialog(")
+        )
+        assertTrue(
+            "the confirm action must be Try the sample",
+            scene.contains("confirmButton = {")
+        )
+        assertTrue(
+            "Create and Import must sit in the dismiss column",
+            scene.contains("dismissButton = {")
+        )
+        assertFalse(
+            "the chooser must not be a stand-in Card again",
+            scene.contains("CardDefaults.cardElevation")
+        )
+        // The three options stay demo targets, and the order is unchanged.
+        assertTrue(
+            "the three options must stay demo targets",
+            scene.contains("demoTarget(targets, TARGET_SAMPLE)") &&
+                scene.contains("demoTarget(targets, TARGET_CREATE)") &&
+                scene.contains("demoTarget(targets, TARGET_IMPORT)")
+        )
+    }
+
+    @Test
     fun theSceneShowsTheFullLibraryFirstRunEntry() {
         val scene = source("WelcomeChooserDemo.kt")
         // The demo must open on the real first-run library entry, not a bare
@@ -92,8 +162,8 @@ class WhatsNewWelcomeChooserDemoParityTest {
             "expected demo_welcome_chooser sample name",
             en.contains("demo_welcome_chooser_sample_name")
         )
-        assertTrue(
-            "expected demo_welcome_chooser sample meta",
+        assertFalse(
+            "the two-line sample meta string is gone",
             en.contains("demo_welcome_chooser_sample_meta")
         )
     }

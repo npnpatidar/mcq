@@ -428,9 +428,12 @@ private fun ImportDrawerOverlay(targets: DemoTargets) {
 @Composable
 private fun ImportDrawerRow(@StringRes labelRes: Int, icon: ImageVector) {
     Row(
+        // The real drawer's rows are 48dp tall and its list scrolls. Drawn
+        // tighter here, so every destination fits the stage at once and the
+        // Import action below them stays on screen with no scroll.
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null)

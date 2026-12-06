@@ -30,4 +30,8 @@
     <string name="demo_study_bookmarks_option_a">A gas has a fixed volume but no fixed shape.</string>
     <string name="demo_study_bookmarks_option_b">A liquid keeps its volume but takes the shape of its container.</string>
     <string name="demo_study_bookmarks_option_c">A solid has both a fixed shape and a fixed volume.</string>
+
+    <!-- A second bookmarked question, so the list does not show one question
+         twice (from the same bundled sample paper, q-math-3). -->
+    <string name="demo_study_bookmarks_question_two">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
 </resources>

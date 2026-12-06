@@ -15,23 +15,23 @@
     <string name="demo_test_nav_flag_body">During a test, answer a question and flag it if you want to come back to it. Open the question palette to jump to another question, then submit to see your summary. In strict exam mode, flags and the palette are hidden.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. Names the real flow (answer, flag, bookmark, palette, jump, submit, summary). -->
-    <string name="demo_test_nav_flag_demo_description">Live demo: on the main test screen, an answer is selected, the question is flagged and bookmarked, the question palette opens, question 2 is picked to jump to it, question 2 is answered, Submit is tapped, the submit is confirmed, and a score summary appears.</string>
+         read. Names the real flow (answer, flag, bookmark, palette, jump, submit,
+         summary). The score summary is a stand-in: the real screen leaves the
+         test and opens the result screen. -->
+    <string name="demo_test_nav_flag_demo_description">Live demo: on the main test screen, an answer is selected, the question is flagged and bookmarked, the question palette opens, question 2 is picked to jump to it, question 2 is answered, Submit is tapped, and the submit is confirmed in the dialog. A score summary card then stands in for the result screen, which is where the real test screen goes.</string>
 
     <!-- Sample paper title shown in the demo top bar. -->
     <string name="demo_test_nav_flag_paper_title">Science practice test</string>
 
     <!-- Sample question 1 (single-correct) and its options. -->
-    <string name="demo_test_nav_flag_q1">How many players from one team are on the field in a standard association football match?</string>
+    <string name="demo_test_nav_flag_q1">How many players from one team are on the field in a standard football match?</string>
     <string name="demo_test_nav_flag_q1_option_a">9</string>
     <string name="demo_test_nav_flag_q1_option_b">10</string>
     <string name="demo_test_nav_flag_q1_option_c">11</string>
-    <string name="demo_test_nav_flag_q1_option_d">12</string>
 
     <!-- Sample question 2 shown after jumping from the palette. -->
-    <string name="demo_test_nav_flag_q2">Rank these planets by their average distance from the Sun, nearest first.</string>
+    <string name="demo_test_nav_flag_q2">Rank these planets by distance from the Sun, nearest first.</string>
     <string name="demo_test_nav_flag_q2_option_a">Mercury, Venus, Earth, Mars</string>
     <string name="demo_test_nav_flag_q2_option_b">Venus, Mercury, Earth, Mars</string>
     <string name="demo_test_nav_flag_q2_option_c">Earth, Mars, Venus, Mercury</string>
-    <string name="demo_test_nav_flag_q2_option_d">Mars, Earth, Venus, Mercury</string>
 </resources>

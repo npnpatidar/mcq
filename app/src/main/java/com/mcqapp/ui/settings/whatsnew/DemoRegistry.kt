@@ -51,6 +51,51 @@ internal data class DemoCardDef(
  * `values/strings_demo_xxx.xml` and `values-hi/strings_demo_xxx_hi.xml` files,
  * then append one [DemoCardDef] entry here. No other existing demo file or
  * per-demo string file needs to change.
+ *
+ * ## Section rule (owner decision, 2026-12-06)
+ *
+ * **A section names the learner's task, not the screen that carries it.** The
+ * three cards below sit with the task the learner is trying to do, even
+ * though the app opens the feature from somewhere else, and they stay where
+ * they are by owner decision — this list is the record of that ruling, so no
+ * future edit "corrects" them into a screen-literal grouping:
+ *
+ * - `study_bookmarks` stays in STUDY. Its screen is Bookmarks
+ *   (`ui/history/BookmarksScreen.kt`) and the only menu entry for it is in
+ *   the Library drawer (`ui/library/LibraryScreen.kt`). The task a learner
+ *   comes here for is studying bookmarked cards, which is Study's job.
+ * - `passages_manager` stays in BROWSE. The Library drawer opens the manager
+ *   (`ui/library/LibraryScreen.kt` navigates to `passages`); the Browse entry
+ *   edits one passage (`ui/browse/BrowseScreen.kt`). Browsing passages is
+ *   what the learner is doing.
+ * - `backup_restore` stays in LIBRARY. Its real screen is a Settings section
+ *   (`ui/settings/SettingsScreen.kt` renders `BackupDataSection`). Keeping
+ *   a copy of the data is a Library task.
+ *
+ * The consequence is deliberate and documented: a card's section is **not**
+ * a claim about where the app routes it, so no test compares a card's
+ * category with the real screen's area. What is pinned instead is the
+ * owner's ruling, by
+ * `WhatsNewDemoParityTest.theThreeCardsWhoseScreenLivesElsewhereKeepTheirTaskSection`.
+ *
+ * ## Scene height rule
+ *
+ * A scene's content must fit the stage: the stage fits a viewport, never a
+ * scene's scroll content. See `FittedDemo`'s KDoc (`WhatsNewScreen.kt`) for
+ * the rule and `WhatsNewDemoParityTest` for the guard. A scene that shows a
+ * list too long to fit draws a height-bounded viewport around its
+ * `verticalScroll`.
+ *
+ * ## String rules
+ *
+ * Each demo owns its string pair: every `demo_<id>_*` name a scene reads is
+ * declared in that demo's own `strings_demo_<id>.xml` (and its Hindi pair)
+ * and in no other demo's file, which is pinned per card by
+ * `WhatsNewDemoParityTest.aCardsThreeStringsLiveInItsOwnDemoFile`. A new
+ * card's `demo_<id>_demo_description` opens with "Live demo:" — the wording
+ * the 44 released cards use; the seven "Animation:" cards and the two
+ * one-off openings are copy in the per-demo string files, which their own
+ * area owns.
  */
 internal fun demoCards(): List<DemoCardDef> = listOf(
     DemoCardDef(

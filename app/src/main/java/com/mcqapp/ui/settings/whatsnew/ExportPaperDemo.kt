@@ -1,6 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +59,11 @@ import kotlinx.coroutines.delay
 
 /** The Export action on the paper card. */
 private const val TARGET_EXPORT = "export"
+
+/** The sample paper's real counts, for the card the export starts from. */
+private const val QUESTIONS = 24
+private const val MINUTES = 30
+private const val NEGATIVE = 0.25
 
 /** The format row the finger picks in the chooser. */
 private const val TARGET_FORMAT = "format-pdf"
@@ -193,16 +202,34 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            // The real card's summary line: the question
+                            // plural, the minute term and the negative
+                            // term, joined with the real " • ".
                             Text(
                                 text = buildString {
-                                    append(stringResource(R.string.demo_export_paper_paper_meta))
+                                    append(
+                                        pluralStringResource(
+                                            R.plurals.r2_lib_questions_count,
+                                            QUESTIONS,
+                                            QUESTIONS
+                                        )
+                                    )
                                     append(" • ")
-                                    append(stringResource(R.string.r2_lib_minutes, 30))
+                                    append(stringResource(R.string.r2_lib_minutes, MINUTES))
                                     append(" • ")
-                                    append(stringResource(R.string.r2_lib_negative, 0.25))
+                                    append(stringResource(R.string.r2_lib_negative, NEGATIVE))
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            // The description line the real card shows when
+                            // the paper has one.
+                            Text(
+                                text = stringResource(R.string.demo_export_paper_paper_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -344,6 +371,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                         val descriptionWithNote = format.descriptionWithCaveat { id ->
                             if (id == format.contentOnlyNoteRes) caveat else baseDescription
                         }
+                        val isSelected = selectedFormat == format
                         val rowModifier = when (format) {
                             ExportFormat.PDF ->
                                 Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT)
@@ -351,13 +379,18 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT_HTML)
                             else -> Modifier.fillMaxWidth()
                         }
+                        // A real row: it selects the format, exactly as the
+                        // real dialog's row does.
                         Row(
-                            modifier = rowModifier.padding(vertical = 6.dp),
+                            modifier = rowModifier
+                                .clickable { selectedFormat = format }
+                                .semantics { selected = isSelected }
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             RadioButton(
-                                selected = selectedFormat == format,
-                                onClick = null
+                                selected = isSelected,
+                                onClick = { selectedFormat = format }
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -377,21 +410,13 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.demo_export_paper_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // Save/Share actions, as in the real export dialog. No system
-                    // picker is shown in this demo.
+                    // Save and Share in the confirm slot, Cancel in the dismiss
+                    // slot, exactly as the real export dialog orders them.
+                    // No system picker is shown in this demo.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = {}) {
-                            Text(stringResource(R.string.cancel))
-                        }
                         TextButton(
                             onClick = {},
                             modifier = Modifier.demoTarget(targets, TARGET_SAVE)
@@ -401,6 +426,12 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                         TextButton(onClick = {}) {
                             Text(stringResource(R.string.share_share))
                         }
+                    }
+                    TextButton(
+                        onClick = {},
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             }

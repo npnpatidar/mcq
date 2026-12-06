@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +18,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -35,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,14 +63,19 @@ private const val TARGET_NAME_FIELD = "create-paper-name"
 /** The Save action inside the new-paper dialog. */
 private const val TARGET_SAVE = "create-paper-save"
 
+/** A real paper's counts, for the paper that already exists in the library. */
+private const val EXISTING_QUESTIONS = 12
+private const val EXISTING_MINUTES = 30
+
 /**
  * The create-paper flow, played as a scene.
  *
  * Starts on the main Library screen so the learner sees where papers live and
  * where the add action is. Tapping the add button opens the New paper dialog;
  * the learner types a name and taps Save. The paper is created and appears in
- * the library. The final frame holds the library with the new paper visible so
- * a parked stage still shows the result of the flow.
+ * the library as an empty paper, with the real card's hint and its "Add your
+ * first question" action. The final frame holds the library with the new paper
+ * visible so a parked stage still shows the result of the flow.
  */
 @Composable
 internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -74,7 +91,7 @@ internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
         active = active,
         finalFrame = {
             // The explanatory frame: the paper was created and is visible in
-            // the library.
+            // the library as an empty paper.
             dialogOpen = false
             typedName = fullName
             paperCreated = true
@@ -167,20 +184,24 @@ private fun LibraryScreenFrame(
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Top app bar, like the real Library screen.
+                // Top app bar, like the real Library screen's TopAppBar.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(64.dp)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = stringResource(R.string.open_menu),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.List,
+                            contentDescription = stringResource(R.string.open_menu),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.mcq_app),
                         style = MaterialTheme.typography.titleLarge,
@@ -188,12 +209,16 @@ private fun LibraryScreenFrame(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.library_more_actions),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.library_more_actions),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 HorizontalDivider()
 
@@ -204,15 +229,21 @@ private fun LibraryScreenFrame(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (paperCreated) {
-                        PaperRowCard(
+                        // The created paper, drawn as the real card: its
+                        // summary line, its actions, and — because a new paper
+                        // has no questions — the empty-paper hint and the
+                        // "Add your first question" action the real card shows.
+                        LibraryPaperCard(
                             label = label,
-                            metaRes = R.string.demo_create_paper_new_meta,
+                            questions = 0,
+                            minutes = 0,
                             highlighted = true
                         )
                     }
-                    PaperRowCard(
+                    LibraryPaperCard(
                         label = stringResource(R.string.demo_create_paper_existing_paper),
-                        metaRes = R.string.demo_create_paper_existing_meta,
+                        questions = EXISTING_QUESTIONS,
+                        minutes = EXISTING_MINUTES,
                         highlighted = false
                     )
                 }
@@ -237,9 +268,19 @@ private fun LibraryScreenFrame(
     }
 }
 
-/** A small paper card row, like the library list. */
+/**
+ * The real library paper card. A paper with no questions is an empty paper, so
+ * the card carries the empty-paper hint and the first-question action the real
+ * card shows in that state.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaperRowCard(label: String, @StringRes metaRes: Int, highlighted: Boolean) {
+private fun LibraryPaperCard(
+    label: String,
+    questions: Int,
+    minutes: Int,
+    highlighted: Boolean
+) {
     val container = if (highlighted) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
@@ -249,22 +290,122 @@ private fun PaperRowCard(label: String, @StringRes metaRes: Int, highlighted: Bo
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = container)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(metaRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    // The real card's summary line: the question plural and the
+                    // minute term joined with the real " • ".
+                    Text(
+                        text = buildString {
+                            append(
+                                pluralStringResource(
+                                    R.plurals.r2_lib_questions_count,
+                                    questions,
+                                    questions
+                                )
+                            )
+                            append(" • ")
+                            append(stringResource(R.string.r2_lib_minutes, minutes))
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Visibility,
+                        contentDescription = stringResource(R.string.show_categories)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = stringResource(R.string.manage)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary
+                )
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.study))
+            }
+            // An empty paper cannot be studied or tested yet, so the real card
+            // says so and offers the editor here.
+            if (questions == 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.of_empty_paper_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Edit, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.of_add_first_question))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(onClick = {}) {
+                    Icon(Icons.Default.FactCheck, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_test))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.FileDownload,
+                        contentDescription = stringResource(R.string.export)
+                    )
+                }
+                Button(onClick = {}) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_browse))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_question)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.CreateNewFolder,
+                        contentDescription = stringResource(R.string.add_category)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_paper)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.of_more_actions)
+                    )
+                }
+            }
         }
     }
 }
@@ -287,12 +428,12 @@ private fun NewPaperDialogFrame(
                 style = MaterialTheme.typography.headlineSmall
             )
             Spacer(Modifier.height(16.dp))
+            // The real dialog's name field carries a label only, no placeholder.
             OutlinedTextField(
                 value = typedName,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.title)) },
-                placeholder = { Text(stringResource(R.string.demo_create_paper_name_hint)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()

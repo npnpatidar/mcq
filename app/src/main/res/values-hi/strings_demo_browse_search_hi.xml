@@ -26,6 +26,11 @@
 
     <!-- दो नमूना पंक्तियों के टैग, टैग पट्टी पर दिखाए गए (sample_paper.json:
          q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question)। -->
+    <!-- असली Browse कार्ड पंक्ति के उपर दिखाया गया श्रेणी शीर्षक, पेपर की अपनी श्रेणी से (sample_paper.json: cat-science)। -->
+    <string name="demo_browse_search_category_science">विज्ञान</string>
+
+    <!-- दो नमूना पंक्तियों के टैग, टैग पट्टी पर दिखाए गए (sample_paper.json:
+         q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question)। -->
     <string name="demo_browse_search_tag_states_of_matter">पदार्थ-की-अवस्थाएँ</string>
     <string name="demo_browse_search_tag_multi_correct">एकाधिक-सही</string>
     <string name="demo_browse_search_tag_atoms">परमाणु</string>

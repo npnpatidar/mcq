@@ -9,13 +9,14 @@
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_stats_drilldown_title">Drill into your stats</string>
 
-    <!-- Plain-language copy: start on Progress/Stats, pick a scope, switch tabs,
-         tap a category row to open the card behind it, and see the details. -->
-    <string name="demo_stats_drilldown_body">Start on the Progress screen to see your stats at a glance. Pick one paper, switch to the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show.</string>
+    <!-- Plain-language copy: the screen opens on Overview, pick a scope, switch
+         tabs, tap a category row to open the card behind it, and see the details.
+         The stage shows one card per tab, so the copy says the tabs hold more. -->
+    <string name="demo_stats_drilldown_body">Statistics opens on the Overview tab, where the honest headline sits with today\u2019s numbers. Pick one paper, switch to the Progress or the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show. Each tab holds more cards than the stage shows.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Progress tab, a paper is selected, the Retention tab shows category rows, a weak category row is tapped, and the details for that card appear.</string>
+    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Overview tab, the Progress tab is selected, a paper is selected, the Retention tab shows category rows, a weak category row is tapped, and the details for that card appear.</string>
 
     <!-- The paper name shown on the scope chip in the scene. -->
     <string name="demo_stats_drilldown_paper_name">Science \u2014 Class 6</string>

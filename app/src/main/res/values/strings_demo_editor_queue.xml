@@ -2,51 +2,36 @@
 <!--
    What's new demo: editor queue Prev/Next navigation. Per-demo
    strings live in their own file so future demo cards can be added in parallel
-   without touching shared what's-new chrome or other demos.
-   Every name is paired one-for-one in values-hi/strings_demo_editor_queue_hi.xml.
+   without touching shared what's-new chrome or other demos. Every name is
+   paired one-for-one in values-hi/strings_demo_editor_queue_hi.xml.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
     <!-- Feature title shown on the what's-new card. -->
     <string name="demo_editor_queue_title">Move through questions with Next</string>
 
-    <!-- Plain-language copy: the editor shows your place in the queue and
-         Next saves then moves to the next question. -->
-    <string name="demo_editor_queue_body">Editing questions from a list? The top of the editor shows where you are, like 2 of 5. Tap Next to save your change and move to the next question, or Prev to go back — without returning to the list.</string>
+    <!-- Plain-language copy: the editor shows your place in the queue and Next
+         saves then moves to the next question. The copy uses the same shape the
+         top bar's own counter uses (2/5), so the card matches the stage. -->
+    <string name="demo_editor_queue_body">Editing questions from a list? The top of the editor shows where you are, like 2/5. Tap Next to save your change and move to the next question, or Prev to go back — without returning to the list.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_editor_queue_demo_description">Live demo: the main question editor opens at question 2 of 5, showing the full editor with its fields and options. Next is tapped, the edit is saved, and the editor moves to question 3 of 5, then to question 4 of 5.</string>
+    <string name="demo_editor_queue_demo_description">Live demo: the main question editor opens at question 2/5, showing the question and two options. Next is tapped, the edit is saved, and the editor moves to question 3/5, then to question 4/5.</string>
 
-    <!-- Paper name shown under the editor bar. -->
-    <string name="demo_editor_queue_paper_name">Science quiz</string>
-
-    <!-- Label above the question text in the simplified editor. -->
-    <string name="demo_editor_queue_question_label">Question</string>
-
-    <!-- The first question shown (position 2 of 5). -->
+    <!-- The first question shown (position 2/5), and the two options the scene
+         draws. A real option row holds a block list, so the scene keeps the
+         form short and shows two of them. -->
     <string name="demo_editor_queue_question_two">Which planet is known as the Red Planet?</string>
     <string name="demo_editor_queue_q2_opt_a">Venus</string>
     <string name="demo_editor_queue_q2_opt_b">Mars</string>
-    <string name="demo_editor_queue_q2_opt_c">Jupiter</string>
-    <string name="demo_editor_queue_q2_opt_d">Saturn</string>
 
-    <!-- The next question after tapping Next (position 3 of 5). -->
+    <!-- The next question after tapping Next (position 3/5). -->
     <string name="demo_editor_queue_question_three">How many continents are there on Earth?</string>
     <string name="demo_editor_queue_q3_opt_a">5</string>
     <string name="demo_editor_queue_q3_opt_b">6</string>
-    <string name="demo_editor_queue_q3_opt_c">7</string>
-    <string name="demo_editor_queue_q3_opt_d">8</string>
 
-    <!-- The next question after tapping Next again (position 4 of 5). -->
+    <!-- The next question after tapping Next again (position 4/5). -->
     <string name="demo_editor_queue_question_four">Which is the largest ocean on Earth?</string>
     <string name="demo_editor_queue_q4_opt_a">Pacific Ocean</string>
     <string name="demo_editor_queue_q4_opt_b">Atlantic Ocean</string>
-    <string name="demo_editor_queue_q4_opt_c">Indian Ocean</string>
-    <string name="demo_editor_queue_q4_opt_d">Arctic Ocean</string>
-
-    <!-- Difficulty value shown in the editor demo. -->
-    <string name="demo_editor_queue_difficulty_value">Medium</string>
-
-    <!-- Short explanation shown in the editor demo. -->
-    <string name="demo_editor_queue_explanation">Choose the one correct answer.</string>
 </resources>

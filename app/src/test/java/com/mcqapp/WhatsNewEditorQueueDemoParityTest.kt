@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -10,8 +11,11 @@ import java.io.File
  *
  * The scene is a hand-drawn stand-in for the real editor top bar and question,
  * so these pin it to the real queue controls and position string, and to the
- * scripted move-to-next behaviour. Resource key parity is checked so the en/hi
- * pair stays 1:1.
+ * scripted move-to-next behaviour. They also pin the fidelity fixes the review
+ * found: the scene fits the stage (no scroll), the passage/difficulty fields
+ * that drifted are gone, the option label is drawn as the real row draws it,
+ * the Add option action is enabled, and the card copy uses the counter's own
+ * shape (2/5). Resource key parity is checked so the en/hi pair stays 1:1.
  */
 class WhatsNewEditorQueueDemoParityTest {
 
@@ -39,40 +43,79 @@ class WhatsNewEditorQueueDemoParityTest {
     }
 
     @Test
-    fun theSceneShowsAFullEditorForm() {
+    fun theSceneFitsTheStageWithTheQueueControlsInContext() {
         val scene = demo()
-        // The demo must look like the main editor screen, not a cropped snippet.
+        // The scene is cut to the parts that carry the feature, so its natural
+        // height stays near the stage height.
+        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
         assertTrue("must show question label", scene.contains("R.string.question"))
         assertTrue("must show options section", scene.contains("R.string.options"))
         assertTrue("must show correct-answer hint", scene.contains("R.string.tick_the_correct_answer_s"))
-        assertTrue("must show add option", scene.contains("R.string.add_option"))
-        assertTrue("must show difficulty", scene.contains("R.string.difficulty"))
-        assertTrue("must show marks", scene.contains("R.string.marks_default_1"))
-        assertTrue("must show explanation", scene.contains("R.string.explanation"))
         assertTrue("must show save action", scene.contains("R.string.save"))
         assertTrue("must show delete action", scene.contains("R.string.delete_question"))
-        assertTrue("must show category context", scene.contains("R.string.category"))
-        assertTrue("must show passage context", scene.contains("R.string.passage"))
-        assertTrue("must show no-passage context", scene.contains("R.string.no_passage"))
+        // The drifting fields the review found are no longer drawn, so their
+        // copy cannot drift: no "Passage" label that the real screen spells
+        // "Assign to passage", and no hardcoded English difficulty value.
+        assertFalse(
+            "the scene must not label the passage field with the short string",
+            scene.contains("stringResource(R.string.passage)")
+        )
+        assertFalse(
+            "the scene must not draw a hardcoded English difficulty value",
+            scene.contains("\"Medium\"")
+        )
     }
 
     @Test
     fun theSceneScriptsNextToMoveToTheNextQuestion() {
         val scene = demo()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
-        // Starts on question 2 of 5 and moves through the queue.
-        assertTrue("script must start at queue index 1 (2 of 5)", scene.contains("index = 1"))
-        assertTrue("tapping Next must advance to queue index 2 (3 of 5)", scene.contains("index = 2"))
-        assertTrue("script must continue to queue index 3 (4 of 5)", scene.contains("index = 3"))
+        // Starts on question 2/5 and moves through the queue.
+        assertTrue("script must start at queue index 1 (2/5)", scene.contains("index = 1"))
+        assertTrue("tapping Next must advance to queue index 2 (3/5)", scene.contains("index = 2"))
+        assertTrue("script must continue to queue index 3 (4/5)", scene.contains("index = 3"))
         // The finger lands on the Next control.
         assertTrue("Next must be a demo target", scene.contains("demoTarget(targets, TARGET_NEXT)"))
         assertTrue("script must move the finger to Next", scene.contains("targets.center(TARGET_NEXT)"))
-        // Shows save/move feedback.
+        // Shows save/move feedback: the real screen names an in-flight move
+        // and reports a saved move as a snackbar.
         assertTrue("must show moving/saving progress", scene.contains("R.string.moving_progress"))
         assertTrue("must show saved feedback", scene.contains("R.string.saved"))
+        assertTrue(
+            "the moving label must be the real operation label string",
+            scene.contains("stringResource(R.string.moving_progress)")
+        )
+        // The saved move is shown as the real screen shows it: a snackbar, not
+        // an inline line of coloured text.
+        assertTrue(
+            "the saved flash must be drawn as a snackbar",
+            scene.contains("inverseSurface")
+        )
         // Final frame shows the next question.
         assertTrue("final frame must show the next question", scene.contains("finalFrame"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+    }
+
+    @Test
+    fun theOptionRowIsDrawnAsTheRealRowDrawsIt() {
+        val scene = demo()
+        // The real label is a plain text that takes the row width, not a
+        // secondaryContainer chip.
+        assertTrue(
+            "the option label must use the real option_label string",
+            scene.contains("R.string.option_label")
+        )
+        assertFalse(
+            "the option label must not be drawn as a chip",
+            scene.contains("secondaryContainer")
+        )
+        // The real Add option action is always enabled.
+        assertFalse("Add option must not be drawn disabled", scene.contains("enabled = false"))
+        // A disabled row action is drawn dimmed, as the real editor's are.
+        assertTrue(
+            "a disabled row action must be dimmed",
+            scene.contains("alpha = 0.38f")
+        )
     }
 
     @Test
@@ -85,25 +128,15 @@ class WhatsNewEditorQueueDemoParityTest {
             "demo_editor_queue_title",
             "demo_editor_queue_body",
             "demo_editor_queue_demo_description",
-            "demo_editor_queue_paper_name",
-            "demo_editor_queue_question_label",
             "demo_editor_queue_question_two",
             "demo_editor_queue_q2_opt_a",
             "demo_editor_queue_q2_opt_b",
-            "demo_editor_queue_q2_opt_c",
-            "demo_editor_queue_q2_opt_d",
             "demo_editor_queue_question_three",
             "demo_editor_queue_q3_opt_a",
             "demo_editor_queue_q3_opt_b",
-            "demo_editor_queue_q3_opt_c",
-            "demo_editor_queue_q3_opt_d",
             "demo_editor_queue_question_four",
             "demo_editor_queue_q4_opt_a",
-            "demo_editor_queue_q4_opt_b",
-            "demo_editor_queue_q4_opt_c",
-            "demo_editor_queue_q4_opt_d",
-            "demo_editor_queue_difficulty_value",
-            "demo_editor_queue_explanation"
+            "demo_editor_queue_q4_opt_b"
         )
         assertEquals("demo string key set must match the known keys", required, en)
     }
@@ -114,14 +147,16 @@ class WhatsNewEditorQueueDemoParityTest {
         val hi = File("src/main/res/values-hi/strings_demo_editor_queue_hi.xml").readText()
         // The copy must explain the core behaviour: position in queue, Next
         // saves and moves to the next question, Prev goes back, no return to list.
-        assertTrue("en must mention position like 2 of 5", en.contains("2 of 5"))
+        // It uses the counter's own shape (2/5), not a spelled-out "2 of 5".
+        assertTrue("en must mention position like 2/5", en.contains("2/5"))
+        assertFalse("en must not spell the position out", en.contains("2 of 5"))
         assertTrue("en must mention Next", en.contains("Next"))
         assertTrue("en must mention save and move", en.contains("save your change and move to the next question"))
         assertTrue("en must mention Prev", en.contains("Prev"))
         assertTrue("en must mention without returning to the list", en.contains("without returning to the list"))
         assertTrue("hi must mention Next", hi.contains("Next"))
         assertTrue("hi must mention Prev", hi.contains("Prev"))
-        assertTrue("hi must mention 5 में से 2", hi.contains("5 में से 2"))
+        assertTrue("hi must mention 2/5", hi.contains("2/5"))
         assertTrue("hi must mention लिस्ट", hi.contains("लिस्ट"))
     }
 }

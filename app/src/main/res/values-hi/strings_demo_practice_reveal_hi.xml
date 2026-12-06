@@ -13,7 +13,7 @@
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
          सकता। -->
-    <string name="demo_practice_reveal_demo_description">एनिमेशन: मुख्य प्रैक्टिस स्क्रीन पर एक सवाल दिखता है। उँगली एक विकल्प चुनती है, “उत्तर दिखाएँ” पर टैप करती है, और सही विकल्प व्याख्या के साथ हाइलाइट होता है। फिर उँगली अगले सवाल पर जाने के लिए “अच्छा” पर टैप करती है। आख़िरी फ़्रेम में जवाब और व्याख्या दिखे रहते हैं।</string>
+    <string name="demo_practice_reveal_demo_description">एनिमेशन: मुख्य पढ़ाई स्क्रीन पर एक सवाल दिखता है। उँगली एक विकल्प चुनती है, “उत्तर दिखाएँ” पर टैप करती है, और सही विकल्प व्याख्या के साथ हाइलाइट होता है। फिर उँगली कार्ड का ग्रेड देने के लिए “अच्छा” पर टैप करती है। आख़िरी फ़्रेम में जवाब और व्याख्या दिखे रहते हैं।</string>
 
     <!-- डेमो के टॉप बार में दिखने वाला पेपर शीर्षक। -->
     <string name="demo_practice_reveal_paper_title">सामान्य विज्ञान</string>
@@ -22,23 +22,14 @@
     <string name="demo_practice_reveal_scope">सभी सवाल</string>
 
     <!-- डेमो का अपना नमूना सवाल। -->
-    <string name="demo_practice_reveal_question">एक कार 4 घंटे में 240 किमी और फिर 2 घंटे में 150 किमी तय करती है। पूरी यात्रा की उसकी औसत चाल क्या है?</string>
+    <string name="demo_practice_reveal_question">एक कार 4 घंटे में 240 किमी और फिर 2 घंटे में 150 किमी तय करती है। उसकी औसत चाल क्या है?</string>
 
     <!-- सवाल के नमूना विकल्प। विकल्प B सही है। -->
     <string name="demo_practice_reveal_option_a">60 किमी/घंटा</string>
     <string name="demo_practice_reveal_option_b">65 किमी/घंटा</string>
     <string name="demo_practice_reveal_option_c">70 किमी/घंटा</string>
-    <string name="demo_practice_reveal_option_d">75 किमी/घंटा</string>
 
     <!-- reveal के बाद दिखने वाली नमूना व्याख्या। -->
-    <string name="demo_practice_reveal_explanation">औसत चाल कुल दूरी को कुल समय से भाग देने पर मिलती है, 390 \u00f7 6, यानी 65 किमी/घंटा। दोनों हिस्सों की चाल का औसत लेने पर 67.5 किमी/घंटा मिलता है, जो गलत है क्योंकि तेज़ हिस्से में दूरी कम तय हुई थी।</string>
+    <string name="demo_practice_reveal_explanation">औसत चाल कुल दूरी को कुल समय से भाग देने पर मिलती है: 390 \u00f7 6 = 65 किमी/घंटा। दोनों हिस्सों की चाल का औसत लेना गलत होगा, क्योंकि दोनों हिस्सों में लगा समय अलग है।</string>
 
-    <!-- आगे बढ़ने के बाद दिखने वाला अगला सवाल। -->
-    <string name="demo_practice_reveal_question_2">पृथ्वी के वायुमंडल का सबसे बड़ा हिस्सा कौन-सी गैस है?</string>
-
-    <!-- अगले सवाल के नमूना विकल्प। विकल्प C सही है। -->
-    <string name="demo_practice_reveal_q2_option_a">ऑक्सीजन</string>
-    <string name="demo_practice_reveal_q2_option_b">कार्बन डाइऑक्साइड</string>
-    <string name="demo_practice_reveal_q2_option_c">नाइट्रोजन</string>
-    <string name="demo_practice_reveal_q2_option_d">हाइड्रोजन</string>
 </resources>

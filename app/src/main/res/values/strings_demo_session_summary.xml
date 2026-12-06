@@ -20,31 +20,18 @@
          Study again). -->
     <string name="demo_session_summary_demo_description">Live demo: the main Study screen during a sitting, Done for now is tapped, and a session summary appears with cards reviewed, time spent, and a Study again button. No recall percentage is shown.</string>
 
-    <!-- Sample deck name shown on the in-progress Study screen. -->
+    <!-- Paper title shown on the in-progress Study screen, where the real
+         header shows it. No second line: a whole-paper sitting has none. -->
     <string name="demo_session_summary_deck_name">Solar system basics</string>
-
-    <!-- Sample question-clock time shown on the in-progress Study screen. -->
-    <string name="demo_session_summary_clock_time">0:24</string>
-
-    <!-- Small clock hint shown under the time on the in-progress Study screen. -->
-    <string name="demo_session_summary_clock_hint">Good pace · Tap to pause</string>
-
-    <!-- Label above the sample question on the in-progress Study screen. -->
-    <string name="demo_session_summary_question_label">Question 9</string>
 
     <!-- Sample question text for the in-progress sitting. Kept short and
          generic so the scene reads as a study session. -->
     <string name="demo_session_summary_question">Which planet is known as the Red Planet?</string>
 
-    <!-- Sample answer options for the in-progress sitting. -->
-    <string name="demo_session_summary_option_a">A. Venus</string>
-    <string name="demo_session_summary_option_b">B. Mars</string>
-    <string name="demo_session_summary_option_c">C. Jupiter</string>
-    <string name="demo_session_summary_option_d">D. Saturn</string>
-
-    <!-- Sample time values for the session-time split line on the summary. Kept
-         as demo labels so the scene stays simple and predictable. -->
-    <string name="demo_session_summary_time_questions">1m 20s</string>
-    <string name="demo_session_summary_time_answers">40s</string>
-    <string name="demo_session_summary_time_total">2m 0s</string>
+    <!-- Sample answer options for the in-progress sitting. No letters: Study
+         draws its option marks instead. -->
+    <string name="demo_session_summary_option_a">Venus</string>
+    <string name="demo_session_summary_option_b">Mars</string>
+    <string name="demo_session_summary_option_c">Jupiter</string>
+    <string name="demo_session_summary_option_d">Saturn</string>
 </resources>

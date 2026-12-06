@@ -18,13 +18,10 @@
          read. -->
     <string name="demo_break_reminder_demo_description">Live demo: on the main Study screen, after 10 cards are reviewed a break reminder appears below the study clock, the finger taps Take a break, and the sitting pauses with both clocks stopped and a Resume button.</string>
 
-    <!-- The scene's own sample paper subtitle, a stand-in for the sitting
-         context shown under the Study title. -->
-    <string name="demo_break_reminder_paper_subtitle">Geography · 11 of 20</string>
-
-    <!-- The question clock time shown in the scene, a static stand-in for the
-         live per-card timer. -->
-    <string name="demo_break_reminder_clock_time">0:34</string>
+    <!-- The sitting's paper title, shown where the real Study header shows it.
+         The header carries a scope label under the title, and a whole-paper
+         sitting has none, so the scene draws no second line. -->
+    <string name="demo_break_reminder_paper_title">Geography basics</string>
 
     <!-- The scene's own sample card, a stand-in for the card on screen during
          a study sitting. -->
@@ -37,6 +34,4 @@
     <string name="demo_break_reminder_option_c">Jupiter</string>
     <string name="demo_break_reminder_option_d">Saturn</string>
 
-    <!-- A small hint on the demo card standing in for the Check action. -->
-    <string name="demo_break_reminder_check_hint">Check</string>
 </resources>

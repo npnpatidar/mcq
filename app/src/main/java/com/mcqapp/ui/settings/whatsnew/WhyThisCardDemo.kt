@@ -46,27 +46,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.ui.study.OptionMark
 import kotlinx.coroutines.delay
 
 /** The reason label/chip on the card: the only target the finger points at. */
 private const val TARGET_REASON = "reason-chip"
 
-/** Which reason the scene is showing: the three labels this feature explains. */
+/**
+ * Which reason the scene is showing. Study carries four reason labels
+ * (StudyScreen.kt:1445-1456): a new card, a card at recall risk, a card in a
+ * learning step, and a leech. The scene cycles all four so the vocabulary is
+ * complete.
+ */
 private const val REASON_NEW = 0
 private const val REASON_AT_RISK = 1
-private const val REASON_TRICKY = 2
+private const val REASON_LEARNING = 2
+private const val REASON_TRICKY = 3
 
 /**
  * The "why this card" labels of Study, played as a scene. Study shows a short
  * label above the question telling the learner why this card came up now: a new
  * card says "New question", a card the scheduler thinks you may forget soon says
- * "Likely to be forgotten soon", and a card you keep missing wears the tricky
- * chip ("You keep missing this one"). The labels come from the card's real
- * state, not a guess.
+ * "Likely to be forgotten soon", a card in a short-term step says "Learning
+ * step", and a card you keep missing wears the tricky chip ("You keep missing
+ * this one"). The labels come from the card's real state, not a guess.
  *
  * The scene shows the real Study screen chrome (top bar, stats, question card
  * and footer) so the label is seen where it actually appears. It cycles through
- * those three labels on the same question so the difference is easy to see. The
+ * all four labels on the same question so the difference is easy to see. The
  * final frame holds the tricky-chip state, so a parked stage still shows a
  * reason label. The finger is theatre and never dispatches a touch; the script
  * drives the scene's own state.
@@ -99,7 +107,11 @@ internal fun WhyThisCardDemo(active: Boolean, modifier: Modifier = Modifier) {
             reason = REASON_AT_RISK
             finger.tap()
             delay(1800)
-            // 3. Or because you keep missing it (tricky / leech).
+            // 3. Or because it is in a short-term learning step.
+            reason = REASON_LEARNING
+            finger.tap()
+            delay(1800)
+            // 4. Or because you keep missing it (tricky / leech).
             reason = REASON_TRICKY
             finger.tap()
             delay(2200)
@@ -156,7 +168,9 @@ private fun StudyTopBar() {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         // The sample paper's title, recognisable in both locales.
-                        text = "Sample Bank — English + हिन्दी",
+                        // The sample paper's title, from the app's own string
+                        // resources so it follows the locale.
+                        text = stringResource(R.string.demo_study_bookmark_paper_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -219,7 +233,9 @@ private fun StudyTopBar() {
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "0s",
+                            // The real clock formats its seconds as m:ss, so an
+                            // untouched card reads 0:00 (Dwell.format).
+                            text = Dwell.format(0L),
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
@@ -271,6 +287,16 @@ private fun QuestionReasonCard(reason: Int, modifier: Modifier) {
                         )
                     }
 
+                    REASON_LEARNING -> {
+                        Text(
+                            // The short-term step label, exactly as Study resolves
+                            // it from the card's own state (StudyScreen.kt:1449-1457).
+                            stringResource(R.string.learning_step),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     REASON_TRICKY -> {
                         TrickyReasonChip()
                     }
@@ -283,35 +309,36 @@ private fun QuestionReasonCard(reason: Int, modifier: Modifier) {
                 style = MaterialTheme.typography.bodyLarge
             )
             Spacer(Modifier.height(8.dp))
-            DemoOptionRow(mark = "▢", text = "A gas has a fixed volume but no fixed shape.")
-            DemoOptionRow(mark = "▢", text = "A liquid keeps its volume but takes the shape of its container.")
-            DemoOptionRow(mark = "▢", text = "A solid has both a fixed shape and a fixed volume.")
-            DemoOptionRow(mark = "▢", text = "All three states are compressible to the same degree.")
+            // The option texts come from the app's own sample strings, so Hindi
+            // shows the Hindi text instead of an English literal.
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_a)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_b)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_c)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_d)
         }
     }
 }
 
-/** One option row, drawn like Study's unanswered multi-correct option. */
+/**
+ * One option row, drawn like Study's unanswered multi-correct option: the
+ * shared mark in its 32 dp slot wearing onSurface, and bodyLarge option text
+ * over the same 48 dp minimum height (StudyScreen.kt:1527-1536, 1618-1625).
+ */
 @Composable
-private fun DemoOptionRow(mark: String, text: String) {
+private fun DemoOptionRow(mark: String, textRes: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
             .heightIn(min = 48.dp)
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        OptionMark(mark = mark, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            mark,
-            modifier = Modifier.width(32.dp),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
     }

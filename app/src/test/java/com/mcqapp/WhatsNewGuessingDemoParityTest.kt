@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -71,6 +72,56 @@ class WhatsNewGuessingDemoParityTest {
     }
 
     @Test
+    fun theResultIntervalIsPlausibleForAnAgainCard() {
+        val scene = demo()
+        val hi = File("src/main/res/values-hi/strings_demo_guessing_hi.xml").readText()
+        val en = File("src/main/res/values/strings_demo_guessing.xml").readText()
+        // An Again card comes back in minutes, and the line is built from the
+        // real resource, so the sample interval must be minutes-scale.
+        assertTrue(
+            "the next-in line must use the real Study resource",
+            scene.contains("R.string.study_next_in")
+        )
+        val nextIn = scene.indexOf("R.string.study_next_in")
+        val sample = scene.indexOf("R.string.demo_guessing_next_in_sample")
+        assertTrue("the real label must be built from the demo interval", nextIn in 0 until sample)
+        assertTrue("an Again interval is minutes-scale", en.contains(">10m<"))
+        assertTrue("the Hindi interval must match", hi.contains(">10m<"))
+    }
+
+    @Test
+    fun theGuessRowIconKeepsTheRealSize() {
+        val scene = demo()
+        // The real footer icon draws at the default 24 dp, so the icon call
+        // carries no size modifier (StudyScreen.kt:885-890).
+        assertTrue(scene.contains("Icons.Filled.Casino"))
+        val casinoBlock = Regex("""Icon\(\s*Icons\.Filled\.Casino.*?\)""", RegexOption.DOT_MATCHES_ALL)
+            .find(scene)?.value ?: ""
+        assertTrue("the footer must draw the Casino icon", casinoBlock.isNotEmpty())
+        assertFalse(
+            "the Casino icon must keep Study's default size",
+            casinoBlock.contains(".size(")
+        )
+    }
+
+    @Test
+    fun theClockBandMatchesTheShownReading() {
+        val scene = demo()
+        // The clock reads 0:08 and the band comes from the real rule: 8 s is
+        // past the 6 s Easy cut, so the band is Good, never Easy.
+        assertTrue("the band must come from Study's rule", scene.contains("Study.dwellBand("))
+        assertTrue(scene.contains("studyDwellBandRes("))
+        assertFalse(
+            "the scene must not hardcode the Easy band label",
+            scene.contains("stringResource(R.string.r2_study_band_easy)")
+        )
+        assertFalse(
+            "the scene must not hardcode the Easy clock colour",
+            scene.contains("val clockColor = clockColors.easy")
+        )
+    }
+
+    @Test
     fun theSceneUsesTheRealSampleQuestion() {
         val scene = demo()
         assertTrue(scene.contains("R.string.demo_guessing_question"))
@@ -90,11 +141,13 @@ class WhatsNewGuessingDemoParityTest {
             "demo_guessing_title",
             "demo_guessing_body",
             "demo_guessing_demo_description",
+            "demo_guessing_paper_title",
             "demo_guessing_question",
             "demo_guessing_opt_a",
             "demo_guessing_opt_b",
             "demo_guessing_opt_c",
-            "demo_guessing_opt_d"
+            "demo_guessing_opt_d",
+            "demo_guessing_next_in_sample"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
     }

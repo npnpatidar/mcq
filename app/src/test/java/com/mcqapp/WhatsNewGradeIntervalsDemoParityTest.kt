@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -55,15 +56,48 @@ class WhatsNewGradeIntervalsDemoParityTest {
     fun theSceneShowsIntervalPreviewsAndTargetsTheGradeButtons() {
         val scene = source("GradeIntervalsDemo.kt")
         // The feature is the interval preview under each grade; the demo must
-        // show a plausible sample for every button.
-        assertTrue("Again interval preview must be shown", scene.contains("\"<10m\""))
-        assertTrue("Hard interval preview must be shown", scene.contains("\"2d\""))
-        assertTrue("Good interval preview must be shown", scene.contains("\"5d\""))
-        assertTrue("Easy interval preview must be shown", scene.contains("\"12d\""))
+        // show a formatter-shaped sample for every button. IntervalFormat never
+        // writes a "<" prefix and writes minutes below an hour, so the old
+        // "<10m" spelling is exactly what the app cannot produce.
+        assertTrue("previews must come from IntervalFormat", scene.contains("IntervalFormat.format("))
+        assertFalse("a preview must not carry a \"<\" prefix", scene.contains("\"<10m\""))
+        assertFalse("previews must not be bare literals", scene.contains("preview = \"5d\""))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_AGAIN)"))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_HARD)"))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_GOOD)"))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_EASY)"))
+    }
+
+    @Test
+    fun theHeaderShowsThePaperTitleAndNoCounter() {
+        val scene = source("GradeIntervalsDemo.kt")
+        // The real header shows the paper title, never a mode name and never a
+        // card counter, and a whole-paper sitting has no second line at all.
+        assertTrue(
+            "the title must be the sitting's paper title",
+            scene.contains("R.string.demo_grade_intervals_paper_title")
+        )
+        assertFalse(
+            "the header must not show the generic mode name",
+            scene.contains("stringResource(R.string.study)")
+        )
+        assertFalse(
+            "the header must not draw a hardcoded card counter",
+            scene.contains("1 / 5")
+        )
+        // The middle column weights like the other study scenes.
+        assertTrue(scene.contains(".weight(1f)"))
+    }
+
+    @Test
+    fun theRevealedCardShowsOnlyTheRealHeading() {
+        val scene = source("GradeIntervalsDemo.kt")
+        assertTrue(scene.contains("R.string.r2_study_answer_heading"))
+        assertFalse(
+            "the scene must not draw an invented answer label",
+            scene.contains("demo_grade_intervals_answer_label")
+        )
+        assertFalse("the revealed card must not draw a divider", scene.contains("HorizontalDivider"))
     }
 
     @Test
@@ -75,8 +109,8 @@ class WhatsNewGradeIntervalsDemoParityTest {
             "demo_grade_intervals_body",
             "demo_grade_intervals_demo_description",
             "demo_grade_intervals_card_question",
-            "demo_grade_intervals_answer_label",
-            "demo_grade_intervals_card_answer"
+            "demo_grade_intervals_card_answer",
+            "demo_grade_intervals_paper_title"
         )
         assertEquals("English demo string keys must match the expected set", expected, en)
         assertEquals("English and Hindi demo string keys must match", en, hi)

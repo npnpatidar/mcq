@@ -22,15 +22,10 @@
          (sample_paper.json: q-fc-table) so the demo stays recognisable. -->
     <string name="demo_flashcard_reveal_card_question">What is the SI unit of force, and what is its symbol?</string>
 
-    <!-- Label shown above the revealed answer in the demo scene. -->
-    <string name="demo_flashcard_reveal_answer_label">Answer shown</string>
-
     <!-- The revealed answer text for the sample flashcard. -->
     <string name="demo_flashcard_reveal_card_answer">Force is measured in newtons, written N.</string>
 
-    <!-- Paper title shown in the demo's fake Study top bar. -->
+    <!-- Paper title shown in the demo's fake Study top bar. No scope line: the
+         real header shows only the paper title for a whole-paper sitting. -->
     <string name="demo_flashcard_reveal_paper_title">Science basics</string>
-
-    <!-- Scope line shown under the paper title in the demo. -->
-    <string name="demo_flashcard_reveal_scope">Whole paper</string>
 </resources>

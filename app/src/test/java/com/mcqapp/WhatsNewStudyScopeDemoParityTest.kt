@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -64,6 +65,50 @@ class WhatsNewStudyScopeDemoParityTest {
         assertTrue("by-tag option must be a demo target", scene.contains("demoTarget(targets, TARGET_BY_TAG)"))
         assertTrue("start must be a demo target", scene.contains("demoTarget(targets, TARGET_START)"))
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
+    }
+
+    @Test
+    fun theCardDrawsStudysOptionRowsAndFooterButton() {
+        val scene = source("StudyScopeDemo.kt")
+        // Study's marks in the shared 32 dp slot, never letters.
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("\"▢\""))
+        assertFalse("a Study option row never prints a letter", scene.contains("label = \"A\""))
+        // bodyLarge text and the 48 dp row with an 8 dp rounded background.
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertTrue(scene.contains("RoundedCornerShape(8.dp)"))
+        // The unanswered MCQ footer is a filled Check, not an outlined Show answer.
+        assertTrue("the card action must be the real Check button", scene.contains("R.string.check"))
+        assertFalse(
+            "an unanswered MCQ card must not offer Show answer",
+            scene.contains("R.string.show_answer")
+        )
+    }
+
+    @Test
+    fun theStatsRowCarriesTheClockStateLine() {
+        val scene = source("StudyScopeDemo.kt")
+        // Study always renders the second clock line (verb · band).
+        assertTrue(scene.contains("R.string.r2_study_clock_state"))
+        assertTrue("the band must come from the real rule", scene.contains("Study.dwellBand("))
+        assertTrue("the reading must come from the real formatter", scene.contains("Dwell.format("))
+        assertFalse("the clock time must not be a literal", scene.contains("\"0:18\""))
+    }
+
+    @Test
+    fun theStartButtonFollowsTheRealRule() {
+        val scene = source("StudyScopeDemo.kt")
+        // A by-tag sitting is not actionable until a tag is picked, so Start
+        // disables itself with the picker's own rule.
+        assertTrue("Start must use the picker's own rule", scene.contains("canStartScope("))
+        assertTrue(scene.contains("ScopeChoice.TAG"))
+        // The overflow menu is a stand-in for the real DropdownMenu; the scene
+        // says so rather than pretending otherwise.
+        assertTrue(
+            "the scene must record that the real menu is a DropdownMenu",
+            scene.contains("DropdownMenu")
+        )
     }
 
     @Test

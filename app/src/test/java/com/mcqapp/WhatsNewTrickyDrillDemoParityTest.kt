@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -28,10 +29,16 @@ class WhatsNewTrickyDrillDemoParityTest {
     @Test
     fun theSceneUsesTheRealTrickyDrillStrings() {
         val scene = source()
-        // The drill is labelled as tricky, the same concept the real study/test
-        // surfaces use for leech cards.
+        // A leeches-only sitting on the whole paper is ScopeLabel.WholePaper, so
+        // the real Study header renders NO scope line under the paper title
+        // (StudyViewModel.kt:661-669, StudyScreen.kt:1126). The scene used to
+        // draw the Test screen's "Tricky" type label there.
         assertTrue(
-            "the drill scope must use the real tricky type string",
+            "the header must show the sitting's paper title",
+            scene.contains("R.string.demo_tricky_drill_paper_title")
+        )
+        assertFalse(
+            "the whole-paper header must not draw a scope line",
             scene.contains("R.string.test_setup_type_tricky")
         )
         // The card is a leech: the real chip and the real "flagged as tricky"
@@ -90,6 +97,69 @@ class WhatsNewTrickyDrillDemoParityTest {
             "result must use the real next-in string",
             scene.contains("R.string.study_next_in")
         )
+    }
+
+    @Test
+    fun theFooterAndResultCardMatchTheRealSimplifiedFlow() {
+        val scene = source()
+        // After Check, the last-chance Change grade sits beside Next.
+        assertTrue(scene.contains("R.string.change_grade"))
+        val changeGrade = scene.indexOf("R.string.change_grade")
+        val next = scene.indexOf("R.string.next")
+        assertTrue("Change grade must come before Next", changeGrade in 0 until next)
+        // Check stays enabled with no selection, like the real button.
+        assertFalse("Check must not be gated on a selection", scene.contains("enabled = hasSelection"))
+        // The result card also shows the real "Answered in Xs — grade" line.
+        assertTrue(
+            "the result card must show the real answered-in line",
+            scene.contains("R.string.answered_in_xs")
+        )
+        assertTrue(scene.contains("studyGradeLabelRes("))
+    }
+
+    @Test
+    fun theCardDrawsStudysOptionRowsNotLetters() {
+        val scene = source()
+        // Study's shared marks in their 32 dp slot, never letters.
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("\"○\""))
+        assertTrue(scene.contains("\"●\""))
+        assertTrue(scene.contains("\"✓\""))
+        assertFalse("a Study option row never prints a letter", scene.contains("text = \"\$key.\""))
+        // A pick changes the mark only: the container stays surface until the reveal.
+        assertTrue(scene.contains("checked && isCorrect -> MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+    }
+
+    @Test
+    fun theClockReadsLikeTheRealClock() {
+        val scene = source()
+        // m:ss from the real formatter, and the band from the real rule on that
+        // reading: 18 s is the Good band, never the Easy band.
+        assertTrue(scene.contains("Dwell.format(18L)"))
+        assertFalse("the clock must not read 18s", scene.contains("\"18s\""))
+        assertTrue("the band must come from the real rule", scene.contains("Study.dwellBand("))
+        assertFalse(
+            "the scene must not hardcode the Easy band label",
+            scene.contains("stringResource(R.string.r2_study_band_easy)")
+        )
+    }
+
+    @Test
+    fun theSummaryCarriesTheTimeSplitAndBothActions() {
+        val scene = source()
+        // The real summary prints the time split and offers Study again / Done.
+        assertTrue(scene.contains("R.string.session_time_split"))
+        assertTrue(scene.contains("Dwell.format(40L)"))
+        assertTrue(scene.contains("R.string.study_again"))
+        assertTrue(scene.contains("R.string.done"))
+        // No inner scroll roots: the scene reports its content height to the fit.
+        assertFalse("the drill body must not scroll", scene.contains("verticalScroll"))
+        assertFalse("the summary must not scroll", scene.contains("rememberScrollState"))
+        // The scene says which study mode it draws.
+        assertTrue(scene.contains("StudyViewModel.kt:701"))
+        assertTrue(scene.contains("classic"))
     }
 
     @Test

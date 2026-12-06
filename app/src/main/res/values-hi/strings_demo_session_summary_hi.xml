@@ -19,31 +19,18 @@
          फिर से पढ़ें)। -->
     <string name="demo_session_summary_demo_description">सजीव डेमो: सत्र के दौरान मुख्य अध्ययन स्क्रीन दिखती है, “अभी के लिए हो गया” दबाया जाता है, और देखे गए कार्ड, लगा समय, और “फिर से पढ़ें” बटन के साथ सत्र का सारांश दिखाई देता है। याद प्रतिशत नहीं दिखाया जाता।</string>
 
-    <!-- चलते सत्र पर दिखाया गया नमूना डेक नाम। -->
+    <!-- चलते सत्र पर दिखाया गया पेपर शीर्षक, जहाँ असली हेडर दिखाता है। कोई
+         दूसरी पंक्ति नहीं: पूरे पेपर की बैठक में कोई स्कोप पंक्ति नहीं होती। -->
     <string name="demo_session_summary_deck_name">सौरमंडल की मूल बातें</string>
-
-    <!-- चलते सत्र पर दिखाया गया नमूना सवाल-घड़ी समय। -->
-    <string name="demo_session_summary_clock_time">0:24</string>
-
-    <!-- चलते सत्र पर समय के नीचे दिखाया गया छोटा घड़ी संकेत। -->
-    <string name="demo_session_summary_clock_hint">अच्छी गति · रोकने के लिए टैप करें</string>
-
-    <!-- चलते सत्र पर नमूना सवाल के ऊपर का लेबल। -->
-    <string name="demo_session_summary_question_label">सवाल 9</string>
 
     <!-- चलते सत्र के लिए नमूना सवाल। छोटा और सामान्य रखा है ताकि दृश्य अध्ययन
          सत्र जैसा लगे। -->
     <string name="demo_session_summary_question">किस ग्रह को लाल ग्रह कहा जाता है?</string>
 
-    <!-- चलते सत्र के लिए नमूना जवाब विकल्प। -->
-    <string name="demo_session_summary_option_a">A. शुक्र</string>
-    <string name="demo_session_summary_option_b">B. मंगल</string>
-    <string name="demo_session_summary_option_c">C. बृहस्पति</string>
-    <string name="demo_session_summary_option_d">D. शनि</string>
-
-    <!-- सारांश की सत्र-समय पंक्ति के लिए नमूना समय मान। दृश्य को सरल और
-         अनुमान-योग्य रखने के लिए डेमो लेबल के रूप में रखे गए हैं। -->
-    <string name="demo_session_summary_time_questions">1 मिनट 20 सेकंड</string>
-    <string name="demo_session_summary_time_answers">40 सेकंड</string>
-    <string name="demo_session_summary_time_total">2 मिनट 0 सेकंड</string>
+    <!-- चलते सत्र के लिए नमूना जवाब विकल्प। कोई अक्षर नहीं: Study अपने विकल्प
+         चिह्न दिखाता है। -->
+    <string name="demo_session_summary_option_a">शुक्र</string>
+    <string name="demo_session_summary_option_b">मंगल</string>
+    <string name="demo_session_summary_option_c">बृहस्पति</string>
+    <string name="demo_session_summary_option_d">शनि</string>
 </resources>

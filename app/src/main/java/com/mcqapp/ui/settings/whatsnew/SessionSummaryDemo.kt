@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,9 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -40,6 +43,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
 /** The "Done for now" button in the study session header. */
@@ -55,8 +63,9 @@ private const val TARGET_STUDY_AGAIN = "study-again"
  * In Study the learner can tap "Done for now" to end the sitting before it
  * finishes on its own. Study then shows a summary: how many cards were
  * reviewed, how the time was spent, and a "Study again" button to go back to
- * the same sitting. When any self-graded card was in the sitting there is no
- * honest correctness score, so the summary does not show a recall percentage.
+ * the same sitting. The recall share is shown only when the sitting has a
+ * correctness score to report — this scene's sitting holds no self-graded
+ * card, so it shows one (six remembered of eight reviewed).
  *
  * The scene starts on the main Study screen during a sitting, then the learner
  * taps "Done for now" and the summary screen appears. The final frame leaves
@@ -125,127 +134,149 @@ internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /**
  * A faithful stand-in for the main Study screen during a sitting. It shows the
- * real header actions (back, menu, bookmark, "Done for now"), the session stats
- * and clock, and a question card with a "Show answer" action so the scene reads
- * as the actual in-session screen the learner stops from.
+ * real header (Surface top bar, paper title, the real 48 dp actions named by
+ * their own content descriptions), the session stats and clock with the real
+ * clock-state line, and a Study question card with a reason chip and the real
+ * option rows, so the scene reads as the actual in-session screen the learner
+ * stops from.
  */
 @Composable
 private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        // Top bar: deck context on the left, actions on the right.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    val clockColors = clockBandColors()
+    // The reading on screen is 24 s: past the 6 s Easy cut and under the 60 s
+    // Hard cut, so the band is Good and the clock wears that band's colour.
+    val dwellBand = Study.dwellBand(24L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
+    Column(modifier = modifier.fillMaxSize()) {
+        // The real Study header is a Surface, not a plain icon row.
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.study),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.demo_session_summary_deck_name),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Default.BookmarkBorder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            TextButton(
-                onClick = {},
-                modifier = Modifier.demoTarget(targets, TARGET_DONE_FOR_NOW)
-            ) {
-                Text(stringResource(R.string.done_for_now))
-            }
-        }
-
-        // Session stats and the question clock, as on the real Study header.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.reviewed_this_session, 8),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = pluralStringResource(R.plurals.session_elapsed_minutes, 2, 2),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.demo_session_summary_clock_time),
-                        style = MaterialTheme.typography.labelMedium
-                    )
+            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                // Top bar: paper title on the left, the real actions on the right.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            // The real header's first line is the paper title.
+                            text = stringResource(R.string.demo_session_summary_deck_name),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        // No second line: this sitting is the whole paper.
+                    }
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.suspend_card_actions),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkBorder,
+                            contentDescription = stringResource(R.string.bookmark_question),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = {},
+                        modifier = Modifier.demoTarget(targets, TARGET_DONE_FOR_NOW)
+                    ) {
+                        Text(stringResource(R.string.done_for_now))
+                    }
                 }
-                Text(
-                    text = stringResource(R.string.demo_session_summary_clock_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+
+                // Session stats and the question clock, as on the real Study header.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.reviewed_this_session, 8),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = pluralStringResource(R.plurals.session_elapsed_minutes, 2, 2),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = null,
+                                tint = clockColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                // The reading is formatted by the real clock formatter.
+                                text = Dwell.format(24L),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = clockColor
+                            )
+                        }
+                        Text(
+                            // The real clock-state line, not invented copy.
+                            text = stringResource(
+                                R.string.r2_study_clock_state,
+                                stringResource(R.string.r2_study_pause),
+                                bandLabel
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = clockColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        // The question card in the middle of the sitting.
+        // The question card in the middle of the sitting, with the reason chip
+        // Study draws above the question.
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = stringResource(R.string.demo_session_summary_question_label),
+                    text = stringResource(R.string.new_question),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.tertiary
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -254,13 +285,13 @@ private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier)
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(14.dp))
-                DemoAnswerOption(textRes = R.string.demo_session_summary_option_a)
+                DemoStudyOptionRow(textRes = R.string.demo_session_summary_option_a)
                 Spacer(Modifier.height(8.dp))
-                DemoAnswerOption(textRes = R.string.demo_session_summary_option_b)
+                DemoStudyOptionRow(textRes = R.string.demo_session_summary_option_b)
                 Spacer(Modifier.height(8.dp))
-                DemoAnswerOption(textRes = R.string.demo_session_summary_option_c)
+                DemoStudyOptionRow(textRes = R.string.demo_session_summary_option_c)
                 Spacer(Modifier.height(8.dp))
-                DemoAnswerOption(textRes = R.string.demo_session_summary_option_d)
+                DemoStudyOptionRow(textRes = R.string.demo_session_summary_option_d)
             }
         }
 
@@ -269,36 +300,46 @@ private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier)
         // The main action for a card before reveal, as in the real Study screen.
         Button(
             onClick = {},
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
             Text(stringResource(R.string.show_answer))
         }
     }
 }
 
-/** A quiet option row so the in-progress card reads like a real question. */
+/**
+ * One option row, drawn like Study's: the shared mark in its 32 dp slot, the
+ * option text in bodyLarge, and the same 48 dp minimum height with an 8 dp
+ * rounded background (StudyScreen.kt:1505-1536).
+ */
 @Composable
-private fun DemoAnswerOption(textRes: Int, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth()
+private fun DemoStudyOptionRow(textRes: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        OptionMark(mark = "○", color = MaterialTheme.colorScheme.onSurface)
         Text(
             text = stringResource(textRes),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }
 
 /**
  * The summary shown after stopping early. It uses the real summary strings for
- * the title, counts, time split and actions. No recall percentage is shown:
- * when a self-graded card was in the sitting there is no honest correctness
- * score to report.
+ * the title, counts, recall share, time split and actions. The recall share is
+ * honest here: this sitting holds no self-graded card, so there is a
+ * correctness score to report.
  */
 @Composable
 private fun SummaryFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
@@ -320,14 +361,26 @@ private fun SummaryFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(10.dp))
+        // The recall line: this sitting holds no self-graded card, so the
+        // summary reports the recall share exactly as StudyScreen.kt:1900-1907
+        // does — six remembered of eight reviewed.
+        Text(
+            text = stringResource(R.string.session_accuracy, 6 * 100 / 8),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(10.dp))
+        // The time split is formatted by the same clock formatter the real
+        // summary uses (StudyScreen.kt:1932-1939).
         Text(
             text = stringResource(
                 R.string.session_time_split,
-                stringResource(R.string.demo_session_summary_time_questions),
-                stringResource(R.string.demo_session_summary_time_answers),
-                stringResource(R.string.demo_session_summary_time_total)
+                Dwell.format(80L),
+                Dwell.format(40L),
+                Dwell.format(120L)
             ),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )

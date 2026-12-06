@@ -56,13 +56,78 @@ class WhatsNewSessionSummaryDemoParityTest {
     }
 
     @Test
-    fun theSceneDoesNotShowARecallPercentage() {
+    fun theSceneShowsTheRecallShareItCanReport() {
         val scene = source("SessionSummaryDemo.kt")
-        // A self-graded card in the sitting means there is no honest
-        // correctness score. The demo must not claim one.
-        assertFalse(
-            "the demo must not show the recall-percentage line",
+        // This sitting holds no self-graded card, so there is a correctness
+        // score to report: six remembered of eight reviewed. The guard used to
+        // pin the line's absence, which kept the summary less faithful than the
+        // real screen for exactly these counts.
+        assertTrue(
+            "the summary must show the real recall line",
             scene.contains("R.string.session_accuracy")
+        )
+        assertTrue(
+            "the recall share must be six of eight reviewed",
+            scene.contains("session_accuracy, 6 * 100 / 8")
+        )
+    }
+
+    @Test
+    fun theTimeSplitIsFormattedLikeTheRealSummary() {
+        val scene = source("SessionSummaryDemo.kt")
+        // The real summary formats each value with Dwell.format, so the split
+        // reads 1:20 / 0:40 / 2:00 — never "1m 20s".
+        assertTrue(scene.contains("R.string.session_time_split"))
+        assertTrue(
+            "the split must be formatted by the real clock formatter",
+            scene.contains("Dwell.format(80L)") &&
+                scene.contains("Dwell.format(40L)") &&
+                scene.contains("Dwell.format(120L)")
+        )
+        assertFalse(
+            "the split must not use demo time labels",
+            scene.contains("demo_session_summary_time_")
+        )
+    }
+
+    @Test
+    fun theInProgressScreenUsesTheRealHeaderAndCard() {
+        val scene = source("SessionSummaryDemo.kt")
+        // The header's first line is the paper title, under a Surface with the
+        // real 48 dp actions named by their own content descriptions.
+        assertTrue(
+            "the header must show the paper title",
+            scene.contains("R.string.demo_session_summary_deck_name")
+        )
+        assertFalse(
+            "the header must not be titled with the mode name",
+            scene.contains("stringResource(R.string.study)")
+        )
+        assertTrue(scene.contains("tonalElevation = 2.dp"))
+        assertTrue(
+            "the back action must be named by the real back string",
+            scene.contains("contentDescription = stringResource(R.string.back)")
+        )
+        assertTrue(
+            "the overflow must be named by the card-actions string",
+            scene.contains("contentDescription = stringResource(R.string.suspend_card_actions)")
+        )
+        assertTrue(scene.contains("Modifier.size(48.dp)"))
+        // The clock carries the real clock-state line, not invented copy.
+        assertTrue(scene.contains("R.string.r2_study_clock_state"))
+        assertTrue(scene.contains("Study.dwellBand("))
+        assertTrue(scene.contains("Dwell.format(24L)"))
+        assertFalse(
+            "the clock hint must not be invented copy",
+            scene.contains("demo_session_summary_clock_hint")
+        )
+        // The card carries a real reason chip and Study's option rows.
+        assertTrue(scene.contains("R.string.new_question"))
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertFalse(
+            "the question label must not number the card",
+            scene.contains("demo_session_summary_question_label")
         )
     }
 
@@ -75,5 +140,17 @@ class WhatsNewSessionSummaryDemoParityTest {
             "demo string prefix must be demo_session_summary_",
             en.isNotEmpty() && en.all { it.startsWith("demo_session_summary_") }
         )
+        val expected = setOf(
+            "demo_session_summary_title",
+            "demo_session_summary_body",
+            "demo_session_summary_demo_description",
+            "demo_session_summary_deck_name",
+            "demo_session_summary_question",
+            "demo_session_summary_option_a",
+            "demo_session_summary_option_b",
+            "demo_session_summary_option_c",
+            "demo_session_summary_option_d"
+        )
+        assertEquals("the dead demo keys must be gone", expected, en.toSet())
     }
 }

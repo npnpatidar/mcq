@@ -23,9 +23,10 @@
     <string name="demo_hidden_cards_card_flashcard">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
     <string name="demo_hidden_cards_card_vessels">एक कार 4 घंटे में 240 km और फिर 2 घंटे में 150 km तय करती है। पूरी यात्रा की औसत चाल क्या है?</string>
 
-    <!-- डेमो में Study स्क्रीन जैसा दिखाने के लिए क्रोम टेक्स्ट। -->
+    <!-- डेमो में Study स्क्रीन जैसा दिखाने के लिए क्रोम टेक्स्ट। कोई स्कोप
+         पंक्ति नहीं: असली Study हेडर पूरे पेपर की बैठक में केवल पेपर का शीर्षक
+         दिखाता है (StudyScreen.kt:1126)। -->
     <string name="demo_hidden_cards_paper_title">नमूना पेपर</string>
-    <string name="demo_hidden_cards_scope_whole_paper">पूरा पेपर</string>
 
     <!-- q-sci-1 (बहु-सही MCQ) के विकल्प, Study कार्ड पर दिखाए गए। -->
     <string name="demo_hidden_cards_option_a">गैस का आयतन निश्चित होता है, लेकिन आकार निश्चित नहीं होता।</string>

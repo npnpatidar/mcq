@@ -19,9 +19,10 @@
          q-fc-table) से लिया गया। -->
     <string name="demo_grade_intervals_card_question">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
 
-    <!-- डेमो में दिखाए गए उत्तर के ऊपर का लेबल। -->
-    <string name="demo_grade_intervals_answer_label">उत्तर दिखाया गया</string>
-
     <!-- नमूने फ़्लैशकार्ड का दिखाया गया उत्तर। -->
     <string name="demo_grade_intervals_card_answer">बल को न्यूटन में मापा जाता है, जिसे N लिखा जाता है।</string>
+
+    <!-- बैठक का पेपर शीर्षक, वहीं दिखाया गया जहाँ असली Study हेडर दिखाता है।
+         हेडर में कोई कार्ड काउंटर नहीं: Study कार्ड को कभी क्रमांकित नहीं करता। -->
+    <string name="demo_grade_intervals_paper_title">विज्ञान की बुनियादी बातें</string>
 </resources>

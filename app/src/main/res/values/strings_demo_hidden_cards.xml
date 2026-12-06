@@ -28,9 +28,10 @@
     <string name="demo_hidden_cards_card_flashcard">What is the SI unit of force, and what is its symbol?</string>
     <string name="demo_hidden_cards_card_vessels">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
 
-    <!-- Study screen chrome shown in the demo so it looks like the real screen. -->
+    <!-- Study screen chrome shown in the demo so it looks like the real screen.
+         No scope line: the real Study header shows only the paper title for a
+         whole-paper sitting (StudyScreen.kt:1126). -->
     <string name="demo_hidden_cards_paper_title">Sample Paper</string>
-    <string name="demo_hidden_cards_scope_whole_paper">Whole paper</string>
 
     <!-- Options for q-sci-1 (multi-correct MCQ) shown on the Study card. -->
     <string name="demo_hidden_cards_option_a">A gas has a fixed volume but no fixed shape.</string>

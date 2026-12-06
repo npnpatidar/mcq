@@ -1,7 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +9,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -25,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,10 +40,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyGradeLabelRes
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
 /** The Check / Next button: the same place, like the real footer. */
@@ -149,7 +161,7 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
                     .weight(1f)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                QuestionCard(selected = selected, targets = targets)
+                QuestionCard(selected = selected, checked = checked, targets = targets)
                 Spacer(Modifier.height(10.dp))
                 if (checked) {
                     ResultCard()
@@ -157,7 +169,6 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Spacer(Modifier.weight(1f))
                 ActionArea(
                     checked = checked,
-                    hasSelection = selected.isNotEmpty(),
                     targets = targets
                 )
             }
@@ -221,10 +232,28 @@ private fun StudyTopBar(modifier: Modifier = Modifier) {
     }
 }
 
-/** Session tally on the left and the question clock on the right, like Study. */
+/**
+ * Session tally on the left and the question clock on the right, like Study.
+ *
+ * The clock follows the real header: the description sits on the clock
+ * column's semantics (StudyScreen.kt:1303-1336), not on the icon; the second
+ * line carries the verb and the dwell band together; and the colour comes from
+ * the band the real rule gives the shown reading. At 0 s the clock is neutral,
+ * so it wears onSurface.
+ */
 @Composable
 private fun SessionStatsRow(modifier: Modifier = Modifier) {
     val sessionMinutes = 0
+    val clockColors = clockBandColors()
+    val dwellBand = Study.dwellBand(0L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
+    val clockStateDescription = stringResource(R.string.clock_running) + ", $bandLabel"
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -246,26 +275,36 @@ private fun SessionStatsRow(modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.semantics {
+                contentDescription = clockStateDescription
+            }
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.Timer,
-                    contentDescription = stringResource(R.string.question_clock),
+                    contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = clockColor
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "0s",
+                    // The real clock formats its seconds as m:ss (Dwell.format).
+                    text = Dwell.format(0L),
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = clockColor,
+                    maxLines = 1
                 )
             }
             Text(
-                text = stringResource(R.string.r2_study_pause),
+                text = stringResource(
+                    R.string.r2_study_clock_state,
+                    stringResource(R.string.r2_study_pause),
+                    bandLabel
+                ),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = clockColor
             )
         }
     }
@@ -275,6 +314,7 @@ private fun SessionStatsRow(modifier: Modifier = Modifier) {
 @Composable
 private fun QuestionCard(
     selected: Set<String>,
+    checked: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -288,12 +328,8 @@ private fun QuestionCard(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.multiple_correct_select_all_that_apply),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // No "select all that apply" line: the Study card never draws one
+            // (that copy belongs to the Test session screen).
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DEMO_OPTIONS.forEach { option ->
@@ -301,6 +337,7 @@ private fun QuestionCard(
                         key = option.key,
                         text = stringResource(option.textRes),
                         selected = option.key in selected,
+                        checked = checked,
                         modifier = if (option.target != null) {
                             Modifier.demoTarget(targets, option.target)
                         } else {
@@ -313,93 +350,134 @@ private fun QuestionCard(
     }
 }
 
-/** The footer action: Check before grading, Next after. Same place, like Study. */
+/**
+ * The footer, drawn like the real simplified footer (StudyScreen.kt:885-925
+ * and 795-812): before the reveal the Guess row sits above Check, and after
+ * Check the last-chance Change grade sits beside Next. Check stays enabled
+ * with no selection, exactly as the real button is.
+ */
 @Composable
 private fun ActionArea(
     checked: Boolean,
-    hasSelection: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
-    if (!checked) {
-        Button(
-            onClick = {},
-            enabled = hasSelection,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .demoTarget(targets, TARGET_ACTION)
-        ) {
-            Text(stringResource(R.string.check))
-        }
-    } else {
-        Button(
-            onClick = {},
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .demoTarget(targets, TARGET_ACTION)
-        ) {
-            Text(stringResource(R.string.next))
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!checked) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.Casino,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.guessing))
+                    Text(
+                        stringResource(R.string.guessing_this_is_a_guess),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = false,
+                    onCheckedChange = {}
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .demoTarget(targets, TARGET_ACTION)
+            ) {
+                Text(stringResource(R.string.check))
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.change_grade))
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .demoTarget(targets, TARGET_ACTION)
+                ) {
+                    Text(stringResource(R.string.next))
+                }
+            }
         }
     }
 }
 
-/** One option row. Selected options are highlighted; the row itself is not clickable. */
+/**
+ * One option row, drawn like Study's (StudyScreen.kt:1479-1516): the mark
+ * glyph in its 32 dp slot and the option text in bodyLarge. A picked option
+ * changes the mark only — the row keeps the plain surface colour until the
+ * reveal, and only then does the verdict colour the container. No letters.
+ */
 @Composable
 private fun OptionRow(
     key: String,
     text: String,
     selected: Boolean,
+    checked: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val container = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
+    // This question is multi-correct, so its marks are squares.
+    val isCorrect = key == "B" || key == "C"
+    val container = when {
+        checked && isCorrect -> MaterialTheme.colorScheme.primaryContainer
+        checked && selected -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surface
     }
-    val border = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
+    val mark = when {
+        checked && isCorrect -> "✓"
+        checked && selected -> "✗"
+        selected -> "▣"
+        else -> "▢"
     }
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = container,
-        border = BorderStroke(1.dp, border)
+    val markColor = when {
+        checked && isCorrect -> MaterialTheme.colorScheme.primary
+        checked && selected -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(container, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = "$key.",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-        }
+        OptionMark(mark = mark, color = markColor)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
-/** The verdict and "Next in ..." line the learner sees after tapping Check. */
+/**
+ * The result the learner sees after Check, like the real simplified result
+ * card (StudyScreen.kt:986-994): the verdict, the "Answered in Xs — grade"
+ * line, and the real "Next in ..." line built from the real string resource.
+ */
 @Composable
 private fun ResultCard(modifier: Modifier = Modifier) {
+    val gradeLabel = stringResource(studyGradeLabelRes(ReviewGrade.GOOD))
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
@@ -409,7 +487,14 @@ private fun ResultCard(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                stringResource(R.string.demo_study_check_next_in_sample),
+                stringResource(R.string.answered_in_xs, 12) + " — " + gradeLabel,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                stringResource(
+                    R.string.study_next_in,
+                    stringResource(R.string.demo_study_check_next_in_sample)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

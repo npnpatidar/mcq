@@ -20,15 +20,10 @@
          q-fc-table) से लिया गया। -->
     <string name="demo_flashcard_reveal_card_question">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
 
-    <!-- डेमो में दिखाए गए उत्तर के ऊपर का लेबल। -->
-    <string name="demo_flashcard_reveal_answer_label">उत्तर दिखाया गया</string>
-
     <!-- नमूने फ़्लैशकार्ड का दिखाया गया उत्तर। -->
     <string name="demo_flashcard_reveal_card_answer">बल को न्यूटन में मापा जाता है, जिसे N लिखा जाता है।</string>
 
-    <!-- डेमो के नकली Study शीर्ष पट्टी में दिखाया गया पेपर शीर्षक। -->
+    <!-- डेमो के नकली Study शीर्ष पट्टी में दिखाया गया पेपर शीर्षक। कोई स्कोप
+         पंक्ति नहीं: असली हेडर पूरे पेपर की बैठक में केवल शीर्षक दिखाता है। -->
     <string name="demo_flashcard_reveal_paper_title">विज्ञान की बुनियादी बातें</string>
-
-    <!-- डेमो में पेपर शीर्षक के नीचे दिखने वाली स्कोप पंक्ति। -->
-    <string name="demo_flashcard_reveal_scope">पूरा पेपर</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,9 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.study.OptionMark
 import kotlinx.coroutines.delay
 
 /** The icon-only Study action on the Bookmarks screen. */
@@ -111,7 +115,11 @@ internal fun StudyBookmarksDemo(active: Boolean, modifier: Modifier = Modifier) 
 @Composable
 private fun BookmarksScopePhase(targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar, faithful to BookmarksScreen: back, title, and actions.
+        // Top bar, faithful to BookmarksScreen: back, title, and actions. The
+        // icons are drawn as non-focusable 48 dp Boxes rather than the real
+        // TopAppBar's IconButtons, because a focusable control that never fires
+        // is worse than a picture of one; the icons, their content descriptions
+        // and their order are the real screen's own.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,8 +164,10 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
             }
         }
 
-        // The scope trigger: this sitting is for one paper's bookmarks (real
-        // ScopeTrigger shows the paper title when scoped with no category).
+        // The scope trigger: this sitting is for one paper's bookmarks. Only the
+        // scoped-to-one-paper branch is drawn — the real ScopeTrigger also shows
+        // "All papers" with no paper and the category summary when categories
+        // are ticked (ScopeSheet.kt:60-90, BookmarksScreen.kt:104-118).
         Button(
             onClick = {},
             modifier = Modifier
@@ -174,22 +184,30 @@ private fun BookmarksScopePhase(targets: DemoTargets) {
 
         Spacer(Modifier.height(8.dp))
 
-        // The bookmarked-question list for this paper.
+        // The bookmarked-question list for this paper. Two different
+        // questions, like a real list.
         BookmarkedRow(
+            questionRes = R.string.demo_study_bookmarks_card_question,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
         Spacer(Modifier.height(8.dp))
 
         BookmarkedRow(
+            questionRes = R.string.demo_study_bookmarks_question_two,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
     }
 }
 
-/** One bookmarked question row, faithful to the Bookmarks list card. */
+/**
+ * One bookmarked question row, faithful to the Bookmarks list card: the
+ * question, its provenance label, and the remove action. The remove icon sits
+ * in a 48 dp box like the real row's touch target, and stays a non-focusable
+ * picture rather than a dead IconButton (BookmarksScreen.kt:483-560).
+ */
 @Composable
-private fun BookmarkedRow(modifier: Modifier = Modifier) {
+private fun BookmarkedRow(questionRes: Int, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -204,7 +222,7 @@ private fun BookmarkedRow(modifier: Modifier = Modifier) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.demo_study_bookmarks_card_question),
+                    text = stringResource(questionRes),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
@@ -222,7 +240,7 @@ private fun BookmarkedRow(modifier: Modifier = Modifier) {
                 )
             }
             Spacer(Modifier.width(4.dp))
-            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.BookmarkRemove,
                     contentDescription = stringResource(R.string.remove_bookmark),
@@ -252,24 +270,29 @@ private fun StudyBookmarksStudyPhase() {
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.study),
+                    // The route opens with bookmarks = true, so Study's header
+                    // shows the paper title and the bookmarks scope label —
+                    // never the mode name and a paper subtitle
+                    // (StudyScreen.kt:1113-1150, StudyViewModel.kt:655-657).
+                    text = stringResource(R.string.demo_study_bookmarks_paper_name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.demo_study_bookmarks_paper_name),
+                    text = stringResource(R.string.of_scope_bookmarks),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // The question is bookmarked; Study shows its bookmark state.
+            // The question is bookmarked; Study shows its bookmark state and
+            // names the toggle with its own copy.
             Icon(
                 imageVector = Icons.Default.Bookmark,
-                contentDescription = stringResource(R.string.remove_bookmark),
+                contentDescription = stringResource(R.string.bookmark_question),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -291,63 +314,51 @@ private fun StudyBookmarksStudyPhase() {
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(
-                        R.string.bookmark_provenance,
-                        stringResource(R.string.demo_study_bookmarks_paper_name)
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                // No provenance line: bookmark_provenance is the Bookmarks list
+                // row's copy and Study never draws it inside the question card
+                // (StudyScreen.kt:1447-1536, BookmarksScreen.kt:600-625).
                 Spacer(Modifier.height(16.dp))
-                // Answer options, like the real Study view.
+                // Answer options, drawn like the real Study card.
                 StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_a)
                 Spacer(Modifier.height(8.dp))
                 StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_b)
                 Spacer(Modifier.height(8.dp))
                 StudyOptionRow(textRes = R.string.demo_study_bookmarks_option_c)
                 Spacer(Modifier.height(20.dp))
-                // The check action, like the real Study view.
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small
+                // The check action: the real filled Button, like the Study footer.
+                Button(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = stringResource(R.string.check),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-                    )
+                    Text(stringResource(R.string.check))
                 }
             }
         }
     }
 }
 
-/** A simple option row, so the Study card reads like a real MCQ. */
+/**
+ * One option row, drawn like Study's: the shared mark in its 32 dp slot and
+ * bodyLarge text over a 48 dp minimum height with an 8 dp rounded background
+ * (StudyScreen.kt:1505-1536, 1618-1625).
+ */
 @Composable
 private fun StudyOptionRow(textRes: Int) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = MaterialTheme.shapes.extraSmall,
-                modifier = Modifier.size(18.dp)
-            ) {}
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = stringResource(textRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        OptionMark(mark = "○", color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

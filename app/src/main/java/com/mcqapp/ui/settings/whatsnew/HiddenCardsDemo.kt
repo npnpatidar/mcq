@@ -49,6 +49,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
 /** The overflow icon in the Study header: the card actions live in it. */
@@ -70,31 +75,36 @@ private data class DemoHiddenCard(
     val deleteTarget: String?
 )
 
-/** One option row shown on the question card. */
-private data class HiddenCardsOption(val key: String, @StringRes val textRes: Int)
+/** One option row shown on the question card, like the Study card's rows. */
+private data class HiddenCardsOption(@StringRes val textRes: Int)
 
-/** The question on screen: its stem and the options the Study card shows. */
+/** The question on screen: its stem, its options and the Study card's shape. */
 private data class HiddenCardsQuestion(
     @StringRes val textRes: Int,
-    val options: List<HiddenCardsOption>
+    val options: List<HiddenCardsOption>,
+    /** A multi-correct question draws square marks (▢), a single-correct one circles (○). */
+    val multiCorrect: Boolean
 )
 
 private val QUESTION_OPTIONS = listOf(
-    HiddenCardsOption("A", R.string.demo_hidden_cards_option_a),
-    HiddenCardsOption("B", R.string.demo_hidden_cards_option_b),
-    HiddenCardsOption("C", R.string.demo_hidden_cards_option_c),
-    HiddenCardsOption("D", R.string.demo_hidden_cards_option_d)
+    HiddenCardsOption(R.string.demo_hidden_cards_option_a),
+    HiddenCardsOption(R.string.demo_hidden_cards_option_b),
+    HiddenCardsOption(R.string.demo_hidden_cards_option_c),
+    HiddenCardsOption(R.string.demo_hidden_cards_option_d)
 )
 
 private val VESSELS_OPTIONS = listOf(
-    HiddenCardsOption("A", R.string.demo_hidden_cards_vessels_a),
-    HiddenCardsOption("B", R.string.demo_hidden_cards_vessels_b),
-    HiddenCardsOption("C", R.string.demo_hidden_cards_vessels_c),
-    HiddenCardsOption("D", R.string.demo_hidden_cards_vessels_d)
+    HiddenCardsOption(R.string.demo_hidden_cards_vessels_a),
+    HiddenCardsOption(R.string.demo_hidden_cards_vessels_b),
+    HiddenCardsOption(R.string.demo_hidden_cards_vessels_c),
+    HiddenCardsOption(R.string.demo_hidden_cards_vessels_d)
 )
 
-private val DEMO_QUESTION = HiddenCardsQuestion(R.string.demo_hidden_cards_card_question, QUESTION_OPTIONS)
-private val DEMO_VESSELS = HiddenCardsQuestion(R.string.demo_hidden_cards_card_vessels, VESSELS_OPTIONS)
+// q-sci-1 is the sample bank's multi-correct question; q-math-3 is single-correct.
+private val DEMO_QUESTION =
+    HiddenCardsQuestion(R.string.demo_hidden_cards_card_question, QUESTION_OPTIONS, multiCorrect = true)
+private val DEMO_VESSELS =
+    HiddenCardsQuestion(R.string.demo_hidden_cards_card_vessels, VESSELS_OPTIONS, multiCorrect = false)
 
 /**
  * The hidden-cards feature, played as a scene that follows the real Study
@@ -105,6 +115,11 @@ private val DEMO_VESSELS = HiddenCardsQuestion(R.string.demo_hidden_cards_card_v
  *
  * Everything is drawn from the app's own composables and theme tokens. The
  * finger is theatre and never dispatches a touch; the script drives state.
+ *
+ * One stand-in is stated rather than hidden: the footer shows the
+ * simplified-mode Check button. Study's footer follows the learner's mode
+ * setting, and classic mode shows Show answer plus the four grade buttons
+ * (StudyScreen.kt:643-700, StudyViewModel.kt:701).
  */
 @Composable
 internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -249,13 +264,9 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = stringResource(R.string.demo_hidden_cards_scope_whole_paper),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            // No scope line: a whole-paper sitting shows the paper
+                            // title alone, exactly as StudyScreen.kt:1126 does for
+                            // ScopeLabel.WholePaper.
                             if (hiddenCount > 0) {
                                 Text(
                                     text = stringResource(R.string.suspend_indicator_count, hiddenCount),
@@ -313,26 +324,43 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        // The clock claims the band the real rule gives the shown
+                        // reading: at 0 s no time is banked, so NEUTRAL, onSurface.
+                        val clockColors = clockBandColors()
+                        val dwellBand = Study.dwellBand(
+                            0L, Study.FAST_SECONDS, Study.SLOW_SECONDS
+                        )
+                        val clockColor = when (dwellBand) {
+                            Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+                            Study.DwellBand.EASY -> clockColors.easy
+                            Study.DwellBand.GOOD -> clockColors.good
+                            Study.DwellBand.HARD -> clockColors.hard
+                        }
+                        val bandLabel = stringResource(studyDwellBandRes(dwellBand))
                         Column(horizontalAlignment = Alignment.End) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Default.Timer,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = clockColor,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "0:00",
+                                    text = Dwell.format(0L),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = clockColor,
                                     maxLines = 1
                                 )
                             }
                             Text(
-                                text = stringResource(R.string.r2_study_pause),
+                                text = stringResource(
+                                    R.string.r2_study_clock_state,
+                                    stringResource(R.string.r2_study_pause),
+                                    bandLabel
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = clockColor,
                                 maxLines = 1
                             )
                         }
@@ -360,7 +388,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                     )
                     Spacer(Modifier.height(12.dp))
                     onScreen.options.forEach { option ->
-                        DemoOptionRow(option)
+                        DemoOptionRow(option, multiCorrect = onScreen.multiCorrect)
                         Spacer(Modifier.height(8.dp))
                     }
                     Spacer(Modifier.weight(1f))
@@ -409,7 +437,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                         Spacer(Modifier.height(8.dp))
                         Column(
                             modifier = Modifier
-                                .heightIn(max = 180.dp)
+                                .heightIn(max = 280.dp)
                                 .verticalScroll(rememberScrollState())
                         ) {
                             hiddenCards.forEach { card ->
@@ -447,7 +475,9 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                         )
                         Spacer(Modifier.height(8.dp))
                         val name = stringResource(R.string.demo_hidden_cards_card_flashcard)
-                        val shortName = if (name.length > 60) name.take(60) + "…" else name
+                        // The real confirmation names the card with the same 80
+                        // character cap the dialog uses (SuspendedCardsDialog.kt:49).
+                        val shortName = if (name.length > 80) name.take(80) + "…" else name
                         Text(
                             text = stringResource(R.string.delete_question_confirm, shortName),
                             style = MaterialTheme.typography.bodyMedium
@@ -471,31 +501,37 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** One answer option row, drawn like the Study screen's option rows. */
+/**
+ * One option row, drawn like the Study screen's option row: the shared mark
+ * glyph in its 32 dp slot, the option text in bodyLarge, and the same 48 dp
+ * minimum height with an 8 dp rounded background (StudyScreen.kt:1487-1516).
+ * A Study row never prints a letter; the mark carries the state.
+ */
 @Composable
-private fun DemoOptionRow(option: HiddenCardsOption, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        modifier = modifier.fillMaxWidth()
+private fun DemoOptionRow(
+    option: HiddenCardsOption,
+    multiCorrect: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .heightIn(min = 48.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = option.key + ".",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = stringResource(option.textRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        OptionMark(
+            mark = if (multiCorrect) "▢" else "○",
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(option.textRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -536,7 +572,8 @@ private fun DemoHiddenRow(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
+            // The real row allows three lines (SuspendedCardsDialog.kt:199).
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )

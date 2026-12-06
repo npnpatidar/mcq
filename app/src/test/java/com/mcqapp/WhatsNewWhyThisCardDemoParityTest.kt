@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -51,12 +52,18 @@ class WhatsNewWhyThisCardDemoParityTest {
     }
 
     @Test
-    fun theSceneCyclesReasonsAndEndsOnAVisibleLabel() {
+    fun theSceneCyclesTheRealStudyStringsForEveryReason() {
         val scene = source()
-        // The script cycles through all three reasons so the difference is visible.
+        // The script cycles through all four reasons so the difference is visible.
         assertTrue("the scene must show the new reason", scene.contains("REASON_NEW"))
         assertTrue("the scene must show the at-risk reason", scene.contains("REASON_AT_RISK"))
+        assertTrue("the scene must show the learning-step reason", scene.contains("REASON_LEARNING"))
         assertTrue("the scene must show the tricky reason", scene.contains("REASON_TRICKY"))
+        // The learning label is the real one, resolved the way Study resolves it.
+        assertTrue(
+            "the learning step label must be the real Study string",
+            scene.contains("R.string.learning_step")
+        )
         // The final frame is the explanatory frame: it must leave a reason label
         // on the card with the finger hidden.
         assertTrue(
@@ -67,6 +74,38 @@ class WhatsNewWhyThisCardDemoParityTest {
             "final frame must hide the finger",
             scene.contains("finger.hide()")
         )
+    }
+
+    @Test
+    fun theCardDrawsStudysOptionRowsFromAppStrings() {
+        val scene = source()
+        // The paper title and the four option texts come from the app's own
+        // string resources, so the scene follows the locale.
+        assertTrue(
+            "the paper title must come from a string resource",
+            scene.contains("R.string.demo_study_bookmark_paper_title")
+        )
+        assertTrue(scene.contains("R.string.demo_study_bookmark_option_a"))
+        assertTrue(scene.contains("R.string.demo_study_bookmark_option_d"))
+        assertFalse(
+            "the scene must not hardcode the paper title",
+            scene.contains("Sample Bank — English +")
+        )
+        // Study's shared mark, wearing onSurface like Study's own mark colour,
+        // with bodyLarge text (StudyScreen.kt:1527-1536, 1618-1625).
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertFalse(
+            "the option text must not use bodyMedium",
+            scene.contains("MaterialTheme.typography.bodyMedium")
+        )
+    }
+
+    @Test
+    fun theClockReadsFromTheRealFormatter() {
+        val scene = source()
+        assertTrue("the clock must be formatted by Dwell.format", scene.contains("Dwell.format("))
+        assertFalse("the clock must not read 0s", scene.contains("\"0s\""))
     }
 
     @Test

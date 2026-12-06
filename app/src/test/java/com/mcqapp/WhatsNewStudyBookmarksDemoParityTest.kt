@@ -57,9 +57,11 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "the bookmarks screen title must use the real bookmarks string",
             scene.contains("R.string.bookmarks")
         )
-        assertTrue(
-            "the opened screen must use the real study string",
-            scene.contains("R.string.study")
+        // The opened Study screen shows the sitting's paper title and the
+        // bookmarks scope label, not the generic mode name.
+        assertFalse(
+            "the opened screen must not be titled with the mode name",
+            scene.contains("stringResource(R.string.study)")
         )
         // The finger targets the Study icon itself. The demo draws it as a
         // non-focusable 48.dp Box stand-in, not a no-op IconButton: a
@@ -170,6 +172,66 @@ class WhatsNewStudyBookmarksDemoParityTest {
     }
 
     @Test
+    fun theStudyPhaseShowsThePaperTitleAndTheBookmarksScope() {
+        val scene = source()
+        // The route opens with bookmarks = true, so the Study header shows the
+        // paper title and the real "Bookmarked" scope label. It used to be
+        // titled with the mode name and a paper subtitle.
+        assertTrue(
+            "the opened screen must show the sitting's paper title",
+            scene.contains("R.string.demo_study_bookmarks_paper_name")
+        )
+        assertTrue(
+            "the opened screen must show the real bookmarks scope label",
+            scene.contains("R.string.of_scope_bookmarks")
+        )
+        assertFalse(
+            "the Study header must not be titled with the mode name",
+            scene.contains("stringResource(R.string.study)")
+        )
+    }
+
+    @Test
+    fun theStudyCardIsTheRealStudyCard() {
+        val scene = source()
+        // bookmark_provenance is the Bookmarks list row's copy, never drawn
+        // inside a Study question card. It stays in the list row, ahead of the
+        // Study phase, and nowhere else.
+        val provenance = scene.indexOf("R.string.bookmark_provenance")
+        val studyPhase = scene.indexOf("private fun StudyBookmarksStudyPhase")
+        assertTrue("the provenance label belongs to the list row", provenance >= 0)
+        assertTrue(
+            "the Study card must not draw the Bookmarks list's provenance line",
+            provenance < studyPhase
+        )
+        // Study's option rows and the real filled Check button.
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark("))
+        assertTrue(scene.contains("MaterialTheme.typography.bodyLarge"))
+        assertTrue(scene.contains("heightIn(min = 48.dp)"))
+        assertTrue(
+            "the Study card must use the real filled Check button",
+            scene.contains("R.string.check")
+        )
+        assertFalse(
+            "Check must not be a tinted Surface with a label",
+            scene.contains("primaryContainer")
+        )
+    }
+
+    @Test
+    fun theBookmarksRowsAreDistinctWithRealAffordances() {
+        val scene = source()
+        // Two different questions, and a 48 dp remove box like the real row.
+        assertTrue(scene.contains("demo_study_bookmarks_question_two"))
+        assertTrue(scene.contains("R.string.demo_study_bookmarks_card_question"))
+        assertFalse(scene.contains("Modifier.size(40.dp)"))
+        assertTrue(scene.contains("Modifier.size(48.dp)"))
+        // The stand-ins say why they are stand-ins.
+        assertTrue(scene.contains("non-focusable"))
+        assertTrue(scene.contains("ScopeTrigger"))
+    }
+
+    @Test
     fun theSceneEndsOnStudy() {
         val scene = source()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
@@ -201,7 +263,8 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "demo_study_bookmarks_card_question",
             "demo_study_bookmarks_option_a",
             "demo_study_bookmarks_option_b",
-            "demo_study_bookmarks_option_c"
+            "demo_study_bookmarks_option_c",
+            "demo_study_bookmarks_question_two"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

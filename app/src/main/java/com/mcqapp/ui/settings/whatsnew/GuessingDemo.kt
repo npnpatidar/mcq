@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.studyDwellBandRes
 import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
 
@@ -176,8 +179,14 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 text = stringResource(R.string.guessed_right_marked_again),
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            // Again brings the card back in minutes, so the next-in
+                            // line uses the real resource with a minutes-scale
+                            // interval, exactly like StudyScreen.kt:983-994.
                             Text(
-                                text = stringResource(R.string.demo_guessing_next_in_sample),
+                                text = stringResource(
+                                    R.string.study_next_in,
+                                    stringResource(R.string.demo_guessing_next_in_sample)
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -201,11 +210,12 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // The real footer icon draws at the default 24 dp
+                            // (StudyScreen.kt:885-890).
                             Icon(
                                 Icons.Filled.Casino,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -268,8 +278,18 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
 /** The main Study top bar + stats row, drawn to match the real screen. */
 @Composable
 private fun StudyHeaderChrome(modifier: Modifier = Modifier) {
+    // The band comes from the real rule on the shown reading: 8 s is past the
+    // 6 s Easy cut and under the 60 s Hard cut, so it is the Good band — never
+    // the Easy band this scene used to claim.
     val clockColors = clockBandColors()
-    val clockColor = clockColors.easy
+    val dwellBand = Study.dwellBand(8L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    val clockColor = when (dwellBand) {
+        Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+        Study.DwellBand.EASY -> clockColors.easy
+        Study.DwellBand.GOOD -> clockColors.good
+        Study.DwellBand.HARD -> clockColors.hard
+    }
+    val bandLabel = stringResource(studyDwellBandRes(dwellBand))
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -357,7 +377,7 @@ private fun StudyHeaderChrome(modifier: Modifier = Modifier) {
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "0:08",
+                            text = Dwell.format(8L),
                             color = clockColor,
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1
@@ -367,7 +387,7 @@ private fun StudyHeaderChrome(modifier: Modifier = Modifier) {
                         text = stringResource(
                             R.string.r2_study_clock_state,
                             stringResource(R.string.r2_study_pause),
-                            stringResource(R.string.r2_study_band_easy)
+                            bandLabel
                         ),
                         color = clockColor,
                         style = MaterialTheme.typography.labelMedium,

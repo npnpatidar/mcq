@@ -143,6 +143,141 @@ class WhatsNewCategoryScopeDemoParityTest {
     }
 
     @Test
+    fun theScopeMenuIsAnchoredToTheControlWithNoTitleRow() {
+        val scene = source("CategoryScopeDemo.kt")
+        // The menu hangs under the control it opened from, measured rather
+        // than placed by a guessed offset: a longer Hindi label or a larger
+        // text size moves the control and must move the menu with it.
+        assertFalse(
+            "the menu must not be placed by a hardcoded dp offset",
+            scene.contains("top = 292.dp")
+        )
+        assertTrue(
+            "the scene must measure the control's bounds",
+            scene.contains("controlBounds")
+        )
+        assertTrue(
+            "the menu must be placed from the control's measured bounds",
+            scene.contains("controlBounds.bottom - rootBounds.top")
+        )
+        // The real exposed dropdown menu carries no title row of its own.
+        assertFalse(
+            "the scope menu must not add a title row",
+            scene.contains("R.string.demo_category_scope_sheet_title")
+        )
+        assertFalse(
+            "the scene must not keep a dead sheet-title string",
+            File("src/main/res/values/strings_demo_category_scope.xml").readText()
+                .contains("demo_category_scope_sheet_title")
+        )
+        // The menu is the real popup menu, not a scrollable sheet.
+        assertFalse(
+            "the menu must not scroll inside the scene",
+            scene.contains("verticalScroll(")
+        )
+        // The scope field is Browse's menu-anchored exposed dropdown, with the
+        // real trailing icon.
+        assertTrue(
+            "the scope field must be an ExposedDropdownMenuBox",
+            scene.contains("ExposedDropdownMenuBox(")
+        )
+        assertTrue(
+            "the scope field must use the real trailing icon",
+            scene.contains("ExposedDropdownMenuDefaults.TrailingIcon")
+        )
+        assertTrue(
+            "the scope field must be menu-anchored",
+            scene.contains("ExposedDropdownMenuAnchorType.PrimaryNotEditable")
+        )
+    }
+
+    @Test
+    fun theQuestionRowsDrawTheRealCardParts() {
+        val scene = source("CategoryScopeDemo.kt")
+        val row = scene.substringAfter("private fun QuestionRow(")
+        // The stem part of the card: everything above the options.
+        val stem = row.substringBefore("if (full)")
+        // No invented stem-row icons: the real Browse card puts neither a
+        // bookmark nor an overflow icon beside the stem.
+        assertFalse(
+            "the question row must not draw a stem bookmark icon",
+            stem.contains("Icons.Default.BookmarkBorder")
+        )
+        assertFalse(
+            "the question row must not draw a stem overflow icon",
+            stem.contains("Icons.Default.MoreVert")
+        )
+        assertFalse(
+            "the scene must not import an overflow icon for the rows",
+            scene.contains("import androidx.compose.material.icons.filled.MoreVert")
+        )
+        // The category title sits at the top left of the card, in tertiary,
+        // above the index row — not tucked under the stem at the bottom.
+        val tertiaryToken = "MaterialTheme.colorScheme.tertiary"
+        assertTrue(
+            "the category title must be tertiary and labelSmall",
+            stem.contains(tertiaryToken) &&
+                stem.contains("MaterialTheme.typography.labelSmall")
+        )
+        assertFalse(
+            "the category label must not sit at the bottom of the card",
+            row.contains("Arrangement.End")
+        )
+        // The full card draws the option text and the six row actions.
+        assertTrue(
+            "the full row must draw its options",
+            scene.contains("ROW_OPTIONS")
+        )
+        assertTrue(
+            "the options must use the app's verdict colour",
+            row.contains("verdictColors().correctBorder")
+        )
+        assertTrue(
+            "the full row must draw Browse's six row actions",
+            row.contains("R.string.move_up") &&
+                row.contains("R.string.move_down") &&
+                row.contains("R.string.browse_move_to_position") &&
+                row.contains("R.string.delete_question")
+        )
+        // The card pads 16 dp and uses the real card surface.
+        assertTrue(
+            "the card must use Browse's own 16 dp padding",
+            row.contains("Modifier.padding(16.dp)")
+        )
+        assertFalse(
+            "the card must not pin its own container colour",
+            row.contains("surfaceContainerLow")
+        )
+    }
+
+    @Test
+    fun theListDrawsTheBulkBookmarkActionAndAtMostThreeRows() {
+        val scene = source("CategoryScopeDemo.kt")
+        // Browse keeps the bulk action between the filter area and the list.
+        assertTrue(
+            "the scene must draw the shared bulk bookmark action",
+            scene.contains("MatchInBulkBookmarkActions(")
+        )
+        val header = scene.substringAfter("private fun BrowseFilterHeader(")
+        val bulk = scene.indexOf("MatchInBulkBookmarkActions(")
+        val rows = scene.indexOf("items.forEachIndexed")
+        assertTrue(
+            "the bulk action must sit above the question rows",
+            bulk in 0 until rows
+        )
+        // The unfiltered frame shows three rows, not four: four full rows
+        // pushed the scene below the readable size on a short stage.
+        val unfiltered = scene.substringAfter("if (selectedCategoryRes == null) {")
+            .substringBefore("} else {")
+        assertTrue("the unfiltered frame must list rows", unfiltered.contains("demo_category_scope_q"))
+        assertEquals(
+            "the unfiltered frame must show exactly three rows",
+            3,
+            Regex("""demo_category_scope_q\d""").findAll(unfiltered).count()
+        )
+    }
+
+    @Test
     fun theSceneTargetsTheScopeControlAndChemistryChoice() {
         val scene = source("CategoryScopeDemo.kt")
         assertTrue(
@@ -199,6 +334,10 @@ class WhatsNewCategoryScopeDemoParityTest {
         val en = stringKeys("src/main/res/values/strings_demo_category_scope.xml")
         val hi = stringKeys("src/main/res/values-hi/strings_demo_category_scope_hi.xml")
         assertEquals("en/hi demo_category_scope key sets must match", en, hi)
+        assertFalse(
+            "the removed sheet-title string must not come back",
+            en.contains("demo_category_scope_sheet_title")
+        )
         assertTrue("expected demo_category_scope title", en.contains("demo_category_scope_title"))
         assertTrue("expected demo_category_scope body", en.contains("demo_category_scope_body"))
         assertTrue(

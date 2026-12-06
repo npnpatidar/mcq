@@ -16,19 +16,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CopyAll
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,14 +48,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.MatchField
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
+
+/** One option line of the full question row, with the correct one marked. */
+private data class ScopeOptionRow(
+    @androidx.annotation.StringRes val textRes: Int,
+    val correct: Boolean
+)
+
+/** The options of the full row (sample_paper.json: q-sci-2, three atoms). */
+private val ROW_OPTIONS = listOf(
+    ScopeOptionRow(R.string.demo_category_scope_opt_a, correct = false),
+    ScopeOptionRow(R.string.demo_category_scope_opt_b, correct = false),
+    ScopeOptionRow(R.string.demo_category_scope_opt_c, correct = true),
+    ScopeOptionRow(R.string.demo_category_scope_opt_d, correct = false)
+)
 
 /** The category scope control in the Browse filter area. */
 private const val TARGET_SCOPE_CONTROL = "browse-scope-control"
@@ -121,7 +147,23 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+    // Where the scene root and the category scope control sit in root
+    // coordinates, so the scope menu can be anchored to the control instead
+    // of to a guessed offset: a longer Hindi label or a larger text size moves
+    // the control, and a fixed offset would leave the menu floating away.
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootWidth by remember { mutableIntStateOf(0) }
+    var controlBounds by remember { mutableStateOf(Rect.Zero) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .demoRoot(targets)
+            .onGloballyPositioned {
+                rootBounds = it.boundsInRoot()
+                rootWidth = it.size.width
+            }
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             BrowseTopBar()
             Column(
@@ -133,16 +175,17 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     selectedCategoryRes = selectedCategoryRes,
                     menuOpen = menuOpen,
                     targets = targets,
+                    onControlPlaced = { controlBounds = it },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                // The question list: filtered to Chemistry once a category is chosen.
+                // The question list: filtered to Chemistry once a category is
+                // chosen. Three rows at most, so the scene still fits the stage.
                 val items = if (selectedCategoryRes == null) {
                     listOf(
-                        R.string.demo_category_scope_q1 to R.string.demo_category_scope_category_physics,
                         R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
-                        R.string.demo_category_scope_q4 to R.string.demo_category_scope_category_biology,
-                        R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
+                        R.string.demo_category_scope_q1 to R.string.demo_category_scope_category_physics,
+                        R.string.demo_category_scope_q4 to R.string.demo_category_scope_category_biology
                     )
                 } else {
                     listOf(
@@ -150,11 +193,22 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                         R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
                     )
                 }
-                items.forEach { (questionRes, categoryRes) ->
+                // The bulk action Browse keeps between the filter area and the
+                // list: it covers the whole result set, here the rows below.
+                MatchInBulkBookmarkActions(
+                    total = items.size,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+                Spacer(Modifier.height(8.dp))
+                items.forEachIndexed { position, (questionRes, categoryRes) ->
                     QuestionRow(
                         question = stringResource(questionRes),
                         category = stringResource(categoryRes),
-                        index = items.indexOf(questionRes to categoryRes) + 1,
+                        index = position + 1,
+                        full = position == 0,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
@@ -162,13 +216,27 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
         }
 
-        if (menuOpen) {
+        if (menuOpen && controlBounds != Rect.Zero) {
+            // The menu hangs under the control it opened from. The offset is
+            // measured: the scene is drawn inside a scaled stage, so the root
+            // coordinates are divided by the root's own scale to land on the
+            // control in the scene's own space.
+            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
+                rootBounds.width / rootWidth
+            } else {
+                1f
+            }
+            val topPx = (controlBounds.bottom - rootBounds.top) / scale
+            val startPx = (controlBounds.left - rootBounds.left) / scale
             ScopeMenu(
                 selectedCategoryRes = selectedCategoryRes,
                 targets = targets,
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 8.dp, end = 8.dp, top = 292.dp)
+                    .padding(
+                        start = with(LocalDensity.current) { startPx.toDp() },
+                        top = with(LocalDensity.current) { topPx.toDp() },
+                        end = 8.dp
+                    )
                     .fillMaxWidth()
             )
         }
@@ -237,6 +305,7 @@ private fun BrowseFilterHeader(
     selectedCategoryRes: Int?,
     menuOpen: Boolean,
     targets: DemoTargets,
+    onControlPlaced: (Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -319,8 +388,34 @@ private fun BrowseFilterHeader(
             )
         }
         Spacer(Modifier.height(8.dp))
-        // The real Browse category filter is a dropdown field labelled "Category".
-        // Tapping it opens the scope menu where a category can be chosen.
+        // Browse's own category-scope control: a read-only field menu-anchored
+        // to an exposed dropdown, with the real trailing icon. The menu it
+        // opens lists "All categories" first and carries no title row.
+        CategoryScopeField(
+            selectedCategoryRes = selectedCategoryRes,
+            menuOpen = menuOpen,
+            targets = targets,
+            onPlaced = onControlPlaced,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Browse's own category-scope field: read-only, menu-anchored, real trailing icon. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryScopeField(
+    selectedCategoryRes: Int?,
+    menuOpen: Boolean,
+    targets: DemoTargets,
+    onPlaced: (Rect) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ExposedDropdownMenuBox(
+        expanded = menuOpen,
+        onExpandedChange = {},
+        modifier = modifier
+    ) {
         OutlinedTextField(
             value = if (selectedCategoryRes == null) {
                 stringResource(R.string.all_categories)
@@ -330,17 +425,16 @@ private fun BrowseFilterHeader(
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.category)) },
-            trailingIcon = {
-                Icon(
-                    if (menuOpen) Icons.Default.KeyboardArrowUp
-                    else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null
-                )
-            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuOpen) },
             modifier = Modifier
                 .fillMaxWidth()
                 .demoTarget(targets, TARGET_SCOPE_CONTROL)
+                .onGloballyPositioned { onPlaced(it.boundsInRoot()) }
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
         )
+        // The menu itself is drawn by the scene, anchored under the field, so
+        // it stays inside the stage instead of opening in its own window.
+        ExposedDropdownMenu(expanded = false, onDismissRequest = {}) { }
     }
 }
 
@@ -380,7 +474,11 @@ private fun FakeChip(label: String, selected: Boolean) {
     }
 }
 
-/** A small scope menu listing categories to filter by. */
+/**
+ * The scope menu Browse's category filter opens: "All categories" first, then
+ * the paper's categories. No title row, no inner scroll — the real exposed
+ * dropdown menu has neither.
+ */
 @Composable
 private fun ScopeMenu(
     selectedCategoryRes: Int?,
@@ -395,18 +493,7 @@ private fun ScopeMenu(
         shadowElevation = 4.dp,
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .padding(vertical = 6.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                stringResource(R.string.demo_category_scope_sheet_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-            )
-            HorizontalDivider()
+        Column(modifier = Modifier.padding(vertical = 6.dp)) {
             ScopeOption(
                 label = stringResource(R.string.all_categories),
                 selected = selectedCategoryRes == null,
@@ -459,63 +546,84 @@ private fun ScopeOption(label: String, selected: Boolean, modifier: Modifier = M
     }
 }
 
-/** A compact question row standing in for a Browse result card. */
+/**
+ * One Browse question row. The full card draws what the real question card
+ * draws: its category title at the top in tertiary, the index and the stem, the
+ * option lines with their text and the correct/other glyph, and the row's six
+ * actions. The compact row keeps the category, the index and the stem, so three
+ * rows still fit the stage.
+ */
 @Composable
 private fun QuestionRow(
     question: String,
     category: String,
     index: Int,
+    full: Boolean,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // The category title at the top left, in tertiary, as the real card
+            // starts — not a label tucked under the stem.
+            Text(
+                text = category,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.editor_index, index),
                     style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(end = 8.dp, top = 2.dp)
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
                 Text(
                     text = question,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
             }
-            Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = category,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (full) {
+                Spacer(Modifier.height(8.dp))
+                ROW_OPTIONS.forEach { option ->
+                    Row(
+                        modifier = Modifier.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = if (option.correct) "✓" else "○",
+                            color = if (option.correct) verdictColors().correctBorder
+                            else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (option.correct) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.width(20.dp)
+                        )
+                        Text(
+                            text = stringResource(option.textRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                    FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+                    FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                    FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+                }
             }
         }
     }

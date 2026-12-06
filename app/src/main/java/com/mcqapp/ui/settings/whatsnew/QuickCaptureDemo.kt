@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -306,6 +307,9 @@ private fun LibraryFrame(
             }
 
             if (saved) {
+                // The saved confirmation is a UiMessage on the message bus, so
+                // the real app shows it as the app's own snackbar. The colours
+                // and the position are the snackbar's, and the copy is its.
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -361,7 +365,7 @@ private fun QuickCapturePaperCard(
                     )
                 }
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -370,7 +374,7 @@ private fun QuickCapturePaperCard(
                     )
                 }
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -401,6 +405,12 @@ private fun QuickCapturePaperCard(
             }
 
             Spacer(Modifier.height(8.dp))
+            // Mirrors the real paper card's action row exactly as shipped:
+            // Test and Browse are labelled buttons, everything else is
+            // icon-only, and Add question sits icon-only after Browse. The
+            // leech and Mistakes icons only appear on a real card when their
+            // counts are non-zero; these demo papers have neither, so — like
+            // a real card with zero leeches and mistakes — they are omitted.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -410,13 +420,8 @@ private fun QuickCapturePaperCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_test))
                 }
-                Button(onClick = {}) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.add_question))
-                }
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -429,8 +434,20 @@ private fun QuickCapturePaperCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_browse))
                 }
+                // Add question: icon-only, positioned after Browse (the real
+                // card's compact Add IconButton), labelled only by its
+                // content description — no visible text, no Button.
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_question)
+                    )
+                }
+                Box(
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -439,7 +456,7 @@ private fun QuickCapturePaperCard(
                     )
                 }
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(48.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -548,10 +565,12 @@ private fun QuickCaptureDialogFrame(
                 readOnly = true,
                 label = { Text(stringResource(R.string.of_quick_capture_paper)) },
                 trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null
-                    )
+                    IconButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
@@ -565,10 +584,12 @@ private fun QuickCaptureDialogFrame(
                 readOnly = true,
                 label = { Text(stringResource(R.string.of_quick_capture_category)) },
                 trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null
-                    )
+                    IconButton(onClick = {}) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true

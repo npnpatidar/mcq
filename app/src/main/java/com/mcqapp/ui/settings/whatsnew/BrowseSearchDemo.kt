@@ -236,6 +236,8 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                 ) {
                     FakeSearchField(
                         query = query,
+                        onType = { query = it },
+                        onClear = { query = "" },
                         targets = targets,
                         modifier = Modifier.weight(1f)
                     )
@@ -446,21 +448,22 @@ private fun FakeBrowseTopBar() {
  * A drawn stand-in for Browse's search field. It is not editable: the script
  * owns the text, and the finger is theatre.
  *
- * It is Browse's own read-only OutlinedTextField rather than a drawn box, so
- * the label is the field's own floating label and never text sitting in an
- * empty field, and the clear action is the real trailing IconButton that
+ * It is Browse's own OutlinedTextField rather than a drawn box, so the label is
+ * the field's own floating label and never text sitting in an empty field, and
+ * the clear action is the real trailing IconButton that clears the query and
  * appears only when there is something to clear.
  */
 @Composable
 private fun FakeSearchField(
     query: String,
+    onType: (String) -> Unit,
+    onClear: () -> Unit,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
         value = query,
-        onValueChange = {},
-        readOnly = true,
+        onValueChange = onType,
         label = {
             // singleLine holds the field's text to one line, but the label is
             // a separate Text: Browse's long label (and its Hindi counterpart)
@@ -475,7 +478,7 @@ private fun FakeSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(
-                    onClick = {},
+                    onClick = onClear,
                     modifier = Modifier.demoTarget(targets, TARGET_CLEAR)
                 ) {
                     Icon(
@@ -632,48 +635,33 @@ private fun FakeQuestionRow(result: DemoResult, compact: Boolean = false) {
 }
 
 /**
+ * One of the row actions Browse draws under the card, named for TalkBack with
+ * Browse's own string. It is a drawing, not a live control: the finger is
+ * theatre, so a focusable button that does nothing would only read as broken.
+ */
+@Composable
+private fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(labelRes),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
  * The row actions Browse draws under the card: move up, move down, edit, move
- * to position, bookmark and delete, in Browse's own order, each named for
- * TalkBack with Browse's own string.
+ * to position, bookmark and delete, in Browse's own order.
  */
 @Composable
 private fun FakeRowActions() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.KeyboardArrowUp,
-                contentDescription = stringResource(R.string.move_up)
-            )
-        }
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.move_down)
-            )
-        }
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.Edit,
-                contentDescription = stringResource(R.string.edit_question)
-            )
-        }
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.KeyboardArrowDown,
-                contentDescription = stringResource(R.string.browse_move_to_position)
-            )
-        }
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.BookmarkBorder,
-                contentDescription = stringResource(R.string.browse_add_bookmark)
-            )
-        }
-        IconButton(onClick = {}) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = stringResource(R.string.delete_question)
-            )
-        }
+        FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+        FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+        FakeRowAction(Icons.Default.Delete, R.string.delete_question)
     }
 }

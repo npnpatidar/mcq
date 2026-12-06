@@ -29,6 +29,22 @@
     <string name="demo_bulk_move_copy_question_one">Which two statements about the states of matter are correct?</string>
     <string name="demo_bulk_move_copy_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
 
+    <!-- The category the real question card draws at its top (sample_paper.json:
+         cat-science). -->
+    <string name="demo_bulk_move_copy_category">Science</string>
+
+    <!-- The option lines of the two rows, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements of the
+         first row; a molecule of water holds three atoms. -->
+    <string name="demo_bulk_move_copy_q1_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_bulk_move_copy_q1_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_bulk_move_copy_q1_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_bulk_move_copy_q1_d">All three states are compressible to the same degree.</string>
+    <string name="demo_bulk_move_copy_q2_a">1</string>
+    <string name="demo_bulk_move_copy_q2_b">2</string>
+    <string name="demo_bulk_move_copy_q2_c">3</string>
+    <string name="demo_bulk_move_copy_q2_d">6</string>
+
     <!-- Sample destination paper name shown in the move dialog (a different
          paper, so the cross-paper disclosure is visible). -->
     <string name="demo_bulk_move_copy_other_paper">Practice paper B</string>

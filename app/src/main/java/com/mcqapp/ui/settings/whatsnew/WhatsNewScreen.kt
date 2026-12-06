@@ -266,16 +266,48 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
  * bound, and weighted sections report their natural content height instead
  * of claiming the stage's leftover space. The bound must stay finite — a
  * scrollable scene's own node throws when its parent measures it with an
- * unbounded max height, even though the scroll modifier itself measures its
- * content unbounded — so the viewport simply becomes the full content
- * height. An intrinsic height of zero or the unbounded sentinel falls back
- * to the stage height, which is finite for this stage.
+ * unbounded max height
+ * (`CheckScrollableContainerConstraints` in Compose Foundation 1.12.1: "Vertically
+ * scrollable component was measured with an infinity maximum height
+ * constraints, which is disallowed"), even though the scroll modifier itself
+ * measures its content unbounded. An intrinsic height of zero or the
+ * unbounded sentinel falls back to the stage height, which is finite for
+ * this stage. The intrinsic query is a query and not a second measure:
+ * "Asking for intrinsics measurements doesn't measure the children twice.
+ * Children are queried for their intrinsic measurements before they're
+ * measured, and then based on that information, the parent calculates the
+ * constraints to measure their children with."
+ * (https://developer.android.com/develop/ui/compose/layouts/intrinsic-measurements)
  *
- * The measured scene is then scaled down (never up) by the smaller of the
- * stage-to-scene width and height ratios, about its top-start corner, so the
- * whole hand-drawn screen fits inside the stage instead of its lower part
- * being clipped away. Fitting only scales the drawing: the stage keeps its
- * clip and background, and [DemoTargets] undoes the scale for the finger.
+ * ## The height contract — one rule for all 52 scenes
+ *
+ * 1. **The stage fits a viewport, not a scene's content.** The measure bound
+ *    is the intrinsic height capped at the stage height
+ *    (`coerceAtMost(stageHeight)` below). A scene that scrolls an inner
+ *    block reports its whole scroll height intrinsically —
+ *    `Modifier.verticalScroll` forwards its intrinsic measurements to its
+ *    content (`ScrollNode.maxIntrinsicHeight` in Compose Foundation), and no
+ *    parent bound caps that query — so feeding that height back as the bound
+ *    scaled the scene by `stageHeight / contentHeight` and put its text
+ *    below the readable line. Capped, a scroll container reports exactly the
+ *    bound it is given (`ScrollNode.measure` coerces the content to the
+ *    incoming max height), the height ratio can no longer be below 1, and
+ *    the text inside the stage stays at the app's own size.
+ * 2. **A scene's content must fit the stage.** A real screen with more rows
+ *    than the stage holds is drawn as a height-bounded viewport — the
+ *    `verticalScroll` sits inside `Modifier.weight(1f)`, `heightIn` or
+ *    `height` — so the fit measures the viewport and the script can scroll
+ *    it. `WhatsNewDemoParityTest.aSceneThatScrollsDrawsAHeightBoundedViewport`
+ *    pins that idiom per scene. Content past the stage height is cut off by
+ *    the stage's own clip, so a scene that overflows without a viewport
+ *    shows its readable top instead of an unreadable whole: that trade is
+ *    deliberate, and the review's finding was that a scaled scene reads at
+ *    nothing at all.
+ * 3. **The scale never goes above 1.** `minOf(1f, widthScale, heightScale)`
+ *    about the top-start corner still handles a scene that measures wider
+ *    than the stage, and the zero-size guards still keep it safe. Fitting
+ *    only scales the drawing: the stage keeps its clip and background, and
+ *    [DemoTargets] undoes the scale for the finger.
  */
 @Composable
 private fun FittedDemo(card: DemoCardDef) {
@@ -287,10 +319,15 @@ private fun FittedDemo(card: DemoCardDef) {
         val stageHeight = constraints.maxHeight
         val placeables = measurables.map { measurable ->
             val intrinsicHeight = measurable.maxIntrinsicHeight(stageWidth)
+            // The height contract, point 1: fit a viewport, not the content.
+            // A scene that scrolls hands the intrinsic query its full scroll
+            // height, so the bound is capped at the stage height and the
+            // scene is measured at the height of the viewport the stage can
+            // actually show. A scene that already fits is unchanged.
             val measuredHeight = when {
                 intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE -> intrinsicHeight
                 else -> stageHeight
-            }
+            }.coerceAtMost(stageHeight)
             measurable.measure(
                 Constraints(
                     minWidth = 0,
@@ -312,6 +349,11 @@ private fun FittedDemo(card: DemoCardDef) {
         } else {
             1f
         }
+        // With the bound capped at the stage height the height ratio cannot
+        // fall below 1. It is kept as a guard — and for a scene that measures
+        // narrower or shorter than the stage, where the width ratio still
+        // scales — so the layer maths below stays exactly as it was and
+        // theFingerTargetsUndoTheStageScale still holds.
         val scale = minOf(1f, widthScale, heightScale)
         layout(
             width = if (constraints.hasBoundedWidth) stageWidth else childWidth,

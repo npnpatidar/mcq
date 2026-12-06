@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -72,9 +73,37 @@ class WhatsNewFlashcardRevealDemoParityTest {
     fun theDemoStringsCoverTheSampleCard() {
         val en = res("values/strings_demo_flashcard_reveal.xml")
         assertTrue("must include the sample question", en.contains("demo_flashcard_reveal_card_question"))
-        assertTrue("must include the answer label", en.contains("demo_flashcard_reveal_answer_label"))
         assertTrue("must include the sample answer", en.contains("demo_flashcard_reveal_card_answer"))
         // The sample is the real q-fc-table flashcard.
         assertTrue("sample answer must name newtons", en.contains("newtons"))
+        // The invented "Answer shown" label is gone: the revealed card shows
+        // the real answer heading alone.
+        assertFalse("the invented answer label must be gone", en.contains("demo_flashcard_reveal_answer_label"))
+        assertFalse("the dead whole-paper scope string must be gone", en.contains("demo_flashcard_reveal_scope"))
+    }
+
+    @Test
+    fun theRevealedCardShowsOnlyTheRealHeading() {
+        val scene = source("FlashcardRevealDemo.kt")
+        // The heading is Study's own, and nothing else labels the answer.
+        assertTrue(scene.contains("R.string.r2_study_answer_heading"))
+        assertFalse(
+            "the scene must not draw an invented answer label",
+            scene.contains("demo_flashcard_reveal_answer_label")
+        )
+        // No divider between question and answer, like StudyScreen.kt:1544-1560.
+        assertFalse("the revealed card must not draw a divider", scene.contains("HorizontalDivider"))
+        // The overflow is named by the real card-actions string.
+        assertTrue(scene.contains("contentDescription = stringResource(R.string.suspend_card_actions)"))
+    }
+
+    @Test
+    fun theIntervalPreviewsAreFormatterShaped() {
+        val scene = source("FlashcardRevealDemo.kt")
+        // The previews come from the app's own formatter, so no spelling the
+        // real grade row cannot produce can appear (IntervalFormat.kt:32-46).
+        assertTrue("previews must come from IntervalFormat", scene.contains("IntervalFormat.format("))
+        assertFalse("a preview must not carry a \"<\" prefix", scene.contains("\"<1m\""))
+        assertFalse("previews must not be bare literals", scene.contains("preview = \"2d\""))
     }
 }

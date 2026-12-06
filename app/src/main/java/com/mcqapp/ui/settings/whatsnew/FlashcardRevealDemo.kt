@@ -20,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.util.IntervalFormat
 import com.mcqapp.ui.theme.gradePaletteFor
 import kotlinx.coroutines.delay
 
@@ -131,16 +131,10 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                             overflow = TextOverflow.Ellipsis
                         )
                         if (revealed) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.demo_flashcard_reveal_answer_label),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
+                            // No divider and no extra label: the revealed card
+                            // shows the answer heading alone, like
+                            // StudyScreen.kt:1544-1560.
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = stringResource(R.string.r2_study_answer_heading),
                                 style = MaterialTheme.typography.labelMedium,
@@ -180,17 +174,21 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
+                    // The previews are formatter-shaped by construction: they come
+                    // from the same IntervalFormat the real grade row uses
+                    // (StudyScreen.kt:1742-1750), so the scene can never show a
+                    // spelling the app does not produce.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeButton(
                             grade = ReviewGrade.AGAIN,
                             selected = selectedGrade == ReviewGrade.AGAIN,
-                            preview = "<1m",
+                            preview = IntervalFormat.format(10 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
                         DemoGradeButton(
                             grade = ReviewGrade.HARD,
                             selected = selectedGrade == ReviewGrade.HARD,
-                            preview = "2d",
+                            preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -199,7 +197,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         DemoGradeButton(
                             grade = ReviewGrade.GOOD,
                             selected = selectedGrade == ReviewGrade.GOOD,
-                            preview = "4d",
+                            preview = IntervalFormat.format(4 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_GOOD)
@@ -207,7 +205,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         DemoGradeButton(
                             grade = ReviewGrade.EASY,
                             selected = selectedGrade == ReviewGrade.EASY,
-                            preview = "7d",
+                            preview = IntervalFormat.format(7 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -250,18 +248,15 @@ private fun DemoStudyHeader(modifier: Modifier = Modifier) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = stringResource(R.string.demo_flashcard_reveal_scope),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // No scope line: a whole-paper sitting shows the paper title
+                    // alone (StudyScreen.kt:1126).
                 }
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = null
+                        // The real header names the overflow with the
+                        // card-actions string (StudyScreen.kt:1150-1165).
+                        contentDescription = stringResource(R.string.suspend_card_actions)
                     )
                 }
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {

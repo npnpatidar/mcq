@@ -29,7 +29,8 @@
     <string name="demo_guessing_opt_c">A solid has both a fixed shape and a fixed volume.</string>
     <string name="demo_guessing_opt_d">All three states are compressible to the same degree.</string>
 
-    <!-- The "next in" line shown after a guessed-right answer, same as the real
-         simplified Study result card (demo-only static value). -->
-    <string name="demo_guessing_next_in_sample">Next in 1 day</string>
+    <!-- The interval half of the "next in" line after a guessed-right answer.
+         The label is the real R.string.study_next_in; an Again card comes back
+         in minutes, so the sample interval is minutes-scale. -->
+    <string name="demo_guessing_next_in_sample">10m</string>
 </resources>

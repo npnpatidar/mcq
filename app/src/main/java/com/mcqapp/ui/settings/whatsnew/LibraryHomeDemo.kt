@@ -3,6 +3,7 @@ package com.mcqapp.ui.settings.whatsnew
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
@@ -224,22 +226,24 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
 
         // The add-paper FAB, like the real library screen.
+        val fabBorder = if (fabHighlighted) {
+            Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+        } else {
+            Modifier
+        }
         FloatingActionButton(
             onClick = {},
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
+                .then(fabBorder)
                 .demoTarget(targets, TARGET_ADD),
-            containerColor = if (fabHighlighted) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
-            }
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ) {
             Icon(
                 Icons.Default.Add,
-                contentDescription = stringResource(R.string.new_paper),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                contentDescription = stringResource(R.string.new_paper)
             )
         }
 

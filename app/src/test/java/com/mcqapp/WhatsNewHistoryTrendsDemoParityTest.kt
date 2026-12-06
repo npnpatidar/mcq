@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -9,10 +10,10 @@ import java.io.File
  * Guards for the History resume/weakest/hardest/trends what's-new demo.
  *
  * The scene is a hand-drawn stand-in for the real History screen, so these pin
- * it to the real section labels and actions: trends, weakest categories that
- * open a scoped Study, and hardest questions that retest a mistakes pool (not
- * the one exact question). Resource key parity is checked so the en/hi pair
- * stays 1:1.
+ * it to the real section labels, the real row copy and the real clickable
+ * semantics: trends, weakest categories that open a scoped Study, and hardest
+ * questions that retest a mistakes pool (not the one exact question). Resource
+ * key parity is checked so the en/hi pair stays 1:1.
  */
 class WhatsNewHistoryTrendsDemoParityTest {
 
@@ -50,6 +51,106 @@ class WhatsNewHistoryTrendsDemoParityTest {
     }
 
     @Test
+    fun theRowsCarryTheRealRowCopy() {
+        val scene = demo()
+        // The trend's meta, attempts/best and delta lines are the real ones.
+        assertTrue(
+            "the trend meta must be built from the real family and type labels",
+            scene.contains("familyLabel(ReportFamily.MOCK)") &&
+                scene.contains("testTypeLabel(TestType.RANDOM)")
+        )
+        assertTrue(
+            "the trend meta must carry the real pool plural and scope suffix",
+            scene.contains("R.plurals.test_setup_pool_questions") &&
+                scene.contains("R.string.stats_trend_scope_whole")
+        )
+        assertTrue(
+            "the trend second line must be the real attempts/best line",
+            scene.contains("R.string.history_trend_attempts_best")
+        )
+        assertTrue(
+            "the trend delta must be the real history delta line",
+            scene.contains("R.string.test_ux_history_delta_line")
+        )
+        assertTrue(
+            "the trend percentages must come from the real formatter",
+            scene.contains("formatPercent(72.0)")
+        )
+        // The weakest and hardest rows use the real row lines.
+        assertTrue(
+            "the weakest row must use the real mastery line",
+            scene.contains("R.string.history_mastery_line")
+        )
+        assertTrue(
+            "the hardest row must use the real wrong/skipped line",
+            scene.contains("R.string.history_wrong_skipped_line")
+        )
+        // The attempt row uses the real family label, type label and correct count.
+        assertTrue(
+            "the attempt row must use the real family label",
+            scene.contains("familyLabel(ReportFamily.PRACTICE)")
+        )
+        assertTrue(
+            "the attempt row must name the fixed-panel type",
+            scene.contains("R.string.report_type_fixed_panel")
+        )
+        assertTrue(
+            "the attempt row must use the real correct line",
+            scene.contains("R.string.history_correct_line")
+        )
+    }
+
+    @Test
+    fun theActionLabelsStaySemanticsNotVisibleText() {
+        val scene = demo()
+        // The real screen passes these two labels as onClickLabel, so they must
+        // never be drawn as visible row text.
+        assertTrue(
+            "the weakest action must be a clickable action label",
+            scene.contains("onClickLabel = studyLabel")
+        )
+        assertTrue(
+            "the hardest action must be a clickable action label",
+            scene.contains("onClickLabel = retestLabel")
+        )
+        val visibleText = Regex("""Text\(\s*text = stringResource\(R\.string\.r2_res_""").findAll(scene).count()
+        assertEquals("no action label may be drawn as visible text", 0, visibleText)
+        // The trend card has no tap: the real one is not clickable.
+        val trendCard = scene.substringAfter("private fun TrendCardDemo(")
+            .substringBefore("private fun WeakestRowDemo(")
+        assertFalse(
+            "the trend card must not be clickable",
+            trendCard.contains("clickable(")
+        )
+    }
+
+    @Test
+    fun theChromeMatchesTheRealHistoryScreen() {
+        val scene = demo()
+        // The real bar is a TopAppBar: 48 dp icon buttons and a titleLarge title.
+        assertTrue("must show back icon", scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertTrue("must show stats icon", scene.contains("Icons.Default.QueryStats"))
+        assertTrue(
+            "the bar icons must hold the real 48 dp touch targets",
+            scene.contains("Modifier.size(48.dp)")
+        )
+        assertTrue("the title must use titleLarge", scene.contains("MaterialTheme.typography.titleLarge"))
+        assertTrue(
+            "the stats action must be announced with the real label",
+            scene.contains("contentDescription = stringResource(R.string.stats)")
+        )
+        // Section headers are titleSmall, as on the real screen.
+        assertTrue(
+            "section headers must use the real titleSmall style",
+            scene.contains("MaterialTheme.typography.titleSmall")
+        )
+        assertFalse(
+            "section headers must not use the old labelMedium style",
+            scene.contains("style = MaterialTheme.typography.labelMedium")
+        )
+    }
+
+    @Test
     fun theSceneScriptsTapWeakestToOpenStudyScopedCue() {
         val scene = demo()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
@@ -59,17 +160,7 @@ class WhatsNewHistoryTrendsDemoParityTest {
         assertTrue(scene.contains("demoTarget(targets, TARGET_WEAKEST)"))
         // The result explains the scoped study.
         assertTrue(scene.contains("R.string.demo_history_trends_study_cue"))
-    }
-
-    @Test
-    fun theSceneStartsOnMainHistoryScreenAndHighlightsTrendThenScrolls() {
-        val scene = demo()
-        // Full-screen main History chrome: back + title + stats icon, like the real screen.
-        assertTrue("must show back icon", scene.contains("Icons.AutoMirrored.Filled.ArrowBack"))
-        assertTrue("must show stats icon", scene.contains("Icons.Default.QueryStats"))
-        // Starts on the main History view (not the scoped study cue).
-        assertTrue("initial state shows history overview", scene.contains("HistoryOverview("))
-        // Trend is a real target that gets highlighted.
+        // The trend is marked, never tapped.
         assertTrue("trend must be a demo target", scene.contains("demoTarget(targets, TARGET_TREND)"))
         assertTrue("trend must be highlighted", scene.contains("trendHighlighted = true"))
         // Scrolls down to reveal weaker areas.
@@ -90,23 +181,28 @@ class WhatsNewHistoryTrendsDemoParityTest {
             "demo_history_trends_body",
             "demo_history_trends_demo_description",
             "demo_history_trends_trend_title",
-            "demo_history_trends_trend_meta",
-            "demo_history_trends_trend_latest",
-            "demo_history_trends_trend_avg",
-            "demo_history_trends_trend_delta",
             "demo_history_trends_weakest_category",
-            "demo_history_trends_weakest_meta",
+            "demo_history_trends_weakest_paper",
             "demo_history_trends_hardest_question",
-            "demo_history_trends_hardest_meta",
             "demo_history_trends_attempt_title",
-            "demo_history_trends_attempt_meta",
             "demo_history_trends_attempt_date",
-            "demo_history_trends_attempt_score",
             "demo_history_trends_study_scope",
             "demo_history_trends_study_paper",
             "demo_history_trends_study_cue"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
+        // The row copy that the real screen owns must not have a demo stand-in.
+        val gone = setOf(
+            "demo_history_trends_trend_meta",
+            "demo_history_trends_trend_avg",
+            "demo_history_trends_trend_delta",
+            "demo_history_trends_trend_latest",
+            "demo_history_trends_weakest_meta",
+            "demo_history_trends_hardest_meta",
+            "demo_history_trends_attempt_meta",
+            "demo_history_trends_attempt_score"
+        )
+        assertTrue("demo stand-ins for real row copy must be gone: ${gone intersect en}", gone.none { it in en })
     }
 
     @Test

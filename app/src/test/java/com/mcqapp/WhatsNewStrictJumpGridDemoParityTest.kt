@@ -68,7 +68,81 @@ class WhatsNewStrictJumpGridDemoParityTest {
         assertFalse("no tricky/flagged feedback colour", scene.contains("trickyContainer"))
         // The grid cells themselves must not carry status styling.
         // Grid labels are plain numbers only.
-        assertTrue("grid shows question numbers", scene.contains("(number).toString()"))
+        assertTrue("grid shows question numbers", scene.contains("number.toString()"))
+    }
+
+    @Test
+    fun theGridUsesTheRealPaletteShape() {
+        val scene = demo()
+        // The real palette is an adaptive 44 dp column grid in a fixed 180 dp
+        // box, so the visible rows follow the device width.
+        assertTrue(
+            "the grid must use the real adaptive column rule",
+            scene.contains("GridCells.Adaptive(44.dp)")
+        )
+        assertTrue(
+            "the grid must use the real fixed height",
+            scene.contains(".height(180.dp)")
+        )
+        assertTrue("the grid must be a LazyVerticalGrid", scene.contains("LazyVerticalGrid("))
+        // The real palette card is padded 16 dp inside the content padding.
+        assertTrue(
+            "the grid card must carry the real inset",
+            scene.contains(".padding(horizontal = 16.dp)")
+        )
+    }
+
+    @Test
+    fun theQuestionRowsAndBottomBarMatchTheRealTestScreen() {
+        val scene = demo()
+        // The real option row draws a radio button and the option text only;
+        // letters live in the export writers.
+        assertFalse(
+            "the scene must not prefix option rows with letters",
+            scene.contains("text = \"\$key.\"")
+        )
+        // The real option row is a Card with 12 dp padding and a 2 dp border
+        // when selected.
+        assertTrue(
+            "the option row must match the real padding",
+            scene.contains("Modifier.padding(12.dp)")
+        )
+        assertTrue(
+            "the option row must use the real 2 dp selected border",
+            scene.contains("if (selected) 2.dp else 1.dp")
+        )
+        // The header is the real 48 dp question-clock control.
+        assertTrue(
+            "the question header must be the real 48 dp clock control",
+            scene.contains(".height(48.dp)")
+        )
+        // Submit appears on the last question, like the real bottom bar.
+        assertTrue(
+            "the bottom bar must offer Submit on the last question",
+            scene.contains("currentNumber == QUESTION_COUNT")
+        )
+        // The bookmark toggle swaps to the filled icon with the primary tint.
+        assertTrue(
+            "the bookmark toggle must use the filled icon when set",
+            scene.contains("Icons.Default.Bookmark")
+        )
+    }
+
+    @Test
+    fun theSceneFitsTheStage() {
+        val scene = demo()
+        // Height rule: the stage measures the scene's full content height, so
+        // an inner scroll hands the fit everything and the whole scene shrinks.
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
+        )
+        // While the grid is open the question body is compact, so the parked
+        // frame keeps the grid and the stem only.
+        assertTrue(
+            "the question body must be compact while the grid is open",
+            scene.contains("compact = showGrid") && scene.contains("if (!compact)")
+        )
     }
 
     @Test
@@ -101,12 +175,10 @@ class WhatsNewStrictJumpGridDemoParityTest {
             "demo_strict_jump_grid_q5_a",
             "demo_strict_jump_grid_q5_b",
             "demo_strict_jump_grid_q5_c",
-            "demo_strict_jump_grid_q5_d",
             "demo_strict_jump_grid_q9",
             "demo_strict_jump_grid_q9_a",
             "demo_strict_jump_grid_q9_b",
-            "demo_strict_jump_grid_q9_c",
-            "demo_strict_jump_grid_q9_d"
+            "demo_strict_jump_grid_q9_c"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
     }

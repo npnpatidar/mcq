@@ -25,12 +25,10 @@
     <string name="demo_strict_jump_grid_q5_a">Iron</string>
     <string name="demo_strict_jump_grid_q5_b">Mercury</string>
     <string name="demo_strict_jump_grid_q5_c">Copper</string>
-    <string name="demo_strict_jump_grid_q5_d">Aluminium</string>
 
     <!-- Question 9 (jump target): stem and options. -->
     <string name="demo_strict_jump_grid_q9">What is the SI unit of electric current?</string>
     <string name="demo_strict_jump_grid_q9_a">Ampere</string>
     <string name="demo_strict_jump_grid_q9_b">Volt</string>
     <string name="demo_strict_jump_grid_q9_c">Ohm</string>
-    <string name="demo_strict_jump_grid_q9_d">Watt</string>
 </resources>

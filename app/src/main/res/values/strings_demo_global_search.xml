@@ -20,20 +20,15 @@
     <!-- The query typed into the search field. -->
     <string name="demo_global_search_query">molecule</string>
 
-    <!-- The result count shown under the search field (demo-only static value). -->
-    <string name="demo_global_search_result_count">1 result</string>
-
     <!-- The matching sample question (sample_paper.json: q-sci-2). -->
     <string name="demo_global_search_result_question">The diagram shows one molecule of water. How many atoms does it contain?</string>
 
     <!-- The paper the result belongs to. -->
     <string name="demo_global_search_paper_title">Sample Bank — English + हिन्दी</string>
 
-    <!-- Small subtitle line shown in the Browse view (nitty-gritty context). -->
-    <string name="demo_global_search_browse_subtitle">1 question</string>
-
-    <!-- Label shown on the focused question in Browse. -->
-    <string name="demo_global_search_focused_label">Focused question</string>
+    <!-- The category the focused question sits in, drawn at the top of its card
+         the way the real question card starts (sample_paper.json: cat-science). -->
+    <string name="demo_global_search_category">Science</string>
 
     <!-- The options for the focused question (q-sci-2). -->
     <string name="demo_global_search_opt_a">1</string>

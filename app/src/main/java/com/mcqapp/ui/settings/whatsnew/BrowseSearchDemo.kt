@@ -638,9 +638,12 @@ private fun FakeQuestionRow(result: DemoResult, compact: Boolean = false) {
  * One of the row actions Browse draws under the card, named for TalkBack with
  * Browse's own string. It is a drawing, not a live control: the finger is
  * theatre, so a focusable button that does nothing would only read as broken.
+ *
+ * Shared by the other Browse scenes (global search's opened view), so every
+ * scene draws the row's actions the same way.
  */
 @Composable
-private fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
+internal fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = icon,
@@ -655,7 +658,7 @@ private fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector,
  * to position, bookmark and delete, in Browse's own order.
  */
 @Composable
-private fun FakeRowActions() {
+internal fun FakeRowActions() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
         FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)

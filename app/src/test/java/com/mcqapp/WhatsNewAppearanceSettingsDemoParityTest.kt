@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -9,9 +10,9 @@ import java.io.File
  * Parity guards for the what's-new appearance/language/theme settings demo.
  *
  * The scene redraws the Appearance settings controls out of its own
- * composables. This anchors the demo to the real feature's strings and theme
- * model, and pins the English/Hindi string keys one-for-one because a missing
- * translation silently falls back at runtime.
+ * composables. This anchors the demo to the real feature's strings, the real
+ * section order and the real controls, and pins the English/Hindi string keys
+ * one-for-one because a missing translation silently falls back at runtime.
  */
 class WhatsNewAppearanceSettingsDemoParityTest {
 
@@ -56,6 +57,81 @@ class WhatsNewAppearanceSettingsDemoParityTest {
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
         // No activity recreation in the demo.
         assertTrue("demo must not recreate activity", !scene.contains("recreate("))
+    }
+
+    @Test
+    fun theSectionDrawsTheRealControls() {
+        val scene = source()
+        // The section starts expanded, because the real Settings screen does.
+        assertTrue(
+            "the Appearance section must start expanded",
+            scene.contains("expanded = true")
+        )
+        // The chevrons are the real expand icons.
+        assertTrue(
+            "the expanded section must use the real chevron-down icon",
+            scene.contains("Icons.Default.KeyboardArrowDown")
+        )
+        assertFalse(
+            "the section must not draw chevrons as text glyphs",
+            scene.contains("\"\u25be\"") || scene.contains("\"\u25b8\"")
+        )
+        // The colour theme menu lists the app's own entries, all of them.
+        assertTrue(
+            "the theme menu must iterate the real theme entries",
+            scene.contains("AppTheme.entries.forEach")
+        )
+        assertFalse(
+            "the theme menu must not list a hand-picked four",
+            scene.contains("listOf(AppTheme.MATERIAL, AppTheme.DRACULA")
+        )
+        // The text-size block draws the real four options and the preview sentence.
+        assertTrue(
+            "the text-size block must render the real FontScale options",
+            scene.contains("FontScale.OPTIONS.forEach")
+        )
+        assertTrue(
+            "the text-size block must show the real preview sentence",
+            scene.contains("R.string.preview_the_quick_brown_fox_jumps_over_13_lazy_dogs")
+        )
+        assertFalse(
+            "the text-size block must not keep a hardcoded English label",
+            scene.contains("\"100% (Default)\"")
+        )
+        // The privacy and feedback rows are the real switch rows.
+        assertTrue(
+            "the privacy block must use the real switch row",
+            scene.contains("R.string.load_remote_images")
+        )
+        assertTrue(
+            "the feedback block must use the real switch row",
+            scene.contains("R.string.haptic_feedback")
+        )
+        // Choosing Hindi changes the rows to Hindi, like the real section.
+        assertTrue(
+            "the language rows must follow the chosen language",
+            scene.contains("hindiResources.getString(R.string.language_hindi)")
+        )
+    }
+
+    @Test
+    fun theSceneFitsTheStageThroughAFixedViewport() {
+        val scene = source()
+        // Height rule: the section is longer than the stage, so the scene shows
+        // it through a fixed viewport and never lets an inner scroll hand the
+        // fit the whole content height.
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
+        )
+        assertTrue(
+            "the scene must show the section through a fixed viewport",
+            scene.contains("APPEARANCE_VIEWPORT") && scene.contains("clipToBounds()")
+        )
+        assertTrue(
+            "the viewport must scroll the acted-on part into view",
+            scene.contains("boundsInRoot()")
+        )
     }
 
     @Test

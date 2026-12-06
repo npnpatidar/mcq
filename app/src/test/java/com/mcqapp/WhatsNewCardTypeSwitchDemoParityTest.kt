@@ -48,6 +48,19 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         // The scene shows the options being cleared and the flashcard back.
         assertTrue(scene.contains("R.string.options"))
         assertTrue(scene.contains("R.string.r2_editor_flashcard_back"))
+        // The switched form keeps the rest of the editor: difficulty, marks and
+        // the bottom Save/Delete row.
+        assertTrue(scene.contains("R.string.difficulty"))
+        assertTrue(scene.contains("R.string.marks_default_1"))
+        assertTrue("delete must stay an icon with the real string as its name", scene.contains("Icons.Default.Delete"))
+        assertTrue(
+            "the delete action must name itself with the real string",
+            scene.contains("contentDescription = stringResource(R.string.delete_question)")
+        )
+        assertFalse(
+            "the delete action must not carry a visible text label",
+            scene.contains("Text(stringResource(R.string.delete_question))")
+        )
         // The finger targets the row, the Flashcard chip, and the confirm button.
         assertTrue(scene.contains("demoTarget(targets, TARGET_ROW)"))
         assertTrue(scene.contains("demoTarget(targets, TARGET_FLASHCARD)"))
@@ -109,6 +122,31 @@ class WhatsNewCardTypeSwitchDemoParityTest {
     }
 
     @Test
+    fun theSwitchedBackIsNotPrefilledWithAClearedOption() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        // The editor clears the options and the back is the explanation, which
+        // starts empty (EditorViewModel: options = emptyList()). The scene must
+        // not copy a cleared option's text into the back field.
+        val backBlock = scene.substringAfter("R.string.r2_editor_flashcard_back", "")
+            .substringBefore("R.string.difficulty")
+        assertTrue("the scene must draw the flashcard back section", backBlock.isNotEmpty())
+        assertFalse(
+            "the flashcard back section must not carry a cleared option's text",
+            backBlock.contains("demo_card_type_switch_option_")
+        )
+        assertTrue(
+            "the flashcard back field must be drawn empty",
+            backBlock.contains("value = \"\",")
+        )
+        // Both phases stay near one height: the Browse list carries a third
+        // question row so the stage does not rescale between the phases.
+        assertTrue(
+            "the Browse list must show a third question",
+            scene.contains("demo_card_type_switch_third_question")
+        )
+    }
+
+    @Test
     fun theSceneDefinesTheDemoEntryPoint() {
         val scene = source("CardTypeSwitchDemo.kt")
         assertTrue(scene.contains("internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier)"))
@@ -129,7 +167,10 @@ class WhatsNewCardTypeSwitchDemoParityTest {
             "demo_card_type_switch_option_two",
             "demo_card_type_switch_other_question",
             "demo_card_type_switch_other_option_one",
-            "demo_card_type_switch_other_option_two"
+            "demo_card_type_switch_other_option_two",
+            "demo_card_type_switch_third_question",
+            "demo_card_type_switch_third_option_one",
+            "demo_card_type_switch_third_option_two"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

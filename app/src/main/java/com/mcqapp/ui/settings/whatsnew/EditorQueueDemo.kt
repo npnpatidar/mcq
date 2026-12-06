@@ -14,17 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -57,15 +53,19 @@ private const val TARGET_PREV = "prev"
 private const val TARGET_SAVE = "save"
 
 /**
- * The editor queue navigation, played as a full editor scene.
+ * The editor queue navigation, played as a scene.
  *
  * When a question is opened from a list (Browse or search), the editor keeps
- * that queue: the top bar shows the position (for example 2 of 5) and Prev/Next
+ * that queue: the top bar shows the position (for example 2/5) and Prev/Next
  * buttons. Tapping Next saves the current edit and moves to the next question,
  * so a learner can fix several questions in a row without going back to the
- * list. The scene opens on the main editor screen with queue context, shows
- * the question being edited, taps Next to save and move to the next queued
- * question, then moves again to show the flow continuing.
+ * list. The scene opens on the editor with queue context, shows the question
+ * being edited, taps Next to save and move on, then moves again to show the
+ * flow continuing.
+ *
+ * The scene is cut to the parts that carry the feature — the top bar, the
+ * question and its options, and the save row — so its natural height stays near
+ * the stage height instead of being shrunk by a long form.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light and
  * dark, at every text size and in both languages. The stage that hosts it
@@ -75,7 +75,7 @@ private const val TARGET_SAVE = "save"
 internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    // 0-based index in the demo queue (2 of 5 -> index 1, ..., 4 of 5 -> index 3).
+    // 0-based index in the demo queue (2/5 -> index 1, ..., 4/5 -> index 3).
     var index by remember { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     var savedFlash by remember { mutableStateOf(false) }
@@ -116,7 +116,7 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             savedFlash = false
             delay(550)
 
-            // Next saves, then the editor moves to question 3 of 5.
+            // Next saves, then the editor moves to question 3/5.
             index = 2
             busy = false
             savedFlash = true
@@ -131,7 +131,7 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             busy = true
             delay(550)
 
-            // Now on question 4 of 5.
+            // Now on question 4/5.
             index = 3
             busy = false
             savedFlash = true
@@ -150,21 +150,42 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             index = index,
             queueSize = queueSize,
             busy = busy,
-            savedFlash = savedFlash,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
+
+        if (savedFlash) {
+            // A saved move is reported as a snackbar on the real screen.
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.inverseSurface,
+                shadowElevation = 4.dp
+            ) {
+                Text(
+                    text = stringResource(R.string.saved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
         finger.Draw()
     }
 }
 
-/** The editor scene: a full editor screen with queue position/Prev/Next. */
+/** The editor scene: the editor with its queue position and Prev/Next. */
 @Composable
 private fun EditorQueueScene(
     index: Int,
     queueSize: Int,
     busy: Boolean,
-    savedFlash: Boolean,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -183,21 +204,15 @@ private fun EditorQueueScene(
         2 -> R.string.demo_editor_queue_q3_opt_b
         else -> R.string.demo_editor_queue_q4_opt_b
     }
-    val optionCRes = when (index) {
-        1 -> R.string.demo_editor_queue_q2_opt_c
-        2 -> R.string.demo_editor_queue_q3_opt_c
-        else -> R.string.demo_editor_queue_q4_opt_c
-    }
-    val optionDRes = when (index) {
-        1 -> R.string.demo_editor_queue_q2_opt_d
-        2 -> R.string.demo_editor_queue_q3_opt_d
-        else -> R.string.demo_editor_queue_q4_opt_d
-    }
     val correctIndex = when (index) {
         1 -> 1 // Mars
         2 -> 2 // 7 continents
         else -> 0 // Pacific
     }
+    // The queue is two options wide in this scene: the first row cannot move
+    // up, the last cannot move down, and neither can be removed while only two
+    // remain.
+    val optionTexts = listOf(stringResource(optionARes), stringResource(optionBRes))
 
     Column(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
         // Top bar, mirroring the real editor: back, title, position, Prev/Next.
@@ -210,7 +225,7 @@ private fun EditorQueueScene(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.back),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(10.dp).size(22.dp)
                 )
@@ -244,20 +259,9 @@ private fun EditorQueueScene(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Category (dropdown look) - gives the real editor context.
-            FakeDropdownField(
-                label = stringResource(R.string.category),
-                value = stringResource(R.string.demo_editor_queue_paper_name)
-            )
-            FakeDropdownField(
-                label = stringResource(R.string.passage),
-                value = stringResource(R.string.no_passage)
-            )
-
             Text(
                 text = stringResource(R.string.question),
                 style = MaterialTheme.typography.titleSmall,
@@ -276,7 +280,6 @@ private fun EditorQueueScene(
                 )
             }
 
-            Spacer(Modifier.height(2.dp))
             Text(
                 text = stringResource(R.string.options),
                 style = MaterialTheme.typography.titleSmall,
@@ -290,82 +293,31 @@ private fun EditorQueueScene(
 
             EditorOptionRow(
                 label = "A",
-                text = stringResource(optionARes),
+                text = optionTexts[0],
                 checked = correctIndex == 0,
                 canMoveUp = false,
                 canMoveDown = true
             )
             EditorOptionRow(
                 label = "B",
-                text = stringResource(optionBRes),
+                text = optionTexts[1],
                 checked = correctIndex == 1,
                 canMoveUp = true,
-                canMoveDown = true,
+                canMoveDown = false,
                 modifier = Modifier.demoTarget(targets, TARGET_OPTION_B)
             )
-            EditorOptionRow(
-                label = "C",
-                text = stringResource(optionCRes),
-                checked = correctIndex == 2,
-                canMoveUp = true,
-                canMoveDown = true
-            )
-            EditorOptionRow(
-                label = "D",
-                text = stringResource(optionDRes),
-                checked = correctIndex == 3,
-                canMoveUp = true,
-                canMoveDown = false
-            )
 
-            OutlinedButton(onClick = {}, enabled = false) {
+            // The real Add option action is always enabled.
+            OutlinedButton(onClick = {}) {
                 Text(stringResource(R.string.add_option))
             }
 
-            HorizontalDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FakeDropdownField(
-                    label = stringResource(R.string.difficulty),
-                    value = "Medium",
-                    modifier = Modifier.weight(1f)
-                )
-                FakeDropdownField(
-                    label = stringResource(R.string.marks_default_1),
-                    value = "1",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.explanation),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            OutlinedFieldBox(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.demo_editor_queue_explanation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
             if (busy) {
+                // An in-flight move is named on the real screen.
                 Text(
                     text = stringResource(R.string.moving_progress),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else if (savedFlash) {
-                Text(
-                    text = stringResource(R.string.saved),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
                 )
             }
 
@@ -394,7 +346,6 @@ private fun EditorQueueScene(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -439,49 +390,11 @@ private fun OutlinedFieldBox(
     }
 }
 
-/** A compact dropdown-like field (label + value + trailing arrow). */
-@Composable
-private fun FakeDropdownField(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(2.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline,
-                    shape = RoundedCornerShape(4.dp)
-                )
-                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-/** One option row mirroring the editor: checkbox, text, and row controls. */
+/**
+ * One option row mirroring the editor: the tick, the option label as a plain
+ * text that takes the row width (not a chip), and the row actions. A disabled
+ * action is drawn dimmed, as the real editor's are.
+ */
 @Composable
 private fun EditorOptionRow(
     label: String,
@@ -502,39 +415,30 @@ private fun EditorOptionRow(
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.option_label, label),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(Modifier.weight(1f))
                 Icon(
                     imageVector = Icons.Default.ArrowUpward,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.move_option_up_named, label),
                     tint = if (canMoveUp) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     modifier = Modifier.padding(4.dp).size(16.dp)
                 )
                 Icon(
                     imageVector = Icons.Default.ArrowDownward,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.move_option_down_named, label),
                     tint = if (canMoveDown) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     modifier = Modifier.padding(4.dp).size(16.dp)
                 )
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(4.dp).size(16.dp)
-                )
+                // A row of two options cannot be removed, so the real editor
+                // draws no delete action here.
             }
             OutlinedFieldBox(modifier = Modifier.fillMaxWidth()) {
                 Text(

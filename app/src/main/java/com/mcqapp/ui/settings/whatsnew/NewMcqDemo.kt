@@ -1,7 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -21,9 +18,8 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,8 +59,6 @@ private const val TARGET_QUESTION = "question-field"
 private const val TARGET_OPTION_A = "option-a"
 /** The second option row's text field. */
 private const val TARGET_OPTION_B = "option-b"
-/** The third option row's text field. */
-private const val TARGET_OPTION_C = "option-c"
 /** The correct-answer tick for option B. */
 private const val TARGET_CORRECT_B = "correct-b"
 /** The Save action in the editor. */
@@ -75,9 +69,13 @@ private const val TARGET_SAVE = "save-question"
  *
  * It starts on the main Browse screen for a paper (top bar with the paper
  * title and the Add-question action, search, and the question list), opens the
- * new-question editor, fills the question and its options, marks the correct
- * answer, and taps Save. The final frame holds the saved confirmation so the
- * ready/saved state is clear.
+ * new-question editor, fills the question and its two answer choices, marks
+ * the correct answer, and taps Save. Saving leaves the editor, so the scene
+ * returns to the Browse list, which now carries the new question.
+ *
+ * The editor keeps the real screen's shape and height: the question, two
+ * options, the Add-option action and the Save row. The final frame parks on
+ * that Browse list so the saved question is visible at rest.
  */
 @Composable
 internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -91,19 +89,18 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
     var questionFraction by remember { mutableFloatStateOf(0f) }
     var optionAFraction by remember { mutableFloatStateOf(0f) }
     var optionBFraction by remember { mutableFloatStateOf(0f) }
-    var optionCFraction by remember { mutableFloatStateOf(0f) }
     var correctIndex by remember { mutableIntStateOf(-1) }
     var saved by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the question was saved, confirmation visible.
-            phase = NewMcqPhase.EDITOR
+            // The explanatory frame: the question is saved, so the paper's
+            // Browse list is back on screen with the new question in it.
+            phase = NewMcqPhase.BROWSE
             questionFraction = 1f
             optionAFraction = 1f
             optionBFraction = 1f
-            optionCFraction = 1f
             correctIndex = 1
             saved = true
             finger.hide()
@@ -114,7 +111,6 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
             questionFraction = 0f
             optionAFraction = 0f
             optionBFraction = 0f
-            optionCFraction = 0f
             correctIndex = -1
             saved = false
             finger.hide()
@@ -131,7 +127,7 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(900)
 
             // 3. Tap the question field and type the question. Step counts
-            // match the English sample lengths (40/5/4/7) so the pacing stays
+            // match the English sample lengths (40/5/4) so the pacing stays
             // character-by-character in English; the fraction keeps the same
             // timing in Hindi, whose lengths differ.
             finger.moveTo(targets.center(TARGET_QUESTION))
@@ -161,28 +157,20 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
                 optionBFraction = step / 4f
                 delay(45)
             }
-            delay(350)
-
-            // 6. Tap option C and type it.
-            finger.moveTo(targets.center(TARGET_OPTION_C))
-            finger.tap()
-            delay(200)
-            for (step in 1..7) {
-                optionCFraction = step / 7f
-                delay(45)
-            }
             delay(450)
 
-            // 7. Mark option B as the correct answer.
+            // 6. Mark option B as the correct answer.
             finger.moveTo(targets.center(TARGET_CORRECT_B))
             finger.tap()
             correctIndex = 1
             delay(700)
 
-            // 8. Save the question.
+            // 7. Save the question. The real Save leaves the editor and goes
+            // back to the list, so the scene follows it there.
             finger.moveTo(targets.center(TARGET_SAVE))
             finger.tap()
             saved = true
+            phase = NewMcqPhase.BROWSE
             delay(1800)
             finger.hide()
             delay(600)
@@ -191,38 +179,14 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         when (phase) {
-            NewMcqPhase.BROWSE -> BrowseListPhase(targets = targets)
+            NewMcqPhase.BROWSE -> BrowseListPhase(targets = targets, saved = saved)
             NewMcqPhase.EDITOR -> EditorPhase(
                 questionFraction = questionFraction,
                 optionAFraction = optionAFraction,
                 optionBFraction = optionBFraction,
-                optionCFraction = optionCFraction,
                 correctIndex = correctIndex,
-                saved = saved,
                 targets = targets
             )
-        }
-
-        if (saved) {
-            // Saved confirmation, like the real save feedback.
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.inverseSurface,
-                shadowElevation = 4.dp
-            ) {
-                Text(
-                    text = stringResource(R.string.saved),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
 
         finger.Draw()
@@ -231,9 +195,9 @@ internal fun NewMcqDemo(active: Boolean, modifier: Modifier = Modifier) {
 
 /** The main Browse screen for a paper: top bar, search, and question rows. */
 @Composable
-private fun BrowseListPhase(targets: DemoTargets) {
+private fun BrowseListPhase(targets: DemoTargets, saved: Boolean) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar, like the real Browse screen (back, paper title, actions).
+        // Top bar, like the real Browse screen (back, paper title, Add).
         Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
             Row(
                 modifier = Modifier
@@ -256,7 +220,9 @@ private fun BrowseListPhase(targets: DemoTargets) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                // Add question action (the target the script taps).
+                // Add question action (the target the script taps). Browse's
+                // normal top bar is icon-only, with no overflow action: the
+                // overflow appears only in selection mode.
                 Box(
                     modifier = Modifier.demoTarget(targets, TARGET_ADD).size(48.dp),
                     contentAlignment = Alignment.Center
@@ -264,13 +230,6 @@ private fun BrowseListPhase(targets: DemoTargets) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.add_question)
-                    )
-                }
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -316,15 +275,19 @@ private fun BrowseListPhase(targets: DemoTargets) {
 
             Spacer(Modifier.height(10.dp))
 
-            BrowseQuestionCard(
-                index = 1,
-                textRes = R.string.demo_new_mcq_list_q1
-            )
+            BrowseQuestionCard(index = 1, textRes = R.string.demo_new_mcq_list_q1)
             Spacer(Modifier.height(8.dp))
-            BrowseQuestionCard(
-                index = 2,
-                textRes = R.string.demo_new_mcq_list_q2
-            )
+            BrowseQuestionCard(index = 2, textRes = R.string.demo_new_mcq_list_q2)
+            Spacer(Modifier.height(8.dp))
+            BrowseQuestionCard(index = 3, textRes = R.string.demo_new_mcq_list_q3)
+            if (saved) {
+                Spacer(Modifier.height(8.dp))
+                // The question just saved, at the end of the paper's list.
+                BrowseQuestionCard(
+                    index = 4,
+                    textRes = R.string.demo_new_mcq_question_text
+                )
+            }
         }
     }
 }
@@ -365,15 +328,12 @@ private fun EditorPhase(
     questionFraction: Float,
     optionAFraction: Float,
     optionBFraction: Float,
-    optionCFraction: Float,
     correctIndex: Int,
-    saved: Boolean,
     targets: DemoTargets
 ) {
     val fullQuestion = stringResource(R.string.demo_new_mcq_question_text)
     val fullA = stringResource(R.string.demo_new_mcq_option_a)
     val fullB = stringResource(R.string.demo_new_mcq_option_b)
-    val fullC = stringResource(R.string.demo_new_mcq_option_c)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar like the real editor: back + "New question" title.
@@ -406,9 +366,11 @@ private fun EditorPhase(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            // The section heading is the real editor's; the field below it
+            // carries no label of its own, exactly as the editor's block list
+            // does (its text field is labelled "Text").
             Text(
                 text = stringResource(R.string.question),
                 style = MaterialTheme.typography.titleSmall,
@@ -419,12 +381,11 @@ private fun EditorPhase(
                 value = fullQuestion.substring(0, (fullQuestion.length * questionFraction).toInt()),
                 onValueChange = {},
                 readOnly = true,
-                label = { Text(stringResource(R.string.question)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .demoTarget(targets, TARGET_QUESTION),
-                minLines = 3,
-                maxLines = 4
+                minLines = 2,
+                maxLines = 3
             )
 
             Spacer(Modifier.height(16.dp))
@@ -444,6 +405,8 @@ private fun EditorPhase(
                 label = "A",
                 value = fullA.substring(0, (fullA.length * optionAFraction).toInt()),
                 correct = correctIndex == 0,
+                canMoveUp = false,
+                canRemove = false,
                 fieldTarget = TARGET_OPTION_A,
                 checkboxTarget = "correct-a",
                 targets = targets
@@ -453,67 +416,56 @@ private fun EditorPhase(
                 label = "B",
                 value = fullB.substring(0, (fullB.length * optionBFraction).toInt()),
                 correct = correctIndex == 1,
+                canMoveUp = true,
+                canRemove = false,
                 fieldTarget = TARGET_OPTION_B,
                 checkboxTarget = TARGET_CORRECT_B,
                 targets = targets
             )
-            Spacer(Modifier.height(8.dp))
-            OptionEditorRowDemo(
-                label = "C",
-                value = fullC.substring(0, (fullC.length * optionCFraction).toInt()),
-                correct = correctIndex == 2,
-                fieldTarget = TARGET_OPTION_C,
-                checkboxTarget = "correct-c",
-                targets = targets
-            )
 
             Spacer(Modifier.height(8.dp))
+            // The real Add option action is text only, with no icon.
             OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.add_option))
             }
 
-            Spacer(Modifier.height(16.dp))
-            // Marks row, a small bit of editor nitty-gritty.
-            OutlinedTextField(
-                value = "1",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.marks_default_1)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
             Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {},
-                    enabled = !saved,
-                    modifier = Modifier
-                        .weight(1f)
-                        .demoTarget(targets, TARGET_SAVE)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.save))
-                }
+            Button(
+                onClick = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_SAVE)
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.save))
             }
             Spacer(Modifier.height(16.dp))
         }
     }
 }
 
-/** A compact option row mirroring the real editor: tick, label, field, move/remove icons. */
+/**
+ * A compact option row mirroring the real editor: tick, label, field, and the
+ * row actions. The real editor disables the first row's move-up and the last
+ * row's move-down, and shows the delete icon only while the option can be
+ * removed (more than two options); a disabled action is drawn dimmed.
+ */
 @Composable
 private fun OptionEditorRowDemo(
     label: String,
     value: String,
     correct: Boolean,
+    canMoveUp: Boolean,
+    canRemove: Boolean,
     fieldTarget: String,
     checkboxTarget: String,
     targets: DemoTargets
 ) {
+    // Two options: the first cannot move up, the last cannot move down, and
+    // neither can be removed while only two remain.
+    val canMoveDown = !canMoveUp
+    val disabledAlpha = 0.38f
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -532,28 +484,36 @@ private fun OptionEditorRowDemo(
             )
             Icon(
                 imageVector = Icons.Default.ArrowUpward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = stringResource(R.string.move_option_up_named, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (canMoveUp) 1f else disabledAlpha
+                ),
                 modifier = Modifier.padding(6.dp).size(20.dp)
             )
             Icon(
                 imageVector = Icons.Default.ArrowDownward,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = stringResource(R.string.move_option_down_named, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (canMoveDown) 1f else disabledAlpha
+                ),
                 modifier = Modifier.padding(6.dp).size(20.dp)
             )
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(6.dp).size(20.dp)
-            )
+            if (canRemove) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.remove_option_named, label),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
+                )
+            }
         }
+        // A real option row holds a block list whose text field is labelled
+        // "Text", not the option letter.
         OutlinedTextField(
             value = value,
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(R.string.option_label, label)) },
+            label = { Text(stringResource(R.string.text)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 48.dp)

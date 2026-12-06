@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,12 +16,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.IndeterminateCheckBox
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlaylistRemove
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -39,11 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.editor.ChemTemplates
 import kotlinx.coroutines.delay
 
 /** The structure cell chip that the learner opens for editing. */
@@ -55,6 +64,9 @@ private const val TARGET_MENU = "menu"
 /** The Structure option in the cell menu. */
 private const val TARGET_STRUCTURE_OPTION = "structure-option"
 
+/** The Insert button in the structure dialog. */
+private const val TARGET_INSERT = "structure-insert"
+
 /** The Done button that closes the cell editor. */
 private const val TARGET_DONE = "done"
 
@@ -62,9 +74,15 @@ private const val TARGET_DONE = "done"
  * Editing a rich table cell, played as a scene. The demo opens on the main
  * question editor screen (top bar, category, question, block list) with a
  * table block already visible. The learner taps a structure cell, uses the
- * cell menu to insert a structure token, confirms Done, and the table shows the
- * rich cell content. Real editor labels (cell menu, Structure, token label) are
- * used so the scene stays faithful to the table-cell editor.
+ * cell menu to insert a structure, confirms it in the structure dialog, taps
+ * Done, and the table shows the rich cell content. Real editor labels (cell
+ * menu, structure dialog, token label) are used so the scene stays faithful to
+ * the table-cell editor.
+ *
+ * The table block is drawn as the editor draws it: the dimensions plus the
+ * row/column toolbar, and one chip per cell with no header row and no dividers.
+ * The top bar carries only Back, the queue position and Prev/Next: Save and
+ * Delete live in the bottom row.
  *
  * No WebView is used; the token is shown as a readable label, the same way the
  * editor's visual transformation presents it. The finger is theatre and never
@@ -76,6 +94,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var editorOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var structureDialogOpen by remember { mutableStateOf(false) }
     var structureInserted by remember { mutableStateOf(false) }
 
     DemoLoop(
@@ -85,12 +104,14 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             // block and the edited cell showing the inserted structure token.
             editorOpen = false
             menuOpen = false
+            structureDialogOpen = false
             structureInserted = true
             finger.hide()
         },
         script = {
             editorOpen = false
             menuOpen = false
+            structureDialogOpen = false
             structureInserted = false
             finger.hide()
             delay(700)
@@ -111,12 +132,19 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             menuOpen = true
             delay(900)
-            // 5. Move to the Structure option.
+            // 5. Move to the Structure option. It opens the structure dialog;
+            //    the token only lands in the cell after Insert.
             finger.moveTo(targets.center(TARGET_STRUCTURE_OPTION))
             delay(350)
-            // 6. Insert a structure token.
             finger.tap()
             menuOpen = false
+            structureDialogOpen = true
+            delay(1000)
+            // 6. Confirm the structure in the dialog.
+            finger.moveTo(targets.center(TARGET_INSERT))
+            delay(300)
+            finger.tap()
+            structureDialogOpen = false
             structureInserted = true
             delay(1000)
             // 7. Confirm the edit.
@@ -136,9 +164,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 EditorTopBar()
@@ -156,6 +182,12 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                         readOnly = true,
                         singleLine = true,
                         label = { Text(stringResource(R.string.category)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodySmall
                     )
@@ -195,14 +227,37 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                     ) {
                         TableBlock(
                             structureInserted = structureInserted,
-                            cellSelected = editorOpen,
+                            cellSelected = editorOpen || structureDialogOpen,
                             targets = targets
                         )
                     }
 
                     Spacer(Modifier.height(8.dp))
+
+                    // The editor's real "Add block" button.
                     OutlinedButton(onClick = {}) {
                         Text(stringResource(R.string.add_block))
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Save and Delete live in the bottom row, as in the real
+                    // editor — not as top-bar icons.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {},
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.save))
+                        }
+                        OutlinedButton(onClick = {}) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.delete_question)
+                            )
+                        }
                     }
                 }
             }
@@ -214,7 +269,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .padding(horizontal = 10.dp, vertical = 24.dp),
+                    .padding(horizontal = 10.dp, vertical = 20.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 CellEditorCard(
@@ -222,6 +277,20 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                     menuOpen = menuOpen,
                     targets = targets
                 )
+            }
+        }
+
+        // The structure dialog opens over the cell editor, and the token only
+        // lands in the cell after Insert is tapped.
+        if (structureDialogOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    .padding(horizontal = 12.dp, vertical = 20.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                CellStructureDialogCard(targets = targets)
             }
         }
 
@@ -269,18 +338,7 @@ private fun EditorTopBar() {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-        Icon(
-            imageVector = Icons.Default.Delete,
-            contentDescription = stringResource(R.string.delete),
-            modifier = Modifier.padding(8.dp).size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Icon(
-            imageVector = Icons.Default.Check,
-            contentDescription = stringResource(R.string.save),
-            modifier = Modifier.padding(8.dp).size(22.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Save and Delete are not top-bar actions in the real editor.
     }
 }
 
@@ -333,8 +391,8 @@ private fun BlockRow(
 }
 
 /**
- * The table block as the editor shows it: dimensions and a small grid of
- * tappable cells. The structure cell is the demo target.
+ * The table block as the editor shows it: the dimensions and the row/column
+ * toolbar, then one chip per cell. The structure cell is the demo target.
  */
 @Composable
 private fun TableBlock(
@@ -343,114 +401,110 @@ private fun TableBlock(
     targets: DemoTargets
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.table_dimensions, 2, 2),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(6.dp))
-        Surface(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            color = MaterialTheme.colorScheme.surface
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    HeaderCell(
-                        label = stringResource(R.string.demo_rich_table_cell_col_name),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(34.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    HeaderCell(
-                        label = stringResource(R.string.demo_rich_table_cell_col_structure),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    DataCell(
-                        label = stringResource(R.string.demo_rich_table_cell_water),
-                        selected = false,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(40.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    DataCell(
-                        label = when {
-                            structureInserted -> stringResource(R.string.chem_editor_cell_token_structure)
-                            else -> stringResource(R.string.demo_rich_table_cell_cell_text)
-                        },
-                        selected = cellSelected || structureInserted,
-                        modifier = Modifier
-                            .weight(1f)
-                            .demoTarget(targets, TARGET_CELL)
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.table_dimensions, 2, 2),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            TableToolbarIcon(
+                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                description = stringResource(R.string.table_add_row_named, 2)
+            )
+            TableToolbarIcon(
+                imageVector = Icons.Default.PlaylistRemove,
+                description = stringResource(R.string.table_remove_row_named, 2, 2)
+            )
+            TableToolbarIcon(
+                imageVector = Icons.Default.AddBox,
+                description = stringResource(R.string.table_add_column_named, 2)
+            )
+            TableToolbarIcon(
+                imageVector = Icons.Default.IndeterminateCheckBox,
+                description = stringResource(R.string.table_remove_column_named, 2, 2)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        // One row per table row, one chip per cell, with the chip's 4 dp gap.
+        // Hoisted so the chip and the field read the same value, and so the
+        // values flow from one resolved local into the drawn text.
+        val colNameLabel = stringResource(R.string.demo_rich_table_cell_col_name)
+        val colStructureLabel = stringResource(R.string.demo_rich_table_cell_col_structure)
+        val waterLabel = stringResource(R.string.demo_rich_table_cell_water)
+        val cellTextLabel = stringResource(R.string.demo_rich_table_cell_cell_text)
+        val structureTokenLabel = stringResource(R.string.chem_editor_cell_token_structure)
+        val cellLabelText = if (structureInserted) structureTokenLabel else cellTextLabel
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TableCellChip(
+                label = colNameLabel,
+                selected = false,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(4.dp))
+            TableCellChip(
+                label = colStructureLabel,
+                selected = false,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TableCellChip(
+                label = waterLabel,
+                selected = false,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(4.dp))
+            TableCellChip(
+                label = cellLabelText,
+                selected = cellSelected,
+                modifier = Modifier
+                    .weight(1f)
+                    .demoTarget(targets, TARGET_CELL)
+            )
         }
     }
 }
 
-/** A header cell in the small demo table. */
+/** One cell chip: the same component for every cell. The active cell is marked
+ *  by its primary border only, never by a tint. */
 @Composable
-private fun HeaderCell(label: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-/** A data cell chip in the small demo table. */
-@Composable
-private fun DataCell(
+private fun TableCellChip(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant
+        ),
         modifier = modifier
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
-                else MaterialTheme.colorScheme.surface
-            )
-            .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         Text(
-            text = label.ifBlank { stringResource(R.string.table_cell_empty) },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            text = label,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp)
         )
     }
 }
 
 /**
- * A compact stand-in for the real cell editor dialog. It shows the cell label,
- * a field with the token value, and the cell menu with the Structure option.
+ * A stand-in for the real cell editor dialog: the cell label as the dialog
+ * title and again as the field's label, the token field, the per-cell menu and
+ * Done, in a near-full-screen card like the real dialog.
  */
 @Composable
 private fun CellEditorCard(
@@ -458,18 +512,25 @@ private fun CellEditorCard(
     menuOpen: Boolean,
     targets: DemoTargets
 ) {
+    val cellLabel = stringResource(R.string.table_cell_label, 2, 2)
+    val tokenLabel = stringResource(R.string.chem_editor_cell_token_structure)
+    // The cell text and the token label come from the same strings the chip
+    // uses; they are hoisted so the field's value stays one expression that
+    // flows into the field.
+    val cellText = stringResource(R.string.demo_rich_table_cell_cell_text)
+    val fieldValue = if (structureInserted) "$cellText $tokenLabel" else cellText
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.table_cell_label, 2, 2),
+                    text = cellLabel,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
@@ -483,48 +544,37 @@ private fun CellEditorCard(
             }
             Spacer(Modifier.height(10.dp))
 
-            // The cell field: plain text plus the structure token label, mirroring
-            // how the editor shows one rich part as one token.
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.demo_rich_table_cell_cell_text),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (structureInserted) {
-                            TokenLabel(text = stringResource(R.string.chem_editor_cell_token_structure))
-                        }
-                    }
+            // The cell field: a text field whose value carries the text and the
+            // token, so the token reads as field content.
+            OutlinedTextField(
+                value = fieldValue,
+                onValueChange = {},
+                readOnly = true,
+                singleLine = true,
+                label = { Text(cellLabel) },
+                trailingIcon = {
                     Box(modifier = Modifier.demoTarget(targets, TARGET_MENU)) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.chem_editor_cell_menu, 2, 2),
+                            contentDescription = stringResource(
+                                R.string.chem_editor_cell_menu,
+                                2,
+                                2
+                            ),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(8.dp)
                         )
                     }
-                }
-            }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (menuOpen) {
                 Spacer(Modifier.height(6.dp))
                 CellMenuCard(targets = targets)
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.weight(1f))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
                     onClick = {},
@@ -534,22 +584,6 @@ private fun CellEditorCard(
                 }
             }
         }
-    }
-}
-
-/** A small token pill inside the field, standing in for the editor's token label. */
-@Composable
-private fun TokenLabel(text: String) {
-    Surface(
-        shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-        )
     }
 }
 
@@ -574,6 +608,117 @@ private fun CellMenuCard(targets: DemoTargets) {
     }
 }
 
+/**
+ * The structure dialog, mirroring the real one: the same title, the same
+ * template picker and SMILES/formula/caption/spoken fields, and Cancel/Insert.
+ * The token is written into the cell only by Insert.
+ */
+@Composable
+private fun CellStructureDialogCard(targets: DemoTargets) {
+    // The real dialog seeds a new structure from the benzene template.
+    val benzene = ChemTemplates.BENZENE.toElement()
+    Card(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Text(
+                text = stringResource(R.string.chem_editor_cell_structure_title, 2, 2),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            ChemFieldRow(
+                label = stringResource(R.string.chem_editor_template),
+                value = ChemTemplates.BENZENE.label
+            )
+            Spacer(Modifier.height(4.dp))
+            ChemFieldRow(
+                label = stringResource(R.string.chem_editor_smiles),
+                value = benzene.smiles
+            )
+            Spacer(Modifier.height(4.dp))
+            ChemFieldRow(
+                label = stringResource(R.string.chem_editor_formula),
+                value = benzene.formula
+            )
+            Spacer(Modifier.height(4.dp))
+            ChemFieldRow(
+                label = stringResource(R.string.chem_editor_caption),
+                value = benzene.caption
+            )
+            Spacer(Modifier.height(4.dp))
+            ChemFieldRow(
+                label = stringResource(R.string.chem_editor_spoken),
+                value = benzene.spoken
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(
+                    onClick = {},
+                    modifier = Modifier.demoTarget(targets, TARGET_INSERT)
+                ) {
+                    Text(stringResource(R.string.chem_editor_cell_insert))
+                }
+            }
+        }
+    }
+}
+
+/** One read-only field of the structure dialog's chem source panel. */
+@Composable
+private fun ChemFieldRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/**
+ * One table toolbar icon, drawn at the real control's 48 dp touch target. The
+ * script drives the block's state, so the icon carries no click; its name is
+ * the real string, exactly as the editor's own action is.
+ */
+@Composable
+private fun TableToolbarIcon(imageVector: ImageVector, description: String) {
+    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Icon(imageVector = imageVector, contentDescription = description)
+    }
+}
+
 /** A single row in the cell menu. */
 @Composable
 private fun MenuRow(
@@ -584,7 +729,7 @@ private fun MenuRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(

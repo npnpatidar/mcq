@@ -1,7 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +51,9 @@ private const val TARGET_IMAGE_OPTION = "image-option"
 /** The Pick button on the inserted image block (opens the device gallery in the real editor). */
 private const val TARGET_PICK = "pick-image"
 
+/** Height the scene keeps free under the Add block button while its menu is open. */
+private val BLOCK_MENU_RESERVE = 196.dp
+
 /**
  * The image-pick flow in the main question editor, played as a scene.
  *
@@ -60,6 +62,11 @@ private const val TARGET_PICK = "pick-image"
  * Add block menu, chooses Image to attach an image block, then taps Pick on
  * that block. The real system gallery picker is device-dependent, so the demo
  * never launches it; instead the chosen image is shown as an attached preview.
+ *
+ * The block menu is drawn as a popup card under the Add block button, exactly
+ * where the editor opens it, so it never pushes the form down and the scene
+ * keeps the stage height. The top bar carries only Back, the queue position
+ * and Prev/Next: the real editor's top bar has no Save or Delete icons.
  *
  * The editor chrome and the image block use the same strings the real editor
  * uses (question, block label, Add block, Image, Image URL, Pick) drawn with
@@ -130,9 +137,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 EditorTopBar()
@@ -150,6 +155,12 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                         readOnly = true,
                         singleLine = true,
                         label = { Text(stringResource(R.string.category)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodySmall
                     )
@@ -194,6 +205,8 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedTextField(
+                                    // The real field holds the encoded image as
+                                    // a data URI, not a file name.
                                     value = if (picked) {
                                         stringResource(R.string.demo_image_pick_sample_name)
                                     } else {
@@ -215,20 +228,23 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                             }
                             if (picked) {
                                 Spacer(Modifier.height(8.dp))
-                                // A placeholder preview frame: the real image
-                                // comes from the device gallery, which is not
-                                // shown in this demo.
+                                // A bordered frame where the picked image goes:
+                                // the real block draws it with QuestionImage.
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(96.dp)
-                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                        .height(64.dp)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            shape = MaterialTheme.shapes.small
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = stringResource(R.string.demo_image_pick_preview_label),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -239,7 +255,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
 
                     Spacer(Modifier.height(8.dp))
 
-                    // The editor's real "Add block" button.
+                    // The editor's real "Add block" button, last in the form.
                     OutlinedButton(
                         onClick = {},
                         modifier = Modifier.demoTarget(targets, TARGET_ADD_BLOCK)
@@ -247,25 +263,23 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                         Text(stringResource(R.string.add_block))
                     }
 
+                    // Room for the popup menu, so it opens under the button
+                    // instead of running past the bottom of the stage.
                     if (menuOpen) {
-                        Spacer(Modifier.height(4.dp))
-                        AddBlockMenuCard(targets = targets)
-                    }
-
-                    if (!menuOpen) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(R.string.preview),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        PreviewCard(
-                            question = stringResource(R.string.demo_image_pick_question_text),
-                            picked = picked
-                        )
+                        Spacer(Modifier.height(BLOCK_MENU_RESERVE))
                     }
                 }
+            }
+        }
+
+        // The block menu as a popup card under the Add block button.
+        if (menuOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                AddBlockMenuCard(targets = targets)
             }
         }
 
@@ -313,18 +327,7 @@ private fun EditorTopBar() {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-        Icon(
-            imageVector = Icons.Default.Delete,
-            contentDescription = stringResource(R.string.delete),
-            modifier = Modifier.padding(8.dp).size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Icon(
-            imageVector = Icons.Default.Check,
-            contentDescription = stringResource(R.string.save),
-            modifier = Modifier.padding(8.dp).size(22.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        // Save and Delete are not top-bar actions in the real editor.
     }
 }
 
@@ -408,42 +411,6 @@ private fun MenuOptionRow(label: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     )
-}
-
-/** A small preview of the question as the editor would show it. */
-@Composable
-private fun PreviewCard(question: String, picked: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = question,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (picked) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.demo_image_pick_preview_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
 }

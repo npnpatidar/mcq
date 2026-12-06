@@ -2,6 +2,7 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -37,10 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.ai.AiSchemaGenerator
+import com.mcqapp.domain.ai.QuestionKind
+import com.mcqapp.domain.ai.SchemaOptions
 import kotlinx.coroutines.delay
 
 /** The AI question schemas section header on the Settings screen. */
@@ -52,8 +56,14 @@ private const val TARGET_OPEN = "open-generator"
 /** The Math content-block toggle the finger taps. */
 private const val TARGET_MATH = "math-toggle"
 
+/** The output size line, which updates when an option changes. */
+private const val TARGET_SIZE = "size-line"
+
 /** The Copy schema action on the generator screen. */
 private const val TARGET_COPY = "copy-schema"
+
+/** How much of the generated schema the scene shows as its output card. */
+private const val SCHEMA_PREVIEW_CHARS = 156
 
 /**
  * The AI schema generator, played as a scene a script loops through.
@@ -65,8 +75,13 @@ private const val TARGET_COPY = "copy-schema"
  *
  * This scene starts on the main Settings screen so the learner sees where the
  * AI schema help lives, opens that section, taps Open generator, then on the
- * generator screen turns the Math block on, watches the preview and size
- * update, and taps Copy schema. No clipboard or file picker is used.
+ * generator screen turns the Math block on, watches the output size update, and
+ * taps Copy schema. No clipboard or file picker is used.
+ *
+ * The scene's schema card and its size line are read from the app's own
+ * [AiSchemaGenerator], so the output on the stage is the output the app makes:
+ * no invented JSON shape and no invented character count. The action rows, the
+ * chip rows and the section cards use the real screen's own copy and layout.
  *
  * The scene uses the real AI-schema strings the generator and Settings screen
  * show, drawn with the app's theme tokens so it reads in light and dark, at
@@ -83,18 +98,30 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
     var mathOn by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 
-    // A small, believable size change so the "output updates" moment is visible.
-    val charCount = if (mathOn) 1248 else 986
-    val schemaPreview = when {
-        mathOn -> stringResource(R.string.demo_ai_schema_preview_with_math)
-        else -> stringResource(R.string.demo_ai_schema_preview_without_math)
+    // The screen's own defaults: mixed questions, the two root containers on,
+    // everything else off. The size line and the schema card are therefore the
+    // real generator's, for the same options the real screen starts with.
+    val generated = remember(mathOn) {
+        AiSchemaGenerator.generate(
+            SchemaOptions(
+                kind = QuestionKind.MIXED,
+                math = mathOn,
+                includePapers = true,
+                includeCategories = true,
+                includePassages = false
+            )
+        )
     }
+    val charCount = generated.characterCount
+    // The first property keys of the real compact schema, elided because the
+    // screen's own card is one long line.
+    val schemaPreview = generated.schema.take(SCHEMA_PREVIEW_CHARS) + "…"
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the generator screen is open with Math on,
-            // the updated preview visible, and the Copy/Save actions in view.
+            // the updated output visible, and the Copy/Save actions in view.
             onSettings = false
             sectionExpanded = true
             mathOn = true
@@ -121,12 +148,15 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             onSettings = false
             delay(900)
-            // 4. Turn the Math block on; the preview and size update.
+            // 4. Turn the Math block on; the output size updates.
             finger.moveTo(targets.center(TARGET_MATH))
             finger.tap()
             mathOn = true
             delay(1000)
-            // 5. Move to Copy schema so the copy action is in focus, then tap it.
+            // 5. Point at the size line, so the updated output is noticed.
+            finger.moveTo(targets.center(TARGET_SIZE))
+            delay(700)
+            // 6. Move to Copy schema so the copy action is in focus, then tap it.
             finger.moveTo(targets.center(TARGET_COPY))
             finger.tap()
             copied = true
@@ -147,9 +177,30 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
                 mathOn = mathOn,
                 charCount = charCount,
                 schemaPreview = schemaPreview,
-                copied = copied,
                 targets = targets
             )
+        }
+
+        if (copied) {
+            // A copy is reported as a snackbar on the real screen.
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.inverseSurface,
+                shadowElevation = 4.dp
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_schema_schema_copied),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         finger.Draw()
@@ -158,7 +209,9 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A compact stand-in for the real Settings screen, showing where the AI schema
- * generator lives. The AI question schemas section is the one the script opens.
+ * generator lives. The AI question schemas section is the one the script opens;
+ * the sections around it keep the real order (Appearance, Backup & data, AI
+ * question schemas, What's new).
  */
 @Composable
 private fun SettingsHomeFrame(
@@ -180,7 +233,7 @@ private fun SettingsHomeFrame(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.back),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .padding(horizontal = 12.dp)
@@ -201,20 +254,20 @@ private fun SettingsHomeFrame(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // A collapsed section above, for genuine Settings context.
+            // The real Settings order: Appearance, then Backup & data, then the
+            // AI question schemas section, then What's new.
             SettingsSectionHeader(
                 titleRes = R.string.settings_section_appearance,
                 expanded = false
             )
+            SettingsSectionHeader(
+                titleRes = R.string.settings_section_backup_data,
+                expanded = false
+            )
 
             // The AI question schemas section: where the generator lives.
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,7 +288,8 @@ private fun SettingsHomeFrame(
                         Text(
                             text = stringResource(R.string.ai_schema_settings_title),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -257,13 +311,10 @@ private fun SettingsHomeFrame(
                 }
             }
 
-            // A collapsed section below, for genuine Settings context.
-            if (!sectionExpanded) {
-                SettingsSectionHeader(
-                    titleRes = R.string.settings_section_backup_data,
-                    expanded = false
-                )
-            }
+            SettingsSectionHeader(
+                titleRes = R.string.whats_new_settings_label,
+                expanded = false
+            )
         }
     }
 }
@@ -271,16 +322,11 @@ private fun SettingsHomeFrame(
 /** A collapsed Settings section header, used for context around the real one. */
 @Composable
 private fun SettingsSectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -296,7 +342,8 @@ private fun SettingsSectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
             Text(
                 text = stringResource(titleRes),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -304,14 +351,13 @@ private fun SettingsSectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
 
 /**
  * A compact stand-in for the real AI schema generator screen: question type,
- * content blocks, size, schema preview, and copy/save actions.
+ * content blocks, size, schema output, and the copy/save/share actions.
  */
 @Composable
 private fun SchemaGeneratorFrame(
     mathOn: Boolean,
     charCount: Int,
     schemaPreview: String,
-    copied: Boolean,
     targets: DemoTargets
 ) {
     Column(
@@ -329,7 +375,7 @@ private fun SchemaGeneratorFrame(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.back),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .padding(horizontal = 12.dp)
@@ -348,18 +394,20 @@ private fun SchemaGeneratorFrame(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Question type.
+            // Question type, like the real screen's control card.
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp)) {
+                Column(Modifier.padding(12.dp)) {
                     Text(
                         text = stringResource(R.string.ai_schema_question_type),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
                         FilterChip(
                             selected = false,
                             onClick = {},
@@ -379,16 +427,19 @@ private fun SchemaGeneratorFrame(
                 }
             }
 
-            // Content blocks (toggles). Math is the one the script taps.
+            // Content blocks (toggles), one horizontally-scrollable row of five
+            // chips like the real control card. Math is the one the script taps.
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp)) {
+                Column(Modifier.padding(12.dp)) {
                     Text(
                         text = stringResource(R.string.ai_schema_blocks),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
                         FilterChip(
                             selected = true,
                             enabled = false,
@@ -406,9 +457,6 @@ private fun SchemaGeneratorFrame(
                             modifier = Modifier.demoTarget(targets, TARGET_MATH),
                             label = { Text(stringResource(R.string.ai_schema_block_math)) }
                         )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = false,
                             onClick = {},
@@ -423,22 +471,28 @@ private fun SchemaGeneratorFrame(
                 }
             }
 
-            // Size line updates when a toggle changes, like the real screen.
+            // Size line, from the real generator, in the real screen's style.
             Text(
                 text = stringResource(R.string.ai_schema_size, charCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_SIZE)
             )
 
-            // Generated schema preview.
+            // Generated schema: the first property keys of the app's own
+            // compact schema, so the card cannot teach a shape the generator
+            // never emits.
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp)) {
+                Column(Modifier.padding(12.dp)) {
                     Text(
                         text = stringResource(R.string.ai_schema_output_schema),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = MaterialTheme.shapes.small
@@ -449,49 +503,71 @@ private fun SchemaGeneratorFrame(
                                 fontFamily = FontFamily.Monospace
                             ),
                             modifier = Modifier.padding(8.dp),
-                            maxLines = 3,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            // Copy/Save actions, as in the real generator.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .demoTarget(targets, TARGET_COPY)
-                ) {
-                    Text(
-                        text = stringResource(R.string.ai_schema_copy_schema),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            // Actions, in the real screen's pairs plus its full-width Share.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier
+                            .weight(1f)
+                            .demoTarget(targets, TARGET_COPY)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_schema_copy_schema),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {},
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_schema_copy_all),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {},
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_schema_copy_prompt),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {},
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_schema_save),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 OutlinedButton(
                     onClick = {},
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = stringResource(R.string.ai_schema_save),
+                        text = stringResource(R.string.ai_schema_share),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-            }
-
-            if (copied) {
-                Text(
-                    text = stringResource(R.string.ai_schema_schema_copied),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
-                )
             }
         }
     }

@@ -22,8 +22,10 @@
     <!-- Sample category shown in the editor. -->
     <string name="demo_image_pick_category">Biology</string>
 
-    <!-- Sample file name shown in the image field after picking. -->
-    <string name="demo_image_pick_sample_name">cell-diagram.jpg</string>
+    <!-- Value the image field holds after picking. The real field stores the
+         encoded image as a data URI, not a file name, so the scene shows the
+         same kind of value (shortened). -->
+    <string name="demo_image_pick_sample_name">data:image/png;base64,iVBORw0KGgoAAAANSUhEUg…</string>
 
     <!-- Label shown inside the preview placeholder frame. -->
     <string name="demo_image_pick_preview_label">Image preview</string>

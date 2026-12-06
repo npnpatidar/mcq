@@ -2,51 +2,36 @@
 <!--
    What's new demo: editor queue Prev/Next navigation. Per-demo
    strings live in their own file so future demo cards can be added in parallel
-   without touching shared what's-new chrome or other demos.
-   Every name is paired one-for-one in values/strings_demo_editor_queue.xml.
+   without touching shared what's-new chrome or other demos. Every name is
+   paired one-for-one in values/strings_demo_editor_queue.xml.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
-    <!-- Feature title shown on the what's-new card. -->
+    <!-- सुविधा का शीर्षक। -->
     <string name="demo_editor_queue_title">Next से सवालों में आगे बढ़ें</string>
 
-    <!-- Plain-language copy: the editor shows your place in the queue and
-         Next saves then moves to the next question. -->
-    <string name="demo_editor_queue_body">किसी लिस्ट से सवाल एडिट कर रहे हैं? एडिटर के ऊपर दिखता है कि आप कहाँ हैं, जैसे 5 में से 2। अपना बदलाव सेव करके अगले सवाल पर जाने के लिए Next टैप करें, या वापस जाने के लिए Prev — लिस्ट पर लौटे बिना।</string>
+    <!-- सरल भाषा में व्याख्या: एडिटर के ऊपर आपकी जगह दिखती है और Next बदलाव
+         सेव करके अगले सवाल पर ले जाता है। कॉपी वही आकार लेती है जो ऊपर की पट्टी
+         का अपना काउंटर लेता है (2/5), ताकि कार्ड मंच से मेल खाए। -->
+    <string name="demo_editor_queue_body">किसी लिस्ट से सवाल एडिट कर रहे हैं? एडिटर के ऊपर दिखता है कि आप कहाँ हैं, जैसे 2/5। अपना बदलाव सेव करके अगले सवाल पर जाने के लिए Next टैप करें, या वापस जाने के लिए Prev — लिस्ट पर लौटे बिना।</string>
 
-    <!-- What the demo shows, for screen readers: the animation itself is not
-         read. -->
-    <string name="demo_editor_queue_demo_description">लाइव डेमो: मुख्य सवाल एडिटर 5 में से 2 सवाल पर खुलता है, जिसमें पूरे एडिटर के फ़ील्ड और विकल्प दिखते हैं। Next टैप किया जाता है, बदलाव सेव होता है, और एडिटर 5 में से 3 सवाल पर, फिर 5 में से 4 सवाल पर चला जाता है।</string>
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_editor_queue_demo_description">लाइव डेमो: मुख्य सवाल एडिटर 2/5 सवाल पर खुलता है, जिसमें सवाल और दो विकल्प दिखते हैं। Next टैप किया जाता है, बदलाव सेव होता है, और एडिटर 3/5 सवाल पर, फिर 4/5 सवाल पर चला जाता है।</string>
 
-    <!-- Paper name shown under the editor bar. -->
-    <string name="demo_editor_queue_paper_name">विज्ञान क्विज़</string>
-
-    <!-- Label above the question text in the simplified editor. -->
-    <string name="demo_editor_queue_question_label">सवाल</string>
-
-    <!-- The first question shown (position 2 of 5). -->
+    <!-- पहला दिखाया गया सवाल (2/5 स्थान), और दृश्य में दिखाए गए दो विकल्प।
+         असली विकल्प पंक्ति में ब्लॉक सूची होती है, इसलिए दृश्य फ़ॉर्म को छोटा
+         रखता है और उनमें से दो दिखाता है। -->
     <string name="demo_editor_queue_question_two">किस ग्रह को लाल ग्रह कहा जाता है?</string>
     <string name="demo_editor_queue_q2_opt_a">शुक्र</string>
     <string name="demo_editor_queue_q2_opt_b">मंगल</string>
-    <string name="demo_editor_queue_q2_opt_c">बृहस्पति</string>
-    <string name="demo_editor_queue_q2_opt_d">शनि</string>
 
-    <!-- The next question after tapping Next (position 3 of 5). -->
+    <!-- Next टैप करने के बाद अगला सवाल (3/5 स्थान)। -->
     <string name="demo_editor_queue_question_three">पृथ्वी पर कितने महाद्वीप हैं?</string>
     <string name="demo_editor_queue_q3_opt_a">5</string>
     <string name="demo_editor_queue_q3_opt_b">6</string>
-    <string name="demo_editor_queue_q3_opt_c">7</string>
-    <string name="demo_editor_queue_q3_opt_d">8</string>
 
-    <!-- The next question after tapping Next again (position 4 of 5). -->
+    <!-- फिर Next टैप करने पर अगला सवाल (4/5 स्थान)। -->
     <string name="demo_editor_queue_question_four">पृथ्वी का सबसे बड़ा महासागर कौन सा है?</string>
     <string name="demo_editor_queue_q4_opt_a">प्रशांत महासागर</string>
     <string name="demo_editor_queue_q4_opt_b">अटलांटिक महासागर</string>
-    <string name="demo_editor_queue_q4_opt_c">हिंद महासागर</string>
-    <string name="demo_editor_queue_q4_opt_d">आर्कटिक महासागर</string>
-
-    <!-- Difficulty value shown in the editor demo. -->
-    <string name="demo_editor_queue_difficulty_value">मध्यम</string>
-
-    <!-- Short explanation shown in the editor demo. -->
-    <string name="demo_editor_queue_explanation">एक सही उत्तर चुनें।</string>
 </resources>

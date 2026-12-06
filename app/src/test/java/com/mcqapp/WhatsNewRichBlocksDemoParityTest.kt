@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -9,10 +10,12 @@ import java.io.File
  * Parity guards for the what's-new rich-blocks demo.
  *
  * The scene redraws the main question editor and its Add block menu with its
- * own composables, and nothing structural pins that redraw to what actually
+ * own composables, so nothing structural pins that redraw to what actually
  * ships. These read the source and string resources instead and anchor on
- * stable markers: the real editor labels/icons the scene mimics and the string
- * keys the demo defines.
+ * stable markers: the real editor labels/icons the scene mimics, and the three
+ * fidelity points the review found (the table is a chip grid with a toolbar,
+ * the top bar carries no Save/Delete icons, and the block menu is a popup under
+ * the button instead of a card in the flow).
  */
 class WhatsNewRichBlocksDemoParityTest {
 
@@ -32,10 +35,7 @@ class WhatsNewRichBlocksDemoParityTest {
         assertTrue(scene.contains("R.string.edit_question_title"))
         assertTrue(scene.contains("R.string.category"))
         assertTrue(scene.contains("R.string.question"))
-        assertTrue(scene.contains("R.string.preview"))
         assertTrue(scene.contains("R.string.editor_queue_position"))
-        assertTrue(scene.contains("R.string.save"))
-        assertTrue(scene.contains("R.string.delete"))
         assertTrue(scene.contains("R.string.prev"))
         assertTrue(scene.contains("R.string.next"))
         // The block list and menu come from the real editor strings.
@@ -55,6 +55,87 @@ class WhatsNewRichBlocksDemoParityTest {
     }
 
     @Test
+    fun theTopBarCarriesNoSaveOrDeleteIcon() {
+        val scene = source("RichBlocksDemo.kt")
+        val topBar = scene.substringAfter("private fun EditorTopBar()").substringBefore("private fun BlockRow")
+        // The real editor top bar is Back, the queue position and Prev/Next
+        // only: Save and Delete are bottom-row actions.
+        assertTrue("the top bar must keep Back", topBar.contains("Icons.AutoMirrored.Filled.ArrowBack"))
+        assertFalse("the top bar must not draw a delete icon", topBar.contains("Icons.Default.Delete"))
+        assertFalse("the top bar must not draw a save check icon", topBar.contains("Icons.Default.Check"))
+    }
+
+    @Test
+    fun theCategoryFieldHasTheRealTrailingIcon() {
+        val scene = source("RichBlocksDemo.kt")
+        // The real category field is an exposed dropdown with a trailing arrow.
+        assertTrue(
+            "the category field must draw a trailing arrow",
+            scene.contains("imageVector = Icons.Default.ArrowDropDown")
+        )
+    }
+
+    @Test
+    fun theInsertedTableIsAChipGridWithAToolbar() {
+        val scene = source("RichBlocksDemo.kt")
+        // The table block and its chips are the last two helpers in the file.
+        val tableBlock = scene.substringAfter("private fun InsertedTableBlock()")
+        // The real table block shows the dimensions plus four toolbar actions.
+        assertTrue("the table must show its dimensions", tableBlock.contains("R.string.table_dimensions"))
+        assertTrue("the table must have an add-row action", tableBlock.contains("R.string.table_add_row_named"))
+        assertTrue("the table must have a remove-row action", tableBlock.contains("R.string.table_remove_row_named"))
+        assertTrue("the table must have an add-column action", tableBlock.contains("R.string.table_add_column_named"))
+        assertTrue("the table must have a remove-column action", tableBlock.contains("R.string.table_remove_column_named"))
+        assertTrue("the toolbar icons must be drawn at 48 dp", tableBlock.contains("TableToolbarIcon("))
+        // And one chip per cell, with no header row and no dividers.
+        assertTrue("the table must draw cell chips", tableBlock.contains("TableCellChip("))
+        assertFalse("the table must not draw a header row", tableBlock.contains("HeaderCell"))
+        assertFalse("the table must not draw column dividers", tableBlock.contains("width(1.dp)"))
+        assertFalse(
+            "the table must not tint one cell as a header",
+            tableBlock.contains("surfaceContainerLow")
+        )
+        // Each cell is the same surfaceVariant chip, the real chip's colour.
+        assertTrue("the chip must use the real chip colour", tableBlock.contains("surfaceVariant"))
+    }
+
+    @Test
+    fun theBlockMenuIsAPopupUnderTheButton() {
+        val scene = source("RichBlocksDemo.kt")
+        // The real menu is a dropdown popup anchored to the Add block button,
+        // so the scene reserves room for it under the button instead of letting
+        // it push the form down.
+        assertTrue(
+            "the scene must reserve room for the menu",
+            scene.contains("BLOCK_MENU_RESERVE")
+        )
+        assertTrue(
+            "the menu must be drawn as a popup card",
+            scene.contains("AddBlockMenuCard(targets = targets)")
+        )
+        // The menu is a sibling of the form, not a child of the form column:
+        // the form's own reserve is the last thing it draws before the overlay.
+        val reserve = scene.indexOf("Spacer(Modifier.height(BLOCK_MENU_RESERVE))")
+        val overlay = scene.indexOf("AddBlockMenuCard(targets = targets)")
+        assertTrue("the scene must reserve the menu's room", reserve > 0)
+        assertTrue(
+            "the menu must be drawn after the form column ends",
+            reserve < overlay
+        )
+    }
+
+    @Test
+    fun theSceneFitsTheStage() {
+        val scene = source("RichBlocksDemo.kt")
+        // A scrolling scene hands FittedDemo its full content height, so the
+        // scene must not scroll.
+        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        // Save and Delete are not redrawn at the bottom for this scene; the
+        // scene teaches the block menu and the inserted block.
+        assertFalse("the scene must not draw a preview section", scene.contains("R.string.preview"))
+    }
+
+    @Test
     fun theSceneDefinesTheDemoEntryPoint() {
         val scene = source("RichBlocksDemo.kt")
         assertTrue(scene.contains("internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier)"))
@@ -71,12 +152,12 @@ class WhatsNewRichBlocksDemoParityTest {
             "demo_rich_blocks_demo_description",
             "demo_rich_blocks_category",
             "demo_rich_blocks_question_text",
-            "demo_rich_blocks_table_header_a",
-            "demo_rich_blocks_table_header_b",
-            "demo_rich_blocks_table_row1_a",
-            "demo_rich_blocks_table_row1_b",
-            "demo_rich_blocks_table_row2_a",
-            "demo_rich_blocks_table_row2_b"
+            "demo_rich_blocks_table_cell_11",
+            "demo_rich_blocks_table_cell_12",
+            "demo_rich_blocks_table_cell_21",
+            "demo_rich_blocks_table_cell_22",
+            "demo_rich_blocks_table_cell_31",
+            "demo_rich_blocks_table_cell_32"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

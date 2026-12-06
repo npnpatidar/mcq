@@ -11,6 +11,9 @@
     <string name="demo_fsrs_reset_guard_body">If you restore the default study-schedule weights, your fitted weights are discarded. The app asks you to confirm first, so you do not lose them by accident.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
-         read. -->
-    <string name="demo_fsrs_reset_guard_demo_description">Live demo: the main Settings screen is shown. The finger scrolls down through the Study section to the study-schedule area, where a fitted result and a Restore defaults button are visible. The finger taps Restore defaults, and a confirmation dialog opens warning that your fitted weights will be discarded. No reset is performed.</string>
+         read. The stage shows the settings through a fixed viewport, so the
+         sections above stay collapsed stand-ins, and the FSRS-7 upgrade notice
+         is absent because only an upgrade that could not convert the old
+         weights shows it. -->
+    <string name="demo_fsrs_reset_guard_demo_description">Live demo: the main Settings screen is shown through a fixed viewport. The finger scrolls down through the Study section to the study-schedule area, where a fitted result above the Optimize gate and a Restore defaults button are visible. The finger taps Restore defaults, and a confirmation dialog opens warning that your fitted weights will be discarded. No reset is performed. The Appearance and Tests sections are drawn collapsed as stand-ins: the real screen expands them, and the FSRS-7 upgrade notice appears only after an upgrade that could not convert the old weights.</string>
 </resources>

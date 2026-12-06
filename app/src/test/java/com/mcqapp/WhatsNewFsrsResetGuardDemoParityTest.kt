@@ -67,6 +67,63 @@ class WhatsNewFsrsResetGuardDemoParityTest {
     }
 
     @Test
+    fun theSceneTeachesTheRealGateAndAReachableFit() {
+        val scene = source()
+        val normalized = scene.replace(Regex("\\s+"), " ")
+        // The help line and the button's enabled state read the real gate.
+        assertTrue(
+            "the help line must pass the real MIN_REVIEWS gate",
+            normalized.contains("R.string.optimize_fsrs_parameters_help, FsrsOptimizer.MIN_REVIEWS")
+        )
+        assertTrue(
+            "the button must be enabled by the real gate",
+            scene.contains("DEMO_REVIEW_COUNT >= FsrsOptimizer.MIN_REVIEWS")
+        )
+        // A fitted result the real screen can actually produce sits above the
+        // gate; 120 review points from 45 cards is below it and unreachable.
+        assertTrue(
+            "the fitted result must sit above the gate",
+            scene.contains("private const val DEMO_FIT_POINTS = 1240") &&
+                scene.contains("private const val DEMO_FIT_CARDS = 180")
+        )
+        assertFalse(
+            "the scene must not show a fit below the gate",
+            normalized.contains("R.string.optimize_fsrs_done, 120, 45")
+        )
+        // Help text renders in full, like the real row.
+        assertFalse(
+            "the scene must not cut help text at two lines",
+            scene.contains("maxLines = 2")
+        )
+        // The Study card carries the daily goal block, and the real controls are
+        // drawn, not stand-ins.
+        assertTrue(
+            "the Study card must carry the daily goal block",
+            scene.contains("R.string.daily_goal_title") &&
+                scene.contains("R.string.daily_goal_count_label")
+        )
+        assertTrue(
+            "the retention control must be the real Slider",
+            scene.contains("Slider(")
+        )
+        assertTrue(
+            "the ranking controls must be the real FilterChips",
+            scene.contains("FilterChip(")
+        )
+        // Height rule: the settings list is longer than the stage, so the scene
+        // shows it through a fixed viewport instead of handing the fit the
+        // whole content height.
+        assertTrue(
+            "the scene must show the settings through a fixed viewport",
+            scene.contains("SETTINGS_VIEWPORT") && scene.contains("clipToBounds()")
+        )
+        assertFalse(
+            "the scene must not scroll an inner block",
+            scene.contains("verticalScroll")
+        )
+    }
+
+    @Test
     fun theSceneEndsOnTheGuardrailDialog() {
         val scene = source()
         // The final frame is the explanatory frame: confirmation dialog open,

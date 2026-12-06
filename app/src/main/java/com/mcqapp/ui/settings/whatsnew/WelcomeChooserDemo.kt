@@ -5,16 +5,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,14 +65,19 @@ private const val TARGET_IMPORT = "welcome-import"
 
 private enum class WelcomeOption { NONE, CREATE, IMPORT, SAMPLE }
 
+/** The bundled sample paper's real counts. */
+private const val SAMPLE_QUESTIONS = 10
+private const val SAMPLE_MINUTES = 30
+
 /**
  * The first-run welcome chooser, played as a scene a script loops through.
  *
  * On a genuine first run the library shows a chooser with three ways to begin:
  * try the bundled sample, create a paper, or import a bank. This pass shows that
  * chooser over the real empty-library screen, then moves the finger across the
- * options and taps "Try the sample", the option that loads the sample and opens
- * its first Study card.
+ * options and taps "Try the sample", the option that loads the sample. The
+ * sample then appears in the library as the real paper card, and the app leaves
+ * the library and opens its first card in Study.
  *
  * The final frame leaves the chooser on screen with the sample option
  * highlighted, so a parked stage still shows the three choices and where to tap
@@ -148,8 +167,7 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
                 targets = targets,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             )
         }
 
@@ -174,12 +192,16 @@ private fun LibraryFirstRunFrame(
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = stringResource(R.string.open_menu),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.List,
+                            contentDescription = stringResource(R.string.open_menu),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.mcq_app),
                         style = MaterialTheme.typography.titleLarge,
@@ -187,22 +209,27 @@ private fun LibraryFirstRunFrame(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.library_more_actions),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.library_more_actions),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 HorizontalDivider()
 
                 if (sampleLoaded) {
                     // After choosing "Try the sample" the sample paper appears
-                    // in the library.
+                    // in the library, as the real paper card the library shows.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SamplePaperCard()
                     }
@@ -248,7 +275,8 @@ private fun LibraryFirstRunFrame(
     }
 }
 
-/** The sample paper card shown after the sample is loaded. */
+/** The sample paper card, drawn as the real library paper card. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SamplePaperCard() {
     Card(
@@ -257,30 +285,112 @@ private fun SamplePaperCard() {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(
-                text = stringResource(R.string.demo_welcome_chooser_sample_name),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.demo_welcome_chooser_sample_meta),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.demo_welcome_chooser_sample_name),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = buildString {
+                            append(
+                                pluralStringResource(
+                                    R.plurals.r2_lib_questions_count,
+                                    SAMPLE_QUESTIONS,
+                                    SAMPLE_QUESTIONS
+                                )
+                            )
+                            append(" • ")
+                            append(stringResource(R.string.r2_lib_minutes, SAMPLE_MINUTES))
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Visibility,
+                        contentDescription = stringResource(R.string.show_categories)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = stringResource(R.string.manage)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary
+                )
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.study))
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(onClick = {}) {
+                    Icon(Icons.Default.FactCheck, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_test))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.FileDownload,
+                        contentDescription = stringResource(R.string.export)
+                    )
+                }
+                Button(onClick = {}) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_browse))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_question)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.CreateNewFolder,
+                        contentDescription = stringResource(R.string.add_category)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_paper)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.of_more_actions)
+                    )
+                }
+            }
         }
     }
 }
 
 /**
- * The welcome chooser dialog, modelled on the real first-run AlertDialog.
- *
- * It uses the real title/body/option strings and keeps the same three choices
- * in the same order as the real chooser: Try the sample (primary), then Create
- * a paper, then Import a bank.
+ * The welcome chooser, drawn as the real first-run AlertDialog: its title and
+ * body, "Try the sample" as the confirm action, and "Create a paper" and
+ * "Import a bank" in the dismiss column, in that order.
  */
 @Composable
 private fun WelcomeChooserDialog(
@@ -288,81 +398,49 @@ private fun WelcomeChooserDialog(
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    AlertDialog(
+        onDismissRequest = {},
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.of_welcome_title),
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.of_welcome_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(16.dp))
-
-            // The three options, in the same order as the real chooser. The
-            // sample is the primary action; create and import follow.
-            ChooserOptionButton(
-                label = stringResource(R.string.of_welcome_sample),
-                highlighted = highlighted == WelcomeOption.SAMPLE,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .demoTarget(targets, TARGET_SAMPLE)
-            )
-            ChooserOptionButton(
-                label = stringResource(R.string.of_welcome_create),
-                highlighted = highlighted == WelcomeOption.CREATE,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .demoTarget(targets, TARGET_CREATE)
-            )
-            ChooserOptionButton(
-                label = stringResource(R.string.of_welcome_import),
-                highlighted = highlighted == WelcomeOption.IMPORT,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .demoTarget(targets, TARGET_IMPORT)
-            )
-        }
-    }
-}
-
-/** One option button inside the welcome chooser dialog. */
-@Composable
-private fun ChooserOptionButton(
-    label: String,
-    highlighted: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val border = if (highlighted) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        null
-    }
-    TextButton(
-        onClick = {},
-        border = border,
-        colors = if (highlighted) {
-            ButtonDefaults.textButtonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            ButtonDefaults.textButtonColors()
+        title = { Text(stringResource(R.string.of_welcome_title)) },
+        text = { Text(stringResource(R.string.of_welcome_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = {},
+                border = optionBorder(highlighted == WelcomeOption.SAMPLE),
+                modifier = Modifier.demoTarget(targets, TARGET_SAMPLE)
+            ) {
+                Text(
+                    stringResource(R.string.of_welcome_sample),
+                    color = if (highlighted == WelcomeOption.SAMPLE) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
         },
-        modifier = modifier
-    ) {
-        Text(label)
-    }
+        dismissButton = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(
+                    onClick = {},
+                    border = optionBorder(highlighted == WelcomeOption.CREATE),
+                    modifier = Modifier.demoTarget(targets, TARGET_CREATE)
+                ) {
+                    Text(stringResource(R.string.of_welcome_create))
+                }
+                TextButton(
+                    onClick = {},
+                    border = optionBorder(highlighted == WelcomeOption.IMPORT),
+                    modifier = Modifier.demoTarget(targets, TARGET_IMPORT)
+                ) {
+                    Text(stringResource(R.string.of_welcome_import))
+                }
+            }
+        }
+    )
 }
+
+/** The highlight border the finger's pointer leaves on the option it names. */
+@Composable
+private fun optionBorder(highlighted: Boolean): BorderStroke? =
+    if (highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null

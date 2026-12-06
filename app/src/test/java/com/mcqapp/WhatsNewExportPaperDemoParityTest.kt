@@ -120,15 +120,24 @@ class WhatsNewExportPaperDemoParityTest {
             "Browse must keep its visible label",
             scene.contains("Text(stringResource(R.string.of_browse))")
         )
-        // The demo's sample paper meta and chooser hint stay wired into the
-        // scene, so their resources are never orphaned.
+        // The sample card's summary line is the real card's: the question
+        // plural, the minute term and the negative term.
         assertTrue(
-            "the scene must show the sample paper meta",
-            scene.contains("R.string.demo_export_paper_paper_meta")
+            "the card summary must use the real question plural",
+            scene.contains("R.plurals.r2_lib_questions_count")
         )
         assertTrue(
-            "the scene must show the export hint",
-            scene.contains("R.string.demo_export_paper_hint")
+            "the card summary must use the real minutes term",
+            scene.contains("R.string.r2_lib_minutes, MINUTES")
+        )
+        assertTrue(
+            "the card summary must use the real negative term",
+            scene.contains("R.string.r2_lib_negative, NEGATIVE")
+        )
+        // The description line the real card shows when the paper has one.
+        assertTrue(
+            "the card must show the paper description line",
+            scene.contains("R.string.demo_export_paper_paper_description")
         )
     }
 
@@ -143,6 +152,42 @@ class WhatsNewExportPaperDemoParityTest {
             scene.contains("ActivityResultContracts")
         )
         assertFalse("the scene must not start an activity", scene.contains("startActivity"))
+    }
+
+    @Test
+    fun theChooserRowsSelectAndTheActionsFollowTheRealOrder() {
+        val scene = source()
+        // The real row selects its format; the demo's rows used to be inert.
+        assertTrue(
+            "every format row must select its format",
+            scene.contains(".clickable { selectedFormat = format }") &&
+                scene.contains("RadioButton(\n                                selected = isSelected,") &&
+                scene.contains("onClick = { selectedFormat = format }")
+        )
+        assertFalse(
+            "no format row may keep a null onClick",
+            scene.contains("onClick = null")
+        )
+        // Save and Share in the confirm slot, Cancel in the dismiss slot.
+        assertTrue(
+            "Save must come before Share",
+            scene.indexOf("R.string.share_save") < scene.indexOf("R.string.share_share")
+        )
+        assertTrue(
+            "Cancel must come after Save and Share",
+            scene.indexOf("R.string.share_share") < scene.lastIndexOf("R.string.cancel")
+        )
+        // The real dialog has no hint line, and the demo must not invent one.
+        assertFalse(
+            "the chooser must not show the invented hint line",
+            scene.contains("R.string.demo_export_paper_hint")
+        )
+        // The shortening is named in the card copy instead.
+        val body = File("src/main/res/values/strings_demo_export_paper.xml").readText()
+        assertTrue(
+            "the card copy must name the formats the chooser does not show",
+            body.contains("eight formats")
+        )
     }
 
     @Test
@@ -166,8 +211,7 @@ class WhatsNewExportPaperDemoParityTest {
             "demo_export_paper_body",
             "demo_export_paper_demo_description",
             "demo_export_paper_paper_name",
-            "demo_export_paper_paper_meta",
-            "demo_export_paper_hint"
+            "demo_export_paper_paper_description"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

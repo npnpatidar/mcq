@@ -10,25 +10,17 @@
     <string name="demo_create_paper_title">Create a new paper</string>
 
     <!-- Plain-language copy: create a paper from the Library using the add
-         button, give it a name, and save it. -->
-    <string name="demo_create_paper_body">A paper holds a set of questions. On the Library screen, tap the + button to add a paper. Type a name for it, then tap Save. Your new paper appears in the library, ready for questions.</string>
+         button, give it a name, and save it. A new paper has no questions
+         yet, so its card offers the editor. -->
+    <string name="demo_create_paper_body">A paper holds a set of questions. On the Library screen, tap the + button to add a paper. Type a name for it, then tap Save. Your new paper appears in the library as an empty paper, with an action that adds your first question.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_create_paper_demo_description">Live demo: the Library screen is shown. The add-paper button is tapped, the New paper dialog opens, a paper name is typed, and Save is tapped. The new paper appears in the library.</string>
+    <string name="demo_create_paper_demo_description">Live demo: the Library screen is shown. The add-paper button is tapped, the New paper dialog opens, a paper name is typed, and Save is tapped. The new paper appears in the library as an empty paper, with the card hint and its first-question action.</string>
 
     <!-- Name of an existing paper shown on the library screen. -->
     <string name="demo_create_paper_existing_paper">General Science</string>
 
-    <!-- Meta line for the existing paper (question count). -->
-    <string name="demo_create_paper_existing_meta">12 questions</string>
-
     <!-- The paper name typed into the New paper dialog. -->
     <string name="demo_create_paper_name_value">Biology</string>
-
-    <!-- Placeholder shown in the name field before typing. -->
-    <string name="demo_create_paper_name_hint">e.g. Biology</string>
-
-    <!-- Meta line for the newly created paper. -->
-    <string name="demo_create_paper_new_meta">0 questions</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -41,6 +42,11 @@ class WhatsNewTestSetupDemoParityTest {
             scene.contains("R.string.test_setup_type_random")
         )
         assertTrue(
+            "the scene must use the real Start a test sheet's chips",
+            scene.contains("groupedTestTypes().mocks.forEach") &&
+                scene.contains("testTypeLabelRes(candidate)")
+        )
+        assertTrue(
             "the scene must use the real Length label",
             scene.contains("R.string.test_setup_length")
         )
@@ -59,6 +65,106 @@ class WhatsNewTestSetupDemoParityTest {
     }
 
     @Test
+    fun theLengthControlMatchesTheRealSheet() {
+        val scene = source("TestSetupDemo.kt")
+        // The real control is the sheet's slider over its own presets. The
+        // invented "10" chip offered a length the app cannot select.
+        assertTrue(
+            "the length control must be driven by the real TestPlan presets",
+            scene.contains("TestPlan.PRESETS.forEach")
+        )
+        assertTrue(
+            "the length control must draw the real slider",
+            scene.contains("Slider(")
+        )
+        assertTrue(
+            "the slider must run over the sheet's selectable lengths",
+            scene.contains("TestPlan.LENGTHS.indexOf(count)")
+        )
+        assertFalse(
+            "the scene must not offer the invented 10-question length",
+            scene.contains("""Text("10")""") || scene.contains("""count == 10""")
+        )
+        // A preset is a real demo target, so the finger picks a real length.
+        assertTrue(
+            "a real length preset must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_COUNT_PRESET)")
+        )
+    }
+
+    @Test
+    fun thePracticeRowIsEmptyOnEntry() {
+        val scene = source("TestSetupDemo.kt")
+        // The real practice row shows no chip unless the practice types are
+        // expanded or one of them is the selected type.
+        assertFalse(
+            "the practice row must not show an unselected Mistakes chip",
+            scene.contains("FilterChip(\n                    selected = false")
+        )
+        assertTrue(
+            "the scene must keep the practice group label and its More action",
+            scene.contains("R.string.test_ux_group_practice") &&
+                scene.contains("R.string.test_ux_practice_more")
+        )
+    }
+
+    @Test
+    fun theConditionsPreviewAndActionsMatchTheRealSheet() {
+        val scene = source("TestSetupDemo.kt")
+        // The five condition lines come from the real sheet's own helper.
+        assertTrue(
+            "the conditions must come from the real examConditionLines helper",
+            scene.contains("examConditionLines(")
+        )
+        assertTrue(
+            "the scene must render every line the helper returns",
+            scene.contains(".forEach { line ->")
+        )
+        assertTrue(
+            "the sheet title must use the real conditions title",
+            scene.contains("R.string.test_ux_conditions_title")
+        )
+        // The preview sentence: type · count · minutes · comparability.
+        assertTrue(
+            "the preview sentence must use the real count plural",
+            scene.contains("R.plurals.test_setup_count_label")
+        )
+        assertTrue(
+            "the preview sentence must use the real minutes label",
+            scene.contains("R.string.test_setup_minutes_label")
+        )
+        assertTrue(
+            "the preview sentence must name the comparability",
+            scene.contains("R.string.test_preview_comparable")
+        )
+        // The two actions the real sheet shows at the bottom, in order.
+        assertTrue(
+            "Start must come before Cancel in the sheet",
+            scene.indexOf("demoTarget(targets, TARGET_START)") <
+                scene.indexOf("R.string.cancel")
+        )
+        assertTrue(
+            "the sheet must offer the settings link",
+            scene.contains("R.string.test_ux_condition_settings")
+        )
+    }
+
+    @Test
+    fun theTitleUsesTheRealTitleMediumStyle() {
+        val scene = source("TestSetupDemo.kt")
+        // The real sheet's title is titleMedium, not titleLarge with a weight.
+        assertTrue(
+            "the title must use titleMedium",
+            scene.contains("stringResource(R.string.test_setup_title),\n                    style = MaterialTheme.typography.titleMedium")
+        )
+        assertFalse(
+            "the title must not stay titleLarge with a SemiBold weight",
+            scene.contains("MaterialTheme.typography.titleLarge") ||
+                scene.contains("FontWeight.SemiBold")
+        )
+    }
+
+    @Test
     fun theSceneTargetsStartAndDeclaresAFinalFrame() {
         val scene = source("TestSetupDemo.kt")
         assertTrue(
@@ -66,6 +172,14 @@ class WhatsNewTestSetupDemoParityTest {
             scene.contains("demoTarget(targets, TARGET_START)")
         )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
+        assertTrue(
+            "the script must play the choices half first",
+            scene.contains("pane = SetupPane.CHOICES")
+        )
+        assertTrue(
+            "the script must then play the conditions half",
+            scene.contains("pane = SetupPane.CONDITIONS")
+        )
     }
 
     @Test

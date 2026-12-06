@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,21 +10,37 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueryStats
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,15 +76,23 @@ private const val TARGET_IMPORT_DRAWER = "importDrawer"
 private const val TARGET_IMPORT = "import"
 
 /**
+ * Which half of the real import preview the scene shows. The real screen is
+ * one scrolling column: the paper-details form first, then the preview rows.
+ * A single scene that draws both is roughly twice the stage height, so the
+ * scene plays the two halves as two states, in the same order.
+ */
+private enum class PreviewPane { FORM, ROWS }
+
+/**
  * The import flow, played as a scene a script loops through.
  *
  * From the main Library screen, the learner opens the menu, taps Import, picks a
  * file, and lands on the import preview screen. The preview shows the paper
  * details, a large-bank notice, and the rows that will be imported with their
  * counts and badges, so they know what will happen before anything is added.
- * Tapping Import adds the new questions and shows the completion report. Backup
- * ZIP files are not imported from this screen. No real file picker runs in this
- * demo.
+ * Tapping Import adds the new questions and shows the completion report with its
+ * follow-up actions. Backup ZIP files are not imported from this screen. No real
+ * file picker runs in this demo.
  *
  * The scene uses the same strings the real screens use for their labels, notice,
  * badges, and report lines, drawn with the app's theme tokens so it reads in
@@ -80,15 +106,18 @@ internal fun ImportPreviewDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var drawerOpen by remember { mutableStateOf(false) }
     var showPreview by remember { mutableStateOf(false) }
+    var pane by remember { mutableStateOf(PreviewPane.FORM) }
     var importing by remember { mutableStateOf(false) }
     var reportOpen by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the import finished and the report is shown.
+            // The explanatory frame: the import finished and the report is
+            // shown, with its follow-up actions.
             drawerOpen = false
             showPreview = true
+            pane = PreviewPane.ROWS
             importing = false
             reportOpen = true
             finger.hide()
@@ -96,6 +125,7 @@ internal fun ImportPreviewDemo(active: Boolean, modifier: Modifier = Modifier) {
         script = {
             drawerOpen = false
             showPreview = false
+            pane = PreviewPane.FORM
             importing = false
             reportOpen = false
             finger.hide()
@@ -113,16 +143,20 @@ internal fun ImportPreviewDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             drawerOpen = false
             delay(350)
-            // 4. A file is picked and the preview screen opens.
+            // 4. A file is picked and the preview opens on the paper details.
             showPreview = true
+            pane = PreviewPane.FORM
+            delay(1000)
+            // 5. The rows the preview lists.
+            pane = PreviewPane.ROWS
             delay(900)
-            // 5. Review the preview, then tap Import.
+            // 6. Review the preview, then tap Import.
             finger.moveTo(targets.center(TARGET_IMPORT))
             delay(350)
             finger.tap()
             importing = true
             delay(700)
-            // 6. The import completes and the report opens.
+            // 7. The import completes and the report opens.
             importing = false
             reportOpen = true
             delay(2200)
@@ -135,12 +169,13 @@ internal fun ImportPreviewDemo(active: Boolean, modifier: Modifier = Modifier) {
         if (!showPreview) {
             LibraryFakeScreen(targets = targets)
             if (drawerOpen) {
-                DrawerFakeOverlay(targets = targets)
+                ImportDrawerOverlay(targets = targets)
             }
         } else {
             ImportPreviewFakeScreen(
-                targets = targets,
-                importing = importing
+                pane = pane,
+                importing = importing,
+                targets = targets
             )
             if (reportOpen) {
                 ReportOverlay()
@@ -159,7 +194,7 @@ private fun LibraryFakeScreen(targets: DemoTargets) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(64.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -188,55 +223,17 @@ private fun LibraryFakeScreen(targets: DemoTargets) {
         HorizontalDivider()
 
         Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            // A paper card, so the screen reads as the real library.
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.demo_import_preview_library_paper_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.demo_import_preview_library_paper_meta),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = stringResource(R.string.study),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = stringResource(R.string.start_test),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            // The first paper is the real library card, so the entry point
+            // reads like the shipped screen: Study and Test are the card's own
+            // labelled buttons, and the rest of the row is icon-only.
+            LibraryPaperCard(
+                nameRes = R.string.demo_import_preview_library_paper_name,
+                metaRes = R.string.demo_import_preview_library_paper_meta
+            )
 
             Spacer(Modifier.height(12.dp))
 
+            // A second paper, so the screen reads as a library.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -261,10 +258,109 @@ private fun LibraryFakeScreen(targets: DemoTargets) {
     }
 }
 
+/** The real library paper card, so Import's entry point is the shipped one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryPaperCard(
+    nameRes: Int,
+    metaRes: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(nameRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(metaRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Visibility,
+                        contentDescription = stringResource(R.string.show_categories)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = stringResource(R.string.manage)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary
+                )
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.study))
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Button(onClick = {}) {
+                    Icon(Icons.Default.FactCheck, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_test))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.FileDownload,
+                        contentDescription = stringResource(R.string.export)
+                    )
+                }
+                Button(onClick = {}) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.of_browse))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_question)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.CreateNewFolder,
+                        contentDescription = stringResource(R.string.add_category)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.of_more_actions)
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** The drawer overlay, showing the Import entry point like the real app. */
 @Composable
-private fun DrawerFakeOverlay(targets: DemoTargets) {
-    Row(modifier = Modifier.fillMaxSize()) {
+private fun ImportDrawerOverlay(targets: DemoTargets) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
                 .fillMaxHeight()
@@ -280,9 +376,22 @@ private fun DrawerFakeOverlay(targets: DemoTargets) {
                     modifier = Modifier.padding(16.dp)
                 )
                 HorizontalDivider()
-                DrawerRow(icon = { Icon(Icons.Default.History, contentDescription = null) }, label = stringResource(R.string.history))
-                DrawerRow(icon = { Icon(Icons.Default.QueryStats, contentDescription = null) }, label = stringResource(R.string.stats))
-                DrawerRow(icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = stringResource(R.string.settings))
+                // The real drawer's destinations, in their shipped order, with
+                // the real drawer's own icons.
+                ImportDrawerRow(R.string.history, Icons.Default.History)
+                ImportDrawerRow(R.string.sessions, Icons.Default.DateRange)
+                ImportDrawerRow(R.string.stats, Icons.Default.QueryStats)
+                ImportDrawerRow(R.string.bookmarks, Icons.Default.Bookmark)
+                ImportDrawerRow(R.string.tags_screen_title, Icons.Default.Sell)
+                ImportDrawerRow(R.string.search, Icons.Default.Search)
+                ImportDrawerRow(R.string.passages, Icons.AutoMirrored.Filled.Notes)
+                ImportDrawerRow(R.string.settings, Icons.Default.Settings)
+                ImportDrawerRow(R.string.ai_schemas, Icons.AutoMirrored.Filled.Notes)
+                HorizontalDivider()
+                ImportDrawerRow(
+                    R.string.demo_import_preview_library_paper_name,
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight
+                )
                 Spacer(Modifier.weight(1f))
                 HorizontalDivider()
                 Row(
@@ -317,29 +426,36 @@ private fun DrawerFakeOverlay(targets: DemoTargets) {
 }
 
 @Composable
-private fun DrawerRow(icon: @Composable () -> Unit, label: String) {
+private fun ImportDrawerRow(@StringRes labelRes: Int, icon: ImageVector) {
     Row(
+        // The real drawer's rows are 48dp tall and its list scrolls. Drawn
+        // tighter here, so every destination fits the stage at once and the
+        // Import action below them stays on screen with no scroll.
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        icon()
+        Icon(icon, contentDescription = null)
         Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
 /** The import preview screen, laid out like the real Import screen. */
 @Composable
-private fun ImportPreviewFakeScreen(targets: DemoTargets, importing: Boolean) {
+private fun ImportPreviewFakeScreen(
+    pane: PreviewPane,
+    importing: Boolean,
+    targets: DemoTargets
+) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Top bar, like the real Import screen.
+        // Top bar, like the real Import screen's TopAppBar.
         Surface(color = MaterialTheme.colorScheme.surface) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(64.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -359,123 +475,167 @@ private fun ImportPreviewFakeScreen(targets: DemoTargets, importing: Boolean) {
         }
         HorizontalDivider()
 
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                text = stringResource(R.string.paper_details),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = stringResource(R.string.demo_import_preview_paper_name),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.paper_title)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = stringResource(R.string.demo_import_preview_description),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.description_optional)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = "30",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.duration_min)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = "0.25",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.negative_marking)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = stringResource(R.string.demo_import_preview_category_name),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.category_name_for_all_questions)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.import_large_bank_notice, 20, 240),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(10.dp)
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = pluralStringResource(R.plurals.import_preview_new_count, 1, 1),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Spacer(Modifier.height(4.dp))
-            PreviewRow(
-                label = stringResource(R.string.demo_import_preview_question_new),
-                value = stringResource(R.string.demo_import_preview_option_new),
-                badges = emptyList(),
-                dimmed = false
-            )
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.import_preview_duplicate_count, 1),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = stringResource(R.string.matched_by_question_text_options),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            PreviewRow(
-                label = stringResource(R.string.demo_import_preview_question_duplicate),
-                value = null,
-                badges = listOf(
-                    R.string.r2_import_badge_flashcard,
-                    R.string.r2_import_badge_duplicate
-                ),
-                dimmed = true
-            )
-
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = {},
-                enabled = !importing,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .demoTarget(targets, TARGET_IMPORT)
-            ) {
-                Text(
-                    text = if (importing) {
-                        stringResource(R.string.demo_import_preview_button_importing)
-                    } else {
-                        stringResource(R.string.demo_import_preview_button_label)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            when (pane) {
+                // The form half: the paper details the learner can still edit.
+                PreviewPane.FORM -> {
+                    Text(
+                        text = stringResource(R.string.paper_details),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = stringResource(R.string.demo_import_preview_paper_name),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.paper_title)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = stringResource(R.string.demo_import_preview_description),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.description_optional)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = "30",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.duration_min)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = "0.25",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.negative_marking)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = stringResource(R.string.demo_import_preview_category_name),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.category_name_for_all_questions)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(Modifier.weight(1f))
+
+                    // A large bank previews its first rows only; the whole file
+                    // still imports.
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.import_large_bank_notice, 20, 240),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {},
+                        enabled = !importing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .demoTarget(targets, TARGET_IMPORT)
+                    ) {
+                        Text(
+                            text = if (importing) {
+                                stringResource(R.string.demo_import_preview_button_importing)
+                            } else {
+                                stringResource(R.string.demo_import_preview_button_label)
+                            }
+                        )
+                    }
+                }
+
+                // The rows half: the counts, the badges and every option of the
+                // sample questions, with the real tick and circle marks.
+                PreviewPane.ROWS -> {
+                    Text(
+                        text = pluralStringResource(R.plurals.import_preview_new_count, 1, 1),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    PreviewRow(
+                        label = stringResource(R.string.demo_import_preview_question_new),
+                        options = listOf(
+                            R.string.demo_import_preview_option_new_a,
+                            R.string.demo_import_preview_option_new_b,
+                            R.string.demo_import_preview_option_new_c,
+                            R.string.demo_import_preview_option_new_d
+                        ),
+                        correctIndex = 0,
+                        badges = emptyList(),
+                        dimmed = false
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.import_preview_duplicate_count, 1),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = stringResource(R.string.matched_by_question_text_options),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    PreviewRow(
+                        label = stringResource(R.string.demo_import_preview_question_duplicate),
+                        options = listOf(
+                            R.string.demo_import_preview_option_duplicate_a,
+                            R.string.demo_import_preview_option_duplicate_b,
+                            R.string.demo_import_preview_option_duplicate_c,
+                            R.string.demo_import_preview_option_duplicate_d
+                        ),
+                        correctIndex = 0,
+                        badges = listOf(
+                            R.string.r2_import_badge_flashcard,
+                            R.string.r2_import_badge_duplicate
+                        ),
+                        dimmed = true
+                    )
+
+                    Spacer(Modifier.weight(1f))
+                    Button(
+                        onClick = {},
+                        enabled = !importing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .demoTarget(targets, TARGET_IMPORT)
+                    ) {
+                        Text(
+                            text = if (importing) {
+                                stringResource(R.string.demo_import_preview_button_importing)
+                            } else {
+                                stringResource(R.string.demo_import_preview_button_label)
+                            }
+                        )
+                    }
+                }
             }
         }
     }
@@ -516,6 +676,18 @@ private fun ReportOverlay() {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))
+                // The follow-up actions the real report offers for a paper it
+                // can name, then the single OK action.
+                listOf(
+                    R.string.of_study_now,
+                    R.string.of_take_test,
+                    R.string.of_open_paper
+                ).forEach { actionRes ->
+                    TextButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(actionRes))
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = {}) {
                         Text(stringResource(R.string.ok))
@@ -526,11 +698,16 @@ private fun ReportOverlay() {
     }
 }
 
-/** One question row in the preview, with its badges. */
+/**
+ * One question row in the preview, with its badges and every option listed the
+ * way the real row lists them: a tick on the correct option, a circle on the
+ * rest. The Delete and Edit actions are 48 dp boxes, as the real IconButtons.
+ */
 @Composable
 private fun PreviewRow(
     label: String,
-    value: String?,
+    options: List<Int>,
+    correctIndex: Int,
     badges: List<Int>,
     dimmed: Boolean
 ) {
@@ -541,7 +718,7 @@ private fun PreviewRow(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = label,
@@ -560,30 +737,36 @@ private fun PreviewRow(
                         )
                     }
                 }
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.remove_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp).size(18.dp)
-                )
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp).size(18.dp)
-                )
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.remove_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            if (value != null) {
-                Spacer(Modifier.height(4.dp))
-                Row {
+            options.forEachIndexed { index, optionRes ->
+                val isCorrect = index == correctIndex
+                Row(modifier = Modifier.padding(vertical = 1.dp)) {
                     Text(
-                        text = "✓",
-                        color = MaterialTheme.colorScheme.primary,
+                        text = if (isCorrect) "✓" else "○",
+                        color = if (isCorrect) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         modifier = Modifier.width(18.dp),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = if (isCorrect) FontWeight.Bold else FontWeight.Normal
                     )
                     Text(
-                        text = value,
+                        text = stringResource(optionRes),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

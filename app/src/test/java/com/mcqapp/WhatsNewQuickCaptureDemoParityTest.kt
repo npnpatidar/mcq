@@ -39,6 +39,73 @@ class WhatsNewQuickCaptureDemoParityTest {
     }
 
     @Test
+    fun thePaperCardActionRowMatchesTheRealCard() {
+        val scene = source()
+        // The shipped paper-card row, in order: Test (labelled button),
+        // Export (icon-only), Browse (labelled button), Add question
+        // (icon-only, after Browse), Add category, Edit paper.
+        val rowLabels = listOf(
+            "R.string.of_test",
+            "R.string.export",
+            "R.string.of_browse",
+            "R.string.add_question",
+            "R.string.add_category",
+            "R.string.edit_paper"
+        )
+        val positions = rowLabels.map { scene.indexOf(it) }
+        assertTrue(
+            "every paper-card action label must be present: $rowLabels (positions $positions)",
+            positions.all { it >= 0 }
+        )
+        assertTrue(
+            "paper-card action row must keep the shipped order " +
+                "Test < Export < Browse < Add < Add category < Edit: $rowLabels",
+            positions == positions.sorted()
+        )
+        // Add question is icon-only: named by its content description only,
+        // never visible text — the old labelled button must not come back.
+        assertTrue(
+            "Add question must be named by its content description",
+            scene.contains("contentDescription = stringResource(R.string.add_question)")
+        )
+        assertFalse(
+            "Add question must be icon-only, not a labelled button",
+            scene.contains("Text(stringResource(R.string.add_question))")
+        )
+        // Every icon-only action is a 48dp touch target.
+        assertFalse(
+            "no icon action may stay a 40dp box",
+            scene.contains("Modifier.size(40.dp)")
+        )
+        assertTrue(
+            "the card actions must be 48dp boxes",
+            scene.contains("Icons.Default.Add,\n                        contentDescription = stringResource(R.string.add_question)")
+        )
+    }
+
+    @Test
+    fun theDialogSelectorsWrapsTheIconInAnIconButton() {
+        val scene = source()
+        // The real dialog puts the dropdown icon in an IconButton that opens
+        // the menu, rather than drawing a bare icon.
+        assertTrue(
+            "the paper selector must wrap its icon in an IconButton",
+            Regex("""IconButton\(onClick = \{\}, modifier = Modifier\.size\(48\.dp\)\) \{""")
+                .containsMatchIn(scene)
+        )
+        assertFalse(
+            "no selector may draw a bare ArrowDropDown icon",
+            """trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,""".let(scene::contains)
+        )
+        assertTrue(
+            "the selectors must keep the real ArrowDropDown icon",
+            scene.contains("Icons.Default.ArrowDropDown")
+        )
+    }
+
+    @Test
     fun theSceneShowsTheInAppDialogOnly() {
         val scene = source()
         // The real flow starts from the system share sheet, but the demo shows

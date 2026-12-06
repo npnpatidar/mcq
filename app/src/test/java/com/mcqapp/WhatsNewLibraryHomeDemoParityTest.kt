@@ -125,6 +125,113 @@ class WhatsNewLibraryHomeDemoParityTest {
     }
 
     @Test
+    fun theDrawerMatchesTheRealNavigationDrawer() {
+        val scene = source("LibraryHomeDemo.kt")
+        // LibraryDrawer's header is "Menu", never the app name.
+        assertTrue(
+            "the drawer header must be the real Menu label",
+            scene.contains("text = stringResource(R.string.menu)")
+        )
+        assertFalse(
+            "the app name must appear once only (the top bar), never as the drawer header",
+            """R\.string\.mcq_app""".toRegex().findAll(scene).count() != 1
+        )
+        // The real drawer rows, in their shipped order, each with the icon the
+        // real LibraryDrawer draws for it. Source order is the visual order.
+        val rows = listOf(
+            "R.string.history",
+            "R.string.sessions",
+            "R.string.stats",
+            "R.string.bookmarks",
+            "R.string.tags_screen_title",
+            "R.string.search",
+            "R.string.passages",
+            "R.string.settings",
+            "R.string.ai_schemas"
+        )
+        val labelPositions = rows.map { scene.indexOf(it) }
+        assertTrue(
+            "every real drawer row label must be present: $rows (positions $labelPositions)",
+            labelPositions.all { it >= 0 }
+        )
+        assertTrue(
+            "drawer rows must keep the shipped order History < Sessions < Stats < " +
+                "Bookmarks < Tags < Search < Passages < Settings < AI schemas",
+            labelPositions == labelPositions.sorted()
+        )
+        // The three rows the demo used to draw with the wrong icons: the real
+        // drawer's own icons, pinned per row.
+        assertTrue(
+            "the History row must use the real History icon",
+            scene.contains("DrawerRow(R.string.history, Icons.Default.History)")
+        )
+        assertTrue(
+            "the Statistics row must use the real QueryStats icon",
+            scene.contains("DrawerRow(R.string.stats, Icons.Default.QueryStats)")
+        )
+        assertTrue(
+            "the Settings row must use the real Settings icon",
+            scene.contains("DrawerRow(R.string.settings, Icons.Default.Settings)")
+        )
+        // The drawer lists the papers before Import, then Import itself.
+        assertTrue(
+            "a paper row must sit before the drawer's Import action",
+            scene.indexOf("R.string.demo_library_home_paper_name") <
+                scene.indexOf("demoTarget(targets, TARGET_IMPORT)")
+        )
+    }
+
+    @Test
+    fun thePaperCardMirrorsTheRealCardSummaryAndTargets() {
+        val scene = source("LibraryHomeDemo.kt")
+        // The real card's summary line is built from the plural and the minute
+        // term, never from a hardcoded demo meta string.
+        assertTrue(
+            "the card summary must use the real question plural",
+            scene.contains("R.plurals.r2_lib_questions_count")
+        )
+        assertTrue(
+            "the card summary must use the real minutes string",
+            scene.contains("R.string.r2_lib_minutes, minutes")
+        )
+        val metaKeys = stringKeys("src/main/res/values/strings_demo_library_home.xml")
+        assertFalse(
+            "no hardcoded demo paper-meta string may remain",
+            metaKeys.contains("demo_library_home_paper_meta") ||
+                metaKeys.contains("demo_library_home_paper_meta_2")
+        )
+        // The real card's 16dp body padding and 48dp icon actions: the repo's
+        // own accessibility rule rejects a touch target below 48dp.
+        assertTrue(
+            "the card body must use the real 16dp padding",
+            scene.contains("Modifier.padding(16.dp)")
+        )
+        assertFalse(
+            "no icon action may stay a 40dp box",
+            scene.contains("Modifier.size(40.dp)")
+        )
+        // The add-paper action is the real FAB, and the list carries the real
+        // scroll padding so the FAB never covers a row.
+        assertTrue(
+            "the add action must be a FloatingActionButton",
+            scene.contains("FloatingActionButton(")
+        )
+        assertTrue(
+            "the list must carry the real 88dp bottom padding",
+            scene.contains("bottom = 88.dp")
+        )
+        // The real list opens with the daily-goal gauge and the saved-test card.
+        assertTrue(
+            "the list must draw the real daily-goal gauge",
+            scene.contains("DailyGoalIndicator(")
+        )
+        assertTrue(
+            "the list must draw the real unfinished-test card",
+            scene.contains("UnfinishedTestCard(")
+        )
+    }
+
+    @Test
     fun theSceneTargetsTheStudyAction() {
         val scene = source("LibraryHomeDemo.kt")
         assertTrue(

@@ -1,9 +1,6 @@
 <resources>
     <string name="demo_library_home_title">Your library home</string>
-    <string name="demo_library_home_body">Your papers live on the Library screen. Open a paper to study or browse it, tap + to add a new paper, and use the menu to import questions.</string>
-    <string name="demo_library_home_demo_description">Animation: the Library home shows paper cards with Study, Test, and Browse actions. A finger taps Study on a paper, taps Browse, taps the + button to add a paper, then opens the menu and taps Import. The last frame leaves the Study action highlighted.</string>
+    <string name="demo_library_home_body">Your papers live on the Library screen. A paper card shows its question count and time, with Study, Test and Browse. Tap + to add a paper, and use the menu to import questions. The menu also opens History, Sessions, Statistics, Bookmarks, Tags, Search, Passages, Settings and AI schemas, and then lists every paper.</string>
+    <string name="demo_library_home_demo_description">Animation: the Library home shows the daily-goal gauge, a saved test, and a paper card with its real counts and actions. A finger taps Study on the paper, taps Browse, taps the + button to add a paper, then opens the menu and taps Import. The menu drawer lists every destination in its real order and then one paper row for the paper list. The last frame leaves the Study action highlighted.</string>
     <string name="demo_library_home_paper_name">General Science</string>
-    <string name="demo_library_home_paper_meta">24 questions • 30 min</string>
-    <string name="demo_library_home_paper_name_2">Indian History</string>
-    <string name="demo_library_home_paper_meta_2">18 questions • 20 min</string>
 </resources>

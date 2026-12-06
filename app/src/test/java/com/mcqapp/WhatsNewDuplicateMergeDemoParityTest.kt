@@ -1,6 +1,7 @@
 package com.mcqapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -165,6 +166,88 @@ class WhatsNewDuplicateMergeDemoParityTest {
         assertTrue(
             "Add must not be a visible top-bar text",
             !scene.contains("Text(stringResource(R.string.add_question))")
+        )
+    }
+
+    @Test
+    fun theFinderDialogDrawsOnlyWhatTheRealFinderDraws() {
+        val scene = source("DuplicateMergeDemo.kt")
+        val dialog = scene.substringAfter("private fun DuplicateDialogFrame(")
+        // No inner scroll: a two-copy group fits without one, and a scroll here
+        // would hand the stage the full content height.
+        assertFalse(
+            "the dialog body must not scroll inside the scene",
+            dialog.contains("verticalScroll(")
+        )
+        // The real finder's dialog has no close control of its own.
+        assertFalse(
+            "the dialog must not draw a Close icon",
+            dialog.contains("Icons.Default.Close")
+        )
+        // The loading state is the spinner alone: no "Loading" word beside it.
+        assertFalse(
+            "the loading state must not draw a Loading word",
+            dialog.contains("R.string.loading")
+        )
+        assertTrue(
+            "the loading state must show only the spinner",
+            dialog.contains("CircularProgressIndicator(")
+        )
+        // The merge label is the keeper's own 24-character preview, with no
+        // "#n" of the scene's own.
+        assertTrue(
+            "the merge label must use the keeper preview string",
+            dialog.contains("R.string.demo_duplicate_merge_keeper_preview")
+        )
+        assertFalse(
+            "the merge label must not prepend a number of its own",
+            dialog.contains("\"#\"")
+        )
+        assertTrue(
+            "the merge label must use the real merge-into string",
+            dialog.contains("R.string.duplicates_merge_history_into")
+        )
+    }
+
+    @Test
+    fun theBrowseFrameFollowsTheRealSearchAndFilterPanel() {
+        val scene = source("DuplicateMergeDemo.kt")
+        val frame = scene.substringAfter("private fun BrowseFrame(")
+        // The real search field carries no leading icon.
+        assertFalse(
+            "the search field must not draw a leading Search icon",
+            frame.contains("Icons.Default.Search")
+        )
+        assertFalse(
+            "the scene must not declare a leadingIcon slot",
+            frame.contains("leadingIcon")
+        )
+        // The chips live inside the collapsible filter panel, behind the filter
+        // toggle, and are the shared real control rather than hand-drawn chips.
+        assertTrue(
+            "the panel must use the shared match-in control",
+            frame.contains("MatchInFilterChips(")
+        )
+        assertFalse(
+            "the scene must not hand-draw its own filter chips",
+            frame.contains("FakeFilterChip")
+        )
+        assertTrue(
+            "the chips must sit behind the filter toggle",
+            frame.contains("if (filtersExpanded)")
+        )
+        assertTrue(
+            "the filter panel must start collapsed, as Browse's does",
+            scene.contains("var filtersExpanded by remember { mutableStateOf(false) }")
+        )
+        assertTrue(
+            "the filter toggle must be a demo target the script taps",
+            frame.contains("demoTarget(targets, TARGET_FILTER_TOGGLE)")
+        )
+        // The question rows use the real card surface, not a tinted one.
+        assertFalse(
+            "the question rows must not pin their own container colour",
+            frame.contains("surfaceContainerLow")
         )
     }
 

@@ -16,20 +16,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -198,23 +199,38 @@ private fun BrowseTopBar() {
                 .padding(8.dp)
                 .size(24.dp)
         )
+        // The paper's own title, as the real bar shows it; the generic Browse
+        // string is only the real screen's fallback.
         Text(
-            text = stringResource(R.string.browse),
+            text = stringResource(R.string.demo_move_position_paper_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        // Browse's normal-mode actions: Add, Duplicates and Select, icon only,
+        // each named for TalkBack by its own string. MoreVert belongs to
+        // selection mode, which this screen is not in.
         Icon(
             imageVector = Icons.Default.Add,
-            contentDescription = null,
+            contentDescription = stringResource(R.string.add_question),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(8.dp)
                 .size(24.dp)
         )
         Icon(
-            imageVector = Icons.Default.MoreVert,
-            contentDescription = null,
+            imageVector = Icons.Default.CopyAll,
+            contentDescription = stringResource(R.string.duplicates_title),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(8.dp)
+                .size(24.dp)
+        )
+        Icon(
+            imageVector = Icons.Default.Checklist,
+            contentDescription = stringResource(R.string.select),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(8.dp)
@@ -237,9 +253,6 @@ private fun BrowseSearchField() {
                 overflow = TextOverflow.Ellipsis
             )
         },
-        leadingIcon = {
-            Icon(imageVector = Icons.Default.Search, contentDescription = null)
-        },
         singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
@@ -247,8 +260,7 @@ private fun BrowseSearchField() {
         colors = OutlinedTextFieldDefaults.colors(
             disabledTextColor = MaterialTheme.colorScheme.onSurface,
             disabledBorderColor = MaterialTheme.colorScheme.outline,
-            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
         enabled = false
     )
@@ -278,28 +290,35 @@ private fun PassageHeader() {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            // Edit icon shown for context (passage header is editable in Browse).
-            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit_passage)
-                )
-            }
-            // Passage header reorder arrows (context): the whole block moves as a
-            // unit. Shown but not interactive in this demo.
-            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Default.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.move_passage_up)
-                )
-            }
-            IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Default.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.move_passage_down)
-                )
-            }
+            // The passage header's own actions, drawn as stand-ins: the finger
+            // is theatre, and a focusable button that does nothing reads as
+            // broken. Edit opens the passage editor, and the two arrows move
+            // the whole passage block, as Browse's header does.
+            FakeRowAction(Icons.Default.Edit, R.string.edit_passage)
+            FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_passage_up)
+            FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_passage_down)
         }
+        Spacer(Modifier.height(4.dp))
+        // The passage body preview the real header draws under its title row.
+        Text(
+            text = stringResource(R.string.demo_move_position_passage_body),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+    }
+}
+
+/** One passage-header action, named for TalkBack by its own string. */
+@Composable
+private fun PassageHeaderAction(icon: ImageVector, @androidx.annotation.StringRes labelRes: Int) {
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(labelRes),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -314,8 +333,9 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
     ) {
         Column(modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.Top) {
+                // The row index is Browse's own "1." format, not a bare number.
                 Text(
-                    text = position.toString(),
+                    text = stringResource(R.string.editor_index, position),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -339,49 +359,26 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.KeyboardArrowUp,
-                        contentDescription = stringResource(R.string.move_up)
-                    )
-                }
-                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.move_down)
-                    )
-                }
-                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.edit_question)
-                    )
-                }
-                // The real move-to-position affordance (same icon/content
-                // description as Browse's row action).
+                FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+                // The real move-to-position affordance (same icon and content
+                // description as Browse's row action), and the one the finger
+                // taps.
                 val moveModifier = if (targets != null) {
-                    Modifier.size(48.dp).demoTarget(targets, TARGET_MOVE_TO_POSITION)
+                    Modifier.size(40.dp).demoTarget(targets, TARGET_MOVE_TO_POSITION)
                 } else {
-                    Modifier.size(48.dp)
+                    Modifier.size(40.dp)
                 }
-                IconButton(onClick = {}, modifier = moveModifier) {
+                Box(modifier = moveModifier, contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.browse_move_to_position)
+                        contentDescription = stringResource(R.string.browse_move_to_position),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.BookmarkBorder,
-                        contentDescription = stringResource(R.string.browse_add_bookmark)
-                    )
-                }
-                IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete_question)
-                    )
-                }
+                FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                FakeRowAction(Icons.Default.Delete, R.string.delete_question)
             }
         }
     }

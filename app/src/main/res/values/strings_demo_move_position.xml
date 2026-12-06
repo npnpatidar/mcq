@@ -17,8 +17,16 @@
          read. -->
     <string name="demo_move_position_demo_description">Live demo: a passage with three questions in Browse. The move-to-position action is tapped on the last question, a dialog shows the allowed position range and a position field, Apply is tapped, and the question moves to the chosen position.</string>
 
+    <!-- The paper the Browse list belongs to: the real top bar shows the
+         paper's own title, not the generic Browse string. -->
+    <string name="demo_move_position_paper_title">Sample Bank — English + हिन्दी</string>
+
     <!-- Sample passage header label shown in the demo (sample passage-1). -->
     <string name="demo_move_position_passage_title">The Water Cycle</string>
+
+    <!-- The passage body preview the real passage header draws below its title
+         row, so a header is not a title with nothing under it. -->
+    <string name="demo_move_position_passage_body">Water leaves the oceans, forms clouds, and falls again as rain or snow. The table lists where each step happens.</string>
 
     <!-- Sample question rows shown in the demo list (real passage-1 members). -->
     <string name="demo_move_position_q1">According to the passage, what keeps the water cycle running?</string>

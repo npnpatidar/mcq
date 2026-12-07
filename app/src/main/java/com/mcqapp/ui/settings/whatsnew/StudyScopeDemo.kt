@@ -186,6 +186,10 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .padding(16.dp)
+                            // The real picker is a dialog the window bounds
+                            // (StudyScopeDialog.kt:94); inside the stage the
+                            // choice list carries its own bound.
+                            .heightIn(max = 400.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
                         Text(
@@ -454,17 +458,19 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
+        // No inner scroll: the card holds the question, its four options and
+        // the Check action, which is content the whole stage can show at once.
+        // The fit measures this card's full height and scales the scene to
+        // the stage, so nothing is cut (WhatsNewScreen.kt, FittedDemo).
         Column(
-            modifier = Modifier
-                .padding(14.dp)
-                .verticalScroll(rememberScrollState())
+            modifier = Modifier.padding(14.dp)
         ) {
             Text(
                 stringResource(R.string.demo_study_scope_card_question),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             // This is Study's own multi-correct sample question, so its rows
             // carry square marks.
             DemoOptionRow(textRes = R.string.demo_study_scope_option_a)
@@ -474,7 +480,7 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
             DemoOptionRow(textRes = R.string.demo_study_scope_option_c)
             Spacer(Modifier.height(8.dp))
             DemoOptionRow(textRes = R.string.demo_study_scope_option_d)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             // The real footer for an unanswered MCQ in simplified mode is a
             // filled Check button (StudyScreen.kt:905-923).
             Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {

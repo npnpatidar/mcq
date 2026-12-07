@@ -80,22 +80,25 @@ internal data class DemoCardDef(
  *
  * ## Scene height rule
  *
- * A scene's content must fit the stage: the stage fits a viewport, never a
- * scene's scroll content. See `FittedDemo`'s KDoc (`WhatsNewScreen.kt`) for
- * the rule and `WhatsNewDemoParityTest` for the guard. A scene that shows a
- * list too long to fit draws a height-bounded viewport around its
- * `verticalScroll`.
+ * A scene's content must fit the stage at a readable scale: the fit measures
+ * the scene's own intrinsic height and scales the whole scene to the stage, so
+ * nothing is clipped. See `FittedDemo`'s KDoc (`WhatsNewScreen.kt`) for the
+ * rule and `WhatsNewDemoParityTest` for the guard. A scene that shows a list
+ * too long to fit keeps its short list inside a height-bounded viewport around
+ * its `verticalScroll`, so its full scroll height stays near the stage height
+ * and it shrinks only a little.
  *
  * ## String rules
  *
  * Each demo owns its string pair: every `demo_<id>_*` name a scene reads is
  * declared in that demo's own `strings_demo_<id>.xml` (and its Hindi pair)
- * and in no other demo's file, which is pinned per card by
- * `WhatsNewDemoParityTest.aCardsThreeStringsLiveInItsOwnDemoFile`. A new
- * card's `demo_<id>_demo_description` opens with "Live demo:" — the wording
- * the 44 released cards use; the seven "Animation:" cards and the two
- * one-off openings are copy in the per-demo string files, which their own
- * area owns.
+ * and in no other demo's file. Both sides are pinned by
+ * `WhatsNewDemoParityTest.everySceneReadsOnlyItsOwnDemoStrings` (the read
+ * side, per scene) and `WhatsNewDemoParityTest.noDemoStringNameIsDeclaredInAnotherDemosFile`
+ * (the declaration side, per name). A new card's `demo_<id>_demo_description`
+ * opens with "Live demo:" — the wording the 44 released cards use; the seven
+ * "Animation:" cards and the two one-off openings are copy in the per-demo
+ * string files, which their own area owns.
  */
 internal fun demoCards(): List<DemoCardDef> = listOf(
     DemoCardDef(

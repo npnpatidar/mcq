@@ -32,4 +32,9 @@
 
     <!-- The question the table belongs to. -->
     <string name="demo_rich_table_cell_question_text">Complete the table for the compound.</string>
+
+    <!-- The category shown on the cell editor's category field. Owned by this
+         demo: the rich_blocks card has its own copy, and a scene reads only
+         the strings its own file declares (WhatsNewDemoParityTest). -->
+    <string name="demo_rich_table_cell_category">Science</string>
 </resources>

@@ -174,7 +174,10 @@ class WhatsNewRichTableCellDemoParityTest {
             "demo_rich_table_cell_col_structure",
             "demo_rich_table_cell_water",
             "demo_rich_table_cell_cell_text",
-            "demo_rich_table_cell_question_text"
+            "demo_rich_table_cell_question_text",
+            // The category field's value is this demo's own string: the
+            // rich_blocks card keeps its own copy of the same word.
+            "demo_rich_table_cell_category"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

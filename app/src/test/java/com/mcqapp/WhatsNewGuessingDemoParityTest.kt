@@ -72,6 +72,33 @@ class WhatsNewGuessingDemoParityTest {
     }
 
     @Test
+    fun theNextTapShowsTheRealAdvance() {
+        val scene = demo()
+        // The real Next writes the review and pulls the next card
+        // (StudyViewModel.next()). The scene must answer the tap with the
+        // same effect: the result card clears, the guess flag resets, the
+        // footer flips back to the pre-reveal Guess + Check state, and the
+        // reviewed tally grows.
+        assertTrue(
+            "the Next tap must clear the result state",
+            scene.contains("selected = emptySet()") && scene.contains("revealed = false")
+        )
+        assertTrue(
+            "the Next tap must reset the guess flag, like a fresh card",
+            scene.contains("guessOn = false")
+        )
+        assertTrue(
+            "the Next tap must grow the reviewed tally, like the real next()",
+            scene.contains("reviewed = 1")
+        )
+        assertTrue(
+            "the stats row must read the real tally string with its state",
+            scene.contains("StudyHeaderChrome(reviewed = reviewed)") &&
+                scene.contains("stringResource(R.string.reviewed_this_session, reviewed)")
+        )
+    }
+
+    @Test
     fun theResultIntervalIsPlausibleForAnAgainCard() {
         val scene = demo()
         val hi = File("src/main/res/values-hi/strings_demo_guessing_hi.xml").readText()

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,28 +59,33 @@ private const val TARGET_GRADE_GOOD = "grade-good"
  *
  * The script follows that path. The end frame holds the revealed state with
  * the grade row visible, so the scene still explains the feature when it is
- * not running. The finger is theatre and never dispatches a touch; the script
- * drives the scene's own state.
+ * not running. Grading is a real write in the app (StudyViewModel.grade), so
+ * the Good tap is answered with the same effect the real row produces: the
+ * next card arrives unrevealed, the footer offers Show answer again, and the
+ * reviewed tally grows by one. The finger is theatre and never dispatches a
+ * touch; the script drives the scene's own state.
  */
 @Composable
 internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     var revealed by remember { mutableStateOf(false) }
-    var selectedGrade by remember { mutableStateOf<ReviewGrade?>(null) }
+    // How many cards the sitting has reviewed so far; grading writes the
+    // review and pulls the next card, so the tally grows on that tap.
+    var reviewed by remember { mutableIntStateOf(0) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             revealed = true
-            selectedGrade = ReviewGrade.GOOD
+            reviewed = 0
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the unanswered card, on the main
             // Study screen.
             revealed = false
-            selectedGrade = null
+            reviewed = 0
             finger.hide()
             delay(1100)
             // 1. Read the question, then reveal the answer.
@@ -89,10 +95,16 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
             finger.tap()
             revealed = true
             delay(1600)
-            // 2. Grade the recall as Good.
+            // 2. Grade the recall as Good. The real tap writes the review
+            // and pulls the next card (StudyViewModel.grade), so the scene
+            // answers it with the same visible effect: the card comes back
+            // unrevealed, the footer offers Show answer again, and the
+            // reviewed tally grows by one. There is no result card here — a
+            // self-graded card earns no verdict.
             finger.moveTo(targets.center(TARGET_GRADE_GOOD))
             finger.tap()
-            selectedGrade = ReviewGrade.GOOD
+            revealed = false
+            reviewed = 1
             delay(1800)
             finger.hide()
             delay(700)
@@ -101,7 +113,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DemoStudyHeader()
+            DemoStudyHeader(reviewed = reviewed)
 
             Column(
                 modifier = Modifier
@@ -180,13 +192,11 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeButton(
                             grade = ReviewGrade.AGAIN,
-                            selected = selectedGrade == ReviewGrade.AGAIN,
                             preview = IntervalFormat.format(10 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
                         DemoGradeButton(
                             grade = ReviewGrade.HARD,
-                            selected = selectedGrade == ReviewGrade.HARD,
                             preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
@@ -195,7 +205,6 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeButton(
                             grade = ReviewGrade.GOOD,
-                            selected = selectedGrade == ReviewGrade.GOOD,
                             preview = IntervalFormat.format(4 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier
                                 .weight(1f)
@@ -203,7 +212,6 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         )
                         DemoGradeButton(
                             grade = ReviewGrade.EASY,
-                            selected = selectedGrade == ReviewGrade.EASY,
                             preview = IntervalFormat.format(7 * 24 * 60 * 60 * 1000L),
                             modifier = Modifier.weight(1f)
                         )
@@ -221,7 +229,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
  * visual only; the real screen owns the behaviour.
  */
 @Composable
-private fun DemoStudyHeader(modifier: Modifier = Modifier) {
+private fun DemoStudyHeader(reviewed: Int, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -278,7 +286,7 @@ private fun DemoStudyHeader(modifier: Modifier = Modifier) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.reviewed_this_session, 0),
+                        text = stringResource(R.string.reviewed_this_session, reviewed),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -325,23 +333,22 @@ private fun DemoStudyHeader(modifier: Modifier = Modifier) {
 
 /**
  * One grade button, drawn with the same role pair the real Study grade buttons
- * use. The scene never dispatches a click; selection is a visual moment the
- * script drives.
+ * use: the palette's own container and text, solid, because the real row has
+ * no selected state (StudyScreen.kt, GradeButton). The scene never dispatches
+ * a click; the script drives the session's advance instead.
  */
 @Composable
 private fun DemoGradeButton(
     grade: ReviewGrade,
-    selected: Boolean,
     preview: String,
     modifier: Modifier = Modifier
 ) {
     val palette = gradePaletteFor(grade, MaterialTheme.colorScheme)
-    val container = if (selected) palette.container else palette.container.copy(alpha = 0.88f)
     Button(
         onClick = {},
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(
-            containerColor = container,
+            containerColor = palette.container,
             contentColor = palette.onContainer
         ),
         contentPadding = ButtonDefaults.ContentPadding

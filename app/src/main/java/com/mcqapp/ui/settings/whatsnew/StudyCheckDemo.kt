@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,18 +100,22 @@ private val DEMO_OPTIONS = listOf(
 internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    // The options the learner has picked, and whether Check has been tapped.
+    // The options the learner has picked, whether Check has been tapped, and
+    // how many cards this sitting has reviewed so far.
     var selected by remember { mutableStateOf(setOf<String>()) }
     var checked by remember { mutableStateOf(false) }
+    var reviewed by remember { mutableIntStateOf(0) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the answer checked on the real study screen,
             // so a parked stage shows the verdict and the "Next in ..." line the
-            // learner sees after Check.
+            // learner sees after Check. Next has not been tapped yet, so the
+            // tally still reads 0, exactly as the real header does here.
             selected = setOf("B", "C")
             checked = true
+            reviewed = 0
             finger.hide()
         },
         script = {
@@ -119,6 +124,7 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
             // read before anything moves.
             selected = emptySet()
             checked = false
+            reviewed = 0
             finger.hide()
             delay(1100)
             // 1. Pick option B.
@@ -139,13 +145,18 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
             checked = true
             // Hold on the result so the verdict and "Next in ..." line can be read.
             delay(2400)
-            // 4. Move on to the next card.
+            // 4. Move on to the next card. The real Next writes the review
+            // and pulls the next card (StudyViewModel.next()), so the scene
+            // answers the tap with the same state change: the result card
+            // clears, the footer returns to Guess + Check on a fresh
+            // unanswered card, and the reviewed tally grows by one.
             finger.moveTo(targets.center(TARGET_ACTION))
             delay(200)
             finger.tap()
-            // The loop resets at the top of the next pass; the tap shows the
-            // intent to move on, just like Next does in Study.
-            delay(500)
+            selected = emptySet()
+            checked = false
+            reviewed = 1
+            delay(1600)
             finger.hide()
             delay(500)
         }
@@ -154,7 +165,7 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             StudyTopBar()
-            SessionStatsRow()
+            SessionStatsRow(reviewed = reviewed)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,7 +256,7 @@ private fun StudyTopBar(modifier: Modifier = Modifier) {
  * so it wears onSurface.
  */
 @Composable
-private fun SessionStatsRow(modifier: Modifier = Modifier) {
+private fun SessionStatsRow(reviewed: Int, modifier: Modifier = Modifier) {
     val sessionMinutes = 0
     val clockColors = clockBandColors()
     val dwellBand = Study.dwellBand(0L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
@@ -265,7 +276,7 @@ private fun SessionStatsRow(modifier: Modifier = Modifier) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.reviewed_this_session, 0),
+                text = stringResource(R.string.reviewed_this_session, reviewed),
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -112,6 +112,30 @@ class WhatsNewStudyScopeDemoParityTest {
     }
 
     @Test
+    fun theStartTapOpensTheFreshSitting() {
+        val scene = source("StudyScopeDemo.kt")
+        // The real confirm stops this sitting and pushes a new study route
+        // for the tag (StudyScreen.kt, onPickTag). The scene must answer the
+        // tap with the same visible effect: the picker closes and the Study
+        // screen shows a fresh sitting.
+        assertTrue(scene.contains("tagScopeStarted = true"))
+        assertTrue("the Start tap must close the picker", scene.contains("dialogOpen = false"))
+        assertTrue(
+            "the fresh sitting must flow into the stats row",
+            scene.contains("StudyStatsRow(freshSitting = tagScopeStarted)")
+        )
+        // The fresh numbers: nothing reviewed and no time on the clock, and
+        // the clock reading follows the fresh flag instead of a literal.
+        assertTrue(scene.contains("val reviewed = if (freshSitting) 0 else 3"))
+        assertTrue(scene.contains("Dwell.format(clockSeconds)"))
+        assertFalse(scene.contains("Dwell.format(18L)"))
+        // The new frame must stay long enough to read, in the scenes' band.
+        val hold = Regex("""tagScopeStarted = true\s*\n\s*delay\((\d+)\)""")
+            .find(scene)?.groupValues?.get(1)?.toInt()
+        assertTrue("the fresh sitting must be held for reading (was $hold)", hold in 900..2000)
+    }
+
+    @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_study_scope.xml")
         val hi = stringKeys("src/main/res/values-hi/strings_demo_study_scope_hi.xml")

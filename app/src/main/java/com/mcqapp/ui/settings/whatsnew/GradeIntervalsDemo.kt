@@ -19,7 +19,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -254,7 +253,10 @@ private fun DemoStudyTopBar(modifier: Modifier = Modifier) {
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
-                    contentDescription = null
+                    // Named exactly as the real Study bar names its overflow
+                    // (StudyScreen.kt:1170), so a screen reader hears the
+                    // action instead of nothing.
+                    contentDescription = stringResource(R.string.suspend_card_actions)
                 )
             }
             Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {

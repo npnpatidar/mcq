@@ -33,16 +33,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
@@ -55,9 +62,6 @@ private const val TARGET_TABLE_OPTION = "table-option"
 
 /** The inserted table block, so the finger can point at the result. */
 private const val TARGET_TABLE_BLOCK = "table-block"
-
-/** Height the scene keeps free under the Add block button while its menu is open. */
-private val BLOCK_MENU_RESERVE = 196.dp
 
 /**
  * Adding a rich block in the main question editor, played as a scene. The demo
@@ -81,6 +85,13 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var menuOpen by remember { mutableStateOf(false) }
     var tableAdded by remember { mutableStateOf(false) }
+    // Where the scene root and the Add block button sit in root coordinates, so
+    // the menu can be anchored to the button instead of pushed in by a reserve
+    // spacer: the button moves with the locale and the text size, and a fixed
+    // offset would leave the menu floating away from it.
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootWidth by remember { mutableIntStateOf(0) }
+    var addButtonBounds by remember { mutableStateOf(Rect.Zero) }
 
     DemoLoop(
         active = active,
@@ -121,7 +132,15 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .demoRoot(targets)
+            .onGloballyPositioned {
+                rootBounds = it.boundsInRoot()
+                rootWidth = it.size.width
+            }
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface
@@ -195,26 +214,40 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // The editor's real "Add block" button, last in the form.
                     OutlinedButton(
                         onClick = {},
-                        modifier = Modifier.demoTarget(targets, TARGET_ADD_BLOCK)
+                        modifier = Modifier
+                            .demoTarget(targets, TARGET_ADD_BLOCK)
+                            .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
                     ) {
                         Text(stringResource(R.string.add_block))
                     }
-
-                    // Room for the popup menu, so it opens under the button
-                    // instead of running past the bottom of the stage.
-                    if (menuOpen) {
-                        Spacer(Modifier.height(BLOCK_MENU_RESERVE))
-                    }
+                    // No reserve spacer: a popup covers the content above its
+                    // anchor, it does not push the form down. The scene keeps
+                    // one natural height with the menu open, so the stage does
+                    // not rescale when the menu appears.
                 }
             }
         }
 
-        // The block menu as a popup card under the Add block button.
-        if (menuOpen) {
+        // The block menu as a popup card above the Add block button, anchored
+        // to the button by measured bounds (the same arithmetic
+        // Modifier.demoRoot uses for the finger): the menu's bottom is the
+        // button's top, so the button stays visible and the menu never runs
+        // past the bottom of the stage.
+        if (menuOpen && addButtonBounds != Rect.Zero) {
+            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
+                rootBounds.width / rootWidth
+            } else {
+                1f
+            }
+            val aboveButtonPx = (rootBounds.bottom - addButtonBounds.top) / scale
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = with(LocalDensity.current) { aboveButtonPx.toDp() }
+                    )
             ) {
                 AddBlockMenuCard(targets = targets)
             }
@@ -392,16 +425,19 @@ private fun InsertedTableBlock() {
         }
         Spacer(Modifier.height(4.dp))
         TableCellRow(
+            row = 1,
             leftRes = R.string.demo_rich_blocks_table_cell_11,
             rightRes = R.string.demo_rich_blocks_table_cell_12
         )
         Spacer(Modifier.height(4.dp))
         TableCellRow(
+            row = 2,
             leftRes = R.string.demo_rich_blocks_table_cell_21,
             rightRes = R.string.demo_rich_blocks_table_cell_22
         )
         Spacer(Modifier.height(4.dp))
         TableCellRow(
+            row = 3,
             leftRes = R.string.demo_rich_blocks_table_cell_31,
             rightRes = R.string.demo_rich_blocks_table_cell_32
         )
@@ -422,22 +458,47 @@ private fun TableToolbarIcon(imageVector: ImageVector, description: String) {
 
 /** One row of the chip grid: two cells, each the same chip. */
 @Composable
-private fun TableCellRow(@StringRes leftRes: Int, @StringRes rightRes: Int) {
+private fun TableCellRow(row: Int, @StringRes leftRes: Int, @StringRes rightRes: Int) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TableCellChip(label = stringResource(leftRes), modifier = Modifier.weight(1f))
+        TableCellChip(
+            row = row,
+            col = 1,
+            label = stringResource(leftRes),
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(4.dp))
-        TableCellChip(label = stringResource(rightRes), modifier = Modifier.weight(1f))
+        TableCellChip(
+            row = row,
+            col = 2,
+            label = stringResource(rightRes),
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
-/** One cell chip, the same component every cell uses. */
+/**
+ * One cell chip, the same component every cell uses.
+ *
+ * The chip speaks its position and its preview for a screen reader, exactly as
+ * the editor's own cell chip names itself (BlockListEditor.kt:687-709): the
+ * text alone says nothing about where in the table the cell sits.
+ */
 @Composable
-private fun TableCellChip(label: String, modifier: Modifier = Modifier) {
+private fun TableCellChip(row: Int, col: Int, label: String, modifier: Modifier = Modifier) {
+    val emptyLabel = stringResource(R.string.table_cell_empty)
+    val chipDescription = stringResource(
+        R.string.table_cell_chip_cd,
+        row,
+        col,
+        label.ifBlank { emptyLabel }
+    )
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = chipDescription
+        }
     ) {
         Text(
             text = label,

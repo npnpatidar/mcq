@@ -31,4 +31,9 @@
 
     <!-- वह सवाल जिसका यह तालिका हिस्सा है। -->
     <string name="demo_rich_table_cell_question_text">यौगिक के लिए तालिका पूरी करें।</string>
+
+    <!-- सेल संपादक के श्रेणी फ़ील्ड पर दिखने वाली श्रेणी। यह डेमो की अपनी:
+         रिच_ब्लॉक्स कार्ड की अपनी प्रति है, और एक दृश्य केवल अपनी फ़ाइल में
+         लिखे नाम पढ़ता है (WhatsNewDemoParityTest)। -->
+    <string name="demo_rich_table_cell_category">विज्ञान</string>
 </resources>

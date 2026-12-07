@@ -25,7 +25,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -275,7 +274,9 @@ private fun StudyBookmarksStudyPhase() {
                     // never the mode name and a paper subtitle
                     // (StudyScreen.kt:1113-1150, StudyViewModel.kt:655-657).
                     text = stringResource(R.string.demo_study_bookmarks_paper_name),
-                    style = MaterialTheme.typography.titleLarge,
+                    // titleSmall with the real header's weight, exactly as
+                    // StudyScreen.kt:1119-1120 draws the paper title.
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

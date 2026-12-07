@@ -14,7 +14,8 @@ import java.io.File
  * top bar (Save & exit, the countdown, the flag and bookmark toggles), the
  * shared Study `OptionMark`, the Study option-state description, the revealed
  * explanation, and the real Test bottom row — the question position and the
- * Next button — never the Study recall question, grade row or Study chrome.
+ * Next button — never the Study recall question, grade row, Study chrome or
+ * any other string only the Study screen draws.
  */
 class WhatsNewPracticeRevealDemoParityTest {
 
@@ -79,6 +80,60 @@ class WhatsNewPracticeRevealDemoParityTest {
             scene.contains("targets.center(TARGET_GRADE_GOOD)")
         )
     }
+
+    /**
+     * The question card is Test's, so it draws no string only the Study screen
+     * draws.
+     *
+     * `learning_step` — the "Learning step" chip that sat above the question —
+     * came back once already: the scene used to draw it while its top bar was
+     * a slice of the Study screen, and the Study entry in the ownership
+     * guard's map let it pass. The top bar is now the real Test bar, so that
+     * scene is held to `TestSessionScreen.kt` alone; this pins the same rule on
+     * this scene's own card, next to the copy it owns.
+     *
+     * The Study `OptionMark` and the `studyOptionStateRes` helper the option
+     * row reuses are code, not string names, so this guard reads only the
+     * `R.string` names the scene draws itself.
+     */
+    @Test
+    fun theQuestionCardDrawsNoStringOnlyTheStudyScreenDraws() {
+        val scene = File("src/main/java/com/mcqapp/ui/settings/whatsnew/PracticeRevealDemo.kt")
+        val study = File("src/main/java/com/mcqapp/ui/study/StudyScreen.kt")
+        val test = File("src/main/java/com/mcqapp/ui/test/TestSessionScreen.kt")
+        assertTrue("the real Study screen must exist", study.isFile)
+        assertTrue("the real Test screen must exist", test.isFile)
+        // The copy only the Study screen draws: names StudyScreen draws and
+        // TestSessionScreen does not.
+        val studyOnly = stringRefsIn(study) - stringRefsIn(test)
+        val drawn = stringRefsIn(scene)
+        // The step labels are the chip's own copy. Name them, so a failure
+        // says what came back.
+        listOf("learning_step", "study_polish_relearning_step").forEach { name ->
+            assertTrue("$name must be Study-only copy", studyOnly.contains(name))
+            assertFalse("the scene must not draw $name", drawn.contains(name))
+        }
+        val offenders = drawn
+            .filter { it in studyOnly && !it.startsWith("demo_practice_reveal_") }
+            .sorted()
+        assertEquals(
+            "the scene draws copy only the Study screen draws:\n" +
+                offenders.joinToString("\n"),
+            emptyList<String>(),
+            offenders
+        )
+    }
+
+    /** The `R.string` names a Kotlin file draws, with its comments removed. */
+    private fun stringRefsIn(file: File): Set<String> =
+        Regex("""R\.string\.(\w+)""")
+            .findAll(
+                file.readText()
+                    .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), " ")
+                    .replace(Regex("""//[^\n]*"""), " ")
+            )
+            .map { it.groupValues[1] }
+            .toSet()
 
     @Test
     fun theBottomRowShowsARealPositionAndCount() {

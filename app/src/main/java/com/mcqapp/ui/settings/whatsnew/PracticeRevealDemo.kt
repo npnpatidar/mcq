@@ -84,6 +84,11 @@ private val DEMO_OPTIONS = listOf(
  * The top bar is the real Test session bar — back, the paper title, Save &
  * exit, the countdown and the flag and bookmark toggles — never Study's chrome.
  *
+ * The question card is the real Test practice card too: the question, its
+ * option rows and, after the reveal, the explanation. Nothing of Study's sits
+ * above the question — no "Learning step" label — because a Test practice
+ * sitting carries no card state to report.
+ *
  * The script starts on the Test practice screen, selects an option, reveals
  * the answer and explanation, then taps Next. The end frame holds the revealed
  * state with the correct option highlighted, the explanation and the real
@@ -157,12 +162,6 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.learning_step),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.demo_practice_reveal_question),
                             style = MaterialTheme.typography.bodyLarge

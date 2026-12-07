@@ -827,10 +827,11 @@ class WhatsNewDemoParityTest {
      *   opens), `bookmark_browse` (Browse, then Bookmarks), `new_mcq` and
      *   `card_type_switch` (Browse, then the editor) and `daily_goal`
      *   (Statistics, then Settings).
-     * - The two disclosed stand-ins, which show a second screen's copy on
-     *   purpose and say so in their own KDoc: `test_nav_flag`, whose parked
-     *   frame stands in for the Results screen, and `practice_reveal`, whose
-     *   top bar is a slice of the Study screen.
+     * - The disclosed stand-in, which shows a second screen's copy on purpose
+     *   and says so in its own KDoc: `test_nav_flag`, whose parked frame
+     *   stands in for the Results screen. `practice_reveal` carried such an
+     *   entry while its top bar was a slice of the Study screen; the real Test
+     *   bar replaced that bar, so that scene is held to the Test screen only.
      *
      * An exception that is not disclosed here is a defect: extend this map
      * only when the scene really shows that screen, and never to make a
@@ -942,12 +943,13 @@ class WhatsNewDemoParityTest {
             "ui/library/LibraryPaperCard.kt",
             "ui/editor/PassagesScreen.kt"
         ),
-        // Disclosed stand-in: the parked frame is a slice of the Study top bar
-        // (PracticeRevealDemo's own KDoc), so its labels are Study's.
-        "practice_reveal" to listOf(
-            "ui/test/TestSessionScreen.kt",
-            "ui/study/StudyScreen.kt"
-        ),
+        // Practice is a Test mode, and this scene is the Test practice screen
+        // and nothing else, so it is held to TestSessionScreen.kt alone. Its
+        // option row reuses Study's own `OptionMark` and option-state helper,
+        // which are code and not string names, so the guard does not read
+        // them; every literal `R.string` the scene draws is the Test
+        // screen's own.
+        "practice_reveal" to listOf("ui/test/TestSessionScreen.kt"),
         "quick_capture" to listOf(
             "ui/library/LibraryScreen.kt",
             "ui/library/QuickCaptureDialog.kt",

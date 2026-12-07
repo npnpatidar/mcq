@@ -13,23 +13,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,7 +68,8 @@ private const val REASON_TRICKY = 3
  * this one"). The labels come from the card's real state, not a guess.
  *
  * The scene shows the real Study screen chrome (top bar, stats, question card
- * and footer) so the label is seen where it actually appears. It cycles through
+ * and the Check action) so the label is seen where it actually appears. It cycles
+ * through
  * all four labels on the same question so the difference is easy to see. The
  * final frame holds the tricky-chip state, so a parked stage still shows a
  * reason label. The finger is theatre and never dispatches a touch; the script
@@ -123,12 +119,15 @@ internal fun WhyThisCardDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             StudyTopBar()
+            // No inner scroll: the card holds the question and its four options,
+            // which is content the whole stage shows at once. The fit measures
+            // this column's full height and scales the scene to the stage, so
+            // nothing is cut (WhatsNewScreen.kt, FittedDemo).
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 QuestionReasonCard(
                     reason = reason,
@@ -170,7 +169,9 @@ private fun StudyTopBar() {
                         // The sample paper's title, recognisable in both locales.
                         // The sample paper's title, from the app's own string
                         // resources so it follows the locale.
-                        text = stringResource(R.string.demo_study_bookmark_paper_title),
+                        // This demo's own copy of the sample paper's title:
+                        // the study_bookmark card owns its own.
+                        text = stringResource(R.string.demo_why_this_card_paper_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -311,10 +312,11 @@ private fun QuestionReasonCard(reason: Int, modifier: Modifier) {
             Spacer(Modifier.height(8.dp))
             // The option texts come from the app's own sample strings, so Hindi
             // shows the Hindi text instead of an English literal.
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_a)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_b)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_c)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_study_bookmark_option_d)
+            // The four options of the sample question, this demo's own copies.
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_a)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_b)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_c)
+            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_d)
         }
     }
 }
@@ -344,7 +346,14 @@ private fun DemoOptionRow(mark: String, textRes: Int) {
     }
 }
 
-/** The simplified-study footer: guess toggle and Check, like the real screen. */
+/**
+ * The simplified-study footer: the Check action, like the real screen.
+ *
+ * Trimmed for the fit: the guess toggle is cut. The scene's subject is the
+ * reason labels, and the whole scene now reads at the app's own text size
+ * instead of being scaled down — the toggle adds a block this scene does not
+ * use.
+ */
 @Composable
 private fun StudyFooter() {
     Column(
@@ -352,26 +361,6 @@ private fun StudyFooter() {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Filled.Casino,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.guessing))
-                Text(
-                    stringResource(R.string.guessing_this_is_a_guess),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Switch(checked = false, onCheckedChange = {})
-        }
-        Spacer(Modifier.height(8.dp))
         Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.check))
         }

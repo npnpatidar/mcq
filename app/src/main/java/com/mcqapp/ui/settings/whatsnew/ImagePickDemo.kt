@@ -29,12 +29,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,9 +55,6 @@ private const val TARGET_IMAGE_OPTION = "image-option"
 
 /** The Pick button on the inserted image block (opens the device gallery in the real editor). */
 private const val TARGET_PICK = "pick-image"
-
-/** Height the scene keeps free under the Add block button while its menu is open. */
-private val BLOCK_MENU_RESERVE = 196.dp
 
 /**
  * The image-pick flow in the main question editor, played as a scene.
@@ -81,6 +83,13 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     var imageBlockAdded by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(false) }
+    // Where the scene root and the Add block button sit in root coordinates, so
+    // the menu can be anchored to the button instead of pushed in by a reserve
+    // spacer: the button moves with the locale and the text size, and a fixed
+    // offset would leave the menu floating away from it.
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootWidth by remember { mutableIntStateOf(0) }
+    var addButtonBounds by remember { mutableStateOf(Rect.Zero) }
 
     DemoLoop(
         active = active,
@@ -134,7 +143,15 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .demoRoot(targets)
+            .onGloballyPositioned {
+                rootBounds = it.boundsInRoot()
+                rootWidth = it.size.width
+            }
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface
@@ -258,26 +275,40 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // The editor's real "Add block" button, last in the form.
                     OutlinedButton(
                         onClick = {},
-                        modifier = Modifier.demoTarget(targets, TARGET_ADD_BLOCK)
+                        modifier = Modifier
+                            .demoTarget(targets, TARGET_ADD_BLOCK)
+                            .onGloballyPositioned { addButtonBounds = it.boundsInRoot() }
                     ) {
                         Text(stringResource(R.string.add_block))
                     }
-
-                    // Room for the popup menu, so it opens under the button
-                    // instead of running past the bottom of the stage.
-                    if (menuOpen) {
-                        Spacer(Modifier.height(BLOCK_MENU_RESERVE))
-                    }
+                    // No reserve spacer: a popup covers the content above its
+                    // anchor, it does not push the form down. The scene keeps
+                    // one natural height with the menu open, so the stage does
+                    // not rescale when the menu appears.
                 }
             }
         }
 
-        // The block menu as a popup card under the Add block button.
-        if (menuOpen) {
+        // The block menu as a popup card above the Add block button, anchored
+        // to the button by measured bounds (the same arithmetic
+        // Modifier.demoRoot uses for the finger): the menu's bottom is the
+        // button's top, so the button stays visible and the menu never runs
+        // past the bottom of the stage.
+        if (menuOpen && addButtonBounds != Rect.Zero) {
+            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
+                rootBounds.width / rootWidth
+            } else {
+                1f
+            }
+            val aboveButtonPx = (rootBounds.bottom - addButtonBounds.top) / scale
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = with(LocalDensity.current) { aboveButtonPx.toDp() }
+                    )
             ) {
                 AddBlockMenuCard(targets = targets)
             }

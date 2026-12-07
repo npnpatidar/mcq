@@ -79,14 +79,15 @@ class WhatsNewWhyThisCardDemoParityTest {
     @Test
     fun theCardDrawsStudysOptionRowsFromAppStrings() {
         val scene = source()
-        // The paper title and the four option texts come from the app's own
-        // string resources, so the scene follows the locale.
+        // The paper title and the four option texts come from this demo's own
+        // string resources, so the scene follows the locale — and reads no
+        // other demo's file (WhatsNewDemoParityTest.everySceneReadsOnlyItsOwnDemoStrings).
         assertTrue(
             "the paper title must come from a string resource",
-            scene.contains("R.string.demo_study_bookmark_paper_title")
+            scene.contains("R.string.demo_why_this_card_paper_title")
         )
-        assertTrue(scene.contains("R.string.demo_study_bookmark_option_a"))
-        assertTrue(scene.contains("R.string.demo_study_bookmark_option_d"))
+        assertTrue(scene.contains("R.string.demo_why_this_card_option_a"))
+        assertTrue(scene.contains("R.string.demo_why_this_card_option_d"))
         assertFalse(
             "the scene must not hardcode the paper title",
             scene.contains("Sample Bank — English +")
@@ -116,7 +117,14 @@ class WhatsNewWhyThisCardDemoParityTest {
             "demo_why_this_card_title",
             "demo_why_this_card_body",
             "demo_why_this_card_demo_description",
-            "demo_why_this_card_card_question"
+            "demo_why_this_card_card_question",
+            // The scene's own Study chrome: the paper title and the sample
+            // question's four options.
+            "demo_why_this_card_paper_title",
+            "demo_why_this_card_option_a",
+            "demo_why_this_card_option_b",
+            "demo_why_this_card_option_c",
+            "demo_why_this_card_option_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

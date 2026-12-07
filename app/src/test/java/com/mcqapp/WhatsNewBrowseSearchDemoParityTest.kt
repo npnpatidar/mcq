@@ -314,7 +314,7 @@ class WhatsNewBrowseSearchDemoParityTest {
         )
         assertTrue(
             "the bulk action must sit above the question rows",
-            list.contains("FakeQuestionRow(")
+            list.contains("DrawnQuestionRow(")
         )
     }
 
@@ -367,15 +367,18 @@ class WhatsNewBrowseSearchDemoParityTest {
     @Test
     fun theFinalFrameShowsTheNarrowedResult() {
         val scene = source()
-        // The resting frame is the point of the scene: filters open, the query
-        // typed, so only the matching question remains.
+        // The resting frame is the point of the scene: the query typed, so only
+        // the matching question remains. The filter panel stays tucked away —
+        // it is the tallest part of the scene, and the script shows it open at
+        // its first step, so the parked frame reads at the app's own size.
+        val finalFrame = scene.substringAfter("finalFrame = {").substringBefore("script = {")
         assertTrue(
-            "the final frame must open the filters",
-            scene.contains("filtersExpanded = true")
+            "the final frame must leave the filters collapsed",
+            finalFrame.contains("filtersExpanded = false")
         )
         assertTrue(
             "the final frame must keep the search query",
-            scene.contains("query = DEMO_QUERY")
+            finalFrame.contains("query = DEMO_QUERY")
         )
         assertTrue(
             "the script must narrow by typing the query",

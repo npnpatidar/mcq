@@ -384,23 +384,40 @@ private fun FilterChipsRow(
     }
 }
 
-/** The review screen: the filters and the wrong answers with their detail. */
+/**
+ * The review state: the same result screen, with the Wrong filter applied.
+ *
+ * The real screen is one screen — the report cards, the filter chips and the
+ * paged list sit in one LazyColumn and the chips filter that list in place
+ * (ResultsScreen.kt:360-420) — so this frame keeps the summary cards and adds
+ * the first wrong answer below them, in the real screen's own order. Its title
+ * is `R.string.results`, the title the real bar shows for the route the app
+ * opens: `R.string.attempt_review` is the real bar's reviewMode title
+ * (ResultsScreen.kt:177), and no code opens that route
+ * (McqNavHost.kt:279,291), so the scene must not draw a second screen that
+ * ships nowhere.
+ */
 @Composable
 private fun ReviewScreen(selectedFilter: String, targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        DemoTopBar(titleRes = R.string.attempt_review)
+        DemoTopBar(titleRes = R.string.results)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // The summary stays, exactly as the real screen keeps it: the
+            // chips filter the list under it, they do not replace the screen.
+            SummaryScoreCard()
+            NextStepHeroCard()
+            MeaningCard()
             FilterChipsRow(
                 selectedFilter = selectedFilter,
                 targets = targets
             )
-            // One wrong answer in the parked frame: the stage shows the card
-            // without shrinking the text below the readable line.
+            // One wrong answer in the parked frame: the fit measures the whole
+            // frame and scales it to the stage, so nothing is cut.
             WrongDetailCard(
                 index = 2,
                 questionRes = R.string.demo_result_review_q2,

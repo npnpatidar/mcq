@@ -172,8 +172,20 @@ class WhatsNewBreakReminderDemoParityTest {
             scene.contains("demo_break_reminder_check_hint")
         )
         assertFalse("the card must not draw a divider", scene.contains("HorizontalDivider"))
-        // The inert clock column says so.
-        assertTrue(scene.contains("stays inert on purpose"))
+        // The clock column draws the real Study clock and stays inert. The
+        // behaviour is pinned, not the prose: the column carries no click, so
+        // nothing fires when the finger crosses it.
+        val clockColumn = scene
+            .substringAfter("imageVector = Icons.Default.Timer,")
+            .substringBefore("// The break reminder")
+        assertTrue(
+            "the clock column must draw the real Study clock",
+            clockColumn.contains("Dwell.format(clockSeconds)")
+        )
+        assertFalse(
+            "the inert clock column must carry no click",
+            clockColumn.contains("clickable") || clockColumn.contains("onClick")
+        )
     }
 
     @Test

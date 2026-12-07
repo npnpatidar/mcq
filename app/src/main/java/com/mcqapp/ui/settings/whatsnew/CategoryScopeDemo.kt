@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -53,9 +53,10 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.MatchField
@@ -228,6 +229,12 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
             val topPx = (controlBounds.bottom - rootBounds.top) / scale
             val startPx = (controlBounds.left - rootBounds.left) / scale
+            // The menu cannot hang past the stage's bottom: its height is
+            // bounded by the space the control leaves below it, so the last
+            // rows stay on the stage instead of under its clip. A bound and
+            // not a scroll, because the real exposed dropdown shows its rows
+            // whole (BrowseScreen.kt:1194-1215).
+            val maxMenuHeightPx = (rootBounds.bottom - controlBounds.bottom) / scale
             ScopeMenu(
                 selectedCategoryRes = selectedCategoryRes,
                 targets = targets,
@@ -238,6 +245,9 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                         end = 8.dp
                     )
                     .fillMaxWidth()
+                    .heightIn(
+                        max = with(LocalDensity.current) { maxMenuHeightPx.toDp() }
+                    )
             )
         }
 
@@ -595,6 +605,13 @@ private fun QuestionRow(
             if (full) {
                 Spacer(Modifier.height(8.dp))
                 ROW_OPTIONS.forEach { option ->
+                    // The glyph alone is meaningless to a screen reader, so the
+                    // mark speaks the real correct/other label. Resolved in
+                    // composition, exactly as BrowseScreen.kt:2395-2405 does.
+                    val correctnessLabel = stringResource(
+                        if (option.correct) R.string.r2_browse_correct_option
+                        else R.string.r2_browse_other_option
+                    )
                     Row(
                         modifier = Modifier.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.Top
@@ -605,7 +622,11 @@ private fun QuestionRow(
                             else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (option.correct) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.width(20.dp)
+                            modifier = Modifier
+                                .width(20.dp)
+                                .clearAndSetSemantics {
+                                    contentDescription = correctnessLabel
+                                }
                         )
                         Text(
                             text = stringResource(option.textRes),

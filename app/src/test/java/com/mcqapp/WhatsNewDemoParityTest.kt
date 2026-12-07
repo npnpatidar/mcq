@@ -216,17 +216,17 @@ class WhatsNewDemoParityTest {
             "the fit must measure with the finite intrinsic height",
             screen.contains("maxHeight = measuredHeight")
         )
-        // The height contract: the stage fits a viewport, never a scene's
-        // content. A scene that scrolls hands the intrinsic query its whole
-        // scroll height (Modifier.verticalScroll forwards its intrinsic
-        // measurements to its content), so the measure bound is capped at the
-        // stage height and the scene reports the viewport it can show
-        // instead of the content it scrolls — ScrollNode.measure coerces the
-        // content to the incoming max height, so a bounded bound gives a
-        // viewport of exactly that bound and the text stays at the app's own
-        // size. A scene that already fits keeps its natural height.
-        assertTrue(
-            "the fit must cap the measured height at the stage height",
+        // The height contract, as the owner ruled it: the measure bound is the
+        // scene's own finite intrinsic height, with no cap at the stage height,
+        // and the scale below then shrinks the whole scene to fit the stage —
+        // the whole scene is visible and nothing is clipped. A scene that
+        // scrolls hands the intrinsic query its whole scroll height
+        // (Modifier.verticalScroll forwards its intrinsic measurements to its
+        // content), so a scrolling scene shrinks with everything else and its
+        // content is trimmed to read at a reasonable scale. The scale is
+        // pinned below to never go above 1, so the fit only ever shrinks.
+        assertFalse(
+            "the fit must not cap the measured height at the stage height",
             screen.contains(".coerceAtMost(stageHeight)")
         )
         assertFalse(
@@ -518,6 +518,42 @@ class WhatsNewDemoParityTest {
     }
 
     /**
+     * One demo, one string pair, read side: every `demo_*` name a scene reads
+     * must be declared in that demo's own two files. A scene that reaches into
+     * another demo's file fails here — as `RichTableCellDemo` once read
+     * `demo_rich_blocks_category` and `WhyThisCardDemo` read the study-bookmark
+     * option strings before this guard existed. The declaration side of the
+     * same rule is pinned by
+     * [noDemoStringNameIsDeclaredInAnotherDemosFile], so a cross-file read
+     * cannot hide in either direction.
+     */
+    @Test
+    fun everySceneReadsOnlyItsOwnDemoStrings() {
+        val scenes = sceneFiles()
+        assertEquals("52 scene files are expected", 52, scenes.size)
+        scenes.forEach { file ->
+            val id = sceneIdOf(file.name)
+            val own = "strings_demo_$id"
+            val english = stringNamesIn(valuesDir, "$own.xml")
+            val hindi = stringNamesIn(valuesHiDir, "${own}_hi.xml")
+            val read = Regex("R\\.string\\.(demo_\\w+)")
+                .findAll(file.readText())
+                .map { it.groupValues[1] }
+                .toSet()
+            read.forEach { name ->
+                assertTrue(
+                    "${file.name} reads $name, which $own.xml does not declare",
+                    english.contains(name)
+                )
+                assertTrue(
+                    "${file.name} reads $name, which ${own}_hi.xml does not declare",
+                    hindi.contains(name)
+                )
+            }
+        }
+    }
+
+    /**
      * The section rule, as the owner ruled it on 2026-12-06: a section names
      * the learner's task, not the screen that carries it. The three cards
      * whose feature the app opens somewhere else stay where they are, and the
@@ -582,6 +618,7 @@ class WhatsNewDemoParityTest {
                 "${file.name} must hide the finger in its final frame",
                 countOf(text, "finger.hide()") >= 1 && text.contains("finalFrame")
             )
+            val registrations = targetRegistrations(text)
             Regex("targets\\.center\\(([^()]*)\\)").findAll(text).forEach { match ->
                 val argument = match.groupValues[1].trim()
                 val name = if (argument.startsWith("\"")) {
@@ -594,26 +631,142 @@ class WhatsNewDemoParityTest {
                     "${file.name} centres on $argument, which is not a name this scene declares",
                     name != null
                 )
+                // The name must be registered at a demoTarget call site, not
+                // merely declared somewhere in the file: dropping a name from
+                // its call fails here instead of passing on the declaration.
+                // A scene whose call argument a binding cannot resolve (a data
+                // property the scene fills positionally, or a local a
+                // when-expression fills) keeps the file-level token, because a
+                // source proxy cannot follow a positional constructor
+                // argument — see [targetRegistrations].
                 assertTrue(
-                    "${file.name} centres on \"$name\", which no demoTarget in the scene uses",
-                    text.contains("\"$name\"")
+                    "${file.name} centres on \"$name\", which no demoTarget in the scene registers",
+                    registrations.names.contains(name) ||
+                        (registrations.unresolved && text.contains("\"$name\""))
                 )
             }
         }
     }
 
     /**
-     * The height contract, scene side: a scene that scrolls an inner block
-     * must bound that block's height in its own file, so the stage measures a
-     * viewport instead of a list. The check is a source-level proxy — no
-     * Compose measurement is possible here (the unit-test classpath has no
-     * `androidx.compose.ui.test`, and Robolectric cannot run on this ARM64
-     * host), so a rendered height stays a CI/device question. Scenes that cut
-     * their content to fit, as the brief prefers, simply drop out of this
-     * list.
+     * The target names a scene registers, read from its `demoTarget(` call
+     * sites: the argument is a string literal, a constant or a local that holds
+     * one, or a data property that a named argument binds to one. A name that
+     * only sits in a declaration registers nothing here, so dropping it from
+     * its `demoTarget(` call fails
+     * [everySceneFollowsTheKitConventionAndResolvesItsTargetNames] instead of
+     * passing on the declaration alone.
+     *
+     * [unresolved] is true when some call's argument is a token no binding in
+     * the file resolves. Those are the scenes that pass a target through a
+     * data property they fill positionally (`option.target`), or through a
+     * local a when-expression fills: a source-level proxy cannot follow a
+     * positional constructor argument, so those scenes keep the file-level
+     * token check. Every scene the bindings can resolve is checked strictly.
+     */
+    private class Registrations(val names: Set<String>, val unresolved: Boolean)
+
+    private fun targetRegistrations(text: String): Registrations {
+        val bindings = HashMap<String, MutableSet<String>>()
+        fun bind(name: String, value: String) {
+            bindings.getOrPut(name) { mutableSetOf() }.add(value)
+        }
+        // `val NAME = VALUE` and `const val NAME = VALUE`, where VALUE is a
+        // string literal or another token.
+        Regex("\\bval\\s+(\\w+)\\s*(?::\\s*String\\s*)?=\\s*(\\w+|\"[^\"]*\")")
+            .findAll(text)
+            .forEach { bind(it.groupValues[1], it.groupValues[2]) }
+        // A named argument binds a property with no declaration of its own:
+        // `fieldTarget = TARGET_OPTION_A`.
+        Regex("(?<![.\\w])(\\w+)\\s*=\\s*(TARGET_\\w+)")
+            .findAll(text)
+            .forEach { bind(it.groupValues[1], it.groupValues[2]) }
+        val names = mutableSetOf<String>()
+        var unresolved = false
+        Regex("demoTarget\\(([^()]*)\\)").findAll(text).forEach { match ->
+            val argument = match.groupValues[1].split(",").last().trim().substringAfterLast(".")
+            val resolved = resolveTargets(argument, bindings, 0)
+            if (resolved.isEmpty()) unresolved = true else names.addAll(resolved)
+        }
+        return Registrations(names, unresolved)
+    }
+
+    /** A token resolved to the literals it can hold, following the bindings. */
+    private fun resolveTargets(
+        token: String,
+        bindings: Map<String, MutableSet<String>>,
+        depth: Int
+    ): Set<String> {
+        if (depth > 4) return emptySet()
+        if (token.startsWith("\"")) return setOf(token.removeSurrounding("\""))
+        val bound = bindings[token] ?: return emptySet()
+        return bound.flatMap { resolveTargets(it, bindings, depth + 1) }.toSet()
+    }
+
+    /**
+     * The height contract, both sides of the same rule: the fit measures a
+     * scene at the scene's own finite intrinsic height and scales the whole
+     * scene to the stage, so nothing is clipped — and a scene that scrolls an
+     * inner block hands that intrinsic query the block's full scroll height
+     * (`Modifier.verticalScroll` forwards its intrinsic measurements to its
+     * content), which is why a scrolling scene's content is trimmed.
+     *
+     * Two claims are pinned, and both are checked against the code that has to
+     * carry them instead of against the file as a whole — a bound token left
+     * anywhere else in a file proves nothing:
+     *
+     * 1. The bound itself is read from `FittedDemo`'s own body: the intrinsic
+     *    query at the stage width, the zero and unbounded-sentinel rejection,
+     *    the stage-height fallback, the bound handed to `measure`, no cap at
+     *    the stage height, no unbounded constraint, and a scale that never
+     *    goes above 1.
+     * 2. Each `verticalScroll(` site keeps a height bound on that node's own
+     *    modifier chain, so a scrolling scene shows the top of a bounded list
+     *    rather than an unbounded one.
+     *
+     * The check is a source-level proxy — no Compose measurement is possible
+     * here (the unit-test classpath has no `androidx.compose.ui.test`, and
+     * Robolectric cannot run on this ARM64 host), so a rendered height stays a
+     * CI/device question. Scenes that cut their content to fit, as the brief
+     * prefers, simply drop out of this list.
      */
     @Test
     fun aSceneThatScrollsDrawsAHeightBoundedViewport() {
+        val screen = source("WhatsNewScreen.kt")
+        // Claim 1: the bound lives in the fit's own body, and nowhere else in
+        // the file has to be read to find it. `FittedDemo` is the last function
+        // in the file, so this region is its body and its trailing content.
+        val fit = screen.substringAfter("private fun FittedDemo(")
+        assertTrue(
+            "the fit must ask the scene for its intrinsic height at the stage width",
+            fit.contains("measurable.maxIntrinsicHeight(stageWidth)")
+        )
+        assertTrue(
+            "the fit must reject a zero or unbounded-sentinel intrinsic height",
+            fit.contains("intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE")
+        )
+        assertTrue(
+            "the fit must fall back to the stage height",
+            fit.contains("else -> stageHeight")
+        )
+        assertTrue(
+            "the fit must measure with the scene's own finite height",
+            fit.contains("maxHeight = measuredHeight")
+        )
+        assertFalse(
+            "the fit must not cap the measure bound at the stage height",
+            fit.contains(".coerceAtMost(stageHeight)")
+        )
+        assertFalse(
+            "the fit must never measure with an unbounded height",
+            fit.contains("Constraints.Infinity")
+        )
+        assertTrue(
+            "the fit must scale the whole scene to the stage",
+            fit.contains("minOf(1f, widthScale, heightScale)")
+        )
+        // Claim 2: the bound sits on the scrolling node's own chain, found by
+        // walking back from each scroll site to the chain's start.
         val bounds = listOf(
             "weight(",
             ".heightIn(",
@@ -625,10 +778,29 @@ class WhatsNewDemoParityTest {
             .filter { it.readText().contains("verticalScroll(") }
             .forEach { file ->
                 val text = file.readText()
-                assertTrue(
-                    "${file.name} scrolls an inner block without bounding its height",
-                    bounds.any { text.contains(it) }
-                )
+                Regex("verticalScroll\\(").findAll(text).forEach { match ->
+                    val site = match.range.first
+                    // Generous, because a comment on the chain can sit between
+                    // the chain's start and the scroll site; the window still
+                    // ends at the site, so only that node's chain is read.
+                    val windowStart = (site - 600).coerceAtLeast(0)
+                    val chainStart = windowStart +
+                        text.substring(windowStart, site).lastIndexOf("Modifier")
+                    assertTrue(
+                        "${file.name} scrolls a node whose modifier chain does not start in view",
+                        chainStart >= 0
+                    )
+                    // A little way past the site too: the bound can sit before
+                    // or after the scroll on the same chain.
+                    val node = text.substring(
+                        chainStart,
+                        (site + 140).coerceAtMost(text.length)
+                    )
+                    assertTrue(
+                        "${file.name} scrolls an inner block without bounding its height",
+                        bounds.any { node.contains(it) }
+                    )
+                }
             }
     }
 

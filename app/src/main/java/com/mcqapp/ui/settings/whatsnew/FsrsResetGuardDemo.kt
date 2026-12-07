@@ -62,6 +62,12 @@ private const val TARGET_SCENE_CENTER = "scene-center"
  * longer than the What's-new stage, so the scene shows it through a fixed
  * viewport and scrolls the FSRS area into view — the same reading a learner
  * gets by scrolling the real screen.
+ *
+ * `Modifier.height` clamps to the bound it is measured with (`SizeNode.measure`
+ * constrains the target into the incoming constraints, and the modifier is
+ * built with `enforceIncoming = true` in Compose Foundation 1.12.1), so on a
+ * stage that leaves less than this, the viewport is that smaller height. The
+ * constant is a ceiling, not a promise.
  */
 private const val SETTINGS_VIEWPORT = 420
 

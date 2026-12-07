@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -116,10 +115,11 @@ private val DEMO_VESSELS =
  * Everything is drawn from the app's own composables and theme tokens. The
  * finger is theatre and never dispatches a touch; the script drives state.
  *
- * One stand-in is stated rather than hidden: the footer shows the
- * simplified-mode Check button. Study's footer follows the learner's mode
- * setting, and classic mode shows Show answer plus the four grade buttons
- * (StudyScreen.kt:643-700, StudyViewModel.kt:701).
+ * One cut is stated rather than hidden: the Study card on screen carries the
+ * question and its options only. The scene's subject is the card actions and
+ * the hidden list, so the card's footer is not drawn — Study's footer follows
+ * the learner's mode setting, and classic mode shows Show answer plus the four
+ * grade buttons (StudyScreen.kt:643-700, StudyViewModel.kt:701).
  */
 @Composable
 internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -386,17 +386,15 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
+                    // Trimmed for the fit: the card carries the question and its
+                    // four options only. The scene's subject is the card actions
+                    // and the hidden list, and the whole scene now reads at the
+                    // app's own text size instead of being scaled down — the
+                    // Check action adds a block this scene does not use.
                     onScreen.options.forEach { option ->
                         DemoOptionRow(option, multiCorrect = onScreen.multiCorrect)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = {},
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.check))
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }

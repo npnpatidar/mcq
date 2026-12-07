@@ -175,9 +175,11 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    // Category field, like the real editor.
+                    // Category field, like the real editor. The category is
+                    // this demo's own string: the rich_blocks card owns its own
+                    // copy of the same value.
                     OutlinedTextField(
-                        value = stringResource(R.string.demo_rich_blocks_category),
+                        value = stringResource(R.string.demo_rich_table_cell_category),
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,

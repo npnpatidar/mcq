@@ -80,9 +80,14 @@ class WhatsNewAiSchemaDemoParityTest {
             "the string files must not carry an invented preview",
             en.contains("demo_ai_schema_preview_") || hi.contains("demo_ai_schema_preview_")
         )
+        // The preview is the generator's own output, never a copy: the string
+        // files carry no schema literal, so an invented root cannot ship as
+        // demo copy. The real control's own string is ai_schema_blocks, so the
+        // bare word is not banned here — the positive pin above (the scene
+        // reads generated.schema) is what covers the invented root.
         assertFalse(
-            "the string files must not teach the invented blocks key",
-            en.contains("blocks") || hi.contains("blocks")
+            "the string files must not carry a schema literal",
+            en.contains("{\"") || hi.contains("{\"")
         )
     }
 

@@ -109,25 +109,31 @@ class WhatsNewImagePickDemoParityTest {
     fun theSceneFitsTheStageWithTheMenuAsAPopup() {
         val scene = source()
         // A scrolling scene hands FittedDemo its full content height, so the
-        // scene must not scroll; the menu is a popup card under the button, so
-        // it never pushes the form down either.
+        // scene must not scroll; the menu is a popup card anchored to the Add
+        // block button by measured bounds, so it covers the content above the
+        // button instead of pushing the form down, and the scene keeps one
+        // natural height with the menu open.
         assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
-        assertTrue(
-            "the scene must reserve room for the popup menu",
+        assertFalse(
+            "the scene must not reserve room with a fixed spacer",
             scene.contains("BLOCK_MENU_RESERVE")
         )
         assertTrue(
             "the menu must be drawn as a popup card",
             scene.contains("AddBlockMenuCard(targets = targets)")
         )
-        // The menu is a sibling of the form, not a child of the form column:
-        // the form's own reserve is the last thing it draws before the overlay.
-        val reserve = scene.indexOf("Spacer(Modifier.height(BLOCK_MENU_RESERVE))")
+        // The menu is a sibling of the form, not a child of the form column,
+        // and it is anchored to the button the scene measured.
+        val anchor = scene.indexOf("onGloballyPositioned { addButtonBounds = it.boundsInRoot() }")
         val overlay = scene.indexOf("AddBlockMenuCard(targets = targets)")
-        assertTrue("the scene must reserve the menu's room", reserve > 0)
+        assertTrue("the scene must measure the Add block button", anchor > 0)
         assertTrue(
-            "the menu must be drawn after the form column ends",
-            reserve < overlay
+            "the menu must be drawn after the button it anchors to",
+            anchor < overlay
+        )
+        assertTrue(
+            "the menu must sit above the button by measured bounds",
+            scene.contains("rootBounds.bottom - addButtonBounds.top")
         )
         // The preview section of the editor is cut from this scene to keep the
         // natural height near the stage height.

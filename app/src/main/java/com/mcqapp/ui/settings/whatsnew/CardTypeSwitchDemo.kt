@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -77,9 +75,9 @@ private const val TARGET_CONFIRM = "confirm-switch"
  * the options are removed and the back becomes the card's answer.
  *
  * The scene shows that whole flow in context: the Browse list, the editor with
- * its card-type picker and option rows, the confirmation dialog, and the
- * switched flashcard state. The final frame holds the switched editor state so
- * the outcome is readable at rest. It uses the real editor and Browse strings
+ * its card-type picker and its first option row, the confirmation dialog, and
+ * the switched flashcard state. The final frame holds the switched editor state
+ * so the outcome is readable at rest. It uses the real editor and Browse strings
  * where the real screens use them, drawn with the app's theme tokens so it reads
  * in light and dark, at every text size and in both languages. The stage it sits
  * in clears the semantics and carries the written description instead, because an
@@ -139,9 +137,9 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         if (!showEditor) {
-            FakeBrowseScreen(targets = targets)
+            DrawnBrowseScreen(targets = targets)
         } else {
-            FakeEditorScreen(
+            DrawnEditorScreen(
                 isFlashcard = isFlashcard,
                 targets = targets
             )
@@ -164,17 +162,17 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /** A drawn stand-in for the paper Browse screen: top bar, search row, and question list. */
 @Composable
-private fun FakeBrowseScreen(targets: DemoTargets) {
+private fun DrawnBrowseScreen(targets: DemoTargets) {
     Column(modifier = Modifier.fillMaxSize()) {
-        FakeBrowseTopBar()
+        DrawnBrowseTopBar()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            FakeBrowseSearchRow()
+            DrawnBrowseSearchRow()
             Spacer(Modifier.height(10.dp))
-            FakeBrowseQuestionRow(
+            DrawnBrowseQuestionRow(
                 index = 1,
                 questionRes = R.string.demo_card_type_switch_question,
                 optionResList = listOf(
@@ -184,7 +182,7 @@ private fun FakeBrowseScreen(targets: DemoTargets) {
                 modifier = Modifier.demoTarget(targets, TARGET_ROW)
             )
             Spacer(Modifier.height(8.dp))
-            FakeBrowseQuestionRow(
+            DrawnBrowseQuestionRow(
                 index = 2,
                 questionRes = R.string.demo_card_type_switch_other_question,
                 optionResList = listOf(
@@ -195,8 +193,9 @@ private fun FakeBrowseScreen(targets: DemoTargets) {
             )
             Spacer(Modifier.height(8.dp))
             // A third row keeps the Browse phase near the editor phase's
-            // height, so the stage does not rescale when the question opens.
-            FakeBrowseQuestionRow(
+            // height, so the fit scales the two phases by nearly the same
+            // amount when the question opens.
+            DrawnBrowseQuestionRow(
                 index = 3,
                 questionRes = R.string.demo_card_type_switch_third_question,
                 optionResList = listOf(
@@ -211,7 +210,7 @@ private fun FakeBrowseScreen(targets: DemoTargets) {
 
 /** A drawn stand-in for Browse's top app bar: back, paper name, and the real actions. */
 @Composable
-private fun FakeBrowseTopBar() {
+private fun DrawnBrowseTopBar() {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
         Row(
             modifier = Modifier
@@ -262,7 +261,7 @@ private fun FakeBrowseTopBar() {
 
 /** A drawn stand-in for Browse's search row: field plus the filter toggle. */
 @Composable
-private fun FakeBrowseSearchRow() {
+private fun DrawnBrowseSearchRow() {
     val shape = RoundedCornerShape(4.dp)
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -296,7 +295,7 @@ private fun FakeBrowseSearchRow() {
 
 /** A compact question row like the real Browse list: index, text, and options. */
 @Composable
-private fun FakeBrowseQuestionRow(
+private fun DrawnBrowseQuestionRow(
     index: Int,
     @StringRes questionRes: Int,
     optionResList: List<Int>,
@@ -353,18 +352,21 @@ private fun FakeBrowseQuestionRow(
 
 /** A drawn stand-in for the question editor, showing the card-type switch in context. */
 @Composable
-private fun FakeEditorScreen(
+private fun DrawnEditorScreen(
     isFlashcard: Boolean,
     targets: DemoTargets
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
-            FakeEditorTopBar()
+            DrawnEditorTopBar()
+            // No inner scroll: the form is trimmed to content the whole stage
+            // shows at once, and the fit measures this column's full height and
+            // scales the scene to the stage, so nothing is cut
+            // (WhatsNewScreen.kt, FittedDemo).
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 OutlinedTextField(
                     value = stringResource(R.string.demo_card_type_switch_question),
@@ -377,7 +379,7 @@ private fun FakeEditorScreen(
                     maxLines = 3
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.r2_editor_card_type),
                     style = MaterialTheme.typography.titleSmall,
@@ -398,35 +400,25 @@ private fun FakeEditorScreen(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 if (!isFlashcard) {
                     Text(
                         text = stringResource(R.string.options),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = stringResource(R.string.tick_the_correct_answer_s),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // Trimmed for the fit: the options list is compacted to the
+                    // first option row and the hint line is cut. The scene's
+                    // subject is the type switch and the cleared options, and
+                    // the whole scene now reads at the app's own text size
+                    // instead of being scaled down.
                     Spacer(Modifier.height(4.dp))
-
-                    FakeOptionRow(
+                    DrawnOptionRow(
                         label = "A",
                         text = stringResource(R.string.demo_card_type_switch_option_one),
                         correct = false,
                         canMoveUp = false,
                         canMoveDown = true,
-                        canRemove = false
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    FakeOptionRow(
-                        label = "B",
-                        text = stringResource(R.string.demo_card_type_switch_option_two),
-                        correct = true,
-                        canMoveUp = true,
-                        canMoveDown = false,
                         canRemove = false
                     )
                 } else {
@@ -454,21 +446,21 @@ private fun FakeEditorScreen(
 
                 // The real editor keeps difficulty and marks on the same form
                 // as the card-type picker, before the save row.
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FakeEditorField(
+                    DrawnEditorField(
                         label = stringResource(R.string.difficulty),
                         value = stringResource(R.string.r2_editor_difficulty_medium),
                         modifier = Modifier.weight(1f)
                     )
-                    FakeEditorField(
+                    DrawnEditorField(
                         label = stringResource(R.string.marks_default_1),
                         value = "1",
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 // Save and Delete both live in the bottom row, as in the real
                 // editor: the delete is an icon whose accessible name comes
                 // from the real string.
@@ -495,7 +487,7 @@ private fun FakeEditorScreen(
 
 /** A drawn stand-in for the editor top bar: back, title, queue position, and prev/next. */
 @Composable
-private fun FakeEditorTopBar() {
+private fun DrawnEditorTopBar() {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
         Row(
             modifier = Modifier
@@ -544,7 +536,7 @@ private fun FakeEditorTopBar() {
 
 /** A compact option row mirroring the editor: checkbox, label, text, and move/delete icons. */
 @Composable
-private fun FakeOptionRow(
+private fun DrawnOptionRow(
     label: String,
     text: String,
     correct: Boolean,
@@ -608,7 +600,7 @@ private fun FakeOptionRow(
  * a label and a value with a trailing arrow, both drawn with the real tokens.
  */
 @Composable
-private fun FakeEditorField(
+private fun DrawnEditorField(
     label: String,
     value: String,
     modifier: Modifier = Modifier

@@ -18,7 +18,7 @@
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. Names the real flow (main Study screen, Done for now, summary,
          Study again). -->
-    <string name="demo_session_summary_demo_description">Live demo: the main Study screen during a sitting, Done for now is tapped, and a session summary appears with cards reviewed, time spent, and a Study again button. No recall percentage is shown.</string>
+    <string name="demo_session_summary_demo_description">Live demo: the main Study screen during a sitting, Done for now is tapped, and a session summary appears with cards reviewed, time spent, the recall percentage and a Study again button. The recall percentage is shown because this sitting holds no self-graded card.</string>
 
     <!-- Paper title shown on the in-progress Study screen, where the real
          header shows it. No second line: a whole-paper sitting has none. -->

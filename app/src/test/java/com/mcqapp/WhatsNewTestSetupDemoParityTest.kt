@@ -69,19 +69,75 @@ class WhatsNewTestSetupDemoParityTest {
         val scene = source("TestSetupDemo.kt")
         // The real sheet is a ModalBottomSheet whose top is the title and the
         // paper name, with no back affordance (TestSetupSheet.kt:767-781);
-        // Library screens draw no back arrow anywhere. The scene's header is
-        // the same, so the demo cannot show a control the sheet does not have.
+        // Library screens draw no back arrow anywhere. The scene's sheet
+        // header is the same, so the demo cannot show a control the sheet
+        // does not have. The guard is read over the sheet header alone: the
+        // TEST pane that Start opens draws the real test screen, whose own
+        // top bar does carry a back arrow (TestSessionScreen.kt:472), and
+        // that frame is pinned separately below.
+        val sheetHeader = scene.substringAfter("SetupScreen(").substringBefore("when (pane)")
         assertTrue(
             "the sheet header must carry the real title",
             scene.contains("R.string.test_setup_title")
         )
         assertFalse(
             "the sheet header must not draw a back arrow",
-            scene.contains("ArrowBack")
+            sheetHeader.contains("ArrowBack")
         )
         assertFalse(
             "the sheet header must not draw any icon",
-            scene.contains("imageVector =")
+            sheetHeader.contains("imageVector =")
+        )
+    }
+
+    /**
+     * Round 9: the Start tap must play its real effect. The real action
+     * begins the run on the test screen, so the scene opens that screen's
+     * frame instead of leaving the tap unanswered.
+     */
+    @Test
+    fun theStartTapOpensTheRealTestScreen() {
+        val scene = source("TestSetupDemo.kt")
+        // The script: the Start tap is answered with the test screen's frame.
+        assertTrue(
+            "the Start tap must open the test screen",
+            scene.indexOf("pane = SetupPane.TEST") >
+                scene.indexOf("finger.moveTo(targets.center(TARGET_START))")
+        )
+        // The frame is the real test screen: its top bar, its question header,
+        // its options and its bottom row.
+        assertTrue(
+            "the test frame must draw the real back arrow",
+            scene.contains("Icons.AutoMirrored.Filled.ArrowBack")
+        )
+        assertTrue(
+            "the test frame must draw the real Save & exit action",
+            scene.contains("R.string.test_ux_save_and_exit")
+        )
+        assertTrue(
+            "the test frame must draw the real countdown readout",
+            scene.contains("R.string.l_02d_02d") && scene.contains("Icons.Default.Timer")
+        )
+        assertTrue(
+            "the test frame must draw the real flag and bookmark toggles",
+            scene.contains("R.string.flag_question") &&
+                scene.contains("R.string.bookmark_question")
+        )
+        assertTrue(
+            "the test frame must draw the real question header",
+            scene.contains("R.string.question_progress_text")
+        )
+        assertTrue(
+            "the test frame must draw the real bottom row",
+            scene.contains("R.string.previous") &&
+                scene.contains("R.string.answered_progress_text") &&
+                scene.contains("R.string.position_progress_text") &&
+                scene.contains("R.string.next")
+        )
+        // The parked frame stays on the sheet, ready to start.
+        assertTrue(
+            "the final frame must park the pane on the conditions half",
+            scene.contains("pane = SetupPane.CONDITIONS")
         )
     }
 

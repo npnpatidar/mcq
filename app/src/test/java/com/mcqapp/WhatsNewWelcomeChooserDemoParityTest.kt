@@ -137,6 +137,48 @@ class WhatsNewWelcomeChooserDemoParityTest {
         )
     }
 
+    /**
+     * Round 9: the sample tap must play its real effect. The real action
+     * loads the sample and then opens its first card in Study
+     * (LibraryViewModel.trySampleAndStudy), so the scene draws that study
+     * screen after the library shows the loaded paper.
+     */
+    @Test
+    fun theSampleTapOpensTheLoadedSampleInStudy() {
+        val scene = source("WelcomeChooserDemo.kt")
+        // The script: the sample tap is answered with the chooser closing, the
+        // library showing the paper, and then Study opening on it.
+        val sampleTap = scene.indexOf("finger.moveTo(targets.center(TARGET_SAMPLE))")
+        assertTrue("the sample tap must close the chooser", scene.indexOf("dialogVisible = false") > sampleTap)
+        assertTrue(
+            "the sample tap must load the paper into the library",
+            scene.indexOf("sampleLoaded = true") > sampleTap
+        )
+        assertTrue(
+            "the sample tap must open Study on the loaded paper",
+            scene.indexOf("studyOpen = true") > sampleTap
+        )
+        // The study frame is the real study screen: its header actions, its
+        // card and its pre-reveal footer.
+        assertTrue(
+            "the study frame must draw the real Done action",
+            scene.contains("R.string.done_for_now")
+        )
+        assertTrue(
+            "the study frame must draw the real bookmark toggle",
+            scene.contains("R.string.bookmark_question")
+        )
+        assertTrue(
+            "the study frame must draw the real guess row and Check action",
+            scene.contains("R.string.guessing") && scene.contains("R.string.check")
+        )
+        // The parked frame stays on the chooser, as its copy says.
+        assertTrue(
+            "the final frame must park on the open chooser",
+            scene.contains("studyOpen = false")
+        )
+    }
+
     @Test
     fun theSceneTargetsTheSampleOption() {
         val scene = source("WelcomeChooserDemo.kt")

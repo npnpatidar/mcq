@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FactCheck
@@ -36,6 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.study.OptionMark
 import kotlinx.coroutines.delay
 
 /** The "Try the sample" option the script highlights and taps. */
@@ -98,6 +103,9 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
     var highlighted by remember { mutableStateOf(WelcomeOption.NONE) }
     // After the sample is chosen the library shows the loaded sample paper.
     var sampleLoaded by remember { mutableStateOf(false) }
+    // The real action's end: the app leaves the library and opens the first
+    // card of the loaded sample in Study (LibraryViewModel.trySampleAndStudy).
+    var studyOpen by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
@@ -108,6 +116,7 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
             dialogVisible = true
             highlighted = WelcomeOption.SAMPLE
             sampleLoaded = false
+            studyOpen = false
             finger.hide()
         },
         script = {
@@ -143,16 +152,27 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
             sampleLoaded = true
             delay(1600)
 
+            // 5. The app then leaves the library and opens the first card
+            // of the loaded sample in Study.
+            finger.hide()
+            studyOpen = true
+            delay(1800)
+
             finger.hide()
             delay(500)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        LibraryFirstRunFrame(
-            sampleLoaded = sampleLoaded,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (studyOpen) {
+            // The loaded sample opens in Study: the real study screen's frame.
+            SampleStudyFrame(modifier = Modifier.fillMaxSize())
+        } else {
+            LibraryFirstRunFrame(
+                sampleLoaded = sampleLoaded,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (dialogVisible) {
             // Scrim behind the dialog, like a real modal dialog over the
@@ -272,6 +292,142 @@ private fun LibraryFirstRunFrame(
                 )
             }
         }
+    }
+}
+
+/**
+ * The real study screen, opened on the loaded sample paper: the sticky header
+ * (back, the paper title with no scope line — a whole-paper sitting shows none
+ * — the card overflow, the bookmark toggle and Done), the first card with its
+ * options, and the pre-reveal footer with the guess toggle and Check
+ * (StudyScreen.kt:1018-1256, 1387-1536, 830-935).
+ */
+@Composable
+private fun SampleStudyFrame(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        modifier = modifier.fillMaxSize()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back)
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.demo_welcome_chooser_sample_name),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                )
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.suspend_card_actions)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.done_for_now))
+                }
+            }
+            HorizontalDivider()
+
+            // The first card of the sample, as Study opens it.
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.demo_welcome_chooser_study_question),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_a)
+                    Spacer(Modifier.height(8.dp))
+                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_b)
+                    Spacer(Modifier.height(8.dp))
+                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_c)
+                }
+            }
+
+            // The pre-reveal footer: the guess toggle and the Check action.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Casino,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.guessing))
+                        Text(
+                            stringResource(R.string.guessing_this_is_a_guess),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(checked = false, onCheckedChange = {})
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.check))
+                }
+            }
+        }
+    }
+}
+
+/** One study option row, drawn like Study's: the mark and bodyLarge text. */
+@Composable
+private fun SampleStudyOptionRow(textRes: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .height(48.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OptionMark(mark = "○", color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

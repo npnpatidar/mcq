@@ -59,9 +59,10 @@ private const val TARGET_RESTORE = "restore"
  *
  * The scene starts on the main Settings screen so the learner sees where
  * Backup/Restore lives (the Backup & data section), opens that section to show
- * the backup/restore options, taps Backup (zip), then taps Restore backup and
- * the confirmation dialog appears with the counts and the back-up-first
- * guardrail. No backup or restore is performed.
+ * the backup/restore options, then taps Restore backup and the confirmation
+ * dialog appears with the counts and the back-up-first guardrail. Backup (zip)
+ * itself opens the system file picker, which no scene shows, so the finger
+ * does not tap it. No backup or restore is performed.
  *
  * The scene uses the same strings the real settings and backup/restore UI uses,
  * drawn with the app's theme tokens so it reads in light and dark, at every
@@ -103,10 +104,10 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             sectionExpanded = true
             delay(900)
-            // 2. The Backup & data options are visible; tap Backup (zip).
-            finger.moveTo(targets.center(TARGET_BACKUP))
-            finger.tap()
-            delay(900)
+            // 2. The Backup & data options are visible. Backup (zip) opens the
+            // system file picker, which this scene never shows, so the finger
+            // does not tap it.
+            delay(600)
             // 3. Tap Restore backup to open the confirmation.
             finger.moveTo(targets.center(TARGET_RESTORE))
             finger.tap()

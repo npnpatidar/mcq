@@ -128,6 +128,29 @@ class WhatsNewBackupRestoreDemoParityTest {
         assertFalse("the scene must not create a document", scene.contains("CreateDocument"))
     }
 
+    /**
+     * Round 9: no tap may stay unanswered. The real Backup (zip) action opens
+     * the system file picker (SettingsScreen.kt:325), and no scene shows a
+     * system picker, so the finger must not tap it. The action stays on
+     * screen as one of the section's real options.
+     */
+    @Test
+    fun theFingerNeverTapsBackupToTheSystemPicker() {
+        val scene = source()
+        assertFalse(
+            "the finger must not tap Backup (zip): the real picker is never shown",
+            scene.contains("finger.moveTo(targets.center(TARGET_BACKUP))")
+        )
+        // Restore backup is the action the scene plays: its tap opens the
+        // confirmation with the counts and the guardrails. Read from the
+        // tap's own position: the final frame also opens the dialog.
+        val restoreTap = scene.indexOf("finger.moveTo(targets.center(TARGET_RESTORE))")
+        assertTrue(
+            "the Restore backup tap must open the confirmation",
+            scene.indexOf("dialogOpen = true", restoreTap) > restoreTap
+        )
+    }
+
     @Test
     fun theSceneEndsOnTheGuardrailDialog() {
         val scene = source()

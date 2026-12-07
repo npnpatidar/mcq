@@ -71,19 +71,21 @@ private const val TARGET_FORMAT = "format-pdf"
 /** An alternate format row, so the demo shows a real choice being made. */
 private const val TARGET_FORMAT_HTML = "format-html-quiz"
 
-/** The Save action in the chooser. */
-private const val TARGET_SAVE = "save"
+// No Save target: the real Save opens the system document picker, and this
+// scene never shows a system picker, so a tap on Save would have no visible
+// effect to play. The button stays on screen as part of the chooser layout.
 
 /**
  * The export-paper feature, played as a scene a script loops through.
  *
- * From the main Library screen, a learner taps Export on a paper, picks a
- * format in the in-app chooser, then saves the file. The chooser shows each
- * format's note (including the content-only caveat where it applies) so the
- * learner knows what the export includes. A whole paper can be exported, or a
- * selection of its categories. This scene shows the whole-paper flow: the full
- * Library screen with a paper card, tap Export, the format picker opens, a
- * format is chosen, and Save is tapped. The real system picker is never shown.
+ * From the main Library screen, a learner taps Export on a paper and picks a
+ * format in the in-app chooser. The chooser shows each format's note
+ * (including the content-only caveat where it applies) so the learner knows
+ * what the export includes. A whole paper can be exported, or a selection of
+ * its categories. This scene shows the whole-paper flow up to the choice: the
+ * full Library screen with a paper card, tap Export, the format picker opens,
+ * and a format is chosen. Saving runs from the real system picker, which this
+ * scene never shows.
  *
  * The scene uses the same strings and format metadata the real export dialog
  * uses, drawn with the app's theme tokens so it reads in light and dark, at
@@ -137,10 +139,6 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             selectedFormat = ExportFormat.PDF
             delay(900)
-            // 5. Tap Save. No system picker is shown in this demo.
-            finger.moveTo(targets.center(TARGET_SAVE))
-            finger.tap()
-            delay(700)
             finger.hide()
             delay(600)
         }
@@ -412,14 +410,14 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(8.dp))
                     // Save and Share in the confirm slot, Cancel in the dismiss
                     // slot, exactly as the real export dialog orders them.
-                    // No system picker is shown in this demo.
+                    // No system picker is shown in this demo, so the finger
+                    // never taps Save here.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(
-                            onClick = {},
-                            modifier = Modifier.demoTarget(targets, TARGET_SAVE)
+                            onClick = {}
                         ) {
                             Text(stringResource(R.string.share_save))
                         }

@@ -1,6 +1,11 @@
 <resources>
     <string name="demo_test_setup_title">Set up a test</string>
     <string name="demo_test_setup_body">Choose the test type, how many questions to include, and the time limit. Then tap Start to begin the test. The setup sheet shows a summary of the run and the exam conditions it will use, such as live feedback, question order and negative marking.</string>
-    <string name="demo_test_setup_demo_description">Live demo: the Start a test sheet shows a paper with type, question count, time, and conditions. The finger picks Balanced, picks 50 questions from the sheet\'s length presets, then adjusts the time. The same sheet\'s next part shows the summary line and the five conditions the run will use, and the finger taps Start. The last frame leaves the setup sheet ready to start.</string>
+    <string name="demo_test_setup_demo_description">Live demo: the Start a test sheet shows a paper with type, question count, time, and conditions. The finger picks Balanced, picks 50 questions from the sheet\'s length presets, then adjusts the time. The same sheet\'s next part shows the summary line and the five conditions the run will use, and the finger taps Start, which begins the test on the test screen. The last frame leaves the setup sheet ready to start.</string>
     <string name="demo_test_setup_paper_name">General Science</string>
+    <!-- The first question of the run the Start action begins. -->
+    <string name="demo_test_setup_question">Which organ pumps blood around the body?</string>
+    <string name="demo_test_setup_option_a">Heart</string>
+    <string name="demo_test_setup_option_b">Liver</string>
+    <string name="demo_test_setup_option_c">Lungs</string>
 </resources>

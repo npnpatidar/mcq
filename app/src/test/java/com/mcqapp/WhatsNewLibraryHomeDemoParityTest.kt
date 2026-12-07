@@ -257,6 +257,209 @@ class WhatsNewLibraryHomeDemoParityTest {
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
     }
 
+    /**
+     * Round 9: every tap the finger makes must play the real effect of the
+     * control it taps. The script's own order pins that: each tap is followed
+     * in the same block by the state change that draws the screen the real
+     * control opens.
+     */
+    @Test
+    fun everyTapPlaysTheRealScreenTheControlOpens() {
+        val scene = source("LibraryHomeDemo.kt")
+        // Tap Study -> the study screen opens (the card's Study action
+        // navigates to the study route). In the script the tap sits between
+        // the move and the phase change, so the phase change after the move
+        // pins the tap's effect.
+        assertTrue(
+            "the Study tap must open the study screen",
+            scene.indexOf("phase = LibraryHomePhase.STUDY") >
+                scene.indexOf("finger.moveTo(targets.center(TARGET_STUDY))")
+        )
+        // Tap Browse -> the browse screen opens (the card's Browse action
+        // navigates to the browse route).
+        assertTrue(
+            "the Browse tap must open the browse screen",
+            scene.indexOf("phase = LibraryHomePhase.BROWSE") >
+                scene.indexOf("finger.moveTo(targets.center(TARGET_BROWSE))")
+        )
+        // Tap the + FAB -> the New paper dialog opens.
+        assertTrue(
+            "the add-paper tap must open the New paper dialog",
+            scene.indexOf("phase = LibraryHomePhase.NEW_PAPER") >
+                scene.indexOf("finger.moveTo(targets.center(TARGET_ADD))")
+        )
+        // Tap the menu -> the drawer opens.
+        assertTrue(
+            "the menu tap must open the drawer",
+            scene.indexOf("menuOpen = true") >
+                scene.indexOf("finger.moveTo(targets.center(TARGET_MENU))")
+        )
+        // Tap Import in the drawer -> the import screen opens, and the drawer
+        // closes first, like the real drawer's Import action does. Read from
+        // the tap's own position: the final frame also closes the drawer, so
+        // the first match in the file is not the one this tap answers with.
+        val importTap = scene.indexOf("finger.moveTo(targets.center(TARGET_IMPORT))")
+        assertTrue(
+            "the drawer Import tap must close the drawer first",
+            scene.indexOf("menuOpen = false", importTap) > importTap
+        )
+        assertTrue(
+            "the drawer Import tap must open the import screen",
+            scene.indexOf("phase = LibraryHomePhase.IMPORT") > importTap
+        )
+        // No tap stays a pure highlight any more: after every tap in the
+        // script the next statement is the state change that draws the real
+        // screen, never a bare highlight.
+        val scriptLines = scene.substringAfter("script = {").lines()
+        val taps = scriptLines.withIndex().filter { it.value.trim() == "finger.tap()" }
+        assertTrue("the script taps controls", taps.isNotEmpty())
+        taps.forEach { tap ->
+            val next = scriptLines.getOrNull(tap.index + 1)?.trim().orEmpty()
+            // The drawer's Import button does wear its pressed state for one
+            // frame before the drawer closes and the import screen opens; a
+            // Study, Browse or FAB highlight as the tap's only answer is the
+            // defect this pins.
+            assertFalse(
+                "the tap at script line ${tap.index + 1} must be answered with a state " +
+                    "change, not a highlight",
+                next in setOf(
+                    "studyHighlighted = true",
+                    "browseHighlighted = true",
+                    "fabHighlighted = true"
+                )
+            )
+        }
+    }
+
+    @Test
+    fun theStudyFrameDrawsTheRealStudyScreen() {
+        val scene = source("LibraryHomeDemo.kt")
+        // The study screen the card's Study action opens: its header actions,
+        // its unanswered card and its pre-reveal footer.
+        assertTrue(
+            "the study frame must draw the real card-actions overflow",
+            scene.contains("R.string.suspend_card_actions")
+        )
+        assertTrue(
+            "the study frame must draw the real Done action",
+            scene.contains("R.string.done_for_now")
+        )
+        assertTrue(
+            "the study frame must draw the real bookmark toggle",
+            scene.contains("R.string.bookmark_question")
+        )
+        assertTrue(
+            "the study frame must draw the real guess row",
+            scene.contains("R.string.guessing") &&
+                scene.contains("R.string.guessing_this_is_a_guess")
+        )
+        assertTrue(
+            "the study frame must draw the real Check action",
+            scene.contains("R.string.check")
+        )
+        assertTrue(
+            "the study options must carry the real option mark",
+            scene.contains("OptionMark(")
+        )
+    }
+
+    @Test
+    fun theBrowseFrameDrawsTheRealBrowseScreen() {
+        val scene = source("LibraryHomeDemo.kt")
+        // The browse screen the card's Browse action opens: its top-bar
+        // actions, its search field with the filter toggle, and its question
+        // rows.
+        assertTrue(
+            "the browse frame must use the real Add question action",
+            scene.contains("R.string.add_question")
+        )
+        assertTrue(
+            "the browse frame must use the real Duplicates action",
+            scene.contains("R.string.duplicates_title")
+        )
+        assertTrue(
+            "the browse frame must use the real Select action",
+            scene.contains("R.string.select")
+        )
+        assertTrue(
+            "the browse frame must use the real search label",
+            scene.contains("R.string.search_text_tags_options")
+        )
+        assertTrue(
+            "the browse frame must use the real filter toggle label",
+            scene.contains("R.string.r2_browse_show_filters")
+        )
+        assertTrue(
+            "the browse frame must draw the real question index",
+            scene.contains("R.string.editor_index")
+        )
+        assertTrue(
+            "the browse frame must draw the real Duplicates icon",
+            scene.contains("Icons.Default.CopyAll")
+        )
+        assertTrue(
+            "the browse frame must draw the real Select icon",
+            scene.contains("Icons.Default.Checklist")
+        )
+    }
+
+    @Test
+    fun theNewPaperFrameDrawsTheRealDialog() {
+        val scene = source("LibraryHomeDemo.kt")
+        // The New paper dialog the add FAB opens: the create title, the four
+        // fields the real dialog shows on a create, and its two actions.
+        assertTrue(
+            "the dialog frame must use the real New paper title",
+            scene.contains("stringResource(R.string.new_paper)")
+        )
+        assertTrue(
+            "the dialog frame must use the real title field",
+            scene.contains("stringResource(R.string.title)")
+        )
+        assertTrue(
+            "the dialog frame must use the real description field",
+            scene.contains("stringResource(R.string.description)")
+        )
+        assertTrue(
+            "the dialog frame must use the real duration field",
+            scene.contains("stringResource(R.string.duration_minutes_0_untimed)")
+        )
+        assertTrue(
+            "the dialog frame must use the real negative-marking field",
+            scene.contains("stringResource(R.string.negative_marking_e_g_0_33)")
+        )
+        assertTrue(
+            "the dialog frame must offer the real Save and Cancel actions",
+            scene.contains("stringResource(R.string.save)") &&
+                scene.contains("stringResource(R.string.cancel)")
+        )
+    }
+
+    @Test
+    fun theImportFrameDrawsTheRealImportScreen() {
+        val scene = source("LibraryHomeDemo.kt")
+        // The import screen the drawer's Import action opens: its title, the
+        // paper-details form and the import action with the real count header.
+        assertTrue(
+            "the import frame must use the real import title",
+            scene.contains("R.string.import_questions")
+        )
+        assertTrue(
+            "the import frame must use the real paper-details form",
+            scene.contains("R.string.paper_details") &&
+                scene.contains("R.string.paper_title") &&
+                scene.contains("R.string.category_name_for_all_questions")
+        )
+        assertTrue(
+            "the import frame must read the real new-question count",
+            scene.contains("R.plurals.import_preview_new_count")
+        )
+        assertTrue(
+            "the import action must carry the count like the real button does",
+            scene.contains("R.plurals.demo_library_home_import_button_label")
+        )
+    }
+
     @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_library_home.xml")

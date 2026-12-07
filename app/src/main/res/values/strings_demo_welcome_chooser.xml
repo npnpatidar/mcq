@@ -3,4 +3,9 @@
     <string name="demo_welcome_chooser_body">On a genuine first run, pick how to begin: try the sample paper, create your own, or import a bank you already have. The sample option loads the bundled sample and then opens its first card in Study, so you can study it at once. Create a paper opens the New paper dialog, and Import a bank opens the file picker.</string>
     <string name="demo_welcome_chooser_demo_description">Animation: on the empty Library screen a first-run welcome chooser appears with three options: Try the sample, Create a paper, and Import a bank. A finger points to Create a paper, then Import a bank, then moves to Try the sample and taps it. The chooser closes and the sample paper loads into the library as a paper card with its own Study, Test and Browse actions; the app then leaves the library and opens the first card of the loaded sample in Study. The last frame leaves the first-run screen with the chooser open and Try the sample highlighted.</string>
     <string name="demo_welcome_chooser_sample_name">Sample paper</string>
+    <!-- The first card of the sample, opened in Study. -->
+    <string name="demo_welcome_chooser_study_question">How many continents are there on Earth?</string>
+    <string name="demo_welcome_chooser_study_option_a">Five</string>
+    <string name="demo_welcome_chooser_study_option_b">Six</string>
+    <string name="demo_welcome_chooser_study_option_c">Seven</string>
 </resources>

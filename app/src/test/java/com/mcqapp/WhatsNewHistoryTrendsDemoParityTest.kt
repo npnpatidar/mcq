@@ -25,6 +25,14 @@ class WhatsNewHistoryTrendsDemoParityTest {
             .map { it.groupValues[1] }
             .toSet()
 
+    /**
+     * The scene's source with its line comments dropped. A comment that names
+     * a resource draws nothing, so a "no such string" check that read comments
+     * would fail on prose that only explains the rule.
+     */
+    private fun codeOnly(scene: String): String =
+        scene.replace(Regex("//[^\n]*"), " ")
+
     @Test
     fun theSceneUsesTheRealHistorySectionsAndActions() {
         val scene = demo()
@@ -47,7 +55,34 @@ class WhatsNewHistoryTrendsDemoParityTest {
             "hardest action must use the real retest-hardest label",
             scene.contains("R.string.r2_res_retest_hardest_question")
         )
-        assertTrue("scoped result must land on the real Study screen label", scene.contains("R.string.study"))
+    }
+
+    @Test
+    fun theScopedStudyCueReadsLikeTheRealStudyHeader() {
+        val scene = codeOnly(demo())
+        // The cue's Study screen carries the real header shape: the paper title
+        // in the title slot and the scope label under it (StudyScreen.kt:1104-1140).
+        // Study's top bar has no "Study" title, so the Library paper card's
+        // action label (R.string.study, LibraryPaperCard.kt:305) never appears
+        // on this frame.
+        val cue = scene.substringAfter("private fun StudyScopedCue(")
+        assertFalse(
+            "the Study cue must not title the screen with the Library button label",
+            cue.contains("R.string.study")
+        )
+        assertTrue(
+            "the Study cue title slot must hold the paper title",
+            cue.contains("R.string.demo_history_trends_study_paper")
+        )
+        assertTrue(
+            "the Study cue must carry the scoped category name as its scope label",
+            cue.contains("R.string.demo_history_trends_study_scope")
+        )
+        // The scoped category the cue names is the weakest row's own category.
+        assertTrue(
+            "the scoped category must be the weakest row's category",
+            scene.contains("R.string.demo_history_trends_weakest_category")
+        )
     }
 
     @Test

@@ -57,7 +57,22 @@ class WhatsNewStudyCheckDemoParityTest {
         assertTrue("scene must show the bookmark control", scene.contains("R.string.bookmark_question"))
         assertTrue("scene must show session reviewed count", scene.contains("R.string.reviewed_this_session"))
         assertTrue("scene must show the paper title stand-in", scene.contains("R.string.demo_study_check_paper_title"))
-        assertTrue("scene must show the scope stand-in", scene.contains("R.string.demo_study_check_scope"))
+        // The scope label under the title is the real Study header's own copy:
+        // StudyScreen.kt:1126-1130 shows the paper title and a Study scope
+        // label, and of_scope_whole ("Whole paper") is that label. Browse's
+        // category-filter chip (all_categories) belongs to another screen.
+        assertTrue(
+            "scene must show the real Study scope label",
+            scene.contains("R.string.of_scope_whole")
+        )
+        assertFalse(
+            "the Study header must not carry Browse's category-filter chip",
+            scene.contains("R.string.all_categories")
+        )
+        assertFalse(
+            "the Study header must not retype a scope label as a demo string",
+            scene.contains("R.string.demo_study_check_scope")
+        )
     }
 
     @Test
@@ -155,7 +170,6 @@ class WhatsNewStudyCheckDemoParityTest {
             "demo_study_check_body",
             "demo_study_check_demo_description",
             "demo_study_check_paper_title",
-            "demo_study_check_scope",
             "demo_study_check_question",
             "demo_study_check_option_a",
             "demo_study_check_option_b",
@@ -170,5 +184,9 @@ class WhatsNewStudyCheckDemoParityTest {
         // The sample string is the interval half only: the label is the real resource.
         assertTrue("the sample must hold an interval, not a full line", en.contains(">1 day<"))
         assertTrue("the Hindi sample must hold an interval, not a full line", hi.contains(">1 दिन<"))
+        // The scope label moved to the real of_scope_whole copy, so the demo
+        // string is gone in both locales. An unused demo string is a lint error.
+        assertFalse("en must not declare the removed scope string", en.contains("demo_study_check_scope"))
+        assertFalse("hi must not declare the removed scope string", hi.contains("demo_study_check_scope"))
     }
 }

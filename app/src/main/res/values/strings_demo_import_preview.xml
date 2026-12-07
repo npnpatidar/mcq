@@ -39,8 +39,15 @@
     <string name="demo_import_preview_option_duplicate_c">Pascal (Pa)</string>
     <string name="demo_import_preview_option_duplicate_d">Watt (W)</string>
 
-    <!-- Import button labels shown in the scene. The real label is built in
-         ImportViewModel and reads exactly this for one new question. -->
-    <string name="demo_import_preview_button_label">Import 1 new questions</string>
+    <!-- The Import button label shown in the scene. The real button's label is
+         built in Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418)
+         and carries the new-question count — "Import N new questions" — so this
+         demo string retypes that same shape. It is a plural because the real copy
+         has no string resource here: one new question reads "Import 1 new
+         question", never "Import 1 new questions". -->
+    <plurals name="demo_import_preview_button_label">
+        <item quantity="one">Import %1$d new question</item>
+        <item quantity="other">Import %1$d new questions</item>
+    </plurals>
     <string name="demo_import_preview_button_importing">Importing…</string>
 </resources>

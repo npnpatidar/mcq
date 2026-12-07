@@ -205,8 +205,11 @@ private fun StudyTopBar(modifier: Modifier = Modifier) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                // The scope label the real Study header draws: the Study
+                // screen's own of_scope_whole copy ("Whole paper"), not
+                // Browse's category-filter chip.
                 Text(
-                    text = stringResource(R.string.demo_study_check_scope),
+                    text = stringResource(R.string.of_scope_whole),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

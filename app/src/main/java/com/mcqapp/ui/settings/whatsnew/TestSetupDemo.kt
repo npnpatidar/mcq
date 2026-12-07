@@ -11,13 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -210,26 +205,19 @@ private fun SetupScreen(
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
-            // The sheet's own header: a back affordance and the title in the
-            // real titleMedium style, with the paper under it.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    stringResource(R.string.test_setup_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
+            // The sheet's own header: the title in the real titleMedium style,
+            // with the paper under it. The real sheet is a ModalBottomSheet
+            // whose top is the title only (TestSetupSheet.kt:767-781) — a
+            // Library screen draws no back arrow — so the header has no back
+            // affordance and the paper line starts at the edge, unsuspended.
+            Text(
+                stringResource(R.string.test_setup_title),
+                style = MaterialTheme.typography.titleMedium
+            )
             Text(
                 stringResource(R.string.demo_test_setup_paper_name),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 30.dp)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(10.dp))

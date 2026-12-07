@@ -478,16 +478,22 @@ private fun StudyScopedCue(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
+            // The real Study header's title column: the paper title and the
+            // scope label under it (StudyScreen.kt:1104-1140). Study's top bar
+            // carries no "Study" title — R.string.study is the Library paper
+            // card's action label — so the paper title takes the title slot and
+            // the scoped category name sits under it, exactly as a Study screen
+            // opened on one category reads.
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.study),
+                    text = stringResource(R.string.demo_history_trends_study_paper),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_study_paper),
+                    text = stringResource(R.string.demo_history_trends_study_scope),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

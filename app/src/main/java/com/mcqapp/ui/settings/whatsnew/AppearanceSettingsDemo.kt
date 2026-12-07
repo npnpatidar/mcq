@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -445,8 +446,12 @@ private fun SwitchRow(
 @Composable
 private fun rememberHindiResources(): android.content.res.Resources {
     val context = LocalContext.current
-    return remember {
-        val config = Configuration(context.resources.configuration)
+    // The Compose configuration and not the context's own: it is the one the
+    // recomposition scope observes, so a locale or font-scale change refreshes
+    // the derived resources instead of leaving stale ones behind.
+    val configuration = LocalConfiguration.current
+    return remember(configuration) {
+        val config = Configuration(configuration)
         config.setLocale(Locale.forLanguageTag("hi"))
         context.createConfigurationContext(config).resources
     }

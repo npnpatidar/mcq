@@ -22,11 +22,11 @@
     <string name="demo_passages_manager_member_one">According to the passage, what keeps the water cycle running?</string>
     <string name="demo_passages_manager_member_two">Using the passage\'s table, which two steps of the cycle take place up in the sky?</string>
 
-    <!-- Sample papers shown on the Library screen in the demo. -->
+    <!-- Sample papers shown on the Library screen in the demo. The card's meta
+         line is the real summary (question plural, minutes, negative
+         marking), so these cards carry no meta stand-in of their own. -->
     <string name="demo_passages_manager_library_paper_title">Science</string>
-    <string name="demo_passages_manager_library_paper_meta">3 questions</string>
     <string name="demo_passages_manager_library_paper_title_two">History</string>
-    <string name="demo_passages_manager_library_paper_meta_two">2 questions</string>
 
     <!-- New-passage editor fields shown in the demo. -->
     <string name="demo_passages_manager_editor_category">Science</string>

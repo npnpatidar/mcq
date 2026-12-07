@@ -10,12 +10,16 @@
     <string name="demo_daily_goal_title">दैनिक लक्ष्य</string>
 
     <!-- Plain-language copy for the daily goal: a reporting-only count shown on
-         Statistics and Library, with the target set in Settings. -->
-    <string name="demo_daily_goal_body">Statistics स्क्रीन (Overview टैब) पर आप देख सकते हैं कि आज आपने अपने तय किए लक्ष्य के मुकाबले कितनी समीक्षा की, जैसे आज 20 / 25 समीक्षा। लक्ष्य पूरा होने पर बार भर जाता है, और आप Settings में कभी भी लक्ष्य बदल सकते हैं। यह सिर्फ़ एक रिपोर्ट है — लक्ष्य पार होने के बाद भी आप पढ़ाई जारी रख सकते हैं।</string>
+         आँकड़े and Library, with the target set in सेटिंग्स. The last sentence
+         names the cut in the demo's सेटिंग्स redraw: the scene draws the goal
+         rows of the अध्ययन section and stops there, because the शेड्यूलर
+         controls below the goal would push the scene past the height the stage
+         fits at a readable size. -->
+    <string name="demo_daily_goal_body">आँकड़े स्क्रीन (सारांश टैब) पर आप देख सकते हैं कि आज आपने अपने तय किए लक्ष्य के मुकाबले कितनी समीक्षा की, जैसे आज 20 / 25 समीक्षा। लक्ष्य पूरा होने पर बार भर जाता है, और आप सेटिंग्स में कभी भी लक्ष्य बदल सकते हैं। यह सिर्फ़ एक रिपोर्ट है — लक्ष्य पार होने के बाद भी आप पढ़ाई जारी रख सकते हैं। डेमो में सेटिंग्स स्क्रीन पर अध्ययन अनुभाग की सिर्फ़ लक्ष्य पंक्तियाँ दिखती हैं: लक्ष्य के नीचे शेड्यूलर के नियंत्रण नहीं खींचे गए।</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_daily_goal_demo_description">लाइव डेमो: Statistics स्क्रीन के Overview टैब पर आज की दैनिक लक्ष्य प्रगति दिखती है, समीक्षा की गिनती बढ़कर लक्ष्य तक पहुँचती है, फिर Settings खुलती है और दैनिक लक्ष्य बदला जाता है, उसके बाद Statistics स्क्रीन वापस दिखती है।</string>
+    <string name="demo_daily_goal_demo_description">लाइव डेमो: आँकड़े स्क्रीन के सारांश टैब पर आज की दैनिक लक्ष्य प्रगति दिखती है, समीक्षा की गिनती बढ़कर लक्ष्य तक पहुँचती है, फिर सेटिंग्स खुलती है और दैनिक लक्ष्य बदला जाता है, उसके बाद आँकड़े स्क्रीन वापस दिखती है। सेटिंग्स स्क्रीन पर अध्ययन अनुभाग की सिर्फ़ लक्ष्य पंक्तियाँ दिखती हैं: लक्ष्य के नीचे शेड्यूलर के नियंत्रण नहीं खींचे गए।</string>
 
     <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
     <string name="demo_daily_goal_paper_name">सामान्य अध्ययन</string>

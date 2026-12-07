@@ -391,7 +391,23 @@ private fun DemoFilterChip(label: String, selected: Boolean) {
     }
 }
 
-/** A faithful Settings view showing the Daily goal control where the target is adjusted. */
+/**
+ * A redraw of the Settings screen, opened on the Study section where the goal
+ * target is adjusted. The section order is the real one — Appearance, then
+ * Tests, then Study — but only the goal rows are drawn in full: the scene's
+ * subject is the goal, and the section's own height budget is spent on it.
+ *
+ * Why the rows below the goal are not drawn: this frame measures about 590 dp
+ * after the collapsed Tests card was added, and the Statistics frame measures
+ * about 620 dp, so the Statistics frame stays the scene's tallest and the fit
+ * scales the whole scene to the stage (a 420-600 dp stage keeps that scale
+ * near 1). Drawing the retention slider and the ranking mode would add about
+ * 180 dp: this frame would become the tallest at about 770 dp, and the scale
+ * on a 420 dp stage would fall from about 0.68 to about 0.55 — past the point
+ * where the card's own text still reads. The cut is named in the comment
+ * inside the card and in the card copy, so it is a stated omission and not a
+ * claim of faithfulness.
+ */
 @Composable
 private fun SettingsGoalScreen(
     goalEnabled: Boolean,
@@ -430,11 +446,17 @@ private fun SettingsGoalScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Appearance comes before Study on the real Settings screen, so the
-            // collapsed peek sits above the Study card.
+            // Appearance comes before Study on the real Settings screen, and Tests
+            // sits between the two (`SettingsScreen.kt` renders Appearance, then
+            // TestsSection, then StudySchedulerSection), so both collapsed cards
+            // are drawn above the Study section.
             CollapsedSectionCard(titleRes = R.string.settings_section_appearance)
+            CollapsedSectionCard(titleRes = R.string.settings_section_tests)
 
-            // The Study / Spaced repetition section, expanded (faithful card).
+            // The Study / Spaced repetition section, drawn as far as the goal
+            // rows: the feature being adjusted sits in this section, so the card
+            // holds it. Its other controls are a cut, named above and in the card
+            // copy — the redraw is not the whole real section.
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
@@ -474,7 +496,8 @@ private fun SettingsGoalScreen(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Context rows above (real settings) so the screen reads real.
+                    // The two switch rows the real section carries above the goal,
+                    // in the real section's order.
                     SwitchSettingPreview(
                         label = stringResource(R.string.simplified_study),
                         help = stringResource(R.string.grade_study_cards_automatically_from_your_answers_instead_of_),
@@ -515,6 +538,13 @@ private fun SettingsGoalScreen(
                             }
                         }
                     }
+
+                    // The card stops at the goal rows. The real section continues
+                    // below with the retention slider, the ranking mode, the new
+                    // cards and grading rules, the Easy/Hard response-time cuts, and
+                    // the collapsed advanced knobs. That cut is named here and in
+                    // the card copy, so no reader takes this card for the whole
+                    // section.
                 }
             }
         }

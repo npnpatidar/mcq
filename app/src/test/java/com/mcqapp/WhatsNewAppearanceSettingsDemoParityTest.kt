@@ -146,4 +146,32 @@ class WhatsNewAppearanceSettingsDemoParityTest {
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
     }
+
+    /**
+     * The owner's animated-tap ruling: the finger is theatre and never
+     * dispatches a touch, so every tap in the script must be answered by a
+     * visible state change. A tap the scene does not answer is a defect — the
+     * finger taps a control and nothing moves on screen.
+     */
+    @Test
+    fun everyTapInTheScriptAnswersWithAStateChange() {
+        val scene = source()
+        val script = scriptBlock(scene)
+        val taps = script.split("finger.tap()").drop(1)
+        assertTrue("the script must tap at least once", taps.isNotEmpty())
+        taps.forEachIndexed { index, after ->
+            assertTrue(
+                "tap ${index + 1} must be followed by a state change: a tap the " +
+                    "scene does not answer is a dead tap",
+                Regex("""^            \w+ = """, RegexOption.MULTILINE).containsMatchIn(after)
+            )
+        }
+    }
+
+    /** The scene's script block: the lambda DemoLoop runs, up to its own closing brace. */
+    private fun scriptBlock(scene: String): String {
+        val after = scene.substringAfter("script = {")
+        val end = Regex("""^        \}$""", RegexOption.MULTILINE).find(after)
+        return if (end != null) after.substring(0, end.range.first) else after
+    }
 }

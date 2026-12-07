@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -45,11 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.Dwell
-import com.mcqapp.domain.ReviewGrade
 import com.mcqapp.ui.study.OptionMark
 import com.mcqapp.ui.study.studyOptionStateRes
-import com.mcqapp.ui.theme.gradePaletteFor
-import com.mcqapp.util.IntervalFormat
 import kotlinx.coroutines.delay
 
 /** The option the learner taps before revealing. */
@@ -58,20 +54,15 @@ private const val TARGET_OPTION_B = "option-b"
 /** The Show answer button the script taps to reveal the answer. */
 private const val TARGET_SHOW_ANSWER = "show-answer"
 
-/** The Good grade button the script taps to grade the card. */
-private const val TARGET_GRADE_GOOD = "grade-good"
+/** The Next button the script taps to advance to the next question. */
+private const val TARGET_NEXT = "next"
 
 /**
- * The sample interval each grade pill shows, the way the real grade buttons do.
- * A button previews the delay that grade would schedule; the scene shows the
- * formatter's output for a representative delay instead of a computed schedule.
+ * The mid-test position the bottom row shows, the way the real Test row does:
+ * the learner is on question [TARGET_POSITION] of [TARGET_TOTAL].
  */
-private val GRADE_PREVIEWS = mapOf(
-    ReviewGrade.AGAIN to 10 * 60 * 1000L,
-    ReviewGrade.HARD to 2 * 24 * 60 * 60 * 1000L,
-    ReviewGrade.GOOD to 6 * 24 * 60 * 60 * 1000L,
-    ReviewGrade.EASY to 15 * 24 * 60 * 60 * 1000L
-)
+private const val TARGET_POSITION = 12
+private const val TARGET_TOTAL = 50
 
 private data class PracticeRevealOption(val key: String, val textRes: Int, val target: String? = null)
 
@@ -82,16 +73,19 @@ private val DEMO_OPTIONS = listOf(
 )
 
 /**
- * Practice-mode reveal, played as a scene. In practice (not a strict exam) the
- * learner can tap Show answer: the correct option is highlighted and the
- * explanation appears, so they can learn from the question right away.
+ * Practice-mode reveal, played as a scene. Practice is a Test mode: in practice
+ * (not a strict exam) the learner can tap Show answer, the correct option is
+ * highlighted and the explanation appears, so they can learn from the question
+ * right away. A test is never graded afterwards, so the revealed frame carries
+ * the real Test bottom row — the question position and the Next button — and
+ * no recall question and no grade buttons.
  *
- * The script starts on the main Study screen, selects an option, reveals the
- * answer and explanation, then grades the card. The end frame holds the
- * revealed state with the correct option highlighted and the explanation
- * visible, so the scene still explains the feature when it is not running. The
- * finger is theatre and never dispatches a touch; the script drives the scene's
- * own state.
+ * The script starts on the Test practice screen, selects an option, reveals
+ * the answer and explanation, then taps Next. The end frame holds the revealed
+ * state with the correct option highlighted, the explanation and the real
+ * bottom row visible, so the scene still explains the feature when it is not
+ * running. The finger is theatre and never dispatches a touch; the script
+ * drives the scene's own state.
  */
 @Composable
 internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -99,23 +93,21 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
     val targets = remember { DemoTargets() }
     var selectedKey by remember { mutableStateOf<String?>(null) }
     var revealed by remember { mutableStateOf(false) }
-    var graded by remember { mutableStateOf<ReviewGrade?>(null) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the answer is revealed, so a parked stage
-            // shows the correct highlight and the explanation.
+            // shows the correct highlight, the explanation and the real bottom
+            // row with the position and the Next button.
             selectedKey = "B"
             revealed = true
-            graded = null
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the unanswered question.
             selectedKey = null
             revealed = false
-            graded = null
             finger.hide()
             delay(900)
             // 1. Select an option.
@@ -130,10 +122,10 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.tap()
             revealed = true
             delay(1800)
-            // 3. Grade the card: the chosen grade is previewed by its interval.
-            finger.moveTo(targets.center(TARGET_GRADE_GOOD))
+            // 3. Advance to the next question: the revealed answer and the
+            // explanation stay visible, exactly as the real Test bottom row.
+            finger.moveTo(targets.center(TARGET_NEXT))
             finger.tap()
-            graded = ReviewGrade.GOOD
             delay(1600)
             finger.hide()
             delay(600)
@@ -221,58 +213,35 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
                         Text(stringResource(R.string.show_answer))
                     }
                 } else {
-                    Text(
-                        text = stringResource(R.string.how_well_did_you_recall_it),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DemoGradePills(graded = graded, targets = targets)
+                    // The real Test practice row after the reveal: the question
+                    // position and the button that advances to the next
+                    // question. A test is never graded, so there is no recall
+                    // question and no grade row here.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.position_progress_text,
+                                TARGET_POSITION,
+                                TARGET_TOTAL
+                            ),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Button(
+                            onClick = {},
+                            modifier = Modifier.demoTarget(targets, TARGET_NEXT)
+                        ) {
+                            Text(stringResource(R.string.next))
+                        }
+                    }
                 }
             }
         }
         finger.Draw()
     }
-}
-
-/** The grade row, drawn like the real Study row: two rows of two buttons, each previewing its interval. */
-@Composable
-private fun DemoGradePills(graded: ReviewGrade?, targets: DemoTargets) {
-    val rows = listOf(
-        listOf(ReviewGrade.AGAIN, ReviewGrade.HARD),
-        listOf(ReviewGrade.GOOD, ReviewGrade.EASY)
-    )
-    rows.forEachIndexed { index, grades ->
-        if (index > 0) {
-            Spacer(Modifier.height(8.dp))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            grades.forEach { grade ->
-                DemoGradePill(
-                    label = stringResource(gradeLabelRes(grade)),
-                    preview = IntervalFormat.format(GRADE_PREVIEWS.getValue(grade)),
-                    selected = graded == grade,
-                    grade = grade,
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(
-                            if (grade == ReviewGrade.GOOD) {
-                                Modifier.demoTarget(targets, TARGET_GRADE_GOOD)
-                            } else {
-                                Modifier
-                            }
-                        )
-                )
-            }
-        }
-    }
-}
-
-/** The label of one grade button, the same resources the real row uses. */
-private fun gradeLabelRes(grade: ReviewGrade): Int = when (grade) {
-    ReviewGrade.AGAIN -> R.string.grade_again
-    ReviewGrade.HARD -> R.string.grade_hard
-    ReviewGrade.GOOD -> R.string.grade_good
-    ReviewGrade.EASY -> R.string.grade_easy
 }
 
 /**
@@ -443,42 +412,5 @@ private fun DemoPracticeOptionRow(
             },
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-/**
- * One grade button, drawn with the same role pair the real Study grade buttons
- * use, and previewing the interval that grade would schedule. The scene never
- * dispatches a click; selection is a visual moment the script drives.
- */
-@Composable
-private fun DemoGradePill(
-    label: String,
-    preview: String,
-    selected: Boolean,
-    grade: ReviewGrade,
-    modifier: Modifier = Modifier
-) {
-    val colors = gradePaletteFor(grade, MaterialTheme.colorScheme)
-    val container = if (selected) colors.container else MaterialTheme.colorScheme.surfaceVariant
-    val content = if (selected) colors.onContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    Button(
-        onClick = {},
-        enabled = false,
-        modifier = modifier,
-        colors = ButtonDefaults.buttonColors(
-            disabledContainerColor = container,
-            disabledContentColor = content
-        )
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = preview,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }

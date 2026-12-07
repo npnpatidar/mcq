@@ -9,10 +9,11 @@ import java.io.File
 /**
  * Parity guards for the practice-reveal what's-new demo.
  *
- * The scene redraws the Study question card out of its own composables, so
- * these pin it to the real Study strings and shape: the option row's own
- * `OptionMark`, the Study option-state description, the grade previews, and the
- * height rule (no inner scroll, no clipping maxLines).
+ * The scene redraws the real Test practice question card out of its own
+ * composables, so these pin it to the real Test strings and shape: the shared
+ * Study `OptionMark`, the Study option-state description, the revealed
+ * explanation, and the real Test bottom row — the question position and the
+ * Next button — never the Study recall question and grade row.
  */
 class WhatsNewPracticeRevealDemoParityTest {
 
@@ -28,7 +29,8 @@ class WhatsNewPracticeRevealDemoParityTest {
     @Test
     fun theSceneUsesTheRealPracticeRevealLabels() {
         val scene = source("PracticeRevealDemo.kt")
-        // The real Study screen uses these labels for reveal and explanation.
+        // The real Test practice screen uses these labels for reveal and
+        // explanation.
         assertTrue(
             "the scene must use the real Show answer label",
             scene.contains("R.string.show_answer")
@@ -37,16 +39,61 @@ class WhatsNewPracticeRevealDemoParityTest {
             "the scene must use the real Explanation label",
             scene.contains("R.string.explanation")
         )
+        // Practice is a Test mode: after the reveal the real screen shows the
+        // question position and the button that advances to the next question.
         assertTrue(
-            "the scene must use the real recall question",
-            scene.contains("R.string.how_well_did_you_recall_it")
+            "the revealed frame must use the real position progress text",
+            scene.contains("R.string.position_progress_text")
         )
         assertTrue(
-            "the scene must grade with the real grade labels",
-            scene.contains("R.string.grade_again") &&
-                scene.contains("R.string.grade_hard") &&
-                scene.contains("R.string.grade_good") &&
-                scene.contains("R.string.grade_easy")
+            "the revealed frame must use the real Next button label",
+            scene.contains("R.string.next")
+        )
+    }
+
+    @Test
+    fun theRevealedFrameNeverOffersAStudyGrade() {
+        val scene = source("PracticeRevealDemo.kt")
+        // A test is never graded, so the scene carries no recall question, no
+        // grade labels and no grade machinery.
+        listOf(
+            "R.string.how_well_did_you_recall_it",
+            "R.string.grade_again",
+            "R.string.grade_hard",
+            "R.string.grade_good",
+            "R.string.grade_easy",
+            "ReviewGrade",
+            "IntervalFormat",
+            "gradePaletteFor",
+            "TARGET_GRADE_GOOD"
+        ).forEach { token ->
+            assertFalse(
+                "the scene must not carry the Study grade row ($token)",
+                scene.contains(token)
+            )
+        }
+        // The script must not tap a grade either: the finger taps Next.
+        assertFalse(
+            "the script must not move the finger to a grade button",
+            scene.contains("targets.center(TARGET_GRADE_GOOD)")
+        )
+    }
+
+    @Test
+    fun theBottomRowShowsARealPositionAndCount() {
+        val scene = source("PracticeRevealDemo.kt")
+        // The position text is formatted with a real-looking index and count,
+        // the way the real row formats state.currentIndex + 1 and
+        // state.questionCount.
+        assertTrue(
+            "the position text must be formatted with two arguments",
+            Regex("""R\.string\.position_progress_text,\s*[A-Z_]+\s*,\s*[A-Z_]+""")
+                .containsMatchIn(scene)
+        )
+        // The revealed frame's action is the real next-question button.
+        assertTrue(
+            "the revealed frame must draw the Next button as a demo target",
+            scene.contains("demoTarget(targets, TARGET_NEXT)")
         )
     }
 
@@ -71,20 +118,6 @@ class WhatsNewPracticeRevealDemoParityTest {
         assertFalse(
             "the Study option row must not use the test screen's correct_answer string",
             scene.contains("R.string.correct_answer")
-        )
-    }
-
-    @Test
-    fun theGradeButtonsPreviewTheirInterval() {
-        val scene = source("PracticeRevealDemo.kt")
-        // The real grade buttons show the interval the grade would schedule.
-        assertTrue(
-            "the grade buttons must preview the interval through the real formatter",
-            scene.contains("IntervalFormat.format(")
-        )
-        assertTrue(
-            "the grade buttons must take their colours from the real grade palette",
-            scene.contains("gradePaletteFor(")
         )
     }
 
@@ -128,15 +161,19 @@ class WhatsNewPracticeRevealDemoParityTest {
     }
 
     @Test
-    fun theSceneTargetsShowAnswerAndGrade() {
+    fun theSceneTargetsShowAnswerAndNext() {
         val scene = source("PracticeRevealDemo.kt")
         assertTrue(
             "Show answer must be a demo target",
             scene.contains("demoTarget(targets, TARGET_SHOW_ANSWER)")
         )
         assertTrue(
-            "the Good grade button must be a demo target",
-            scene.contains("demoTarget(targets, TARGET_GRADE_GOOD)")
+            "the Next button must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_NEXT)")
+        )
+        assertTrue(
+            "the script must move the finger to the Next button",
+            scene.contains("targets.center(TARGET_NEXT)")
         )
         assertTrue(
             "the selected option must be a demo target",
@@ -144,10 +181,42 @@ class WhatsNewPracticeRevealDemoParityTest {
                 scene.contains("Modifier.demoTarget(targets, option.target)")
         )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
-        // The final frame must leave the answer revealed.
+        // The final frame must leave the answer revealed, the explanation
+        // visible and the real bottom row in place.
         assertTrue(
             "final frame must reveal the answer",
             scene.contains("revealed = true")
+        )
+    }
+
+    @Test
+    fun theDemoDescriptionNamesTheTestScreenNotTheStudyGradeRow() {
+        val paths = mapOf(
+            "en" to "src/main/res/values/strings_demo_practice_reveal.xml",
+            "hi" to "src/main/res/values-hi/strings_demo_practice_reveal_hi.xml"
+        )
+        paths.forEach { (locale, path) ->
+            val description = File(path).readText()
+                .substringAfter("\"demo_practice_reveal_demo_description\"")
+                .substringAfter(">")
+                .substringBefore("</string>")
+            // Practice is a Test mode: no copy may promise the Study screen or
+            // a grade.
+            listOf("Study", "grade", "Grade", "grading", "Good", "recall", "Recall").forEach { word ->
+                assertFalse(
+                    "$locale description must not claim Study or grading ($word)",
+                    description.contains(word)
+                )
+            }
+        }
+        val en = File(paths.getValue("en")).readText()
+        assertTrue(
+            "the English description must name the Test practice screen",
+            en.contains("Test practice screen")
+        )
+        assertTrue(
+            "the English description must name the real next-question button",
+            en.contains("Next")
         )
     }
 

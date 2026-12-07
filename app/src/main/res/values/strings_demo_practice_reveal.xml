@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_practice_reveal_demo_description">Animation: the main Study screen shows a question. The finger selects an option, taps Show answer, and the correct option is highlighted with the explanation. The finger then taps Good to grade the card. The last frame leaves the answer and explanation visible.</string>
+    <string name="demo_practice_reveal_demo_description">Animation: the Test practice screen shows a question. The finger selects an option and taps Show answer; the correct option is highlighted and the explanation appears. The finger then taps Next to go to the next question. The last frame leaves the revealed answer, the explanation and the bottom row with the question position and the Next button visible.</string>
 
     <!-- The paper title shown in the demo top bar. -->
     <string name="demo_practice_reveal_paper_title">General Science</string>

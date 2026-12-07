@@ -631,22 +631,23 @@ private fun DrawnQuestionRow(result: DemoResult, compact: Boolean = false) {
             }
             if (!compact) {
                 Spacer(Modifier.height(8.dp))
-                FakeRowActions()
+                DrawnRowActions()
             }
         }
     }
 }
 
 /**
- * One of the row actions Browse draws under the card, named for TalkBack with
- * Browse's own string. It is a drawing, not a live control: the finger is
- * theatre, so a focusable button that does nothing would only read as broken.
+ * One row action icon from a list row — a Browse question row, a passage row
+ * or a category row — named for TalkBack with the app's own string for that
+ * action. It is a drawing, not a live control: the finger is theatre, so a
+ * focusable button that does nothing would only read as broken.
  *
- * Shared by the other Browse scenes (global search's opened view), so every
- * scene draws the row's actions the same way.
+ * Shared by the other list scenes (global search's opened view, the passage
+ * and category rows), so every scene draws a row action the same way.
  */
 @Composable
-internal fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
+internal fun DrawnRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = icon,
@@ -661,13 +662,13 @@ internal fun FakeRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector
  * to position, bookmark and delete, in Browse's own order.
  */
 @Composable
-internal fun FakeRowActions() {
+internal fun DrawnRowActions() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-        FakeRowAction(Icons.Default.Edit, R.string.edit_question)
-        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
-        FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
-        FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+        DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
+        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+        DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+        DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
     }
 }

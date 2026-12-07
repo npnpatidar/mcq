@@ -48,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -439,7 +441,20 @@ private fun TableBlock(
         val waterLabel = stringResource(R.string.demo_rich_table_cell_water)
         val cellTextLabel = stringResource(R.string.demo_rich_table_cell_cell_text)
         val structureTokenLabel = stringResource(R.string.chem_editor_cell_token_structure)
-        val cellLabelText = if (structureInserted) structureTokenLabel else cellTextLabel
+        // Insert writes the structure INTO the cell, so the cell keeps its own
+        // text and gains the token: the real chip's preview is the text parts
+        // followed by one token label per rich part (BlockListEditor.kt,
+        // TableCellChip). Replacing the text with the token alone would show an
+        // effect the editor never produces.
+        val cellLabelText = if (structureInserted) "$cellTextLabel $structureTokenLabel" else cellTextLabel
+        // The real chip speaks its position and its preview for a screen
+        // reader, exactly as the editor's own cell chip does.
+        val cellChipDescription = stringResource(
+            R.string.table_cell_chip_cd,
+            2,
+            2,
+            cellLabelText
+        )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TableCellChip(
                 label = colNameLabel,
@@ -464,6 +479,7 @@ private fun TableBlock(
             TableCellChip(
                 label = cellLabelText,
                 selected = cellSelected,
+                chipDescription = cellChipDescription,
                 modifier = Modifier
                     .weight(1f)
                     .demoTarget(targets, TARGET_CELL)
@@ -478,7 +494,8 @@ private fun TableBlock(
 private fun TableCellChip(
     label: String,
     selected: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    chipDescription: String? = null
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -488,7 +505,11 @@ private fun TableCellChip(
             if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outlineVariant
         ),
-        modifier = modifier
+        modifier = modifier.semantics(mergeDescendants = true) {
+            // The real chip replaces its text with its position and preview
+            // for a screen reader (BlockListEditor.kt, TableCellChip).
+            contentDescription = chipDescription ?: label
+        }
     ) {
         Text(
             text = label,

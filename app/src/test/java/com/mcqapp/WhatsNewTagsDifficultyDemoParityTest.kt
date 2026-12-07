@@ -118,7 +118,7 @@ class WhatsNewTagsDifficultyDemoParityTest {
         assertFalse("the card-type picker is cut", scene.contains("R.string.r2_editor_card_type"))
         assertFalse("the explanation is cut", scene.contains("R.string.explanation"))
         // The menu opens under the field, and the script closes it on pick.
-        assertTrue("the picker is drawn under the field", scene.contains("DifficultyPicker(selectedRes = difficultyRes)"))
+        assertTrue("the picker is drawn under the field", scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)"))
         assertTrue("picking closes the menu", scene.contains("difficultyOpen = false"))
     }
 
@@ -183,5 +183,145 @@ class WhatsNewTagsDifficultyDemoParityTest {
             "demo string prefix must be demo_tags_difficulty_",
             en.isNotEmpty() && en.all { it.startsWith("demo_tags_difficulty_") }
         )
+    }
+
+    /**
+     * Round 9 repair: the difficulty pick is a tap on the menu's own row.
+     *
+     * The real field opens an ExposedDropdownMenu and the learner taps the
+     * level's row, which writes it and closes the menu. The scene used to change
+     * the difficulty with no finger action at all, so the pick had no tap to
+     * answer: the Hard row is now a registered target the script moves onto,
+     * taps, and answers with the real Hard label and a closed menu.
+     */
+    @Test
+    fun theDifficultyPickIsATapOnTheMenusOwnHardRow() {
+        val scene = source("TagsDifficultyDemo.kt")
+        val script = scene.substringAfter("script = {")
+        assertTrue(
+            "the picker must take the scene's targets",
+            scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)")
+        )
+        assertTrue(
+            "the Hard row must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_HARD)")
+        )
+        assertTrue(
+            "the Hard row must carry the real difficulty label",
+            scene.contains("optionRes == R.string.r2_editor_difficulty_hard")
+        )
+        val pickStep = script.substringAfter("difficultyOpen = true").substringBefore("marks = \"2\"")
+        assertTrue(
+            "the script must move onto the Hard row",
+            pickStep.contains("finger.moveTo(targets.center(TARGET_HARD))")
+        )
+        assertTrue("the script must tap the Hard row", pickStep.contains("finger.tap()"))
+        assertTrue(
+            "the pick must set the real Hard label",
+            pickStep.contains("difficultyRes = R.string.r2_editor_difficulty_hard")
+        )
+        assertTrue("the pick must close the menu", pickStep.contains("difficultyOpen = false"))
+    }
+
+    /**
+     * Round 9 repair: the first tap lands on the Add tag field itself.
+     *
+     * The field is the control the learner taps before typing, so it carries
+     * the demo target and the finger moves onto its centre. Aiming the tap at an
+     * offset from the Add button left it pointing beside the control.
+     */
+    @Test
+    fun theTagFieldTapLandsOnTheFieldItself() {
+        val scene = source("TagsDifficultyDemo.kt")
+        assertTrue(
+            "the Add tag field must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_TAG_FIELD)")
+        )
+        val firstStep = scene.substringAfter("script = {").substringBefore("finger.tap()")
+        assertTrue(
+            "the script must move onto the field",
+            firstStep.contains("finger.moveTo(targets.center(TARGET_TAG_FIELD))")
+        )
+        assertFalse(
+            "the script must not aim the field tap at an offset",
+            Regex("""finger\.moveTo\(.*Offset""").containsMatchIn(firstStep)
+        )
+        // The field stays blank until the draft is typed, exactly as the real
+        // field does: the draft lands in the field, not in the chip.
+        assertTrue(
+            "the field must be drawn from the draft",
+            scene.contains("value = draft?.let { stringResource(it) }.orEmpty()")
+        )
+    }
+
+    /**
+     * Round 9: every tap the finger makes must answer with a visible state
+     * change, and must land on a registered demo target.
+     *
+     * The finger is theatre — it dispatches no touch — so the scene's own
+     * script is what has to produce the real control's effect. A tap the script
+     * does not answer with a state change, or a tap the finger makes without
+     * first moving onto the control it stands for, is a defect
+     * (SCRIPT_FIDELITY_BRIEF.md, round 9).
+     */
+    @Test
+    fun everyScriptTapMovesOntoARegisteredTargetAndChangesTheState() {
+        val scene = source("TagsDifficultyDemo.kt")
+        // The target names the scene registers: a constant, a named argument
+        // that binds a parameter to one (`fieldTarget = TARGET_OPTION_A`), or a
+        // literal at the call site.
+        val bindings = HashMap<String, MutableSet<String>>()
+        fun bind(name: String, value: String) {
+            bindings.getOrPut(name) { mutableSetOf() }.add(value)
+        }
+        Regex("""(?:const )?val (\w+)\s*(?::\s*String\s*)?=\s*("[^"]*"|\w+)""")
+            .findAll(scene)
+            .forEach { bind(it.groupValues[1], it.groupValues[2]) }
+        Regex("""(?<![.\w])(\w+)\s*=\s*(TARGET_\w+)""").findAll(scene)
+            .forEach { bind(it.groupValues[1], it.groupValues[2]) }
+        Regex("""(?<![.\w])(\w+)\s*=\s*("[^"]*")""").findAll(scene)
+            .forEach { bind(it.groupValues[1], it.groupValues[2]) }
+        fun resolve(token: String, depth: Int = 0): Set<String> {
+            if (depth > 4) return emptySet()
+            if (token.startsWith("\"")) return setOf(token.removeSurrounding("\""))
+            return bindings[token]?.flatMap { resolve(it, depth + 1) }?.toSet() ?: emptySet()
+        }
+        val registered = Regex("""demoTarget\([^)]*\)""")
+            .findAll(scene)
+            .flatMap { match ->
+                val token = match.value.split(",").last().trim().removeSuffix(")")
+                resolve(token)
+            }
+            .toSet()
+
+        // The script body only: the final frame parks a state without any tap,
+        // so its assignments are not answers to a tap.
+        val script = scene.substringAfter("script = {").substringBefore("\n    )")
+        val statements = script.split("\n")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("//") }
+        val tapIndexes = statements.withIndex().filter { it.value == "finger.tap()" }.map { it.index }
+        assertTrue("the script must tap the scene's controls", tapIndexes.isNotEmpty())
+        tapIndexes.forEachIndexed { position, tap ->
+            // The finger must have moved onto a registered target since the
+            // previous tap (or since the script began).
+            val previous = if (position == 0) 0 else tapIndexes[position - 1] + 1
+            val movedOntoTarget = statements.subList(previous, tap).any { line ->
+                val target = Regex("""finger\.moveTo\(targets\.center\((\w+)\)\)""").find(line)?.groupValues?.get(1)
+                target != null && resolve(target).any { it in registered }
+            }
+            assertTrue(
+                "tap $position: the finger must move onto a registered target before it taps",
+                movedOntoTarget
+            )
+            // And the script must answer it with a state change before the next
+            // tap (or before the script ends).
+            val nextTap = tapIndexes.getOrNull(position + 1) ?: statements.size
+            val answered = statements.subList(tap + 1, nextTap).any { line ->
+                !line.startsWith("val ") && !line.startsWith("var ") &&
+                    Regex("""^[a-zA-Z_][\w.]*\s*=\s*[^=]""").containsMatchIn(line)
+            }
+            assertTrue("tap $position: the script must change the scene's state", answered)
+        }
     }
 }

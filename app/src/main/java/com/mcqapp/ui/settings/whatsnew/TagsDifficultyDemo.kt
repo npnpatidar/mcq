@@ -46,11 +46,17 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import kotlinx.coroutines.delay
 
+/** The Add tag field the script taps before it types a draft. */
+private const val TARGET_TAG_FIELD = "tag-field"
+
 /** The Add button that turns the typed draft into a tag chip. */
 private const val TARGET_ADD_TAG = "add-tag"
 
 /** The difficulty field the script opens to pick a level. */
 private const val TARGET_DIFFICULTY = "difficulty"
+
+/** The Hard option in the difficulty field's menu. */
+private const val TARGET_HARD = "difficulty-hard"
 
 /** The marks field the script types into. */
 private const val TARGET_MARKS = "marks"
@@ -115,9 +121,9 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
 
             // 1. Tap the Add-tag field, then type a tag draft. The editor keeps
             //    the spelling that is typed.
-            finger.show(targets.center(TARGET_ADD_TAG) + Offset(-160f, 120f))
+            finger.show(targets.center(TARGET_TAG_FIELD) + Offset(0f, 140f))
             delay(150)
-            finger.moveTo(targets.center(TARGET_ADD_TAG) + Offset(-160f, 0f))
+            finger.moveTo(targets.center(TARGET_TAG_FIELD))
             delay(300)
             finger.tap()
             delay(250)
@@ -140,7 +146,11 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
             difficultyOpen = true
             delay(900)
 
-            // 4. Pick a different difficulty level; the menu closes on pick.
+            // 4. Tap Hard in the menu: a pick closes the menu and the field
+            //    shows the level the real menu row was tapped on.
+            finger.moveTo(targets.center(TARGET_HARD))
+            delay(250)
+            finger.tap()
             difficultyRes = R.string.r2_editor_difficulty_hard
             difficultyOpen = false
             delay(900)
@@ -280,7 +290,9 @@ private fun EditorTagsScene(
                         readOnly = true,
                         singleLine = true,
                         label = { Text(stringResource(R.string.add_tag)) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .demoTarget(targets, TARGET_TAG_FIELD),
                         textStyle = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.width(8.dp))
@@ -320,7 +332,7 @@ private fun EditorTagsScene(
                 )
 
                 if (difficultyOpen) {
-                    DifficultyPicker(selectedRes = difficultyRes)
+                    DifficultyPicker(selectedRes = difficultyRes, targets = targets)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -363,9 +375,13 @@ private fun EditorTagsScene(
     }
 }
 
-/** A small menu under the difficulty field, showing the real difficulty labels. */
+/**
+ * A small menu under the difficulty field, showing the real difficulty labels.
+ * The one option the script picks is the registered target, so the finger
+ * taps the same row the learner taps.
+ */
 @Composable
-private fun DifficultyPicker(@StringRes selectedRes: Int) {
+private fun DifficultyPicker(@StringRes selectedRes: Int, targets: DemoTargets) {
     val options = listOf(
         R.string.r2_editor_difficulty_easy,
         R.string.r2_editor_difficulty_medium,
@@ -379,6 +395,8 @@ private fun DifficultyPicker(@StringRes selectedRes: Int) {
         Column(modifier = Modifier.padding(vertical = 4.dp)) {
             options.forEach { optionRes ->
                 val selected = optionRes == selectedRes
+                // The script picks Hard, so that row carries the demo target.
+                val picked = optionRes == R.string.r2_editor_difficulty_hard
                 val container = if (selected) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
@@ -396,7 +414,9 @@ private fun DifficultyPicker(@StringRes selectedRes: Int) {
                         color = content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .then(if (picked) Modifier.demoTarget(targets, TARGET_HARD) else Modifier)
                     )
                 }
             }

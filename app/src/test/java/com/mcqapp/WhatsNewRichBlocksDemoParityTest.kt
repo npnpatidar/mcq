@@ -102,25 +102,31 @@ class WhatsNewRichBlocksDemoParityTest {
     @Test
     fun theBlockMenuIsAPopupUnderTheButton() {
         val scene = source("RichBlocksDemo.kt")
-        // The real menu is a dropdown popup anchored to the Add block button,
-        // so the scene reserves room for it under the button instead of letting
-        // it push the form down.
-        assertTrue(
-            "the scene must reserve room for the menu",
+        // The real menu is a dropdown popup anchored to the Add block button.
+        // The scene anchors it to the button the same way Modifier.demoRoot
+        // anchors the finger, and pushes no reserve into the form: a popup
+        // covers the content above its anchor, so the scene keeps one natural
+        // height with the menu open.
+        assertFalse(
+            "the scene must not reserve room with a fixed spacer",
             scene.contains("BLOCK_MENU_RESERVE")
         )
         assertTrue(
             "the menu must be drawn as a popup card",
             scene.contains("AddBlockMenuCard(targets = targets)")
         )
-        // The menu is a sibling of the form, not a child of the form column:
-        // the form's own reserve is the last thing it draws before the overlay.
-        val reserve = scene.indexOf("Spacer(Modifier.height(BLOCK_MENU_RESERVE))")
+        // The menu is a sibling of the form, not a child of the form column,
+        // and it is anchored to the button the scene measured.
+        val anchor = scene.indexOf("onGloballyPositioned { addButtonBounds = it.boundsInRoot() }")
         val overlay = scene.indexOf("AddBlockMenuCard(targets = targets)")
-        assertTrue("the scene must reserve the menu's room", reserve > 0)
+        assertTrue("the scene must measure the Add block button", anchor > 0)
         assertTrue(
-            "the menu must be drawn after the form column ends",
-            reserve < overlay
+            "the menu must be drawn after the button it anchors to",
+            anchor < overlay
+        )
+        assertTrue(
+            "the menu must sit above the button by measured bounds",
+            scene.contains("rootBounds.bottom - addButtonBounds.top")
         )
     }
 

@@ -239,7 +239,9 @@ class WhatsNewGlobalSearchDemoParityTest {
         assertTrue(en.contains("focused and highlighted"))
         assertTrue(en.contains("molecule"))
         assertTrue(hi.contains("सभी पेपर"))
-        assertTrue(hi.contains("Browse"))
+        // The Hindi copy names Browse with the app's own word, not the English
+        // one (values-hi/strings_hi_whats_new.xml:18).
+        assertTrue(hi.contains("ब्राउज़"))
         assertTrue(hi.contains("फ़ोकस"))
         assertTrue(hi.contains("हाइलाइट"))
         // The sample is q-sci-2 (molecule / water atoms).

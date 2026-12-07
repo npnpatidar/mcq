@@ -169,9 +169,12 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         active = active,
         finalFrame = {
             // The narrowed result is the point of the scene, so the resting
-            // frame holds it: filters open, "water" typed, only the matching
-            // question showing.
-            filtersExpanded = true
+            // frame holds it: "water" typed, only the matching question
+            // showing. The filter panel stays tucked away — it is the tallest
+            // part of the scene, and the script shows it open at its first
+            // step, so the parked frame reads at the app's own text size
+            // instead of scaled down by the whole filter strip.
+            filtersExpanded = false
             query = DEMO_QUERY
             matchFields = MatchField.Default
             cardFilters = emptySet()
@@ -221,7 +224,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // The top bar, like the real Browse screen: back, title, actions.
-            FakeBrowseTopBar()
+            DrawnBrowseTopBar()
 
             Column(
                 modifier = Modifier
@@ -234,7 +237,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FakeSearchField(
+                    DrawnSearchField(
                         query = query,
                         onType = { query = it },
                         onClear = { query = "" },
@@ -294,19 +297,19 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FakeFilterChip(
+                        DrawnFilterChip(
                             label = stringResource(R.string.r2_browse_filter_all),
                             selected = cardFilters.isEmpty()
                         )
-                        FakeFilterChip(
+                        DrawnFilterChip(
                             label = stringResource(R.string.r2_browse_filter_no_answer),
                             selected = BrowseListFilter.NO_ANSWER in cardFilters
                         )
-                        FakeFilterChip(
+                        DrawnFilterChip(
                             label = stringResource(R.string.r2_browse_filter_no_explanation),
                             selected = BrowseListFilter.NO_EXPLANATION in cardFilters
                         )
-                        FakeFilterChip(
+                        DrawnFilterChip(
                             label = stringResource(R.string.uncategorized),
                             selected = BrowseListFilter.UNCATEGORIZED in cardFilters
                         )
@@ -324,12 +327,12 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                         val allTagsOn = DEMO_TAGS.isNotEmpty() &&
                             selectedTags.containsAll(DEMO_TAGS.map { it.first }) &&
                             selectedTags.size == DEMO_TAGS.size
-                        FakeFilterChip(
+                        DrawnFilterChip(
                             label = stringResource(R.string.r2_browse_tag_all),
                             selected = allTagsOn
                         )
                         if (selectedTags.size >= 2) {
-                            FakeFilterChip(
+                            DrawnFilterChip(
                                 label = stringResource(
                                     if (tagMatchAll) R.string.r2_browse_tag_mode_and
                                     else R.string.r2_browse_tag_mode_or
@@ -338,7 +341,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                             )
                         }
                         DEMO_TAGS.forEach { (tagRes, count) ->
-                            FakeFilterChip(
+                            DrawnFilterChip(
                                 label = stringResource(
                                     R.string.r2_browse_tag_chip,
                                     stringResource(tagRes),
@@ -353,7 +356,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // menu-anchored dropdown field, at its fresh "all" value.
                     // The menu it opens lists "All categories" first, the way
                     // Browse's does, and carries no title row of its own.
-                    FakeCategoryScopeField()
+                    DrawnCategoryScopeField()
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -376,7 +379,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                 // their text, and the row's six actions. The second is the
                 // compact row, so the two-row scene still fits the stage.
                 visible.forEachIndexed { position, result ->
-                    FakeQuestionRow(result = result, compact = position > 0)
+                    DrawnQuestionRow(result = result, compact = position > 0)
                     Spacer(Modifier.height(8.dp))
                 }
 
@@ -395,7 +398,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
  * content descriptions are what name them.
  */
 @Composable
-private fun FakeBrowseTopBar() {
+private fun DrawnBrowseTopBar() {
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
         Row(
             modifier = Modifier
@@ -454,7 +457,7 @@ private fun FakeBrowseTopBar() {
  * appears only when there is something to clear.
  */
 @Composable
-private fun FakeSearchField(
+private fun DrawnSearchField(
     query: String,
     onType: (String) -> Unit,
     onClear: () -> Unit,
@@ -499,7 +502,7 @@ private fun FakeSearchField(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FakeCategoryScopeField() {
+private fun DrawnCategoryScopeField() {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
@@ -527,7 +530,7 @@ private fun FakeCategoryScopeField() {
 
 /** A small stand-in for a filter chip: selected chips are tinted, others outlined. */
 @Composable
-private fun FakeFilterChip(label: String, selected: Boolean) {
+private fun DrawnFilterChip(label: String, selected: Boolean) {
     val shape = RoundedCornerShape(8.dp)
     val container = if (selected) MaterialTheme.colorScheme.secondaryContainer
     else MaterialTheme.colorScheme.surface
@@ -559,7 +562,7 @@ private fun FakeFilterChip(label: String, selected: Boolean) {
  * fits the stage.
  */
 @Composable
-private fun FakeQuestionRow(result: DemoResult, compact: Boolean = false) {
+private fun DrawnQuestionRow(result: DemoResult, compact: Boolean = false) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)

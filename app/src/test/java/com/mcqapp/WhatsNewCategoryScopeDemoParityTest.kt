@@ -120,11 +120,27 @@ class WhatsNewCategoryScopeDemoParityTest {
             "the scene must not show a Match in label",
             scene.contains("R.string.search_match_in")
         )
-        // Card filters are multi-select OR in real Browse; the scene shows the
-        // full set, including No explanation.
+        // Card filters are multi-select OR in real Browse. The behaviour is
+        // pinned, not the prose: the strip keeps the real keys in the real
+        // order at Browse's starting state (All ticked, the rest unticked) and
+        // scrolls instead of wrapping.
+        val chipRow = scene.substringAfter("// Card filter chips")
+            .substringBefore("// The tag strip")
         assertTrue(
-            "the scene must note the multi-select card filters",
-            scene.contains("multi-select OR")
+            "the card filter strip must keep the real keys in order",
+            chipRow.contains("R.string.r2_browse_filter_all") &&
+                chipRow.contains("R.string.r2_browse_filter_no_answer") &&
+                chipRow.contains("R.string.r2_browse_filter_no_explanation") &&
+                chipRow.contains("R.string.uncategorized")
+        )
+        assertEquals(
+            "only All is ticked at Browse's starting state",
+            1,
+            chipRow.split("selected = true").size - 1
+        )
+        assertTrue(
+            "the card filter strip must scroll rather than wrap",
+            chipRow.contains("horizontalScroll")
         )
         assertTrue(
             "the scene must use the real No answer key chip",

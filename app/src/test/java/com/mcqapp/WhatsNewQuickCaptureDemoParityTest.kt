@@ -21,6 +21,9 @@ class WhatsNewQuickCaptureDemoParityTest {
     private fun source(): String =
         File("src/main/java/com/mcqapp/ui/settings/whatsnew/QuickCaptureDemo.kt").readText()
 
+    /** The scene's source with every run of whitespace folded to one space. */
+    private fun String.normaliseWhitespace(): String = replace(Regex("\\s+"), " ")
+
     private fun stringNames(path: String): Set<String> =
         Regex("""<string name="([^"]+)"""")
             .findAll(File(path).readText())
@@ -72,14 +75,17 @@ class WhatsNewQuickCaptureDemoParityTest {
             "Add question must be icon-only, not a labelled button",
             scene.contains("Text(stringResource(R.string.add_question))")
         )
-        // Every icon-only action is a 48dp touch target.
+        // Every icon-only action is a 48dp touch target. The check reads the
+        // whitespace-normalised source, so a reformat cannot break it.
         assertFalse(
             "no icon action may stay a 40dp box",
-            scene.contains("Modifier.size(40.dp)")
+            scene.normaliseWhitespace().contains("Modifier.size(40.dp)")
         )
         assertTrue(
             "the card actions must be 48dp boxes",
-            scene.contains("Icons.Default.Add,\n                        contentDescription = stringResource(R.string.add_question)")
+            scene.normaliseWhitespace().contains(
+                "Icons.Default.Add, contentDescription = stringResource(R.string.add_question)"
+            )
         )
     }
 
@@ -95,9 +101,9 @@ class WhatsNewQuickCaptureDemoParityTest {
         )
         assertFalse(
             "no selector may draw a bare ArrowDropDown icon",
-            """trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,""".let(scene::contains)
+            scene.normaliseWhitespace().contains(
+                "trailingIcon = { Icon( imageVector = Icons.Default.ArrowDropDown,"
+            )
         )
         assertTrue(
             "the selectors must keep the real ArrowDropDown icon",

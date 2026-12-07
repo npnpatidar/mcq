@@ -179,6 +179,31 @@ class WhatsNewTestNavFlagDemoParityTest {
             "the summary frame must still show the real score line",
             summary.contains("R.string.report_score_line")
         )
+        // The reverse of the same rule: the frame stands in for the Results
+        // screen, so it draws the Results screen's own copy — the results
+        // title, the score line and the answered line — and nothing the Test
+        // submit dialog owns. `submit_flagged_line` is the dialog's line
+        // (TestSessionScreen.kt:1142-1157); it was once printed inside this
+        // frame, which put Test copy on a Results frame.
+        assertFalse(
+            "the Results stand-in must not draw the Test dialog's flagged line",
+            summary.contains("R.string.submit_flagged_line")
+        )
+        assertFalse(
+            "the Results stand-in must not draw any Test submit_* line",
+            summary.contains("R.string.submit_")
+        )
+        assertTrue(
+            "the Results stand-in must keep the results title",
+            summary.contains("R.string.results")
+        )
+        // The dialog keeps its own flagged line, so the copy has a home.
+        val dialog = scene.substringAfter("private fun SubmitConfirmCard(")
+            .substringBefore("private fun SummaryFrame(")
+        assertTrue(
+            "the submit dialog must still draw the dialog's own flagged line",
+            dialog.contains("R.string.submit_flagged_line")
+        )
     }
 
     @Test

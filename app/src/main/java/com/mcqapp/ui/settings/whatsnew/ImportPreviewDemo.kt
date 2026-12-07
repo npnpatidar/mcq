@@ -84,6 +84,15 @@ private const val TARGET_IMPORT = "import"
 private enum class PreviewPane { FORM, ROWS }
 
 /**
+ * The new-question count the previewed rows carry: the same count the pane's
+ * own `import_preview_new_count` header reads. The real Import button's label
+ * is built in Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418)
+ * and carries this count, so the scene's label retypes that shape as a plural:
+ * one new question reads "Import 1 new question", not "1 new questions".
+ */
+private const val PREVIEW_NEW_QUESTIONS = 1
+
+/**
  * The import flow, played as a scene a script loops through.
  *
  * From the main Library screen, the learner opens the menu, taps Import, picks a
@@ -563,7 +572,13 @@ private fun ImportPreviewFakeScreen(
                             text = if (importing) {
                                 stringResource(R.string.demo_import_preview_button_importing)
                             } else {
-                                stringResource(R.string.demo_import_preview_button_label)
+                                // The real button's label shape, as a plural:
+                                // one new question reads "Import 1 new question".
+                                pluralStringResource(
+                                    R.plurals.demo_import_preview_button_label,
+                                    PREVIEW_NEW_QUESTIONS,
+                                    PREVIEW_NEW_QUESTIONS
+                                )
                             }
                         )
                     }
@@ -631,7 +646,13 @@ private fun ImportPreviewFakeScreen(
                             text = if (importing) {
                                 stringResource(R.string.demo_import_preview_button_importing)
                             } else {
-                                stringResource(R.string.demo_import_preview_button_label)
+                                // The real button's label shape, as a plural:
+                                // one new question reads "Import 1 new question".
+                                pluralStringResource(
+                                    R.plurals.demo_import_preview_button_label,
+                                    PREVIEW_NEW_QUESTIONS,
+                                    PREVIEW_NEW_QUESTIONS
+                                )
                             }
                         )
                     }

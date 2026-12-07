@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.TreeMap
 
 /**
  * Parity guards for the what's-new demo scene.
@@ -22,10 +23,10 @@ import java.io.File
  *
  * The shared guards cover the frame the 52 scenes stand on: the registry
  * (completeness, id uniqueness, the card-to-string-file mapping and the
- * section rule), the kit conventions every scene must follow, the stage's
- * height contract, and the two kit contracts the review found only
- * documented — an unknown finger target name, and the reuse-only
- * `finalFrame`.
+ * section rule), the kit conventions every scene must follow, the cross-screen
+ * copy guard below, the stage's height contract, and the two kit contracts the
+ * review found only documented — an unknown finger target name, and the
+ * reuse-only `finalFrame`.
  */
 class WhatsNewDemoParityTest {
 
@@ -802,6 +803,407 @@ class WhatsNewDemoParityTest {
                     )
                 }
             }
+    }
+
+    // ---- Cross-screen copy ---------------------------------------------------
+
+    /**
+     * The real screen (or screens) each scene shows, by demo id.
+     *
+     * A demo card stands in for one real screen, and every `R.string` name its
+     * scene draws must be a name that screen draws. The map below records where
+     * that screen's own copy lives: the screen file, plus the files that
+     * screen's copy is actually declared in — a section file for a Settings
+     * row, a shared composable the real screen renders, a dialog or a sheet it
+     * opens, and (for two editor cards) the domain enum that supplies the
+     * editor's difficulty labels.
+     *
+     * Two kinds of entry name more than one screen:
+     *
+     * - The multi-screen flows, which name both screens the real route opens:
+     *   `passages_manager` (Library drawer, then Passages), `import_preview`
+     *   (Library, then the Import preview), `quick_capture` (Library, then the
+     *   capture dialog), `global_search` (Search, then the Browse row it
+     *   opens), `bookmark_browse` (Browse, then Bookmarks), `new_mcq` and
+     *   `card_type_switch` (Browse, then the editor) and `daily_goal`
+     *   (Statistics, then Settings).
+     * - The two disclosed stand-ins, which show a second screen's copy on
+     *   purpose and say so in their own KDoc: `test_nav_flag`, whose parked
+     *   frame stands in for the Results screen, and `practice_reveal`, whose
+     *   top bar is a slice of the Study screen.
+     *
+     * An exception that is not disclosed here is a defect: extend this map
+     * only when the scene really shows that screen, and never to make a
+     * cross-screen read pass.
+     */
+    private val sceneScreens: Map<String, List<String>> = mapOf(
+        "ai_schema" to listOf(
+            "ui/settings/AiSchemaScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/AppearanceSection.kt",
+            "ui/settings/BackupDataSection.kt"
+        ),
+        "appearance_settings" to listOf(
+            "ui/settings/AppearanceSection.kt",
+            "ui/settings/SettingsScreen.kt"
+        ),
+        "backup_restore" to listOf(
+            "ui/settings/BackupDataSection.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/AppearanceSection.kt"
+        ),
+        "bookmark_browse" to listOf(
+            "ui/browse/BrowseScreen.kt",
+            "ui/history/BookmarksScreen.kt"
+        ),
+        "break_reminder" to listOf("ui/study/StudyScreen.kt"),
+        "browse_search" to listOf("ui/browse/BrowseScreen.kt"),
+        "bulk_move_copy" to listOf("ui/browse/BrowseScreen.kt"),
+        "card_type_switch" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "ui/browse/BrowseScreen.kt",
+            "domain/Models.kt"
+        ),
+        "category_scope" to listOf("ui/browse/BrowseScreen.kt"),
+        "create_paper" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryDialogs.kt",
+            "ui/library/LibraryPaperCard.kt"
+        ),
+        "daily_goal" to listOf(
+            "ui/stats/StatsScreen.kt",
+            "ui/stats/sections/OverviewSection.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/StudySchedulerSection.kt",
+            "ui/settings/TestsSection.kt",
+            "ui/settings/AppearanceSection.kt"
+        ),
+        "delete_undo" to listOf("ui/browse/BrowseScreen.kt"),
+        "duplicate_merge" to listOf("ui/browse/BrowseScreen.kt"),
+        "dwell_pause" to listOf("ui/study/StudyScreen.kt"),
+        "editor_queue" to listOf("ui/editor/QuestionEditorScreen.kt"),
+        "export_paper" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryPaperCard.kt"
+        ),
+        "export_share" to listOf("ui/browse/BrowseScreen.kt"),
+        "flashcard_reveal" to listOf("ui/study/StudyScreen.kt"),
+        "fsrs_reset_guard" to listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/StudySchedulerSection.kt",
+            "ui/settings/AppearanceSection.kt",
+            "ui/settings/BackupDataSection.kt",
+            "ui/settings/TestsSection.kt"
+        ),
+        "global_search" to listOf(
+            "ui/search/SearchScreen.kt",
+            "ui/common/ScopeSheet.kt",
+            "ui/browse/BrowseScreen.kt"
+        ),
+        "grade_intervals" to listOf("ui/study/StudyScreen.kt"),
+        "guessing" to listOf("ui/study/StudyScreen.kt"),
+        "hidden_cards" to listOf(
+            "ui/study/StudyScreen.kt",
+            "ui/study/SuspendedCardsDialog.kt"
+        ),
+        "history_trends" to listOf(
+            "ui/history/HistoryScreen.kt",
+            "ui/common/AttemptLabels.kt"
+        ),
+        "image_pick" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "ui/editor/BlockListEditor.kt"
+        ),
+        "import_preview" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryDrawer.kt",
+            "ui/library/LibraryPaperCard.kt",
+            "ui/importscreen/ImportScreen.kt"
+        ),
+        "library_home" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryDrawer.kt",
+            "ui/library/LibraryPaperCard.kt"
+        ),
+        "match_in_fields" to listOf(
+            "ui/search/SearchScreen.kt",
+            "ui/common/ScopeSheet.kt",
+            "ui/common/MatchInControls.kt"
+        ),
+        "move_position" to listOf("ui/browse/BrowseScreen.kt"),
+        "new_mcq" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "ui/browse/BrowseScreen.kt",
+            "ui/editor/BlockListEditor.kt"
+        ),
+        "passages_manager" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryDrawer.kt",
+            "ui/library/LibraryPaperCard.kt",
+            "ui/editor/PassagesScreen.kt"
+        ),
+        // Disclosed stand-in: the parked frame is a slice of the Study top bar
+        // (PracticeRevealDemo's own KDoc), so its labels are Study's.
+        "practice_reveal" to listOf(
+            "ui/test/TestSessionScreen.kt",
+            "ui/study/StudyScreen.kt"
+        ),
+        "quick_capture" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/QuickCaptureDialog.kt",
+            "ui/library/LibraryPaperCard.kt",
+            "ui/navigation/McqNavHost.kt"
+        ),
+        "result_review" to listOf("ui/results/ResultsScreen.kt"),
+        "rich_blocks" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "ui/editor/BlockListEditor.kt"
+        ),
+        "rich_table_cell" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "ui/editor/BlockListEditor.kt"
+        ),
+        "selection_bulk" to listOf("ui/browse/BrowseScreen.kt"),
+        "session_summary" to listOf("ui/study/StudyScreen.kt"),
+        "stats_drilldown" to listOf(
+            "ui/stats/StatsScreen.kt",
+            "ui/stats/CardInfoSheet.kt",
+            "ui/stats/sections/ProgressSection.kt",
+            "ui/stats/sections/RetentionSection.kt",
+            "ui/stats/sections/OverviewSection.kt"
+        ),
+        "strict_jump_grid" to listOf("ui/test/TestSessionScreen.kt"),
+        "study_bookmark" to listOf("ui/study/StudyScreen.kt"),
+        "study_bookmarks" to listOf(
+            "ui/history/BookmarksScreen.kt",
+            "ui/study/StudyScreen.kt",
+            "ui/study/StudyScopeDialog.kt"
+        ),
+        // The scene's header is the Study screen's, and the scope label it
+        // prints is the label the Study scope dialog names (`of_scope_whole`).
+        "study_check" to listOf(
+            "ui/study/StudyScreen.kt",
+            "ui/study/StudyScopeDialog.kt"
+        ),
+        "study_scope" to listOf(
+            "ui/study/StudyScreen.kt",
+            "ui/study/StudyScopeDialog.kt"
+        ),
+        "tags_difficulty" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            "domain/Models.kt"
+        ),
+        // Disclosed stand-in: the parked frame stands in for the Results
+        // screen, so its score and answered lines are Results copy.
+        "test_nav_flag" to listOf(
+            "ui/test/TestSessionScreen.kt",
+            "ui/results/ResultsScreen.kt"
+        ),
+        "test_setup" to listOf("ui/library/TestSetupSheet.kt"),
+        "timed_warning" to listOf("ui/test/TestSessionScreen.kt"),
+        "tricky_drill" to listOf("ui/study/StudyScreen.kt"),
+        "unsaved_guard" to listOf("ui/editor/QuestionEditorScreen.kt"),
+        "welcome_chooser" to listOf(
+            "ui/library/LibraryScreen.kt",
+            "ui/library/LibraryPaperCard.kt"
+        ),
+        "why_this_card" to listOf("ui/study/StudyScreen.kt")
+    )
+
+    /**
+     * Chrome that no real screen owns: action labels a dialog, a snackbar and
+     * a top bar all draw. Every entry is proven shared below by counting the
+     * real screens that draw it, so an entry that stops being shared fails
+     * instead of quietly allowing cross-screen copy.
+     *
+     * The What's-new page strings need no entry: no scene draws them. The card
+     * copy (title, body, spoken description) is the registry's, and
+     * [everyCardPointsAtItsOwnStringsFileInBothLocales] pins that.
+     */
+    private val sharedChrome = setOf(
+        "back",
+        "bookmark_question",
+        "cancel",
+        "close",
+        "done",
+        "next",
+        "ok",
+        "save",
+        "undo"
+    )
+
+    /**
+     * The `R.string` names a source file draws, with comments and string
+     * literals removed: a comment that names a resource draws nothing, and a
+     * string literal can hold a slash-star token (the editor launches an
+     * "image" MIME pick), which a plain comment regex would use to swallow the
+     * rest of the file.
+     */
+    private fun stringRefsIn(text: String): Set<String> {
+        val code = StringBuilder()
+        var index = 0
+        var blockDepth = 0
+        var inString = false
+        var inRawString = false
+        var escaped = false
+        while (index < text.length) {
+            val c = text[index]
+            val n = if (index + 1 < text.length) text[index + 1] else '\u0000'
+            when {
+                blockDepth > 0 -> {
+                    if (c == '/' && n == '*') {
+                        blockDepth++
+                        index += 2
+                    } else if (c == '*' && n == '/') {
+                        blockDepth--
+                        index += 2
+                    } else {
+                        index++
+                    }
+                }
+                inString -> {
+                    if (escaped) escaped = false
+                    else if (c == '\\') escaped = true
+                    else if (c == '"') inString = false
+                    index++
+                }
+                inRawString -> {
+                    if (c == '"' && n == '"' && index + 2 < text.length && text[index + 2] == '"') {
+                        inRawString = false
+                        index += 3
+                    } else {
+                        index++
+                    }
+                }
+                c == '"' && n == '"' && index + 2 < text.length && text[index + 2] == '"' -> {
+                    inRawString = true
+                    index += 3
+                }
+                c == '"' -> {
+                    inString = true
+                    index++
+                }
+                c == '/' && n == '/' -> {
+                    while (index < text.length && text[index] != '\n') index++
+                }
+                c == '/' && n == '*' -> {
+                    blockDepth = 1
+                    index += 2
+                }
+                c == '\'' -> {
+                    // A character literal can hold a quote or a slash; skip it whole.
+                    var end = index + 1
+                    if (end < text.length && text[end] == '\\') end++
+                    if (end < text.length) end++
+                    if (end < text.length && text[end] == '\'') {
+                        index = end + 1
+                    } else {
+                        code.append(c)
+                        index++
+                    }
+                }
+                else -> {
+                    code.append(c)
+                    index++
+                }
+            }
+        }
+        return Regex("R\\.string\\.(\\w+)").findAll(code).map { it.groupValues[1] }.toSet()
+    }
+
+    /**
+     * Every real source file the app ships, outside the What's-new demo
+     * directory, by its path relative to `com/mcqapp`, each with the
+     * `R.string` names it draws. Read once, in sorted file order, so the guard
+     * is deterministic.
+     */
+    private fun realScreenSources(): Map<String, Set<String>> {
+        val root = File("src/main/java/com/mcqapp")
+        val sources = TreeMap<String, Set<String>>()
+        root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .sortedBy { it.path }
+            .forEach { file ->
+                val relative = file.relativeTo(root).path.replace(File.separatorChar, '/')
+                if (relative.startsWith("ui/settings/whatsnew/")) return@forEach
+                sources[relative] = stringRefsIn(file.readText())
+            }
+        return sources
+    }
+
+    /**
+     * The cross-screen copy guard, the permanent half of the r14 sweep.
+     *
+     * The sweep found a scene drawing Browse's category chip inside a Study
+     * header, Test copy on a Results frame and Library button copy on a Study
+     * cue, and each was fixed by hand. This pins the rule instead: a scene may
+     * draw a string only if one of the screens it shows draws that string.
+     *
+     * A name no mapped screen draws is a failure that names the scene and the
+     * string, so a new drift cannot ship quietly. The allowlist is proved
+     * shared by counting, and the scene's own `demo_<id>_*` strings are its
+     * own copy, pinned separately by
+     * [everySceneReadsOnlyItsOwnDemoStrings].
+     */
+    @Test
+    fun noSceneDrawsAStringThatNoScreenItShowsDraws() {
+        val scenes = sceneFiles()
+        assertEquals("52 scene files are expected", 52, scenes.size)
+        val sources = realScreenSources()
+        // Sanity: the universe really was read. A mangled read would lose
+        // these names and make every scene fail, loudly and safely.
+        assertTrue(
+            "the real-screen universe must carry the shared chrome",
+            sharedChrome.all { sources.values.any { names -> it in names } }
+        )
+        assertTrue(
+            "the real-screen universe must be a real corpus",
+            sources.values.flatten().toSet().size > 300
+        )
+        // One map entry per demo, in both directions: a scene nobody mapped
+        // would check nothing, and a map entry with no scene is dead weight.
+        val ids = scenes.map { sceneIdOf(it.name) }.sorted()
+        assertEquals("every demo id has one map entry", ids, sceneScreens.keys.sorted())
+        // Every mapped path must exist, or the scene would silently check none
+        // of its copy.
+        sceneScreens.values.asSequence().flatten().distinct().sorted().forEach { relative ->
+            assertTrue(
+                "the mapped real source must exist: $relative",
+                File("src/main/java/com/mcqapp/$relative").isFile
+            )
+        }
+        // The allowlist is proved shared: two or more real screens draw each
+        // entry, so no single screen owns it. An entry that stops being shared
+        // fails here.
+        sharedChrome.sorted().forEach { name ->
+            val drawers = sources.values.count { name in it }
+            assertTrue(
+                "$name is in the shared-chrome allowlist but only $drawers real screen(s) draw it",
+                drawers >= 2
+            )
+        }
+        // The check itself.
+        val failures = mutableListOf<String>()
+        scenes.forEach { file ->
+            val id = sceneIdOf(file.name)
+            val owned = sceneScreens.getValue(id)
+                .flatMap { sources[it] ?: emptySet() }
+                .toSet()
+            stringRefsIn(file.readText())
+                .filter { it !in sharedChrome && !it.startsWith("demo_${id}_") }
+                .sorted()
+                .forEach { name ->
+                    if (name !in owned) {
+                        failures +=
+                            "${file.name} draws R.string.$name, which no screen it shows draws"
+                    }
+                }
+        }
+        assertEquals(
+            "no demo may draw another real screen's copy:\n" + failures.joinToString("\n"),
+            emptyList<String>(),
+            failures
+        )
     }
 
     // ---- Kit contracts ------------------------------------------------------

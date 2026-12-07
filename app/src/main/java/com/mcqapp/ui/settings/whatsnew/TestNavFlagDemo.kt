@@ -226,7 +226,6 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
                 correctCount = correctCount,
                 wrongCount = answeredCount - correctCount,
                 skippedCount = 2 - answeredCount,
-                flaggedCount = if (q1Flagged) 1 else 0,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -761,14 +760,22 @@ private fun SubmitConfirmCard(
     }
 }
 
-/** The result summary shown after submit — the final, parked frame. The real screen navigates away to the result screen, so this card stands in for it. */
+/**
+ * The result summary shown after submit — the final, parked frame. The real
+ * screen navigates away to the result screen, so this card stands in for it.
+ *
+ * The stand-in draws only what the Results screen itself draws: its title and
+ * the score and answered lines (ResultsScreen.kt:511, ResultsScreen.kt:601).
+ * The flagged count is a Test line — the submit dialog reads
+ * `submit_flagged_line` (TestSessionScreen.kt:1142-1157) — so it stays on
+ * [SubmitConfirmCard], the frame that owns it, and never migrates here.
+ */
 @Composable
 private fun SummaryFrame(
     answeredCount: Int,
     correctCount: Int,
     wrongCount: Int,
     skippedCount: Int,
-    flaggedCount: Int,
     modifier: Modifier = Modifier
 ) {
     val questionCount = 2
@@ -806,14 +813,6 @@ private fun SummaryFrame(
                     ),
                     style = MaterialTheme.typography.bodyMedium
                 )
-                if (flaggedCount > 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.submit_flagged_line, flaggedCount),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = verdictColors().tricky
-                    )
-                }
             }
         }
     }

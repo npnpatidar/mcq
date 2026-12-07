@@ -28,6 +28,15 @@ class WhatsNewImportPreviewDemoParityTest {
             .map { it.groupValues[1] }
             .toSet()
 
+    /** Every plural under [path], by resource name, with its full body. */
+    private fun pluralBodies(path: String): Map<String, String> {
+        val bodies = HashMap<String, String>()
+        Regex("""<plurals name="([^"]+)"(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(File(path).readText())
+            .forEach { bodies[it.groupValues[1]] = it.groupValues[2] }
+        return bodies
+    }
+
     @Test
     fun theSceneStartsFromTheLibraryAndUsesTheRealImportEntryPoint() {
         val scene = source()
@@ -66,6 +75,59 @@ class WhatsNewImportPreviewDemoParityTest {
         // Badges come from the real import preview.
         assertTrue("the scene must show the FLASHCARD badge", scene.contains("R.string.r2_import_badge_flashcard"))
         assertTrue("the scene must show the DUPLICATE badge", scene.contains("R.string.r2_import_badge_duplicate"))
+    }
+
+    @Test
+    fun theImportButtonLabelCarriesTheRealShapeAndACorrectPlural() {
+        val scene = source()
+        // The real button's label is built in Kotlin (ImportViewModel.importButton(),
+        // ImportViewModel.kt:412-418) and carries the new-question count —
+        // "Import N new questions" — so the demo retypes that shape. It has no
+        // string resource to borrow, and the retyped copy once read "Import 1 new
+        // questions", which is wrong at one. The scene therefore draws it as a
+        // plural keyed on the previewed count.
+        assertTrue(
+            "the button label must be the real count-inclusive shape",
+            scene.contains("R.plurals.demo_import_preview_button_label")
+        )
+        assertFalse(
+            "the button label must not be a flat string",
+            scene.contains("R.string.demo_import_preview_button_label")
+        )
+        // One call site per pane, each passing the previewed count twice
+        // (quantity, then the format argument).
+        val calls = Regex(
+            "pluralStringResource\\(\\s*R\\.plurals\\.demo_import_preview_button_label,\\s*" +
+                "PREVIEW_NEW_QUESTIONS,\\s*PREVIEW_NEW_QUESTIONS\\s*\\)"
+        ).findAll(scene).count()
+        assertEquals("both panes must offer the Import button", 2, calls)
+        // The count is the same one the pane's own new-count header shows.
+        assertTrue(
+            "the scene must declare the previewed new-question count",
+            scene.contains("private const val PREVIEW_NEW_QUESTIONS = 1")
+        )
+        // The plural must be correct at one and at more than one, in both
+        // locales: "Import 1 new question" and "Import N new questions".
+        val en = pluralBodies("src/main/res/values/strings_demo_import_preview.xml")
+        val hi = pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml")
+        val enBody = en.getValue("demo_import_preview_button_label")
+        val hiBody = hi.getValue("demo_import_preview_button_label")
+        assertTrue(
+            "the one form must read: Import 1 new question",
+            enBody.contains("quantity=\"one\">Import %1\$d new question<")
+        )
+        assertTrue(
+            "the other form must carry the count format argument",
+            enBody.contains("quantity=\"other\">Import %1\$d new questions<")
+        )
+        assertTrue(
+            "the Hindi one form must read: 1 नया प्रश्न इम्पोर्ट करें",
+            hiBody.contains("quantity=\"one\">%1\$d नया प्रश्न इम्पोर्ट करें<")
+        )
+        assertTrue(
+            "the Hindi other form must carry the count format argument",
+            hiBody.contains("quantity=\"other\">%1\$d नए प्रश्न इम्पोर्ट करें<")
+        )
     }
 
     @Test
@@ -247,10 +309,33 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_option_duplicate_b",
             "demo_import_preview_option_duplicate_c",
             "demo_import_preview_option_duplicate_d",
-            "demo_import_preview_button_label",
             "demo_import_preview_button_importing"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
+        // The button label is a plural, so its key parity is checked on the
+        // plural key set: one entry per locale, same name, one and other in
+        // both (pinned by theImportButtonLabelCarriesTheRealShapeAndACorrectPlural
+        // and by the shared everyPluralASceneShowsCarriesOneAndOtherInBothLocales).
+        assertEquals(
+            "English demo plurals must match the expected key set",
+            setOf("demo_import_preview_button_label"),
+            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").keys
+        )
+        assertEquals(
+            "Hindi demo plurals must mirror the English keys one-for-one",
+            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").keys,
+            pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").keys
+        )
+        // No unused demo string may remain: the removed flat label is gone in
+        // both locales.
+        assertFalse(
+            "en must not declare the removed flat button label",
+            en.contains("demo_import_preview_button_label")
+        )
+        assertFalse(
+            "hi must not declare the removed flat button label",
+            hi.contains("demo_import_preview_button_label")
+        )
     }
 }

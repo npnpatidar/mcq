@@ -65,6 +65,27 @@ class WhatsNewTestSetupDemoParityTest {
     }
 
     @Test
+    fun theSheetHeaderMatchesTheRealSheet() {
+        val scene = source("TestSetupDemo.kt")
+        // The real sheet is a ModalBottomSheet whose top is the title and the
+        // paper name, with no back affordance (TestSetupSheet.kt:767-781);
+        // Library screens draw no back arrow anywhere. The scene's header is
+        // the same, so the demo cannot show a control the sheet does not have.
+        assertTrue(
+            "the sheet header must carry the real title",
+            scene.contains("R.string.test_setup_title")
+        )
+        assertFalse(
+            "the sheet header must not draw a back arrow",
+            scene.contains("ArrowBack")
+        )
+        assertFalse(
+            "the sheet header must not draw any icon",
+            scene.contains("imageVector =")
+        )
+    }
+
+    @Test
     fun theLengthControlMatchesTheRealSheet() {
         val scene = source("TestSetupDemo.kt")
         // The real control is the sheet's slider over its own presets. The
@@ -153,9 +174,15 @@ class WhatsNewTestSetupDemoParityTest {
     fun theTitleUsesTheRealTitleMediumStyle() {
         val scene = source("TestSetupDemo.kt")
         // The real sheet's title is titleMedium, not titleLarge with a weight.
+        // Matched on the call and its style argument, not on a fixed source
+        // indentation: the header no longer nests inside a Row, so the title
+        // sits one level out and indentation is not a contract.
         assertTrue(
             "the title must use titleMedium",
-            scene.contains("stringResource(R.string.test_setup_title),\n                    style = MaterialTheme.typography.titleMedium")
+            Regex(
+                "stringResource\\(R\\.string\\.test_setup_title\\),\\s*" +
+                    "style = MaterialTheme\\.typography\\.titleMedium"
+            ).containsMatchIn(scene)
         )
         assertFalse(
             "the title must not stay titleLarge with a SemiBold weight",

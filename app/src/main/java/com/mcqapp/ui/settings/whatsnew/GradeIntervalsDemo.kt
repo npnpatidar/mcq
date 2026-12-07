@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -25,19 +27,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
 import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.domain.Study
 import com.mcqapp.util.IntervalFormat
+import com.mcqapp.ui.study.studyDwellBandRes
+import com.mcqapp.ui.theme.clockBandColors
 import com.mcqapp.ui.theme.gradePaletteFor
 import kotlinx.coroutines.delay
 
@@ -59,31 +67,43 @@ private const val TARGET_GRADE_EASY = "grade-easy"
  * show the idea.
  *
  * The script starts on the unrevealed study screen, reveals the answer, then
- * moves to Good and taps it. The end frame holds the revealed card and the
- * grade row with the intervals visible, so the feature is still clear when the
- * scene is not running. The finger is theatre and never dispatches a touch; the
- * script drives the scene's own state.
+ * moves to Good and taps it. Grading is a real write in the app
+ * (StudyViewModel.grade writes the review and pulls the next card), so the Good
+ * tap is answered with the same effect the real row produces: the next card
+ * arrives unrevealed, the footer offers Show answer again, and the header's
+ * reviewed tally grows by one. The real grade buttons carry no selected state
+ * — each wears its own solid role pair (GradeColors.kt) — so the scene drops
+ * the invented tint instead of drawing one.
+ *
+ * The end frame holds the revealed card and the grade row with the intervals
+ * visible, so the feature is still clear when the scene is not running. The
+ * finger is theatre and never dispatches a touch; the script drives the scene's
+ * own state.
  */
 @Composable
 internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     var revealed by remember { mutableStateOf(false) }
-    var selectedGrade by remember { mutableStateOf<ReviewGrade?>(null) }
+    // How many cards the sitting has reviewed so far; grading writes the review
+    // and pulls the next card, so the tally grows on the grade tap.
+    var reviewed by remember { mutableIntStateOf(0) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: answer revealed and Good chosen, so the
-            // grade row and its interval previews are all visible at rest.
+            // The explanatory frame: answer revealed, so the grade row and its
+            // interval previews are all visible at rest. No card has been
+            // graded in a parked frame, so the tally still reads 0, exactly as
+            // the real header does here.
             revealed = true
-            selectedGrade = ReviewGrade.GOOD
+            reviewed = 0
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the main study screen before reveal.
             revealed = false
-            selectedGrade = null
+            reviewed = 0
             finger.hide()
             delay(800)
             // 1. Reveal the answer.
@@ -91,11 +111,18 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.moveTo(targets.center(TARGET_SHOW_ANSWER))
             finger.tap()
             revealed = true
-            delay(1000)
-            // 2. Pick Good — the preview under it shows when the card comes back.
+            delay(1600)
+            // 2. Grade the recall as Good — the preview under it shows when the
+            // card comes back. The real tap writes the review and pulls the
+            // next card (StudyViewModel.grade), so the scene answers it with
+            // the same visible effect: the next card comes back unrevealed, the
+            // footer offers Show answer again, and the reviewed tally grows by
+            // one. There is no result card here — a self-graded card earns no
+            // verdict.
             finger.moveTo(targets.center(TARGET_GRADE_GOOD))
             finger.tap()
-            selectedGrade = ReviewGrade.GOOD
+            revealed = false
+            reviewed = 1
             delay(1800)
             finger.hide()
             delay(700)
@@ -104,7 +131,7 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            DemoStudyTopBar()
+            DemoStudyTopBar(reviewed = reviewed)
             // weight(1f), like the other study scenes: a fillMaxSize column
             // inside a stacked Column measures past the stage and leaves its
             // placement fragile under the fit.
@@ -172,7 +199,6 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.AGAIN,
                             preview = IntervalFormat.format(10 * 60 * 1000L),
-                            selected = selectedGrade == ReviewGrade.AGAIN,
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_AGAIN)
@@ -180,7 +206,6 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.HARD,
                             preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
-                            selected = selectedGrade == ReviewGrade.HARD,
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_HARD)
@@ -191,7 +216,6 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.GOOD,
                             preview = IntervalFormat.format(5 * 24 * 60 * 60 * 1000L),
-                            selected = selectedGrade == ReviewGrade.GOOD,
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_GOOD)
@@ -199,7 +223,6 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.EASY,
                             preview = IntervalFormat.format(12 * 24 * 60 * 60 * 1000L),
-                            selected = selectedGrade == ReviewGrade.EASY,
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_EASY)
@@ -213,12 +236,15 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
 }
 
 /**
- * The Study top bar, drawn to match the real study screen: back, title, card
- * actions, bookmark and Done for now. Decorative only — the script drives the
- * scene.
+ * The Study top bar and its session stats row, drawn to match the real study
+ * screen: back, title, card actions, bookmark and Done for now, then the
+ * reviewed tally on the left and the question clock on the right
+ * (StudyScreen.kt:1244-1340). The tally follows the script, because grading
+ * writes the review and pulls the next card. Decorative only — the script
+ * drives the scene.
  */
 @Composable
-private fun DemoStudyTopBar(modifier: Modifier = Modifier) {
+private fun DemoStudyTopBar(reviewed: Int, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -270,29 +296,95 @@ private fun DemoStudyTopBar(modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.done_for_now))
             }
         }
+
+        // The session stats row Study always renders: the reviewed tally over
+        // the sitting's minutes on the left, the clock on the right with its
+        // verb and dwell band on the second line. At 0 s the clock is neutral,
+        // so it wears onSurface, and the reading comes from the real clock
+        // formatter rather than a literal.
+        val clockColors = clockBandColors()
+        val dwellBand = Study.dwellBand(0L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+        val clockColor = when (dwellBand) {
+            Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+            Study.DwellBand.EASY -> clockColors.easy
+            Study.DwellBand.GOOD -> clockColors.good
+            Study.DwellBand.HARD -> clockColors.hard
+        }
+        val bandLabel = stringResource(studyDwellBandRes(dwellBand))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.reviewed_this_session, reviewed),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.session_elapsed_minutes, 0, 0
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = clockColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = Dwell.format(0L),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = clockColor
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        R.string.r2_study_clock_state,
+                        stringResource(R.string.r2_study_pause),
+                        bandLabel
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = clockColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
 /**
  * One grade button with its interval preview, drawn with the same role pair and
  * 2x2 layout the real Study grade buttons use. The preview sits under the label,
- * like the real grade row. The scene never dispatches a click; selection is a
- * visual moment the script drives.
+ * like the real grade row. The real row has no selected state: every button
+ * wears its own solid palette container (GradeColors.kt, StudyScreen.kt's
+ * GradeButton), so the scene draws no tint of its own. The scene never
+ * dispatches a click; the script drives the session's advance instead.
  */
 @Composable
 private fun DemoGradeIntervalButton(
     grade: ReviewGrade,
     preview: String,
-    selected: Boolean,
     modifier: Modifier = Modifier
 ) {
     val palette = gradePaletteFor(grade, MaterialTheme.colorScheme)
-    val container = if (selected) palette.container else palette.container.copy(alpha = 0.88f)
     Button(
         onClick = {},
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(
-            containerColor = container,
+            containerColor = palette.container,
             contentColor = palette.onContainer
         ),
         contentPadding = ButtonDefaults.ContentPadding

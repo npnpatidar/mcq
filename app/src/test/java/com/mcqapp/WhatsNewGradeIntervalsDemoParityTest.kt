@@ -12,8 +12,10 @@ import java.io.File
  * The demo redraws Study's grade row with interval previews out of its own
  * composables. The instrumented test cannot run on this ARM64 host and CI is
  * x86_64-only for it, so this reads the source instead and anchors on stable
- * markers: the real strings and palette the grade row uses, and the sample
- * interval previews that make the feature visible.
+ * markers: the real strings and palette the grade row uses, the sample interval
+ * previews that make the feature visible, and the effect the Good tap has in
+ * the real screen (StudyViewModel.grade): the next card arrives unrevealed with
+ * Show answer to tap again, and the reviewed tally grows by one.
  */
 class WhatsNewGradeIntervalsDemoParityTest {
 
@@ -27,6 +29,14 @@ class WhatsNewGradeIntervalsDemoParityTest {
             .map { it.groupValues[1] }
             .toSet()
     }
+
+    /** The body of one named string in a demo string file. */
+    private fun stringBody(path: String, name: String): String =
+        Regex("""<string name="$name">([^<]*)</string>""")
+            .find(File(path).readText())
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
 
     @Test
     fun theSceneUsesTheRealGradeRowBuildingBlocks() {
@@ -87,6 +97,121 @@ class WhatsNewGradeIntervalsDemoParityTest {
         )
         // The middle column weights like the other study scenes.
         assertTrue(scene.contains(".weight(1f)"))
+    }
+
+    /**
+     * The Good tap writes the review and pulls the next card
+     * (StudyViewModel.grade), so the scene must answer it with the same
+     * visible effect: the next card arrives unrevealed, the footer offers Show
+     * answer again, and the header's reviewed tally grows to 1. A tap the
+     * script leaves on the revealed card is a defect — the real button moved
+     * the learner on.
+     */
+    @Test
+    fun theGoodTapAnswersWithTheRealGradeEffect() {
+        val scene = source("GradeIntervalsDemo.kt")
+        assertTrue(
+            "the scene must track the session's reviewed tally",
+            scene.contains("var reviewed by remember { mutableIntStateOf(0) }")
+        )
+        assertTrue(
+            "the tally must flow into the Study header the scene draws",
+            scene.contains("DemoStudyTopBar(reviewed = reviewed)")
+        )
+        assertTrue(
+            "the header must draw the real reviewed-this-session copy",
+            scene.contains("R.string.reviewed_this_session")
+        )
+        // The tap on Good, then the effect it has in the real screen, in that
+        // order inside the one DemoLoop block: unrevealed, then the tally.
+        val goodTap = Regex(
+            """(?s)moveTo\(targets\.center\(TARGET_GRADE_GOOD\)\).*?finger\.tap\(\).*?""" +
+                """revealed = false.*?reviewed = 1"""
+        )
+        assertTrue(
+            "the Good tap must reset the reveal so the next card arrives unrevealed",
+            goodTap.containsMatchIn(scene)
+        )
+        // The footer follows the card: Show answer is offered again.
+        assertTrue(
+            "the unrevealed card must offer Show answer again",
+            scene.contains("if (!revealed)")
+        )
+        assertTrue(
+            "the footer must be the real Show answer",
+            scene.contains("R.string.show_answer")
+        )
+        // The park frame is the explanatory one: the grade row is visible and
+        // no card has been graded, so the tally still reads 0.
+        val park = Regex("""(?s)finalFrame = \{.*?revealed = true.*?reviewed = 0""")
+        assertTrue("the parked frame must stay on the revealed card", park.containsMatchIn(scene))
+    }
+
+    /**
+     * The real grade buttons have no selected state — every one wears its own
+     * solid palette container (GradeColors.kt, StudyScreen.kt's GradeButton) —
+     * so the scene draws no tint of its own. The invented alpha was a state the
+     * real row cannot show.
+     */
+    @Test
+    fun theGradeButtonsWearTheirRealSolidPairAndNoInventedTint() {
+        val scene = source("GradeIntervalsDemo.kt")
+        assertTrue(
+            "every button must wear the real palette container",
+            scene.contains("containerColor = palette.container")
+        )
+        assertFalse(
+            "no button may wear an invented alpha tint",
+            scene.contains("palette.container.copy(")
+        )
+        assertFalse(
+            "no selected-grade state may remain",
+            scene.contains("selectedGrade")
+        )
+        assertFalse(
+            "the demo grade button keeps no selected parameter",
+            scene.contains("selected =")
+        )
+        // The grade row itself stays: this is a Study scene.
+        assertTrue(
+            "the scene must keep the grade row",
+            scene.contains("R.string.how_well_did_you_recall_it")
+        )
+    }
+
+    /**
+     * The card copy describes the animation, and the animation now answers the
+     * Good tap with the real grade effect, so the description names the tap and
+     * what follows it — in both locales.
+     */
+    @Test
+    fun theDescriptionNamesTheGoodTapAndItsEffectInBothLocales() {
+        val en = stringBody(
+            "src/main/res/values/strings_demo_grade_intervals.xml",
+            "demo_grade_intervals_demo_description"
+        )
+        val hi = stringBody(
+            "src/main/res/values-hi/strings_demo_grade_intervals_hi.xml",
+            "demo_grade_intervals_demo_description"
+        )
+        assertTrue("the English description must name the Good tap", en.contains("Good is tapped"))
+        assertTrue(
+            "the English description must say the next card arrives unrevealed",
+            en.contains("unrevealed")
+        )
+        assertTrue(
+            "the English description must name Show answer again",
+            en.contains("Show answer")
+        )
+        assertTrue("the Hindi description must name the tap", hi.contains("दबाया जाता है"))
+        assertTrue(
+            "the Hindi description must say the card is graded",
+            hi.contains("ग्रेड")
+        )
+        assertTrue(
+            "the Hindi description must say the answer is not shown again",
+            hi.contains("बिना उत्तर दिखाए")
+        )
     }
 
     @Test

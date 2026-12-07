@@ -202,6 +202,28 @@ class WhatsNewExportPaperDemoParityTest {
         assertTrue("chooser must show the Share action", scene.contains("R.string.share_share"))
     }
 
+    /**
+     * Round 9: no tap may stay unanswered. The real Save action opens the
+     * system document picker, and this scene never shows a system picker, so
+     * the finger must not tap Save: the chooser keeps the action on screen as
+     * part of its layout, but the script no longer taps it.
+     */
+    @Test
+    fun theFingerNeverTapsSaveToASystemPickerTheSceneDoesNotShow() {
+        val scene = source()
+        assertFalse(
+            "the finger must not tap Save: the real picker is never shown",
+            scene.contains("finger.moveTo(targets.center(TARGET_SAVE))")
+        )
+        assertFalse(
+            "no Save demo target may stay behind for a tap the scene cannot play",
+            scene.contains("demoTarget(targets, TARGET_SAVE)")
+        )
+        // The chooser keeps its real actions on screen.
+        assertTrue("chooser must show the Save action", scene.contains("R.string.share_save"))
+        assertTrue("chooser must show the Share action", scene.contains("R.string.share_share"))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_export_paper.xml")

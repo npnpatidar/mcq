@@ -924,7 +924,14 @@ class WhatsNewDemoParityTest {
         "library_home" to listOf(
             "ui/library/LibraryScreen.kt",
             "ui/library/LibraryDrawer.kt",
-            "ui/library/LibraryPaperCard.kt"
+            "ui/library/LibraryPaperCard.kt",
+            // The screens the scene's taps open: Study, Browse, the New paper
+            // dialog and the import screen (round 9: every tap plays its real
+            // effect).
+            "ui/study/StudyScreen.kt",
+            "ui/browse/BrowseScreen.kt",
+            "ui/library/LibraryDialogs.kt",
+            "ui/importscreen/ImportScreen.kt"
         ),
         "match_in_fields" to listOf(
             "ui/search/SearchScreen.kt",
@@ -1001,13 +1008,17 @@ class WhatsNewDemoParityTest {
             "ui/test/TestSessionScreen.kt",
             "ui/results/ResultsScreen.kt"
         ),
-        "test_setup" to listOf("ui/library/TestSetupSheet.kt"),
+        // The Start action begins the run on the test screen, so the scene
+        // draws that screen's own frame (round 9).
+        "test_setup" to listOf("ui/library/TestSetupSheet.kt", "ui/test/TestSessionScreen.kt"),
         "timed_warning" to listOf("ui/test/TestSessionScreen.kt"),
         "tricky_drill" to listOf("ui/study/StudyScreen.kt"),
         "unsaved_guard" to listOf("ui/editor/QuestionEditorScreen.kt"),
         "welcome_chooser" to listOf(
             "ui/library/LibraryScreen.kt",
-            "ui/library/LibraryPaperCard.kt"
+            "ui/library/LibraryPaperCard.kt",
+            // The sample tap ends on the study screen (round 9).
+            "ui/study/StudyScreen.kt"
         ),
         "why_this_card" to listOf("ui/study/StudyScreen.kt")
     )

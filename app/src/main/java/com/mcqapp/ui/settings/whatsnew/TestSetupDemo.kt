@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.TestPlan
@@ -50,13 +65,14 @@ private const val TARGET_MINUTES = "test-setup-minutes"
 private const val TARGET_START = "test-setup-start"
 
 /**
- * Which half of the real setup sheet the scene shows. The real sheet is one
+ * Which part of the flow the scene shows. The real setup sheet is one
  * scrolling column: the choices first, then the preview sentence, the exam
  * conditions and the actions. Drawing both halves at once would put roughly
  * twice the stage height on screen, so the scene plays them as two states in
- * the same order.
+ * the same order. The third state is the real effect of Start: the run begins
+ * on the test screen.
  */
-private enum class SetupPane { CHOICES, CONDITIONS }
+private enum class SetupPane { CHOICES, CONDITIONS, TEST }
 
 /** The pool the sample paper offers: 120 questions cap the selectable lengths. */
 private const val POOL_QUESTIONS = 120
@@ -79,9 +95,9 @@ private const val NEGATIVE_MARKING = 0.0
  *
  * This pass shows that real flow on a sample paper: the finger picks the
  * Balanced type, picks a length from the sheet's own presets, changes the
- * time, then the sheet's second part is shown and Start is tapped. The final
- * frame leaves the setup sheet ready to start, so a parked stage still shows
- * the feature's end state.
+ * time, then the sheet's second part is shown and Start is tapped, which
+ * begins the test on the real test screen. The final frame leaves the setup
+ * sheet ready to start, so a parked stage still shows the feature's end state.
  *
  * Everything is drawn with the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -115,6 +131,7 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
             randomSelected = false
             count = 50
             minutesOverride = null
+            pane = SetupPane.CONDITIONS
             finger.hide()
         },
         script = {
@@ -152,12 +169,15 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
             pane = SetupPane.CONDITIONS
             delay(1200)
 
-            // 5. Tap Start to begin the test.
+            // 5. Tap Start: the run begins on the test screen, with its real
+            // top bar, the first question and its bottom row.
             finger.moveTo(targets.center(TARGET_START))
             finger.tap()
-            delay(1600)
+            delay(250)
+            pane = SetupPane.TEST
+            delay(350)
             finger.hide()
-            delay(500)
+            delay(1400)
         }
     )
 
@@ -210,17 +230,21 @@ private fun SetupScreen(
             // whose top is the title only (TestSetupSheet.kt:767-781) — a
             // Library screen draws no back arrow — so the header has no back
             // affordance and the paper line starts at the edge, unsuspended.
-            Text(
-                stringResource(R.string.test_setup_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                stringResource(R.string.demo_test_setup_paper_name),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Once Start is tapped the sheet is gone: the TEST pane draws the
+            // test screen instead, with its own top bar.
+            if (pane != SetupPane.TEST) {
+                Text(
+                    stringResource(R.string.test_setup_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    stringResource(R.string.demo_test_setup_paper_name),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
+            }
 
             when (pane) {
                 // The choices half of the sheet: type, length, time.
@@ -441,8 +465,177 @@ private fun SetupScreen(
                         Text(stringResource(R.string.cancel))
                     }
                 }
+
+                // The real effect of Start: the run begins on the test
+                // screen. A faithful slice of the shipped screen — its top
+                // bar with Save & exit, the countdown and the flag and
+                // bookmark toggles, the question header, the first question
+                // with its options, and the bottom row with the position and
+                // the Next action (TestSessionScreen.kt:446-546, 817-880,
+                // 1030-1067).
+                SetupPane.TEST -> TestRunFrame(count)
             }
         }
+    }
+}
+
+/**
+ * The real test screen, opened by the setup sheet's Start action. The title
+ * is titleSmall here, one step under the real TopAppBar's own title style, so
+ * the action row beside it keeps room on a narrow stage; the real screen's
+ * copy, controls and icons are its own.
+ */
+@Composable
+private fun TestRunFrame(count: Int, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxSize()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // The real Test top bar: back, the paper title, Save & exit, the
+            // countdown, and the flag and bookmark toggles.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back)
+                    )
+                }
+                Text(
+                    stringResource(R.string.demo_test_setup_paper_name),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                )
+                TextButton(onClick = {}) {
+                    Text(
+                        stringResource(R.string.test_ux_save_and_exit),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // The countdown: the Timer icon and the real mm:ss readout.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.l_02d_02d).format(50, 0))
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.Flag,
+                        contentDescription = stringResource(R.string.flag_question),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            HorizontalDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                // The question header: which question this is and how many
+                // the run holds.
+                TextButton(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.question_progress_text, 1, count))
+                }
+                Spacer(Modifier.height(8.dp))
+
+                // The first question, as the test card draws it: the stem
+                // and the option rows, all unanswered.
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            stringResource(R.string.demo_test_setup_question),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        TestOptionRow(textRes = R.string.demo_test_setup_option_a)
+                        Spacer(Modifier.height(8.dp))
+                        TestOptionRow(textRes = R.string.demo_test_setup_option_b)
+                        Spacer(Modifier.height(8.dp))
+                        TestOptionRow(textRes = R.string.demo_test_setup_option_c)
+                    }
+                }
+
+                // The real bottom row: the answered count, the position, and
+                // the actions. Previous stays disabled on the first question,
+                // exactly as the real screen does.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = {}, enabled = false) {
+                        Text(stringResource(R.string.previous))
+                    }
+                    TextButton(onClick = {}) {
+                        Text(stringResource(R.string.answered_progress_text, 0, count))
+                    }
+                    Text(
+                        stringResource(R.string.position_progress_text, 1, count),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Button(onClick = {}) {
+                        Text(stringResource(R.string.next))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One test option row, as the real test card draws it: a radio and the text. */
+@Composable
+private fun TestOptionRow(textRes: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = false, onClick = {})
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(textRes),
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
 

@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_export_paper_demo_description">Live demo: the Library screen shows a paper card. The finger taps Export, the format chooser opens, the finger picks a format, chooses PDF, then taps Save. The chooser shows three of the eight real formats, and each row selects its format like the real one does.</string>
+    <string name="demo_export_paper_demo_description">Live demo: the Library screen shows a paper card. The finger taps Export, the format chooser opens, and the finger picks a format, choosing PDF. The chooser shows three of the eight real formats, and each row selects its format like the real one does. Saving runs from the system file picker, which this demo does not show.</string>
 
     <!-- Sample context shown in the scene. -->
     <string name="demo_export_paper_paper_name">General Science</string>

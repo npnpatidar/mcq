@@ -15,13 +15,10 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_practice_reveal_demo_description">Animation: the Test practice screen shows a question. The finger selects an option and taps Show answer; the correct option is highlighted and the explanation appears. The finger then taps Next to go to the next question. The last frame leaves the revealed answer, the explanation and the bottom row with the question position and the Next button visible.</string>
+    <string name="demo_practice_reveal_demo_description">Animation: the Test practice screen shows a question. The top bar carries the paper title, the time remaining, Save &amp; exit and the flag and bookmark toggles. The finger selects an option and taps Show answer; the correct option is highlighted and the explanation appears. The finger then taps Next to go to the next question. The last frame leaves the revealed answer, the explanation and the bottom row with the question position and the Next button visible.</string>
 
     <!-- The paper title shown in the demo top bar. -->
     <string name="demo_practice_reveal_paper_title">General Science</string>
-
-    <!-- The scope label shown under the paper title. -->
-    <string name="demo_practice_reveal_scope">All questions</string>
 
     <!-- The scene's own sample question. -->
     <string name="demo_practice_reveal_question">A car covers 240 km in 4 hours, then 150 km in 2 hours. What is its average speed?</string>

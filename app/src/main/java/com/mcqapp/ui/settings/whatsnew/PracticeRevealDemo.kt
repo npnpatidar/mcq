@@ -17,12 +17,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,15 +36,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
-import com.mcqapp.domain.Dwell
 import com.mcqapp.ui.study.OptionMark
 import com.mcqapp.ui.study.studyOptionStateRes
 import kotlinx.coroutines.delay
@@ -79,6 +80,9 @@ private val DEMO_OPTIONS = listOf(
  * right away. A test is never graded afterwards, so the revealed frame carries
  * the real Test bottom row — the question position and the Next button — and
  * no recall question and no grade buttons.
+ *
+ * The top bar is the real Test session bar — back, the paper title, Save &
+ * exit, the countdown and the flag and bookmark toggles — never Study's chrome.
  *
  * The script starts on the Test practice screen, selects an option, reveals
  * the answer and explanation, then taps Next. The end frame holds the revealed
@@ -245,9 +249,11 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
 }
 
 /**
- * A faithful, static slice of the Study top bar: back, paper title, scope,
- * overflow, bookmark and "Done for now", plus the session/clock stats row. It is
- * visual only; the real screen owns the behaviour.
+ * A faithful, static slice of the Test session top bar: back, the paper title,
+ * Save & exit, the countdown readout and the flag and bookmark toggles — the
+ * controls a live Test practice sitting shows. The parked frame sits before any
+ * tap, so both toggles read their unchecked state. It is visual only; the real
+ * screen owns the behaviour.
  */
 @Composable
 private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
@@ -256,102 +262,98 @@ private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
         tonalElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.demo_practice_reveal_paper_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_practice_reveal_scope),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = null
-                    )
-                }
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.BookmarkBorder,
-                        contentDescription = stringResource(R.string.bookmark_question),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = {}) {
-                    Text(stringResource(R.string.done_for_now))
-                }
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back)
+                )
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Text(
+                text = stringResource(R.string.demo_practice_reveal_paper_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 4.dp)
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
+            )
+            TextButton(onClick = {}) {
+                Text(
+                    text = stringResource(R.string.test_ux_save_and_exit),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            DemoPracticeTimer()
+            Spacer(Modifier.width(4.dp))
+            // Flag and bookmark toggles, both unchecked: a fresh practice
+            // sitting starts unflagged and unbookmarked.
+            val flagState = stringResource(R.string.r2_test_unflagged)
+            IconToggleButton(
+                checked = false,
+                onCheckedChange = {},
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { stateDescription = flagState }
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.reviewed_this_session, 0),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = pluralStringResource(R.plurals.session_elapsed_minutes, 1, 1),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Timer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = Dwell.format(18L),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Text(
-                        text = stringResource(
-                            R.string.r2_study_clock_state,
-                            stringResource(R.string.r2_study_pause),
-                            stringResource(R.string.r2_study_band_neutral)
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.Flag,
+                    contentDescription = stringResource(R.string.flag_question),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            val bookmarkState = stringResource(R.string.r2_test_not_bookmarked)
+            IconToggleButton(
+                checked = false,
+                onCheckedChange = {},
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { stateDescription = bookmarkState }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(R.string.bookmark_question),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
+    }
+}
+
+/**
+ * The countdown readout, drawn like the real Test timer: one merged node that
+ * speaks `r2_test_time_remaining` and shows the mm:ss value.
+ */
+@Composable
+private fun DemoPracticeTimer(
+    minutes: Int = 42,
+    seconds: Int = 18
+) {
+    val timerLabel = stringResource(R.string.r2_test_time_remaining, minutes, seconds)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = timerLabel }
+    ) {
+        Icon(
+            imageVector = Icons.Default.Timer,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            text = stringResource(R.string.l_02d_02d).format(minutes, seconds),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

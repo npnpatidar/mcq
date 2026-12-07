@@ -94,10 +94,12 @@ private val DEMO_OPTIONS = listOf(
  *
  * The scene shows that real moment on the main timed test screen: the timer is
  * running, an option is picked, it counts down, crosses the one-minute mark, and
- * the warning card appears. The finger then points to Dismiss. The end frame
- * holds the warning visible on the test screen, so the scene still explains the
- * feature when it is not running. The finger is theatre and never dispatches a
- * touch; the script drives the scene's own state.
+ * the warning card appears. The finger then taps Dismiss, and the warning card
+ * goes away — the same thing the real screen's dismiss action does — while the
+ * test carries on underneath it. The parked frame holds the warning visible on
+ * the test screen, so the scene still explains the feature when it is not
+ * running. The finger is theatre and never dispatches a touch; the script drives
+ * the scene's own state.
  */
 @Composable
 internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -144,12 +146,14 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
             secondsLeft = SECONDS_AT_WARNING
             warningVisible = true
             delay(900)
-            // 5. Point to the dismiss action on the real warning card.
+            // 5. Tap the dismiss action on the real warning card: the card goes
+            // away, exactly as the real screen's dismiss action leaves the test
+            // running without it.
             finger.show(targets.center(TARGET_DISMISS_WARNING) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_DISMISS_WARNING))
             finger.tap()
-            // The finger is theatre; keep the warning visible for the end frame.
-            delay(1600)
+            warningVisible = false
+            delay(1800)
             finger.hide()
             delay(500)
         }

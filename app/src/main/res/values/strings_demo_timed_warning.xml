@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. A real run can join several thresholds into one warning line. -->
-    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen an option is selected, the timer counts down, turns red near the end, and a one-minute warning appears with a Dismiss button. A real run can show more than one warning on the same card.</string>
+    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen an option is selected, the timer counts down, turns red near the end, and a one-minute warning appears with a Dismiss button. The finger taps Dismiss, the warning goes away, and the test carries on. A real run can show more than one warning on the same card. The parked frame leaves the warning on screen, so a stage that is not running still shows the feature.</string>
 
     <!-- The scene's own sample paper name, shown in the top bar like a real
          timed test. -->

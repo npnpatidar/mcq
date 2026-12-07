@@ -143,10 +143,13 @@ internal fun BulkMoveCopyDemo(active: Boolean, modifier: Modifier = Modifier) {
         active = active,
         finalFrame = {
             // The explanatory frame: the moved confirmation is visible after the
-            // full flow, so a parked stage shows the end result.
-            selectionMode = true
-            selectedOne = true
-            selectedTwo = true
+            // full flow, so a parked stage shows the end result. The move has
+            // left the selection, so Browse is back in its normal mode and its
+            // bar is icon-only again, exactly as the real screen is once the
+            // questions have moved away.
+            selectionMode = false
+            selectedOne = false
+            selectedTwo = false
             showDialog = false
             showPaperMenu = false
             moveIsCopy = false
@@ -219,6 +222,13 @@ internal fun BulkMoveCopyDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_DESTINATION))
             finger.tap()
             showDialog = false
+            // The move also empties the selection and leaves selection mode,
+            // the way Browse does once the questions have moved away: the
+            // top bar returns to its normal icon-only state and the rows lose
+            // their checkboxes. Only the moved confirmation is left on screen.
+            selectedOne = false
+            selectedTwo = false
+            selectionMode = false
             showConfirmation = true
             delay(2400)
             finger.hide()

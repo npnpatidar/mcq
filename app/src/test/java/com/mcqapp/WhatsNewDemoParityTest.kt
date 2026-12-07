@@ -818,7 +818,7 @@ class WhatsNewDemoParityTest {
      * opens, and (for two editor cards) the domain enum that supplies the
      * editor's difficulty labels.
      *
-     * Two kinds of entry name more than one screen:
+     * Three kinds of entry name more than one file:
      *
      * - The multi-screen flows, which name both screens the real route opens:
      *   `passages_manager` (Library drawer, then Passages), `import_preview`
@@ -832,6 +832,11 @@ class WhatsNewDemoParityTest {
      *   stands in for the Results screen. `practice_reveal` carried such an
      *   entry while its top bar was a slice of the Study screen; the real Test
      *   bar replaced that bar, so that scene is held to the Test screen only.
+     * - The screen's own copy, resolved in a file the scene does not draw:
+     *   `study_scope` names StudyViewModel, because that is where the Study
+     *   header's scope label is resolved (`ScopeLabel.Text(R.string.of_scope_tag,
+     *   tag)`), exactly as the real screen does it. The label is still that
+     *   screen's copy and is still printed by it, so this widens nothing.
      *
      * An exception that is not disclosed here is a defect: extend this map
      * only when the scene really shows that screen, and never to make a
@@ -994,9 +999,17 @@ class WhatsNewDemoParityTest {
             "ui/study/StudyScreen.kt",
             "ui/study/StudyScopeDialog.kt"
         ),
+        // The scene's header is the Study screen's and the picker is the scope
+        // dialog's, and the fresh sitting's "By tag: <name>" label is the
+        // Study header's own copy: StudyViewModel resolves that label from the
+        // scope the sitting was opened with (StudyViewModel.kt), and
+        // StudyScreen prints it. The label belongs to this screen, so the
+        // ViewModel that resolves it is named here rather than the scene
+        // borrowing another screen's copy.
         "study_scope" to listOf(
             "ui/study/StudyScreen.kt",
-            "ui/study/StudyScopeDialog.kt"
+            "ui/study/StudyScopeDialog.kt",
+            "ui/study/StudyViewModel.kt"
         ),
         "tags_difficulty" to listOf(
             "ui/editor/QuestionEditorScreen.kt",

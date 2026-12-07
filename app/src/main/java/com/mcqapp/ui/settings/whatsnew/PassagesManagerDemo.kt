@@ -334,8 +334,8 @@ private fun LibraryPaperCard(
             // The card's two icon actions, drawn as stand-ins: the finger is
             // theatre, so a focusable button that does nothing reads as broken.
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                FakeRowAction(Icons.Default.Visibility, R.string.show_categories)
-                FakeRowAction(Icons.Default.Tune, R.string.manage)
+                DrawnRowAction(Icons.Default.Visibility, R.string.show_categories)
+                DrawnRowAction(Icons.Default.Tune, R.string.manage)
             }
             Spacer(Modifier.height(8.dp))
             // Study alone on its own full-width row, as the real card draws it.
@@ -490,10 +490,10 @@ private fun PassageCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                FakeRowAction(Icons.Default.Edit, R.string.edit_passage)
-                FakeRowAction(Icons.Default.Delete, R.string.delete_passage)
+                DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                DrawnRowAction(Icons.Default.Edit, R.string.edit_passage)
+                DrawnRowAction(Icons.Default.Delete, R.string.delete_passage)
             }
             Text(
                 text = stringResource(R.string.demo_passages_manager_passage_preview),
@@ -663,9 +663,9 @@ private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                            FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                            FakeRowAction(Icons.Default.Delete, R.string.delete)
+                            DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                            DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                            DrawnRowAction(Icons.Default.Delete, R.string.delete)
                         }
                     }
                 }

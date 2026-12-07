@@ -477,11 +477,11 @@ private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
 @Composable
 private fun BrowseRowActions() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-        FakeRowAction(Icons.Default.Edit, R.string.edit_question)
-        FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
-        FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
-        FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+        DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
+        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+        DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+        DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
     }
 }

@@ -335,10 +335,10 @@ private fun BrowseQuestionRow(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                    FakeRowAction(Icons.Default.Edit, R.string.edit_question)
-                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+                    DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                    DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
+                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
                     // The real bookmark toggle: outline when not saved, filled
                     // when saved. It is the row the finger taps.
                     val bookmarkModifier = if (showTarget) {
@@ -365,7 +365,7 @@ private fun BrowseQuestionRow(
                             }
                         )
                     }
-                    FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+                    DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
                 }
             }
         }
@@ -595,17 +595,17 @@ private fun OpenedBookmarkPhase() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                    FakeRowAction(Icons.Default.Edit, R.string.edit_question)
-                    FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+                    DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                    DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
+                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
                     Icon(
                         imageVector = Icons.Default.Bookmark,
                         contentDescription = stringResource(R.string.browse_remove_bookmark),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(40.dp).padding(8.dp)
                     )
-                    FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+                    DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
                 }
             }
         }

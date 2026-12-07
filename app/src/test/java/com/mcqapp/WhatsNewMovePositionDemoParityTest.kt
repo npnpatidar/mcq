@@ -120,7 +120,7 @@ class WhatsNewMovePositionDemoParityTest {
         )
         assertTrue(
             "the row actions must be stand-in boxes named for TalkBack",
-            scene.contains("FakeRowAction(")
+            scene.contains("DrawnRowAction(")
         )
     }
 

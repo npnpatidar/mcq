@@ -293,9 +293,9 @@ private fun PassageHeader() {
             // is theatre, and a focusable button that does nothing reads as
             // broken. Edit opens the passage editor, and the two arrows move
             // the whole passage block, as Browse's header does.
-            FakeRowAction(Icons.Default.Edit, R.string.edit_passage)
-            FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_passage_up)
-            FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_passage_down)
+            DrawnRowAction(Icons.Default.Edit, R.string.edit_passage)
+            DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_passage_up)
+            DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_passage_down)
         }
         Spacer(Modifier.height(4.dp))
         // The passage body preview the real header draws under its title row.
@@ -358,9 +358,9 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FakeRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                FakeRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                FakeRowAction(Icons.Default.Edit, R.string.edit_question)
+                DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
                 // The real move-to-position affordance (same icon and content
                 // description as Browse's row action), and the one the finger
                 // taps.
@@ -376,8 +376,8 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FakeRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
-                FakeRowAction(Icons.Default.Delete, R.string.delete_question)
+                DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
             }
         }
     }

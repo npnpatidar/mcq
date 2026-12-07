@@ -13,7 +13,7 @@
     <string name="demo_study_scope_body">Want to study just one kind of question? From the main Study screen, open the menu and tap Study scope. You can study the whole paper, only your wrong answers, only bookmarked cards, or only questions with one tag. Pick a scope, choose a tag when needed, then tap Start studying.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not read. -->
-    <string name="demo_study_scope_demo_description">Live demo: on the main Study screen, the menu opens, Study scope is chosen, the scope picker shows Whole paper, Wrong answers, By tag, and Bookmarked, By tag is selected with the states-of-matter tag, then Start studying is tapped.</string>
+    <string name="demo_study_scope_demo_description">Live demo: on the main Study screen, the menu opens, Study scope is chosen, the scope picker shows Whole paper, Wrong answers, By tag, and Bookmarked, By tag is selected with the states-of-matter tag, then Start studying is tapped and the Study screen starts a fresh sitting for that tag.</string>
 
     <!-- Sample paper name and question shown in the scene. -->
     <string name="demo_study_scope_paper_name">Sample paper</string>

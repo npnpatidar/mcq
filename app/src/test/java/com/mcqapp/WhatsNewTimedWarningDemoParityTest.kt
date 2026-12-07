@@ -143,4 +143,62 @@ class WhatsNewTimedWarningDemoParityTest {
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
     }
+
+    /**
+     * The repair of the dead Dismiss tap. The real warning card's dismiss
+     * action clears the warning (`dismissTimeWarning`) and leaves the test
+     * running, so the script's tap must clear the scene's own warning state:
+     * the card goes away on the next frame. The parked frame still holds the
+     * warning, so a stage that is not running explains the feature.
+     */
+    @Test
+    fun theDismissTapClearsTheWarningLikeTheRealAction() {
+        val scene = source()
+        val script = scriptBlock(scene)
+        assertTrue(
+            "the dismiss action must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_DISMISS_WARNING)")
+        )
+        assertTrue(
+            "the script must move the finger to the dismiss action before the tap",
+            script.contains("finger.moveTo(targets.center(TARGET_DISMISS_WARNING))")
+        )
+        assertTrue(
+            "the dismiss tap must clear the warning state, as the real dismiss action does",
+            Regex("""finger\.tap\(\)\s*\n\s*warningVisible = false""").containsMatchIn(script)
+        )
+        val finalFrame = scene.substringAfter("finalFrame = {")
+        assertTrue(
+            "the parked frame must keep the warning visible",
+            finalFrame.contains("warningVisible = true")
+        )
+    }
+
+    /**
+     * The owner's animated-tap ruling: the finger is theatre and never
+     * dispatches a touch, so every tap in the script must be answered by a
+     * visible state change. A tap the scene does not answer is a defect — the
+     * finger taps a control and nothing moves on screen.
+     */
+    @Test
+    fun everyTapInTheScriptAnswersWithAStateChange() {
+        val scene = source()
+        val script = scriptBlock(scene)
+        val taps = script.split("finger.tap()").drop(1)
+        assertTrue("the script must tap at least once", taps.isNotEmpty())
+        taps.forEachIndexed { index, after ->
+            assertTrue(
+                "tap ${index + 1} must be followed by a state change: a tap the " +
+                    "scene does not answer is a dead tap",
+                Regex("""^            \w+ = """, RegexOption.MULTILINE).containsMatchIn(after)
+            )
+        }
+    }
+
+    /** The scene's script block: the lambda DemoLoop runs, up to its own closing brace. */
+    private fun scriptBlock(scene: String): String {
+        val after = scene.substringAfter("script = {")
+        val end = Regex("""^        \}$""", RegexOption.MULTILINE).find(after)
+        return if (end != null) after.substring(0, end.range.first) else after
+    }
 }

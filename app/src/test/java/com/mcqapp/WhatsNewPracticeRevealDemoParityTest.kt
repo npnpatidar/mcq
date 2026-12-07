@@ -124,6 +124,47 @@ class WhatsNewPracticeRevealDemoParityTest {
         )
     }
 
+    /**
+     * The owner's animated-tap ruling: the finger is theatre, so every tap in
+     * the script must be answered by a visible state change — otherwise the
+     * finger taps a control and the scene does not move. Each tap is followed
+     * by one of the scene's own state assignments.
+     */
+    @Test
+    fun everyTapInTheScriptAnswersWithAStateChange() {
+        val scene = source("PracticeRevealDemo.kt")
+        val script = scriptBlock(scene)
+        val taps = script.split("finger.tap()").drop(1)
+        assertTrue("the script must tap at least once", taps.isNotEmpty())
+        // Two taps: the option the learner picks, then Show answer.
+        assertEquals("the script taps the option and Show answer", 2, taps.size)
+        taps.forEachIndexed { index, after ->
+            assertTrue(
+                "tap ${index + 1} must be followed by a state change: a tap the " +
+                    "scene does not answer is a dead tap",
+                Regex("""^            \w+ = """, RegexOption.MULTILINE).containsMatchIn(after)
+            )
+        }
+        // The reveal is the effect the Show answer tap must draw, and the
+        // selection is the effect of the option tap: both use the scene's own
+        // state keys, never a Study grade key.
+        assertTrue(
+            "the Show answer tap must set the reveal state",
+            script.contains("revealed = true")
+        )
+        assertTrue(
+            "the option tap must set the selection state",
+            script.contains("selectedKey = \"B\"")
+        )
+    }
+
+    /** The scene's script block: the lambda [com.mcqapp.ui.settings.whatsnew.DemoLoop] runs. */
+    private fun scriptBlock(scene: String): String {
+        val after = scene.substringAfter("script = {")
+        val end = Regex("""^        \}$""", RegexOption.MULTILINE).find(after)
+        return if (end != null) after.substring(0, end.range.first) else after
+    }
+
     /** The `R.string` names a Kotlin file draws, with its comments removed. */
     private fun stringRefsIn(file: File): Set<String> =
         Regex("""R\.string\.(\w+)""")
@@ -285,8 +326,12 @@ class WhatsNewPracticeRevealDemoParityTest {
             "the Next button must be a demo target",
             scene.contains("demoTarget(targets, TARGET_NEXT)")
         )
-        assertTrue(
-            "the script must move the finger to the Next button",
+        // The real Next button opens the next question. This scene draws one
+        // question, so it cannot show that question, and the script does not tap
+        // the button: a tap the scene cannot answer is a defect, so the tap is
+        // gone from the script while the real bottom row stays on screen.
+        assertFalse(
+            "the script must not move the finger to the Next button",
             scene.contains("targets.center(TARGET_NEXT)")
         )
         assertTrue(

@@ -221,6 +221,40 @@ class WhatsNewBulkMoveCopyDemoParityTest {
     }
 
     @Test
+    fun theMoveLeavesTheSelectionTheWayBrowseDoes() {
+        val scene = source("BulkMoveCopyDemo.kt")
+        // Confirming the move empties the selection and leaves selection mode on
+        // the real screen (BrowseScreen: `selectedIds = emptySet()` then
+        // `selectionMode = false`), so the scene must show the normal, icon-only
+        // Browse bar over the moved confirmation — not a selection bar with the
+        // two picked rows still ticked after they have moved away.
+        val afterDestination =
+            scene.substringAfter("TARGET_DESTINATION))\n            finger.tap()")
+        assertTrue(
+            "the destination tap must clear the first picked row",
+            afterDestination.contains("selectedOne = false")
+        )
+        assertTrue(
+            "the destination tap must clear the second picked row",
+            afterDestination.contains("selectedTwo = false")
+        )
+        assertTrue(
+            "the destination tap must leave selection mode",
+            afterDestination.contains("selectionMode = false")
+        )
+        // The parked frame ends in the same state: the move is done, so the
+        // explanatory frame carries no selection the move already emptied.
+        val finalFrame =
+            scene.substringAfter("finalFrame = {").substringBefore("        script = {")
+        assertTrue(
+            "the final frame must not hold a selection the move already emptied",
+            finalFrame.contains("selectionMode = false") &&
+                finalFrame.contains("selectedOne = false") &&
+                finalFrame.contains("selectedTwo = false")
+        )
+    }
+
+    @Test
     fun theDemoStringsArePairedOneForOne() {
         val en = stringNames(res("values/strings_demo_bulk_move_copy.xml"))
         val hi = stringNames(res("values-hi/strings_demo_bulk_move_copy_hi.xml"))

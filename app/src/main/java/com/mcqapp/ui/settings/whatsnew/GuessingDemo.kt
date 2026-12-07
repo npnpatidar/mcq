@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,6 +91,9 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
     var guessOn by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var revealed by remember { mutableStateOf(false) }
+    // How many cards the sitting has reviewed so far; Next writes the review
+    // and pulls the next card, so the tally grows on that tap.
+    var reviewed by remember { mutableIntStateOf(0) }
 
     val options = listOf(
         GuessOption("a", "A", R.string.demo_guessing_opt_a, null),
@@ -105,6 +109,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             guessOn = true
             selected = correct
             revealed = true
+            reviewed = 0
             finger.hide()
         },
         script = {
@@ -112,6 +117,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             guessOn = false
             selected = emptySet()
             revealed = false
+            reviewed = 0
             finger.hide()
             delay(900)
             // 1. Turn Guessing on before answering.
@@ -135,10 +141,19 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             revealed = true
             delay(1800)
-            // 5. Move on to the next card.
+            // 5. Move on to the next card. The real Next writes the review
+            // and pulls the next card (StudyViewModel.next()), so the scene
+            // answers the tap with the same state change: the result card
+            // clears, the guess flag resets, the footer returns to the
+            // pre-reveal Guess + Check state, and the reviewed tally grows
+            // by one.
             finger.moveTo(targets.center(TARGET_NEXT))
             finger.tap()
-            delay(500)
+            selected = emptySet()
+            guessOn = false
+            revealed = false
+            reviewed = 1
+            delay(1600)
             finger.hide()
             delay(700)
         }
@@ -146,7 +161,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            StudyHeaderChrome()
+            StudyHeaderChrome(reviewed = reviewed)
 
             Column(
                 modifier = Modifier
@@ -277,7 +292,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
 
 /** The main Study top bar + stats row, drawn to match the real screen. */
 @Composable
-private fun StudyHeaderChrome(modifier: Modifier = Modifier) {
+private fun StudyHeaderChrome(reviewed: Int, modifier: Modifier = Modifier) {
     // The band comes from the real rule on the shown reading: 8 s is past the
     // 6 s Easy cut and under the 60 s Hard cut, so it is the Good band — never
     // the Easy band this scene used to claim.
@@ -346,7 +361,7 @@ private fun StudyHeaderChrome(modifier: Modifier = Modifier) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.reviewed_this_session, 0),
+                        text = stringResource(R.string.reviewed_this_session, reviewed),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

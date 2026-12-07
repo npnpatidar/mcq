@@ -162,6 +162,34 @@ class WhatsNewStudyCheckDemoParityTest {
     }
 
     @Test
+    fun theNextTapShowsTheRealAdvance() {
+        val scene = demoSource()
+        // The real Next writes the review and pulls the next card
+        // (StudyViewModel.next()). The scene must answer the tap with the
+        // same effect: the result card clears, the footer flips back to the
+        // pre-reveal Guess + Check state, and the reviewed tally grows.
+        assertTrue(
+            "the Next tap must clear the result state",
+            scene.contains("selected = emptySet()") && scene.contains("checked = false")
+        )
+        assertTrue(
+            "the Next tap must grow the reviewed tally, like the real next()",
+            scene.contains("reviewed = 1")
+        )
+        assertTrue(
+            "the stats row must read the real tally string with its state",
+            scene.contains("SessionStatsRow(reviewed = reviewed)") &&
+                scene.contains("stringResource(R.string.reviewed_this_session, reviewed)")
+        )
+        // The advance must be given time to read, in the scenes' 900-2000 ms band.
+        assertTrue(
+            "the frame after Next must stay long enough to read",
+            Regex("""reviewed = 1\s*\n\s*delay\((\d+)\)""").find(scene)
+                ?.groupValues?.get(1)?.toInt()?.let { it in 900..2000 } == true
+        )
+    }
+
+    @Test
     fun demoStringKeysExistInBothLocales() {
         val en = enStrings()
         val hi = hiStrings()

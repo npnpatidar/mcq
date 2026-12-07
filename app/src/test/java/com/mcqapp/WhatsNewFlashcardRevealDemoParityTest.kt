@@ -54,8 +54,41 @@ class WhatsNewFlashcardRevealDemoParityTest {
         assertTrue("scene must register a Good grade target", scene.contains("TARGET_GRADE_GOOD"))
         assertTrue("final frame must show the revealed state", scene.contains("finalFrame"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
-        assertTrue("scene must not show a Correct/Incorrect verdict", !scene.contains("verdict"))
+        // Comments and KDoc name the absent verdict, so the check reads the
+        // scene's code with comments stripped, not the whole file.
+        val code = scene
+            .replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("//.*"), "")
+        assertTrue("scene must not show a Correct/Incorrect verdict", !code.contains("verdict"))
+        assertTrue("scene must not draw a Correct or Incorrect label", !code.contains("Correct") && !code.contains("Incorrect"))
         assertTrue("scene must not show Guess", !scene.contains("guessing", ignoreCase = true))
+    }
+
+    @Test
+    fun theGradeTapShowsTheRealAdvance() {
+        val scene = source("FlashcardRevealDemo.kt")
+        // The real grade writes the review and pulls the next card
+        // (StudyViewModel.grade). The scene must answer the Good tap with
+        // the same effect: the next card arrives unrevealed, the footer
+        // offers Show answer again, and the reviewed tally grows by one.
+        assertTrue(scene.contains("revealed = false"))
+        assertTrue(
+            "the Good tap must grow the reviewed tally, like the real grade()",
+            scene.contains("reviewed = 1")
+        )
+        assertTrue(
+            "the header must read the real tally string with its state",
+            scene.contains("stringResource(R.string.reviewed_this_session, reviewed)")
+        )
+        // The real grade row has no selected state (StudyScreen.kt,
+        // GradeButton): every button wears its palette container solid. The
+        // scene must not invent a selection tint the real row does not draw.
+        assertFalse("no invented selection state", scene.contains("selectedGrade"))
+        assertFalse("no invented selection tint", scene.contains("copy(alpha = 0.88f)"))
+        assertTrue(
+            "the buttons wear the real palette container",
+            scene.contains("containerColor = palette.container")
+        )
     }
 
     @Test

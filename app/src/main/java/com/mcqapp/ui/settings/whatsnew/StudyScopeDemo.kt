@@ -75,9 +75,19 @@ private enum class DemoScopeChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
  *
  * This pass shows the by-tag path with a real sample tag. The opening frame is
  * the full Study screen (top bar, stats, question card and answer options) so
- * the menu entry point is in context. The end frame rests on the picker with
- * "By tag" and "states-of-matter" selected, so the choice is visible without
- * inventing a navigation result.
+ * the menu entry point is in context. Tapping Start studying ends that sitting
+ * and opens a fresh one scoped to the tag, exactly as the real picker does
+ * (`onPickTag` stops the sitting and pushes a new study route), so the end
+ * frame is the Study screen with a fresh tally: nothing reviewed, no time on
+ * the clock, and a 0:00 reading whose band the real rule gives the neutral
+ * tint.
+ *
+ * One cut is stated rather than hidden: the fresh screen carries no "By tag:
+ * <name>" scope label under its title. The real header resolves that label
+ * through the ViewModel's scope state (StudyViewModel.kt:663), and the
+ * cross-screen copy guard lets a scene draw only strings its own real screens
+ * draw, so the scene says the new sitting began through the reset tally
+ * instead of drawing another screen's copy.
  *
  * Everything is drawn from the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -92,14 +102,16 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     var dialogOpen by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf(DemoScopeChoice.WHOLE) }
     var selectedTag by remember { mutableStateOf(false) }
+    // True once Start studying is tapped: the picker has closed and a fresh
+    // sitting has begun, the card content standing in for the tag's first card.
+    var tagScopeStarted by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
             menuOpen = false
-            dialogOpen = true
-            choice = DemoScopeChoice.TAG
-            selectedTag = true
+            dialogOpen = false
+            tagScopeStarted = true
             finger.hide()
         },
         script = {
@@ -108,6 +120,7 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             dialogOpen = false
             choice = DemoScopeChoice.WHOLE
             selectedTag = false
+            tagScopeStarted = false
             finger.hide()
             delay(1200)
             // 1. Move to the overflow menu in the Study top bar and open it.
@@ -146,7 +159,13 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_START))
             delay(150)
             finger.tap()
-            delay(1400)
+            // The real picker's confirm stops this sitting and pushes a new
+            // study route for the tag (StudyScreen.kt, onPickTag). The scene
+            // answers the tap with the same visible effect: the picker closes
+            // and the Study screen behind it shows a fresh sitting.
+            dialogOpen = false
+            tagScopeStarted = true
+            delay(1800)
             finger.hide()
             delay(900)
         }
@@ -156,7 +175,7 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
         // The main Study screen: top bar, stats, and the question card.
         Column(modifier = Modifier.fillMaxSize()) {
             StudyTopBar(targets = targets)
-            StudyStatsRow()
+            StudyStatsRow(freshSitting = tagScopeStarted)
             StudyQuestionCard(modifier = Modifier.weight(1f))
         }
 
@@ -386,9 +405,16 @@ private fun StudyTopBar(targets: DemoTargets, modifier: Modifier = Modifier) {
  * formatter and the band comes from the real rule on that reading.
  */
 @Composable
-private fun StudyStatsRow(modifier: Modifier = Modifier) {
+private fun StudyStatsRow(freshSitting: Boolean, modifier: Modifier = Modifier) {
     val clockColors = clockBandColors()
-    val dwellBand = Study.dwellBand(18L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+    // A fresh sitting has nothing behind it: 0 reviewed, 0 minutes and a 0 s
+    // clock whose band the real rule gives the neutral tint. Before Start the
+    // sitting has three cards and two minutes behind it, with the clock at
+    // 18 s.
+    val clockSeconds = if (freshSitting) 0L else 18L
+    val reviewed = if (freshSitting) 0 else 3
+    val sessionMinutes = if (freshSitting) 0 else 2
+    val dwellBand = Study.dwellBand(clockSeconds, Study.FAST_SECONDS, Study.SLOW_SECONDS)
     val clockColor = when (dwellBand) {
         Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
         Study.DwellBand.EASY -> clockColors.easy
@@ -404,13 +430,13 @@ private fun StudyStatsRow(modifier: Modifier = Modifier) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.reviewed_this_session, 3),
+                stringResource(R.string.reviewed_this_session, reviewed),
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                pluralStringResource(R.plurals.session_elapsed_minutes, 2, 2),
+                pluralStringResource(R.plurals.session_elapsed_minutes, sessionMinutes, sessionMinutes),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -427,7 +453,7 @@ private fun StudyStatsRow(modifier: Modifier = Modifier) {
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = Dwell.format(18L),
+                    text = Dwell.format(clockSeconds),
                     style = MaterialTheme.typography.labelMedium,
                     color = clockColor
                 )

@@ -16,7 +16,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_rich_table_cell_demo_description">Live demo: a table cell is opened for editing. The cell menu opens the structure dialog, Insert is tapped, and the cell then shows the structure token.</string>
+    <string name="demo_rich_table_cell_demo_description">Live demo: a table cell is opened for editing. The cell menu opens the structure dialog, Insert is tapped, and the cell then keeps its text and shows the structure token.</string>
 
     <!-- First row of the small table: two cell chips, the same as every other
          cell (a real table block draws no header row). -->

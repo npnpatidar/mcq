@@ -89,12 +89,16 @@ private val DEMO_OPTIONS = listOf(
  * above the question — no "Learning step" label — because a Test practice
  * sitting carries no card state to report.
  *
- * The script starts on the Test practice screen, selects an option, reveals
- * the answer and explanation, then taps Next. The end frame holds the revealed
- * state with the correct option highlighted, the explanation and the real
- * bottom row visible, so the scene still explains the feature when it is not
- * running. The finger is theatre and never dispatches a touch; the script
- * drives the scene's own state.
+ * The script starts on the Test practice screen, selects an option and reveals
+ * the answer and the explanation. The end frame holds that revealed state with
+ * the correct option highlighted, the explanation and the real bottom row
+ * visible, so the scene still explains the feature when it is not running.
+ *
+ * The Next button in that bottom row is drawn but never tapped: the real button
+ * opens the next question, and this scene draws one question, so it cannot show
+ * that question — a tap with no visible effect is worse than no tap. The finger
+ * is theatre and never dispatches a touch; the script drives the scene's own
+ * state.
  */
 @Composable
 internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
@@ -131,11 +135,9 @@ internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.tap()
             revealed = true
             delay(1800)
-            // 3. Advance to the next question: the revealed answer and the
-            // explanation stay visible, exactly as the real Test bottom row.
-            finger.moveTo(targets.center(TARGET_NEXT))
-            finger.tap()
-            delay(1600)
+            // 3. Rest on the revealed frame. The real Next button in this bottom
+            // row opens the next question; this scene draws one question, so it
+            // has no next question to show, and the script does not tap it.
             finger.hide()
             delay(600)
         }

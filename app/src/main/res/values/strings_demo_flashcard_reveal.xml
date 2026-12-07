@@ -16,7 +16,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_flashcard_reveal_demo_description">Live demo: a flashcard question, Show answer tapped to reveal the answer, then the grade buttons Again, Hard, Good and Easy appear and Good is chosen.</string>
+    <string name="demo_flashcard_reveal_demo_description">Live demo: a flashcard question, Show answer tapped to reveal the answer, then the grade buttons Again, Hard, Good and Easy appear and Good is tapped, which grades the card and brings the next one.</string>
 
     <!-- The scene's own sample flashcard, taken from the bundled sample paper
          (sample_paper.json: q-fc-table) so the demo stays recognisable. -->

@@ -10,10 +10,11 @@ import java.io.File
  * Parity guards for the practice-reveal what's-new demo.
  *
  * The scene redraws the real Test practice question card out of its own
- * composables, so these pin it to the real Test strings and shape: the shared
- * Study `OptionMark`, the Study option-state description, the revealed
+ * composables, so these pin it to the real Test strings and shape: the Test
+ * top bar (Save & exit, the countdown, the flag and bookmark toggles), the
+ * shared Study `OptionMark`, the Study option-state description, the revealed
  * explanation, and the real Test bottom row — the question position and the
- * Next button — never the Study recall question and grade row.
+ * Next button — never the Study recall question, grade row or Study chrome.
  */
 class WhatsNewPracticeRevealDemoParityTest {
 
@@ -122,13 +123,71 @@ class WhatsNewPracticeRevealDemoParityTest {
     }
 
     @Test
-    fun theClockAndExplanationMatchTheRealStudyScreen() {
+    fun theTopBarIsTheRealTestBarNotTheStudyBar() {
         val scene = source("PracticeRevealDemo.kt")
-        // The clock value is formatted with the real dwell formatter.
+        // The Test session bar's own controls, drawn with the strings the real
+        // bar draws them with: Save & exit, the countdown readout and the two
+        // toggles in their unchecked state.
         assertTrue(
-            "the clock must be formatted by the real dwell formatter",
-            scene.contains("Dwell.format(")
+            "the bar must draw the Test save-and-exit action",
+            scene.contains("R.string.test_ux_save_and_exit")
         )
+        assertTrue(
+            "the bar must draw the Test time-remaining label",
+            scene.contains("R.string.r2_test_time_remaining")
+        )
+        assertTrue(
+            "the countdown must format its value like the real timer",
+            scene.contains("R.string.l_02d_02d")
+        )
+        assertTrue(
+            "the countdown must draw the real Timer icon",
+            scene.contains("Icons.Default.Timer")
+        )
+        assertTrue(
+            "the bar must draw the flag toggle's unchecked state",
+            scene.contains("R.string.r2_test_unflagged")
+        )
+        assertTrue(
+            "the bar must draw the bookmark toggle's unchecked state",
+            scene.contains("R.string.r2_test_not_bookmarked")
+        )
+        // The bar keeps the back arrow and the paper title, one ellipsized line.
+        assertTrue(
+            "the bar must keep the back navigation icon",
+            scene.contains("Icons.AutoMirrored.Filled.ArrowBack")
+        )
+        assertTrue(
+            "the bar title must be the demo's own paper title",
+            scene.contains("R.string.demo_practice_reveal_paper_title")
+        )
+        assertTrue(
+            "the bar title must cap to one ellipsized line",
+            scene.contains("maxLines = 1")
+        )
+        // No Study chrome: no "Done for now", no overflow, no session stats row
+        // and no Study clock state, wherever it appears in the scene.
+        listOf(
+            "R.string.done_for_now",
+            "R.string.reviewed_this_session",
+            "R.plurals.session_elapsed_minutes",
+            "R.string.r2_study_clock_state",
+            "R.string.r2_study_pause",
+            "R.string.r2_study_band_neutral",
+            "R.string.demo_practice_reveal_scope",
+            "Icons.Default.MoreVert",
+            "Dwell.format("
+        ).forEach { token ->
+            assertFalse(
+                "the scene must not draw Study chrome ($token)",
+                scene.contains(token)
+            )
+        }
+    }
+
+    @Test
+    fun theExplanationBodyMatchesTheRealCard() {
+        val scene = source("PracticeRevealDemo.kt")
         // The explanation body is bodyLarge, as on the real card.
         val explanation = scene.substringAfter("R.string.demo_practice_reveal_explanation")
         assertTrue(
@@ -217,6 +276,16 @@ class WhatsNewPracticeRevealDemoParityTest {
         assertTrue(
             "the English description must name the real next-question button",
             en.contains("Next")
+        )
+        // The description names the Test bar's own controls too, not Study's.
+        // The raw file holds the XML-escaped ampersand of the real button copy.
+        assertTrue(
+            "the English description must name the Test save-and-exit action",
+            en.contains("Save &amp; exit")
+        )
+        assertTrue(
+            "the English description must name the countdown readout",
+            en.contains("time remaining")
         )
     }
 

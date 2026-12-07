@@ -80,14 +80,21 @@ private enum class DemoScopeChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
  * (`onPickTag` stops the sitting and pushes a new study route), so the end
  * frame is the Study screen with a fresh tally: nothing reviewed, no time on
  * the clock, and a 0:00 reading whose band the real rule gives the neutral
- * tint.
+ * tint, under the scope label the real header prints for that sitting.
  *
- * One cut is stated rather than hidden: the fresh screen carries no "By tag:
- * <name>" scope label under its title. The real header resolves that label
- * through the ViewModel's scope state (StudyViewModel.kt:663), and the
- * cross-screen copy guard lets a scene draw only strings its own real screens
- * draw, so the scene says the new sitting began through the reset tally
- * instead of drawing another screen's copy.
+ * The fresh screen carries the "By tag: <name>" scope label the real header
+ * draws for a scoped sitting. The label is the Study header's own
+ * `of_scope_tag` copy, which StudyViewModel resolves from the scope the sitting
+ * was opened with (StudyViewModel.kt) and StudyScreen prints
+ * (StudyScreen.kt:1125-1137), so the scene draws it with the same name and the
+ * sample tag the picker picked.
+ *
+ * The fresh screen carries the "By tag: <name>" scope label the real header
+ * draws for a scoped sitting. The label is the Study header's own
+ * `of_scope_tag` copy, which StudyViewModel resolves from the scope the sitting
+ * was opened with (StudyViewModel.kt) and StudyScreen prints
+ * (StudyScreen.kt:1125-1137), so the scene draws it with the same name and the
+ * sample tag the picker picked.
  *
  * Everything is drawn from the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -174,7 +181,7 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         // The main Study screen: top bar, stats, and the question card.
         Column(modifier = Modifier.fillMaxSize()) {
-            StudyTopBar(targets = targets)
+            StudyTopBar(targets = targets, freshSitting = tagScopeStarted)
             StudyStatsRow(freshSitting = tagScopeStarted)
             StudyQuestionCard(modifier = Modifier.weight(1f))
         }
@@ -332,9 +339,21 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A genuine-looking Study top bar: back, paper title, overflow, bookmark, done. */
+/**
+ * A genuine-looking Study top bar: back, paper title, overflow, bookmark, done.
+ *
+ * A by-tag sitting prints the scope label under the title, exactly as the real
+ * Study header does: the label is the Study screen's own `of_scope_tag` copy
+ * (StudyViewModel.kt resolves it from the scope, StudyScreen.kt prints it), and
+ * it appears with the tag the picker picked. A whole-paper sitting prints no
+ * second line at all, exactly as the real header does not.
+ */
 @Composable
-private fun StudyTopBar(targets: DemoTargets, modifier: Modifier = Modifier) {
+private fun StudyTopBar(
+    targets: DemoTargets,
+    freshSitting: Boolean,
+    modifier: Modifier = Modifier
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
@@ -364,6 +383,22 @@ private fun StudyTopBar(targets: DemoTargets, modifier: Modifier = Modifier) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                // The scope label for the by-tag sitting the Start tap opened:
+                // the Study header's own copy, with the sample tag the picker
+                // picked, and it stays absent before the tap because a
+                // whole-paper sitting prints no label.
+                if (freshSitting) {
+                    Text(
+                        stringResource(
+                            R.string.of_scope_tag,
+                            stringResource(R.string.demo_study_scope_tag_name)
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Box(
                 modifier = Modifier

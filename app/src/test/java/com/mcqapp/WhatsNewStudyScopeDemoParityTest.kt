@@ -135,6 +135,50 @@ class WhatsNewStudyScopeDemoParityTest {
         assertTrue("the fresh sitting must be held for reading (was $hold)", hold in 900..2000)
     }
 
+    /**
+     * The Start tap opens a by-tag sitting, and a by-tag sitting prints the
+     * scope label under its title — the Study header's own `of_scope_tag` copy
+     * (StudyViewModel.kt resolves it from the scope, StudyScreen.kt prints it)
+     * with the tag the picker picked. The label follows the same flag as the
+     * fresh tally, so it appears with the new sitting and not before it.
+     */
+    @Test
+    fun theFreshSittingDrawsTheRealScopeLabel() {
+        val scene = source("StudyScopeDemo.kt")
+        assertTrue(
+            "the label must be the Study header's own by-tag copy",
+            scene.contains("R.string.of_scope_tag")
+        )
+        // The label reads "By tag: <name>": one argument, the tag the picker
+        // picked, resolved through the real by-tag copy.
+        val labelCall = Regex(
+            """stringResource\(\s*R\.string\.of_scope_tag,\s*""" +
+                """stringResource\(R\.string\.demo_study_scope_tag_name\)\s*\)"""
+        )
+        assertTrue(
+            "the label must carry the tag the picker picked",
+            labelCall.containsMatchIn(scene)
+        )
+        // The label lives in the top bar's own fresh-sitting branch, so it
+        // appears with the new sitting and not somewhere else in the scene.
+        val bar = scene.substringAfter("private fun StudyTopBar(")
+        assertTrue(
+            "the label must ride the top bar's fresh-sitting branch",
+            bar.contains("if (freshSitting)") && bar.contains("R.string.of_scope_tag")
+        )
+        // The label is the same second line the real header draws, in style.
+        assertTrue(
+            "the label must wear the header's second-line style",
+            scene.contains("MaterialTheme.typography.labelSmall")
+        )
+        // The whole-paper sitting prints no label, exactly as the real header
+        // does not (StudyScreen.kt:1126).
+        assertTrue(
+            "the top bar must take the fresh-sitting flag",
+            scene.contains("StudyTopBar(targets = targets, freshSitting = tagScopeStarted)")
+        )
+    }
+
     @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_study_scope.xml")

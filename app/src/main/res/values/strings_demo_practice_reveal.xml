@@ -27,6 +27,7 @@
     <string name="demo_practice_reveal_option_a">60 km/h</string>
     <string name="demo_practice_reveal_option_b">65 km/h</string>
     <string name="demo_practice_reveal_option_c">70 km/h</string>
+    <string name="demo_practice_reveal_option_d">75 km/h</string>
 
     <!-- Sample explanation shown instantly in practice. -->
     <string name="demo_practice_reveal_explanation">Average speed is total distance over total time: 390 \u00f7 6 = 65 km/h. The mean of the two leg speeds would be wrong, because the legs took different times.</string>

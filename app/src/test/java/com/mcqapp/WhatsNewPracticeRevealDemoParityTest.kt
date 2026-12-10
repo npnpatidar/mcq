@@ -496,6 +496,56 @@ class WhatsNewPracticeRevealDemoParityTest {
         )
     }
 
+    /**
+     * The sample is bundled asset question q-math-3 (sample_paper.json),
+     * which has four options a–d with only "b" correct. The demo used to trim
+     * it to three options; the fourth row is restored (the scrolling body
+     * absorbs the height, the script is unchanged), so pin all four shipped
+     * option values in both locales, the a–d draw order, and the B-correct
+     * mark. Fails on the old three-option scene (no option_d at all).
+     */
+    @Test
+    fun theSampleOptionsAreTheAssetQuestionFourOptionsWithBCorrect() {
+        val scene = source("PracticeRevealDemo.kt")
+        val optionsBlock = scene.substringAfter("private val DEMO_OPTIONS = listOf(")
+            .substringBefore("\n)")
+        val drawnKeys = Regex("""PracticeRevealOption\("([A-D])\"""")
+            .findAll(optionsBlock).map { it.groupValues[1] }.toList()
+        assertEquals(
+            "the scene must draw the asset's four options in order",
+            listOf("A", "B", "C", "D"),
+            drawnKeys
+        )
+        assertTrue(
+            "the drawn options must include the restored fourth option",
+            optionsBlock.contains("R.string.demo_practice_reveal_option_d")
+        )
+        // The asset's only correct option is "b": the scene marks B correct.
+        assertTrue(
+            "option B must be the correct-marked option, as in the asset",
+            scene.contains("isCorrectOption = option.key == \"B\"") &&
+                optionsBlock.contains(
+                    "PracticeRevealOption(\"B\", R.string.demo_practice_reveal_option_b, TARGET_OPTION_B)"
+                )
+        )
+        val en = File("src/main/res/values/strings_demo_practice_reveal.xml").readText()
+        val enOptions = Regex("""<string name="demo_practice_reveal_option_[abcd]">([^<]+)<""")
+            .findAll(en).map { it.groupValues[1] }.toList()
+        assertEquals(
+            "the English options must be the asset q-math-3 options a–d verbatim",
+            listOf("60 km/h", "65 km/h", "70 km/h", "75 km/h"),
+            enOptions
+        )
+        val hi = File("src/main/res/values-hi/strings_demo_practice_reveal_hi.xml").readText()
+        val hiOptions = Regex("""<string name="demo_practice_reveal_option_[abcd]">([^<]+)<""")
+            .findAll(hi).map { it.groupValues[1] }.toList()
+        assertEquals(
+            "the Hindi options must mirror the asset q-math-3 options a–d",
+            listOf("60 किमी/घंटा", "65 किमी/घंटा", "70 किमी/घंटा", "75 किमी/घंटा"),
+            hiOptions
+        )
+    }
+
     @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_practice_reveal.xml")
@@ -514,6 +564,11 @@ class WhatsNewPracticeRevealDemoParityTest {
         assertTrue(
             "expected demo_practice_reveal explanation",
             en.contains("demo_practice_reveal_explanation")
+        )
+        assertTrue(
+            "expected demo_practice_reveal fourth option (asset q-math-3 option d)",
+            en.contains("demo_practice_reveal_option_d") &&
+                hi.contains("demo_practice_reveal_option_d")
         )
     }
 }

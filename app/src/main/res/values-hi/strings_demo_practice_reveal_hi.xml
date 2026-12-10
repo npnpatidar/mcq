@@ -25,6 +25,7 @@
     <string name="demo_practice_reveal_option_a">60 किमी/घंटा</string>
     <string name="demo_practice_reveal_option_b">65 किमी/घंटा</string>
     <string name="demo_practice_reveal_option_c">70 किमी/घंटा</string>
+    <string name="demo_practice_reveal_option_d">75 किमी/घंटा</string>
 
     <!-- प्रैक्टिस में तुरंत दिखने वाली नमूना व्याख्या। -->
     <string name="demo_practice_reveal_explanation">औसत चाल कुल दूरी को कुल समय से भाग देने पर मिलती है: 390 \u00f7 6 = 65 किमी/घंटा। दोनों हिस्सों की चाल का औसत लेना गलत होगा, क्योंकि दोनों हिस्सों में लगा समय अलग है।</string>

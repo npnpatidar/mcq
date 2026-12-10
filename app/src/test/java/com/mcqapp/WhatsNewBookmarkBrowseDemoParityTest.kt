@@ -27,6 +27,10 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             .map { it.groupValues[1] }
             .toSet()
 
+    private fun stringWord(path: String, name: String): String? =
+        Regex("""name="$name"[^>]*>([^<]*)<""")
+            .find(File(path).readText())?.groupValues?.get(1)
+
     @Test
     fun theSceneUsesTheRealBrowseBookmarkIconsAndCopy() {
         val scene = source()
@@ -413,6 +417,68 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             "the script must scroll to the bookmark toggle before tapping it",
             scrollAt >= 0 &&
                 script.indexOf("targets.center(TARGET_BROWSE_BOOKMARK)", scrollAt) > scrollAt
+        )
+    }
+
+    @Test
+    fun theDrawerHeaderIsTheRealMenuTitle() {
+        val scene = source()
+        // The drawer phase header is the real drawer's own Menu title
+        // (LibraryDrawer), not the Library top-bar title the phase before
+        // it correctly draws.
+        val drawer = scene.substringAfter("private fun DrawerStubPhase(")
+            .substringBefore("/** The opened question")
+        assertTrue(
+            "the drawer header must be the real Menu title",
+            drawer.contains("R.string.menu")
+        )
+        assertFalse(
+            "the drawer header must not draw the Library top-bar title",
+            drawer.contains("R.string.demo_bookmark_browse_library_title")
+        )
+        // The Library home phase keeps its top-bar title and menu-button
+        // description on the demo mirrors pinned below.
+        val library = scene.substringAfter("private fun LibraryStubPhase(")
+            .substringBefore("private fun DrawerStubPhase(")
+        assertTrue(
+            "the Library phase must keep its top-bar title mirror",
+            library.contains("R.string.demo_bookmark_browse_library_title")
+        )
+        assertTrue(
+            "the Library phase must keep its open-menu mirror",
+            library.contains("R.string.demo_bookmark_browse_open_menu")
+        )
+    }
+
+    @Test
+    fun theKeptLibraryMirrorsMatchTheRealCopyInBothLocales() {
+        // LibraryScreen owns mcq_app/open_menu, but this scene shows Browse,
+        // Bookmarks and the Library drawer — not the Library screen — so
+        // the Library top-bar phase keeps demo mirrors. Pin both byte-for-
+        // byte against the real copy so they cannot drift silently.
+        val enDemo = "src/main/res/values/strings_demo_bookmark_browse.xml"
+        val hiDemo = "src/main/res/values-hi/strings_demo_bookmark_browse_hi.xml"
+        assertEquals(
+            "the EN library title must match the real mcq_app copy",
+            stringWord("src/main/res/values/strings.xml", "mcq_app"),
+            stringWord(enDemo, "demo_bookmark_browse_library_title")
+        )
+        // mcq_app is translatable=false with no Hindi override, so the
+        // Hindi demo word is the English app name itself.
+        assertEquals(
+            "the HI library title must be the untranslated app name",
+            stringWord("src/main/res/values/strings.xml", "mcq_app"),
+            stringWord(hiDemo, "demo_bookmark_browse_library_title")
+        )
+        assertEquals(
+            "the EN open-menu mirror must match the real open_menu copy",
+            stringWord("src/main/res/values/strings.xml", "open_menu"),
+            stringWord(enDemo, "demo_bookmark_browse_open_menu")
+        )
+        assertEquals(
+            "the HI open-menu mirror must match the real open_menu copy",
+            stringWord("src/main/res/values-hi/strings_hi_2.xml", "open_menu"),
+            stringWord(hiDemo, "demo_bookmark_browse_open_menu")
         )
     }
 

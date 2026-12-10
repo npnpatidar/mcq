@@ -228,12 +228,19 @@ private fun LibraryFrame(
             HorizontalDivider()
 
             // A couple of paper cards in the Library list's scrolling
-            // viewport, like the real Library LazyColumn.
+            // viewport, like the real Library LazyColumn, with the real
+            // 16dp content padding and the 88dp bottom padding that keeps
+            // the add-paper FAB from covering a row.
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .viewport(libraryScroll)
-                    .padding(10.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 88.dp
+                    ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LibraryPaperCard(
@@ -338,12 +345,13 @@ private fun LibraryFrame(
 }
 
 /**
- * A Library paper card shaped like the real one: the paper's own title, its
- * summary line (questions, plus minutes and negative marking only when
- * non-zero, exactly as the real summary omits zero segments), the two
- * category actions, and Study alone on its own full-width row. The real
- * card's second action row (Test, Browse, export and the rest) is trimmed
- * in this excerpt, as the scene's cards already were.
+ * A Library paper card shaped like the real one: the paper's own title and
+ * its summary line (questions, plus minutes and negative marking only when
+ * non-zero, exactly as the real summary omits zero segments) in a column,
+ * the two category actions at the right of that title row, and Study alone
+ * on its own full-width row. The real card's second action row (Test,
+ * Browse, export and the rest) is trimmed in this excerpt, as the scene's
+ * cards already were.
  */
 @Composable
 private fun LibraryPaperCard(
@@ -355,41 +363,45 @@ private fun LibraryPaperCard(
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(titleRes),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            // The paper's own summary, in the real card's own format: zero
-            // minutes and zero negative marking are omitted entirely, never
-            // drawn as "0 min" / "-0 neg".
-            Text(
-                text = buildString {
-                    append(
-                        pluralStringResource(
-                            R.plurals.r2_lib_questions_count,
-                            questionCount,
-                            questionCount
-                        )
+            // The title row, as the real card draws it: the title and summary
+            // in a weighted column, the Show and Manage actions at its right.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(titleRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (minutes > 0) {
-                        append(" • ")
-                        append(stringResource(R.string.r2_lib_minutes, minutes))
-                    }
-                    if (negative > 0) {
-                        append(" • ")
-                        append(stringResource(R.string.r2_lib_negative, negative))
-                    }
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            // The card's two icon actions, drawn as stand-ins: the finger is
-            // theatre, so a focusable button that does nothing reads as broken.
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Spacer(Modifier.height(2.dp))
+                    // The paper's own summary, in the real card's own format:
+                    // zero minutes and zero negative marking are omitted
+                    // entirely, never drawn as "0 min" / "-0 neg".
+                    Text(
+                        text = buildString {
+                            append(
+                                pluralStringResource(
+                                    R.plurals.r2_lib_questions_count,
+                                    questionCount,
+                                    questionCount
+                                )
+                            )
+                            if (minutes > 0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_minutes, minutes))
+                            }
+                            if (negative > 0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_negative, negative))
+                            }
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                // The card's two icon actions, drawn as stand-ins: the finger
+                // is theatre, so a focusable button that does nothing reads
+                // as broken.
                 DrawnRowAction(Icons.Default.Visibility, R.string.show_categories)
                 DrawnRowAction(Icons.Default.Tune, R.string.manage)
             }
@@ -726,12 +738,10 @@ private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.pick))
             }
             // A brand-new form opens empty: no blocks yet, just the real
-            // Add-block control blocks are added from. (Its wording rides in
-            // the demo string file, pinned against the real add_block copy
-            // by the parity test: the shared cross-screen map for this scene
-            // does not list the block-editor file that draws add_block.)
+            // Add-block control blocks are added from, drawing the real
+            // editor's own add_block copy directly.
             OutlinedButton(onClick = {}) {
-                Text(stringResource(R.string.demo_passages_manager_add_block))
+                Text(stringResource(R.string.add_block))
             }
             // The live preview the real editor draws under the block editor.
             // It renders the form's own elements — empty for a new passage —

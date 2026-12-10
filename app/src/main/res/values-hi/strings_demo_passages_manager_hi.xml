@@ -28,5 +28,4 @@
 
     <!-- डेमो में दिखाए गए नए परिच्छेद संपादक के फ़ील्ड। -->
     <string name="demo_passages_manager_editor_category">विज्ञान</string>
-    <string name="demo_passages_manager_add_block">ब्लॉक जोड़ें</string>
 </resources>

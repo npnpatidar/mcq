@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.DailyGoal
+import com.mcqapp.ui.common.DailyGoalIndicator
 import kotlinx.coroutines.delay
 
 /** The add-paper FAB on the library screen. */
@@ -62,9 +65,21 @@ private const val TARGET_NAME_FIELD = "create-paper-name"
 /** The Save action inside the new-paper dialog. */
 private const val TARGET_SAVE = "create-paper-save"
 
-/** A real paper's counts, for the paper that already exists in the library. */
-private const val EXISTING_QUESTIONS = 12
+/**
+ * The existing paper's counts. This is the one canonical demo-paper spec every
+ * Library demo that draws the "General Science" paper agrees on (see
+ * LibraryHomeDemo): 120 questions, 30 minutes, -0.25 negative marking, with
+ * the school-course description its card shows.
+ */
+private const val EXISTING_QUESTIONS = 120
 private const val EXISTING_MINUTES = 30
+private const val EXISTING_NEGATIVE = 0.25
+
+/**
+ * The sample daily-goal gauge the real library list opens with, the same
+ * values LibraryHomeDemo draws.
+ */
+private val SAMPLE_GOAL_PROGRESS = DailyGoal.progress(reviews = 12, count = 20, enabled = true)
 
 /**
  * The create-paper flow, played as a scene.
@@ -80,6 +95,11 @@ private const val EXISTING_MINUTES = 30
 internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The library list and the dialog's field column, each the region that
+    // scrolls on the real screen (a LazyColumn and the dialog's own bounded
+    // text slot).
+    val listScroll = remember { DemoScroll() }
+    val dialogScroll = remember { DemoScroll() }
     var dialogOpen by remember { mutableStateOf(false) }
     var typedName by remember { mutableStateOf("") }
     var paperCreated by remember { mutableStateOf(false) }
@@ -147,6 +167,7 @@ internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
         LibraryScreenFrame(
             paperCreated = paperCreated,
             label = createdPaperLabel,
+            listScroll = listScroll,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
@@ -160,11 +181,13 @@ internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
             )
             NewPaperDialogFrame(
                 typedName = typedName,
+                dialogScroll = dialogScroll,
                 targets = targets,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
+                    .fillMaxHeight(0.94f)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
 
@@ -177,6 +200,7 @@ internal fun CreatePaperDemo(active: Boolean, modifier: Modifier = Modifier) {
 private fun LibraryScreenFrame(
     paperCreated: Boolean,
     label: String,
+    listScroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -221,12 +245,19 @@ private fun LibraryScreenFrame(
                 }
                 HorizontalDivider()
 
+                // The real library list (LazyColumn, 16dp content padding,
+                // 88dp bottom padding for the FAB) as a height-bounded scroll
+                // viewport, opening with the daily-goal gauge the real list
+                // always leads with.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .weight(1f)
+                        .viewport(listScroll)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    DailyGoalIndicator(SAMPLE_GOAL_PROGRESS)
                     if (paperCreated) {
                         // The created paper, drawn as the real card: its
                         // summary line, its actions, and — because a new paper
@@ -236,14 +267,16 @@ private fun LibraryScreenFrame(
                             label = label,
                             questions = 0,
                             minutes = 0,
-                            highlighted = true
+                            negative = 0.0,
+                            description = null
                         )
                     }
                     LibraryPaperCard(
                         label = stringResource(R.string.demo_create_paper_existing_paper),
                         questions = EXISTING_QUESTIONS,
                         minutes = EXISTING_MINUTES,
-                        highlighted = false
+                        negative = EXISTING_NEGATIVE,
+                        description = stringResource(R.string.demo_create_paper_existing_description)
                     )
                 }
             }
@@ -278,16 +311,17 @@ private fun LibraryPaperCard(
     label: String,
     questions: Int,
     minutes: Int,
-    highlighted: Boolean
+    negative: Double,
+    description: String?
 ) {
-    val container = if (highlighted) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    // The real PaperCard's Card carries no container override, whichever card
+    // it is: the created paper's first position already says it is new, so
+    // no invented highlight colour may distinguish it.
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container)
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,9 +333,22 @@ private fun LibraryPaperCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // The real card's description line, shown when the paper
+                    // has one (at most two lines, as the real card draws it).
+                    if (!description.isNullOrBlank()) {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Spacer(Modifier.height(2.dp))
-                    // The real card's summary line: the question plural and the
-                    // minute term joined with the real " • ".
+                    // The real card's summary line: the question plural, with
+                    // the minute and negative terms appended only when they
+                    // are non-zero — a zero duration or negative marking is
+                    // not shown at all (LibraryPaperCard.kt:115-123), so the
+                    // empty new paper reads "0 questions", never "0 min".
                     Text(
                         text = buildString {
                             append(
@@ -311,8 +358,14 @@ private fun LibraryPaperCard(
                                     questions
                                 )
                             )
-                            append(" • ")
-                            append(stringResource(R.string.r2_lib_minutes, minutes))
+                            if (minutes > 0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_minutes, minutes))
+                            }
+                            if (negative > 0.0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_negative, negative))
+                            }
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -380,11 +433,16 @@ private fun LibraryPaperCard(
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.of_browse))
                 }
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = stringResource(R.string.add_question)
-                    )
+                // The compact Add icon exists only on a paper that already has
+                // questions (LibraryPaperCard.kt:415-431); an empty paper's
+                // add path is its first-question button above.
+                if (questions > 0) {
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.add_question)
+                        )
+                    }
                 }
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
@@ -413,6 +471,7 @@ private fun LibraryPaperCard(
 @Composable
 private fun NewPaperDialogFrame(
     typedName: String,
+    dialogScroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -421,12 +480,16 @@ private fun NewPaperDialogFrame(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        // The dialog is height-bounded by the stage: its fields scroll inside
+        // the bounded text slot while Save/Cancel stay pinned below, as the
+        // real AlertDialog bounds its text.
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
             Text(
                 text = stringResource(R.string.new_paper),
                 style = MaterialTheme.typography.headlineSmall
             )
             Spacer(Modifier.height(16.dp))
+            Column(modifier = Modifier.weight(1f).viewport(dialogScroll)) {
             // The real dialog's name field carries a label only, no placeholder.
             OutlinedTextField(
                 value = typedName,
@@ -439,14 +502,13 @@ private fun NewPaperDialogFrame(
                     .demoTarget(targets, TARGET_NAME_FIELD)
             )
             Spacer(Modifier.height(8.dp))
+            // The real description field has no line limits: it grows from
+            // one line as text is typed (LibraryDialogs.kt:67-72).
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.description)) },
-                singleLine = false,
-                minLines = 2,
-                maxLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
@@ -467,6 +529,7 @@ private fun NewPaperDialogFrame(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            }
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {}) {

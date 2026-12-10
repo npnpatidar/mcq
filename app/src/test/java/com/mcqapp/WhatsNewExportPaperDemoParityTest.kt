@@ -168,14 +168,16 @@ class WhatsNewExportPaperDemoParityTest {
             "no format row may keep a null onClick",
             scene.contains("onClick = null")
         )
-        // Save and Share in the confirm slot, Cancel in the dismiss slot.
+        // One bottom row as the real AlertDialog lays its slots out: Cancel
+        // (dismiss) beside Save to file and Share (confirm), in that order.
         assertTrue(
-            "Save must come before Share",
-            scene.indexOf("R.string.share_save") < scene.indexOf("R.string.share_share")
+            "Cancel must come before Save and Share in the one bottom row",
+            scene.lastIndexOf("R.string.cancel") < scene.indexOf("R.string.share_save") &&
+                scene.indexOf("R.string.share_save") < scene.indexOf("R.string.share_share")
         )
-        assertTrue(
-            "Cancel must come after Save and Share",
-            scene.indexOf("R.string.share_share") < scene.lastIndexOf("R.string.cancel")
+        assertFalse(
+            "Cancel must not be a full-width button stacked under Save/Share",
+            scene.contains("modifier = Modifier.fillMaxWidth()\n                    ) {\n                        Text(stringResource(R.string.cancel))")
         )
         // The real dialog has no hint line, and the demo must not invent one.
         assertFalse(
@@ -222,6 +224,69 @@ class WhatsNewExportPaperDemoParityTest {
         // The chooser keeps its real actions on screen.
         assertTrue("chooser must show the Save action", scene.contains("R.string.share_save"))
         assertTrue("chooser must show the Share action", scene.contains("R.string.share_share"))
+    }
+
+    /**
+     * EP-1/EP-2/EP-5/EP-6/CR-1/CR-2: all eight formats in real order inside a
+     * bounded scroll viewport, the content-only caveat unclipped, the real
+     * 64dp top bar and centred rows, and the canonical demo-paper counts.
+     * Each pin fails on the old three-format scene.
+     */
+    @Test
+    fun theChooserListsAllEightFormatsInAScrollingViewport() {
+        val scene = source()
+        assertTrue(
+            "the chooser must list every real format entry in order",
+            scene.contains("ExportFormat.entries.toList()")
+        )
+        assertFalse(
+            "the old three-format subset must not return",
+            scene.contains("listOf(ExportFormat.JSON_INLINE, ExportFormat.HTML_QUIZ, ExportFormat.PDF)")
+        )
+        assertTrue(
+            "the format column must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(formatScroll)")
+        )
+        assertTrue(
+            "the script must scroll to each picked format before tapping it",
+            scene.contains("formatScroll.scrollToTarget(targets, TARGET_FORMAT_HTML)") &&
+                scene.contains("formatScroll.scrollToTarget(targets, TARGET_FORMAT)")
+        )
+        assertFalse(
+            "the format description must not be ellipsised to three lines",
+            scene.contains("maxLines = 3")
+        )
+        assertTrue(
+            "format rows must align centre-vertically like the real dialog",
+            scene.contains("verticalAlignment = Alignment.CenterVertically")
+        )
+        assertFalse(
+            "format rows must not keep the old top alignment",
+            scene.contains("verticalAlignment = Alignment.Top")
+        )
+        assertTrue(
+            "the top bar must use the real 64dp height",
+            scene.contains(".height(64.dp)")
+        )
+        assertFalse(
+            "the top bar must not stay 56dp",
+            scene.contains(".height(56.dp)")
+        )
+        assertTrue(
+            "the paper card must sit in the 16dp-padded library list",
+            scene.contains(".viewport(libraryScroll)") &&
+                scene.contains(".padding(horizontal = 16.dp, vertical = 10.dp)")
+        )
+        assertTrue(
+            "the demo paper must be the canonical 120-question spec",
+            scene.contains("private const val QUESTIONS = 120")
+        )
+        // The card copy names the formats by their real titles now.
+        val body = File("src/main/res/values/strings_demo_export_paper.xml").readText()
+        assertTrue(
+            "the card copy must use the real web-page format titles",
+            body.contains("Web page (answers shown)") && body.contains("Web page (quiz mode)")
+        )
     }
 
     @Test

@@ -21,6 +21,11 @@
     <!-- Name of an existing paper shown on the library screen. -->
     <string name="demo_create_paper_existing_paper">General Science</string>
 
+    <!-- Description of that existing paper, the line its real card shows.
+         The wording is the canonical demo-paper description shared with the
+         other Library demos. -->
+    <string name="demo_create_paper_existing_description">Physics, chemistry and biology questions from the school course.</string>
+
     <!-- The paper name typed into the New paper dialog. -->
     <string name="demo_create_paper_name_value">Biology</string>
 </resources>

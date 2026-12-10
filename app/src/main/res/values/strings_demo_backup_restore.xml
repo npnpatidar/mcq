@@ -14,7 +14,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives. The finger opens the Backup &amp; data section, which lists the backup and restore options, then taps Restore backup. Backup (zip) opens the system file picker, which the demo does not show. The confirmation dialog first shows that the backup is being read, so Replace everything stays disabled; the backup file, what the backup contains and what your current library contains then appear, with a note about settings and a Back up current library first button. No backup or restore is performed.</string>
+    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives, with the Backup &amp; data section already open listing every backup option. The finger scrolls to Restore backup and taps it; the system file picker it opens first is not shown. The confirmation dialog first shows that the backup is being read, so Replace everything stays disabled; the backup file, what the backup contains and what your current library contains then appear, with a note about settings and a Back up current library first button. No backup or restore is performed.</string>
 
     <!-- Sample backup file name shown in the confirmation dialog. -->
     <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>

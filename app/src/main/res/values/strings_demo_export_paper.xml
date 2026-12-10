@@ -10,12 +10,13 @@
     <string name="demo_export_paper_title">Export a paper</string>
 
     <!-- Plain-language copy for exporting a paper. The chooser holds eight
-         formats; the scene shows three of them, so the copy names the rest. -->
-    <string name="demo_export_paper_body">Tap Export on a paper to save it as a file. Pick a format like PDF, web page, or JSON, then tap Save. You can export a whole paper, or just a selection of its categories. The chooser offers eight formats — JSON, ZIP, web page, HTML quiz, PDF, PDF answer key, Anki deck and Word — and each format shows a short note so you know what it includes. Single-paper JSON and ZIP files save the questions, but not your study progress.</string>
+         formats in a scrolling list; the copy names them by their real
+         titles. -->
+    <string name="demo_export_paper_body">Tap Export on a paper to save it as a file. Pick a format like PDF, web page, or JSON, then tap Save. You can export a whole paper, or just a selection of its categories. The chooser offers eight formats — JSON (images inline), ZIP (JSON + images), Web page (answers shown), Web page (quiz mode), PDF (answers inline), PDF (answer key at end), Anki deck (.apkg) and Word document (.docx) — and each format shows a short note so you know what it includes. Single-paper JSON and ZIP files save the questions, but not your study progress.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_export_paper_demo_description">Live demo: the Library screen shows a paper card. The finger taps Export, the format chooser opens, and the finger picks a format, choosing PDF. The chooser shows three of the eight real formats, and each row selects its format like the real one does. Saving runs from the system file picker, which this demo does not show.</string>
+    <string name="demo_export_paper_demo_description">Live demo: the Library screen shows a paper card. The finger taps Export, the format chooser opens with all eight formats in a scrolling list, and the finger scrolls to pick a format, choosing PDF. Each row selects its format like the real one does. Saving runs from the system file picker, which this demo does not show, and the sharing-in-progress state is not shown either.</string>
 
     <!-- Sample context shown in the scene. -->
     <string name="demo_export_paper_paper_name">General Science</string>

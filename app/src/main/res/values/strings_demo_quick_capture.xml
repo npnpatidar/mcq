@@ -1,11 +1,9 @@
 <resources>
     <string name="demo_quick_capture_title">Quick capture from the library</string>
-    <string name="demo_quick_capture_body">Save a question to your bank without leaving the Library. Open Quick capture from the menu, fill in the front and back, and save the card.</string>
+    <string name="demo_quick_capture_body">Save a question to your bank without leaving the Library. Open Quick capture from the menu, add a front, and a back too if you want, then save the card.</string>
     <string name="demo_quick_capture_demo_description">Animation: the Library screen is shown with its papers and the top-bar menu. A finger taps the more-options button, opens the menu, and taps Quick capture. The Save to bank dialog opens. The finger taps the front field and types a question, taps the back field and types the answer, taps the tag field and types a tag, then taps Save card. The dialog closes and the “Card saved to your bank” confirmation appears as the app’s snackbar over the library. The last frame leaves the confirmation visible.</string>
     <string name="demo_quick_capture_paper_name">Biology</string>
-    <string name="demo_quick_capture_paper_meta">2 categories • 18 questions</string>
     <string name="demo_quick_capture_paper_name_2">History</string>
-    <string name="demo_quick_capture_paper_meta_2">1 category • 9 questions</string>
     <string name="demo_quick_capture_front_value">What is the powerhouse of the cell?</string>
     <string name="demo_quick_capture_back_value">Mitochondria</string>
     <string name="demo_quick_capture_tag_value">Cell biology</string>

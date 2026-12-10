@@ -43,11 +43,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
 import com.mcqapp.domain.ExamMode
 import kotlinx.coroutines.delay
 
@@ -57,14 +59,17 @@ private const val TARGET_DISMISS_WARNING = "dismiss-warning"
 /** The option the script selects to answer the question. */
 private const val TARGET_OPTION_B = "option-b"
 
-/** Seconds left at the start, comfortably before the one-minute warning. */
-private const val SECONDS_START = 72
+/** Seconds left at the start, just before the five-minute warning (300 s). */
+private const val SECONDS_START = 312
 
-/** A mid countdown value, still calm. */
-private const val SECONDS_MID = 66
+/** A mid countdown value, still above the five-minute threshold. */
+private const val SECONDS_MID = 306
 
-/** Just above the warning threshold. */
-private const val SECONDS_NEAR = 62
+/** Seconds left when the five-minute warning fires. */
+private const val SECONDS_AT_FIVE_MINUTES = 299
+
+/** Seconds left once the countdown is nearing the one-minute warning. */
+private const val SECONDS_NEAR_ONE_MINUTE = 72
 
 /** Seconds left when the one-minute warning is shown (urgent). */
 private const val SECONDS_AT_WARNING = 59
@@ -86,73 +91,89 @@ private val DEMO_OPTIONS = listOf(
 )
 
 /**
- * The timed-test warning, played as a full test screen the script loops through.
+ * The timed-test warnings, played as a full test screen the script loops through.
  *
- * During a timed test the countdown runs in the top bar. When it crosses the
- * one-minute mark it turns urgent and a one-minute warning appears before the
- * test submits on its own; the learner can dismiss the warning and keep working.
+ * During a timed test the countdown runs in the top bar. The real thresholds
+ * are 300 seconds and 60 seconds (domain/TestTiming.kt): a warning appears at
+ * five minutes left and again at one minute left, when the timer also turns
+ * urgent, before the test submits on its own at zero. The learner can dismiss
+ * either warning and keep working.
  *
- * The scene shows that real moment on the main timed test screen: the timer is
- * running, an option is picked, it counts down, crosses the one-minute mark, and
- * the warning card appears. The finger then taps Dismiss, and the warning card
- * goes away — the same thing the real screen's dismiss action does — while the
- * test carries on underneath it. The parked frame holds the warning visible on
- * the test screen, so the scene still explains the feature when it is not
- * running. The finger is theatre and never dispatches a touch; the script drives
- * the scene's own state.
+ * The scene shows both crossings on the main timed test screen: the timer is
+ * running, an option is picked, it counts down across 300 s, the five-minute
+ * warning appears and is dismissed, then it counts down across 60 s and the
+ * one-minute warning appears and is dismissed — the same dismiss effect the
+ * real screen's action has. The question body scrolls between the top bar
+ * (and warning card) and the pinned bottom rows, so a warning appearing never
+ * moves the chrome or rescales the scene. The parked frame holds the
+ * one-minute warning visible, so the scene still explains the feature when it
+ * is not running. The finger is theatre and never dispatches a touch; the
+ * script drives the scene's own state.
  */
 @Composable
 internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val scroll = remember { DemoScroll() }
     var secondsLeft by remember { mutableIntStateOf(SECONDS_START) }
-    var warningVisible by remember { mutableStateOf(false) }
+    // Minutes in the warning on screen: 5, then 1, or 0 when none is shown.
+    var warningMinutes by remember { mutableIntStateOf(0) }
     var selectedKey by remember { mutableStateOf<String?>(null) }
     var revealed by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the warning is on screen over the real test.
+            // The explanatory frame: the one-minute warning is on screen over
+            // the real test.
             secondsLeft = SECONDS_AT_WARNING
-            warningVisible = true
+            warningMinutes = 1
             selectedKey = "B"
             revealed = false
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the main test screen before the
-            // warning threshold.
+            // five-minute threshold.
             secondsLeft = SECONDS_START
-            warningVisible = false
+            warningMinutes = 0
             selectedKey = null
             revealed = false
             finger.hide()
             delay(900)
             // 1. Answer the question while there is time.
+            scroll.scrollToTarget(targets, TARGET_OPTION_B)
             finger.show(targets.center(TARGET_OPTION_B) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_OPTION_B))
             finger.tap()
             selectedKey = "B"
             delay(700)
-            // 2. The timer counts down while the test is in progress.
+            // 2. The timer counts down toward the five-minute warning.
             secondsLeft = SECONDS_MID
             delay(700)
-            // 3. It gets closer to the one-minute mark.
-            secondsLeft = SECONDS_NEAR
-            delay(700)
-            // 4. It crosses the one-minute mark: the timer turns urgent and the
-            // warning appears.
-            secondsLeft = SECONDS_AT_WARNING
-            warningVisible = true
+            // 3. It crosses 300 seconds: the five-minute warning appears.
+            secondsLeft = SECONDS_AT_FIVE_MINUTES
+            warningMinutes = 5
             delay(900)
-            // 5. Tap the dismiss action on the real warning card: the card goes
-            // away, exactly as the real screen's dismiss action leaves the test
-            // running without it.
-            finger.show(targets.center(TARGET_DISMISS_WARNING) + Offset(0f, 120f))
+            // 4. Dismiss the five-minute warning and keep working.
             finger.moveTo(targets.center(TARGET_DISMISS_WARNING))
             finger.tap()
-            warningVisible = false
+            warningMinutes = 0
+            delay(900)
+            // 5. The countdown runs on toward the one-minute mark.
+            secondsLeft = SECONDS_NEAR_ONE_MINUTE
+            delay(700)
+            // 6. It crosses the one-minute mark: the timer turns urgent and
+            // the one-minute warning appears.
+            secondsLeft = SECONDS_AT_WARNING
+            warningMinutes = 1
+            delay(900)
+            // 7. Tap the dismiss action on the real warning card: the card goes
+            // away, exactly as the real screen's dismiss action leaves the test
+            // running without it.
+            finger.moveTo(targets.center(TARGET_DISMISS_WARNING))
+            finger.tap()
+            warningMinutes = 0
             delay(1800)
             finger.hide()
             delay(500)
@@ -162,9 +183,10 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         TimedTestScreen(
             secondsLeft = secondsLeft,
-            warningVisible = warningVisible,
+            warningMinutes = warningMinutes,
             selectedKey = selectedKey,
             revealed = revealed,
+            scroll = scroll,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
@@ -174,15 +196,17 @@ internal fun TimedWarningDemo(active: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A faithful, compact stand-in for the real timed test screen: top bar with the
- * countdown, the one-minute warning card, the question, options, and the test
- * navigation actions.
+ * countdown, the warning card above a scrolling question body, and the pinned
+ * bottom rows — the real screen's order, so a warning appearing compresses the
+ * body instead of moving the chrome.
  */
 @Composable
 private fun TimedTestScreen(
     secondsLeft: Int,
-    warningVisible: Boolean,
+    warningMinutes: Int,
     selectedKey: String?,
     revealed: Boolean,
+    scroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -190,42 +214,48 @@ private fun TimedTestScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             TestTopBar(secondsLeft = secondsLeft)
 
-            if (warningVisible) {
-                Spacer(Modifier.height(6.dp))
-                WarningCard(targets = targets)
+            if (warningMinutes > 0) {
+                WarningCard(minutes = warningMinutes, targets = targets)
             } else {
                 Spacer(Modifier.height(8.dp))
             }
 
-            QuestionHeaderLine()
-            Spacer(Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
+                QuestionHeaderLine()
+                Spacer(Modifier.height(6.dp))
 
-            Text(
-                text = stringResource(R.string.demo_timed_warning_question),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            DEMO_OPTIONS.forEachIndexed { index, option ->
-                if (index > 0) {
-                    Spacer(Modifier.height(8.dp))
-                }
-                DemoOptionRow(
-                    textRes = option.textRes,
-                    selected = option.key == selectedKey,
-                    revealed = revealed,
-                    modifier = if (option.target != null) {
-                        Modifier.demoTarget(targets, option.target)
-                    } else {
-                        Modifier
-                    }
+                Text(
+                    text = stringResource(R.string.demo_timed_warning_question),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
+
+                Spacer(Modifier.height(10.dp))
+
+                DEMO_OPTIONS.forEachIndexed { index, option ->
+                    if (index > 0) {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    DemoOptionRow(
+                        textRes = option.textRes,
+                        selected = option.key == selectedKey,
+                        revealed = revealed,
+                        modifier = if (option.target != null) {
+                            Modifier.demoTarget(targets, option.target)
+                        } else {
+                            Modifier
+                        }
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -308,25 +338,23 @@ private fun TimerReadout(secondsLeft: Int) {
         Icon(
             imageVector = Icons.Default.Timer,
             contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
+            tint = tint
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = stringResource(R.string.l_02d_02d).format(minutes, remainder),
-            color = tint,
-            style = MaterialTheme.typography.labelLarge
+            color = tint
         )
     }
 }
 
-/** The one-minute warning card, matching the real test screen. */
+/** A time-warning card, matching the real test screen's warning card. */
 @Composable
-private fun WarningCard(targets: DemoTargets) {
+private fun WarningCard(minutes: Int, targets: DemoTargets) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer
         )
@@ -338,7 +366,11 @@ private fun WarningCard(targets: DemoTargets) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = pluralStringResource(R.plurals.r2_test_warning_one_minute, 1, 1),
+                text = if (minutes == 1) {
+                    pluralStringResource(R.plurals.r2_test_warning_one_minute, 1, 1)
+                } else {
+                    pluralStringResource(R.plurals.r2_test_warning_minutes, minutes, minutes)
+                },
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -352,34 +384,33 @@ private fun WarningCard(targets: DemoTargets) {
     }
 }
 
-/** The question position / marks / dwell line, drawn as the real QuestionHeader. */
+/**
+ * The real question clock: a 48 dp control whose visible text is the progress,
+ * marks and dwell pieces, speaking `question_clock` with its running state.
+ */
 @Composable
 private fun QuestionHeaderLine() {
     val question = stringResource(R.string.question_progress_text, 1, 10)
     val marks = stringResource(R.string.marks_one, "1")
-    val here = stringResource(R.string.dwell_here, formatDemoDwell(DEMO_DWELL_SECONDS))
-    // Keep the line compact but faithful: same pieces as the real header.
-    val label = "$question · $marks · $here"
+    val here = stringResource(R.string.dwell_here, Dwell.format(DEMO_DWELL_SECONDS.toLong()))
+    val clockLabel = stringResource(R.string.question_clock)
+    val clockState = stringResource(R.string.clock_running)
     TextButton(
         onClick = {},
         modifier = Modifier
             .height(48.dp)
-            .semantics { contentDescription = label }
+            .semantics {
+                contentDescription = clockLabel
+                stateDescription = clockState
+            }
     ) {
         Text(
-            text = label,
+            text = "$question · $marks · $here",
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
-}
-
-/** Formats a small dwell duration as m:ss, matching the real dwell readout. */
-private fun formatDemoDwell(totalSeconds: Int): String {
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
 }
 
 /** A single option row, drawn like the real test option (radio + text + border). */

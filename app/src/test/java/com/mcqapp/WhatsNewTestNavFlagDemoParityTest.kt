@@ -197,6 +197,36 @@ class WhatsNewTestNavFlagDemoParityTest {
             "the Results stand-in must keep the results title",
             summary.contains("R.string.results")
         )
+        // The stand-in draws the real header set, not just title + score: raw
+        // marks, headlineMedium score, progress bar, stats, time and the
+        // study-unchanged line (ResultsScreen ReportHeaderCard).
+        assertTrue(
+            "the stand-in must draw the raw score",
+            summary.contains("R.string.l_1f_0f")
+        )
+        assertTrue(
+            "the stand-in score must be headlineMedium",
+            summary.contains("headlineMedium")
+        )
+        assertTrue(
+            "the stand-in must draw the progress bar",
+            summary.contains("LinearProgressIndicator(")
+        )
+        assertTrue(
+            "the stand-in must draw the correct/wrong/skipped stats",
+            summary.contains("R.string.correct") &&
+                summary.contains("R.string.wrong") &&
+                summary.contains("R.string.skipped")
+        )
+        assertTrue(
+            "the stand-in must draw the time taken and study-unchanged lines",
+            summary.contains("R.string.time_taken_02d_02d") &&
+                summary.contains("R.string.report_study_unchanged")
+        )
+        assertFalse(
+            "the score percent must be derived, not hard-coded",
+            summary.contains("val scorePercent = 100")
+        )
         // The dialog keeps its own flagged line, so the copy has a home.
         val dialog = scene.substringAfter("private fun SubmitConfirmCard(")
             .substringBefore("private fun SummaryFrame(")
@@ -241,13 +271,115 @@ class WhatsNewTestNavFlagDemoParityTest {
     }
 
     @Test
-    fun theSceneDoesNotScrollAnInnerBlock() {
+    fun theQuestionBodyScrollsInsideTheFixedStage() {
         val scene = source("TestNavFlagDemo.kt")
-        // Height rule: the stage measures the scene's full content height, so
-        // an inner scroll hands the fit everything and the whole scene shrinks.
+        // Height rule (fixed stage): the question body is a height-bounded
+        // scroll viewport; the palette sits above it and the bottom rows stay
+        // pinned outside it, so opening the palette moves neither.
+        assertTrue(
+            "the question body must scroll in a DemoScroll viewport",
+            scene.contains("DemoScroll()") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".weight(1f)")
+        )
+        val script = scene.substringAfter("script = {")
+        assertTrue(
+            "the script must scroll question 1's option into view before tapping it",
+            script.indexOf("scrollToTarget(targets, TARGET_OPTION_Q1)") in
+                0 until script.indexOf("finger.tap()")
+        )
+        assertTrue(
+            "the script must scroll question 2's option into view before tapping it",
+            script.indexOf("scrollToTarget(targets, TARGET_OPTION_Q2)") >
+                script.indexOf("currentIndex = 1")
+        )
+    }
+
+    @Test
+    fun thePaletteIsTheRealPaletteCard() {
+        val scene = source("TestNavFlagDemo.kt")
+        val palette = scene.substringAfter("private fun PaletteCard(")
+            .substringBefore("private fun SubmitConfirmCard(")
+        // The real palette: labelLarge heading over an adaptive 44 dp grid in
+        // a fixed 180 dp box, with borderless 48 dp cells.
+        assertTrue(
+            "the palette must use the real adaptive grid rule",
+            palette.contains("GridCells.Adaptive(44.dp)")
+        )
+        assertTrue(
+            "the palette grid must use the real fixed height",
+            palette.contains(".height(180.dp)")
+        )
+        assertTrue(
+            "the palette cells must be the real 48 dp cells",
+            palette.contains("Modifier.size(48.dp)") ||
+                palette.contains(".size(48.dp)")
+        )
         assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+            "the palette cells must not shrink into an inner 36 dp surface",
+            palette.contains("size(36.dp)")
+        )
+        assertFalse(
+            "the palette cells must carry no invented border",
+            palette.contains("BorderStroke")
+        )
+    }
+
+    @Test
+    fun theHeaderTimerAndFlagMatchTheRealTestScreen() {
+        val scene = source("TestNavFlagDemo.kt")
+        val header = scene.substringAfter("private fun QuestionClockHeader(")
+            .substringBefore("private fun TimerReadout(")
+        assertTrue(
+            "the header must be the real 48 dp question clock",
+            header.contains(".height(48.dp)") &&
+                header.contains("R.string.question_clock") &&
+                header.contains("R.string.clock_running")
+        )
+        assertTrue(
+            "the header dwell must come from Dwell.format",
+            header.contains("Dwell.format(dwellSeconds)")
+        )
+        val timer = scene.substringAfter("private fun TimerReadout(")
+            .substringBefore("The current question")
+        assertFalse(
+            "the timer icon must use the real default size",
+            timer.contains("size(16.dp)")
+        )
+        assertFalse(
+            "the timer text must use the real default style",
+            timer.contains("labelSmall")
+        )
+        assertTrue(
+            "the flag toggle must carry its flagged/unflagged state",
+            scene.contains("R.string.r2_test_flagged") &&
+                scene.contains("R.string.r2_test_unflagged") &&
+                scene.contains("stateDescription = flagState")
+        )
+    }
+
+    @Test
+    fun theSubmitDialogButtonsAndSlowestLineMatchTheRealDialog() {
+        val scene = source("TestNavFlagDemo.kt")
+        val dialog = scene.substringAfter("private fun SubmitConfirmCard(")
+            .substringBefore("private fun SummaryFrame(")
+        // Confirm and dismiss are both TextButtons on the real dialog: the
+        // review-answers body action makes three, and no filled Button remains.
+        assertEquals(
+            "the dialog must draw three TextButtons (body, dismiss, confirm)",
+            3,
+            dialog.split("TextButton(").size - 1
+        )
+        assertFalse(
+            "the confirm action must not be a filled Button",
+            Regex("""(?<![A-Za-z])Button\(""").containsMatchIn(dialog)
+        )
+        // The slowest line is staged true: question 1's 95 s dwell is the same
+        // constant the clock header draws for question 1.
+        assertTrue(
+            "the slowest line must use the staged question-1 dwell",
+            dialog.contains("slowestSeconds = DWELL_Q1_SECONDS") &&
+                scene.contains("DWELL_Q1_SECONDS = 95L")
         )
     }
 

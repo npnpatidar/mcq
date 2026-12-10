@@ -2,6 +2,7 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -42,6 +46,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +80,13 @@ private const val TARGET_SUBMIT = "submit"
 
 /** The Submit button in the confirmation dialog. */
 private const val TARGET_CONFIRM_SUBMIT = "confirm-submit"
+
+/**
+ * Dwell staged for question 1 (1:35) and question 2 (0:12). Question 1's value
+ * is the slowest in the submit dialog, so the header and the dialog agree.
+ */
+private const val DWELL_Q1_SECONDS = 95L
+private const val DWELL_Q2_SECONDS = 12L
 
 private data class TestNavOption(
     val key: String,
@@ -118,6 +131,7 @@ private val Q2_OPTIONS = listOf(
 internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val scroll = remember { DemoScroll() }
     // Which question is on screen (0-based), selections, flags, and overlays.
     var currentIndex by remember { mutableStateOf(0) }
     var q1Selected by remember { mutableStateOf<String?>(null) }
@@ -155,7 +169,8 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
             submitted = false
             finger.hide()
             delay(700)
-            // 1. Answer question 1.
+            // 1. Answer question 1 (scroll it into view first).
+            scroll.scrollToTarget(targets, TARGET_OPTION_Q1)
             finger.show(targets.center(TARGET_OPTION_Q1) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_OPTION_Q1))
             finger.tap()
@@ -182,7 +197,10 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
             currentIndex = 1
             paletteOpen = false
             delay(800)
-            // 6. Answer question 2.
+            // 6. Answer question 2 (scroll it into view first).
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_OPTION_Q2)
+            finger.show(targets.center(TARGET_OPTION_Q2))
             finger.moveTo(targets.center(TARGET_OPTION_Q2))
             finger.tap()
             q2Selected = "A"
@@ -213,6 +231,7 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
                 bookmarked = bookmarked,
                 paletteOpen = paletteOpen,
                 confirmSubmit = confirmSubmit,
+                scroll = scroll,
                 targets = targets,
                 modifier = Modifier.fillMaxSize()
             )
@@ -226,6 +245,7 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
                 correctCount = correctCount,
                 wrongCount = answeredCount - correctCount,
                 skippedCount = 2 - answeredCount,
+                scroll = scroll,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -233,7 +253,11 @@ internal fun TestNavFlagDemo(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** The in-progress test view: top bar, question card, palette, and bottom bar. */
+/**
+ * The in-progress test view: top bar, the palette card above a scrolling
+ * question body, and the two pinned bottom rows — the real screen's order, so
+ * opening the palette never moves the bottom bar.
+ */
 @Composable
 private fun TestInProgress(
     currentIndex: Int,
@@ -243,6 +267,7 @@ private fun TestInProgress(
     bookmarked: Boolean,
     paletteOpen: Boolean,
     confirmSubmit: Boolean,
+    scroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -267,7 +292,7 @@ private fun TestInProgress(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             // Top bar: back, title, save & exit, timer, flag + bookmark icons,
             // exactly the actions a live sitting shows.
@@ -301,11 +326,15 @@ private fun TestInProgress(
                 TimerReadout(minutes = 9, seconds = 42)
                 Spacer(Modifier.width(4.dp))
                 // Flag toggle (normal mode only; hidden in strict mode).
+                val flagState = stringResource(
+                    if (currentFlagged) R.string.r2_test_flagged else R.string.r2_test_unflagged
+                )
                 IconToggleButton(
                     checked = currentFlagged,
                     onCheckedChange = {},
                     modifier = Modifier
                         .size(48.dp)
+                        .semantics { stateDescription = flagState }
                         .demoTarget(targets, TARGET_FLAG)
                 ) {
                     Icon(
@@ -341,33 +370,37 @@ private fun TestInProgress(
 
             Spacer(Modifier.height(4.dp))
 
-            // Question progress and marks, like the real test header.
-            Text(
-                text = stringResource(R.string.question_progress_text, currentIndex + 1, questionCount) +
-                    " · " + stringResource(R.string.marks_one, "1") +
-                    " · " + stringResource(R.string.dwell_here, Dwell.format(12L)),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            QuestionCard(
-                questionRes = questionRes,
-                options = options,
-                selectedKey = currentSelected,
-                targets = targets
-            )
-
+            // The palette is an inline card at the top of the body, above the
+            // scrolling question area, exactly as on the real screen — opening
+            // it never moves the pinned bottom rows.
             if (paletteOpen) {
-                Spacer(Modifier.height(6.dp))
                 PaletteCard(
                     currentIndex = currentIndex,
                     q1Answered = q1Selected != null,
                     q1Flagged = q1Flagged,
                     q2Answered = q2Selected != null,
+                    targets = targets
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+
+            // The question body scrolls (the real screen's weight(1f) scroll
+            // region); the clock header and card live inside it.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
+                QuestionClockHeader(
+                    currentIndex = currentIndex,
+                    questionCount = questionCount
+                )
+                Spacer(Modifier.height(6.dp))
+                QuestionCard(
+                    questionRes = questionRes,
+                    options = options,
+                    selectedKey = currentSelected,
                     targets = targets
                 )
             }
@@ -446,6 +479,38 @@ private fun TestInProgress(
     }
 }
 
+/**
+ * The real question clock header: a 48 dp control whose visible text is the
+ * progress, marks and dwell pieces, speaking `question_clock` with its
+ * running state. The dwell staged here is the slowest the submit dialog
+ * names, so the two frames agree.
+ */
+@Composable
+private fun QuestionClockHeader(currentIndex: Int, questionCount: Int) {
+    val dwellSeconds = if (currentIndex == 0) DWELL_Q1_SECONDS else DWELL_Q2_SECONDS
+    val progress = stringResource(R.string.question_progress_text, currentIndex + 1, questionCount)
+    val marks = stringResource(R.string.marks_one, "1")
+    val here = stringResource(R.string.dwell_here, Dwell.format(dwellSeconds))
+    val clockLabel = stringResource(R.string.question_clock)
+    val clockState = stringResource(R.string.clock_running)
+    TextButton(
+        onClick = {},
+        modifier = Modifier
+            .height(48.dp)
+            .semantics {
+                contentDescription = clockLabel
+                stateDescription = clockState
+            }
+    ) {
+        Text(
+            text = "$progress · $marks · $here",
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 /** The countdown readout, drawn like the real test timer: icon plus mm:ss. */
 @Composable
 private fun TimerReadout(minutes: Int, seconds: Int) {
@@ -457,14 +522,12 @@ private fun TimerReadout(minutes: Int, seconds: Int) {
         Icon(
             imageVector = Icons.Default.Timer,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            tint = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = stringResource(R.string.l_02d_02d).format(minutes, seconds),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -550,7 +613,11 @@ private fun OptionRow(
     }
 }
 
-/** The question palette: a small grid showing answered, flagged and current state. */
+/**
+ * The question palette, drawn as the real one is: an inline card holding the
+ * "Questions" label over an adaptive 44 dp grid in a fixed 180 dp box, with
+ * 48 dp rounded-8 cells and no cell border.
+ */
 @Composable
 private fun PaletteCard(
     currentIndex: Int,
@@ -559,49 +626,41 @@ private fun PaletteCard(
     q2Answered: Boolean,
     targets: DemoTargets
 ) {
-    val colors = verdictColors()
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 stringResource(R.string.questions),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.labelLarge
             )
-            Spacer(Modifier.weight(1f))
-            // Question 1 cell: answered/flagged/current.
-            PaletteCell(
-                number = 1,
-                answered = q1Answered,
-                flagged = q1Flagged,
-                current = currentIndex == 0,
-                answeredColor = colors.correctContainer,
-                answeredOnColor = colors.correctOnContainer,
-                flaggedColor = colors.trickyContainer,
-                flaggedOnColor = colors.trickyOnContainer,
+            Spacer(Modifier.height(8.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(44.dp),
                 modifier = Modifier
-            )
-            // Question 2 cell: the jump target.
-            PaletteCell(
-                number = 2,
-                answered = q2Answered,
-                flagged = false,
-                current = currentIndex == 1,
-                answeredColor = colors.correctContainer,
-                answeredOnColor = colors.correctOnContainer,
-                flaggedColor = colors.trickyContainer,
-                flaggedOnColor = colors.trickyOnContainer,
-                modifier = Modifier.demoTarget(targets, TARGET_JUMP_Q2)
-            )
+                    .fillMaxWidth()
+                    .height(180.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                item(key = 1) {
+                    PaletteCell(
+                        number = 1,
+                        answered = q1Answered,
+                        flagged = q1Flagged,
+                        current = currentIndex == 0,
+                        modifier = Modifier
+                    )
+                }
+                // Question 2 cell: the jump target.
+                item(key = 2) {
+                    PaletteCell(
+                        number = 2,
+                        answered = q2Answered,
+                        flagged = false,
+                        current = currentIndex == 1,
+                        modifier = Modifier.demoTarget(targets, TARGET_JUMP_Q2)
+                    )
+                }
+            }
         }
     }
 }
@@ -613,45 +672,32 @@ private fun PaletteCell(
     answered: Boolean,
     flagged: Boolean,
     current: Boolean,
-    answeredColor: androidx.compose.ui.graphics.Color,
-    answeredOnColor: androidx.compose.ui.graphics.Color,
-    flaggedColor: androidx.compose.ui.graphics.Color,
-    flaggedOnColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
+    val colors = verdictColors()
     val bg = when {
         current -> MaterialTheme.colorScheme.primary
-        answered -> answeredColor
-        flagged -> flaggedColor
+        answered -> colors.correctContainer
+        flagged -> colors.trickyContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val fg = when {
         current -> MaterialTheme.colorScheme.onPrimary
-        answered -> answeredOnColor
-        flagged -> flaggedOnColor
+        answered -> colors.correctOnContainer
+        flagged -> colors.trickyOnContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val border = if (flagged && !current) {
-        BorderStroke(1.dp, verdictColors().tricky)
-    } else {
-        null
-    }
-    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(8.dp),
-            color = bg,
-            border = border
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = number.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = fg
-                )
-            }
-        }
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .background(bg, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = number.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = fg
+        )
     }
 }
 
@@ -678,7 +724,7 @@ private fun SubmitConfirmCard(
         flagged = flaggedCount,
         ungraded = 0,
         slowestQuestion = 1,
-        slowestSeconds = 95L
+        slowestSeconds = DWELL_Q1_SECONDS
     )
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -739,17 +785,17 @@ private fun SubmitConfirmCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // The real dialog sends a flagged learner back to the first
-                // flagged question, so that is the dismiss action here.
-                Text(
-                    text = stringResource(
-                        if (flaggedCount > 0) R.string.review_flagged else R.string.cancel
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 10.dp)
-                )
+                // flagged question, so that is the dismiss action here. Confirm
+                // and dismiss are both TextButtons, as on the real dialog.
+                TextButton(onClick = {}) {
+                    Text(
+                        stringResource(
+                            if (flaggedCount > 0) R.string.review_flagged else R.string.cancel
+                        )
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
-                Button(
+                TextButton(
                     onClick = {},
                     modifier = Modifier.demoTarget(targets, TARGET_CONFIRM_SUBMIT)
                 ) {
@@ -762,13 +808,13 @@ private fun SubmitConfirmCard(
 
 /**
  * The result summary shown after submit — the final, parked frame. The real
- * screen navigates away to the result screen, so this card stands in for it.
- *
- * The stand-in draws only what the Results screen itself draws: its title and
- * the score and answered lines (ResultsScreen.kt:511, ResultsScreen.kt:601).
- * The flagged count is a Test line — the submit dialog reads
- * `submit_flagged_line` (TestSessionScreen.kt:1142-1157) — so it stays on
- * [SubmitConfirmCard], the frame that owns it, and never migrates here.
+ * screen navigates away to the result screen, so this frame stands in for its
+ * header card: the raw score, the score line, the progress bar, the
+ * correct/wrong/skipped stats, the time taken and the study-unchanged line.
+ * The card sits in the demo's scroll viewport, so it scrolls inside the fixed
+ * stage instead of shrinking. The flagged count is a Test line — the submit
+ * dialog reads `submit_flagged_line` — so it stays on [SubmitConfirmCard], the
+ * frame that owns it, and never migrates here.
  */
 @Composable
 private fun SummaryFrame(
@@ -776,29 +822,77 @@ private fun SummaryFrame(
     correctCount: Int,
     wrongCount: Int,
     skippedCount: Int,
+    scroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
     val questionCount = 2
-    val scorePercent = 100
+    val scorePercent = if (questionCount > 0) correctCount * 100 / questionCount else 0
     Column(
         modifier = modifier
+            .viewport(scroll)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
             stringResource(R.string.results),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.demo_test_nav_flag_paper_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.l_1f_0f)
+                        .format(correctCount.toDouble(), questionCount.toDouble()),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(
                     text = stringResource(R.string.report_score_line, scorePercent),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { if (questionCount > 0) correctCount.toFloat() / questionCount else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    SummaryStat(
+                        label = stringResource(R.string.correct),
+                        value = correctCount.toString(),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    SummaryStat(
+                        label = stringResource(R.string.wrong),
+                        value = wrongCount.toString(),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    SummaryStat(
+                        label = stringResource(R.string.skipped),
+                        value = skippedCount.toString(),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.time_taken_02d_02d, 4, 32),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.report_study_unchanged),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(8.dp))
@@ -815,5 +909,19 @@ private fun SummaryFrame(
                 )
             }
         }
+    }
+}
+
+/** One count in the summary header, mirroring the real result screen's stat. */
+@Composable
+private fun SummaryStat(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = color
+        )
+        Text(text = label, style = MaterialTheme.typography.labelSmall)
     }
 }

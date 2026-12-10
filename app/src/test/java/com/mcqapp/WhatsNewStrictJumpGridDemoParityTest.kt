@@ -85,10 +85,17 @@ class WhatsNewStrictJumpGridDemoParityTest {
             scene.contains(".height(180.dp)")
         )
         assertTrue("the grid must be a LazyVerticalGrid", scene.contains("LazyVerticalGrid("))
-        // The real palette card is padded 16 dp inside the content padding.
+        // Total inset is the real 16 dp: the outer column carries it, so the
+        // grid card itself adds none — and its inner padding is the real 12 dp.
+        val gridCard = scene.substringAfter("private fun StrictJumpGridCard(")
+            .substringBefore("private fun StrictBottomBar(")
+        assertFalse(
+            "the grid card must not add a second horizontal inset",
+            gridCard.contains(".padding(horizontal = 16.dp)")
+        )
         assertTrue(
-            "the grid card must carry the real inset",
-            scene.contains(".padding(horizontal = 16.dp)")
+            "the grid card must use the real 12 dp inner padding",
+            gridCard.contains("Modifier.padding(12.dp)")
         )
     }
 
@@ -121,6 +128,20 @@ class WhatsNewStrictJumpGridDemoParityTest {
             "the bottom bar must offer Submit on the last question",
             scene.contains("currentNumber == QUESTION_COUNT")
         )
+        // The always-present second row: in strict mode Show answer is gated
+        // off, so Submit test stands alone at full weight in every frame.
+        assertTrue(
+            "the second row must draw Submit test",
+            scene.contains("R.string.submit_test_2")
+        )
+        assertTrue(
+            "the second row must follow the real canReveal gate",
+            scene.contains("ExamMode.canReveal(practiceMode = false, strictMode = true)")
+        )
+        assertFalse(
+            "strict mode must not draw a Show answer button",
+            scene.contains("R.string.show_answer")
+        )
         // The bookmark toggle swaps to the filled icon with the primary tint.
         assertTrue(
             "the bookmark toggle must use the filled icon when set",
@@ -131,17 +152,51 @@ class WhatsNewStrictJumpGridDemoParityTest {
     @Test
     fun theSceneFitsTheStage() {
         val scene = demo()
-        // Height rule: the stage measures the scene's full content height, so
-        // an inner scroll hands the fit everything and the whole scene shrinks.
-        assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
-        )
-        // While the grid is open the question body is compact, so the parked
-        // frame keeps the grid and the stem only.
+        // Height rule (fixed stage): the question body is a height-bounded
+        // scroll viewport under the grid card, so the body absorbs the grid
+        // opening instead of the stage rescaling.
         assertTrue(
-            "the question body must be compact while the grid is open",
-            scene.contains("compact = showGrid") && scene.contains("if (!compact)")
+            "the question body must scroll in a DemoScroll viewport",
+            scene.contains("DemoScroll()") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".weight(1f)")
+        )
+        // No invented compaction: the options stay drawn while the grid is
+        // open, below it in the scrolling body, as on the real screen.
+        assertFalse(
+            "the question body must not compact while the grid is open",
+            scene.contains("compact")
+        )
+        val body = scene.substringAfter("private fun StrictQuestionBody(")
+            .substringBefore("private fun OptionRow(")
+        assertFalse(
+            "the options must not be conditional on the grid being closed",
+            body.contains("if (!")
+        )
+        val script = scene.substringAfter("script = {")
+        assertTrue(
+            "the script must scroll question 9's option into view before tapping it",
+            script.indexOf("scrollToTarget(targets, TARGET_Q9_OPTION)") >
+                script.indexOf("currentNumber = 9")
+        )
+    }
+
+    @Test
+    fun theTopBarTrimsMatchTheRealTestScreen() {
+        val scene = demo()
+        val topBar = scene.substringAfter("private fun StrictTopBar(")
+            .substringBefore("private fun StrictQuestionBody(")
+        assertTrue(
+            "Save & exit must be the real TextButton action",
+            topBar.contains("TextButton(onClick = {})")
+        )
+        assertFalse(
+            "the timer icon must use the real default size",
+            topBar.contains("size(16.dp)")
+        )
+        assertFalse(
+            "the timer text must use the real default style",
+            topBar.contains("labelMedium")
         )
     }
 

@@ -127,11 +127,51 @@ class WhatsNewTagsDifficultyDemoParityTest {
         // The menu is a popup overlay anchored below the field (never an
         // inline card pushing the form down), plain rows with the real
         // exposed-dropdown trailing icon, and picking closes it.
-        assertTrue("the picker is drawn as a popup", scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)"))
+        assertTrue(
+            "the picker is drawn as a popup",
+            scene.contains("DifficultyPicker(") &&
+                scene.contains("selectedRes = difficultyRes") &&
+                scene.contains("scroll = menuScroll")
+        )
         assertTrue("the picker must hang below the measured field", scene.contains("fieldBounds.bottom - rootBounds.top"))
         assertTrue("the field must use the real trailing icon", scene.contains("ExposedDropdownMenuDefaults.TrailingIcon"))
         assertFalse("menu rows must not be highlighted", scene.contains("secondaryContainer"))
         assertTrue("picking closes the menu", scene.contains("difficultyOpen = false"))
+    }
+
+    @Test
+    fun theDifficultyPickerIsBoundedToTheRemainingStageSpace() {
+        val scene = source("TagsDifficultyDemo.kt")
+        // The picker rows scroll in their own bounded DemoScroll viewport
+        // and the picker height is capped to the stage space remaining
+        // below the field (mirroring CategoryScopeDemo), so HI/large-font
+        // labels fit every stage height from the 260 dp floor to 480 dp.
+        assertTrue(
+            "the picker must own a DemoScroll",
+            scene.contains("val menuScroll = remember { DemoScroll() }")
+        )
+        val picker = scene.substringAfter("private fun DifficultyPicker(")
+        assertTrue(
+            "the picker rows must scroll inside the bound",
+            picker.contains(".viewport(scroll)") && scene.contains("scroll = menuScroll")
+        )
+        assertTrue(
+            "the picker must be bounded to the space below the field",
+            scene.contains("(rootBounds.bottom - fieldBounds.bottom).coerceAtLeast(0f)")
+        )
+        assertTrue(
+            "the picker height must stay bounded to the remaining space",
+            scene.contains("heightIn(") && scene.contains("maxMenuHeightPx")
+        )
+        // The script scrolls Hard into view inside the bounded picker
+        // before the finger moves onto and taps it.
+        val script = scene.substringAfter("script = {")
+        val menuScrollStep = script.indexOf("menuScroll.scrollToTarget(targets, TARGET_HARD)")
+        assertTrue(
+            "the script must scroll to Hard inside the picker before tapping it",
+            menuScrollStep >= 0 &&
+                script.indexOf("targets.center(TARGET_HARD)", menuScrollStep) > menuScrollStep
+        )
     }
 
     @Test
@@ -211,7 +251,10 @@ class WhatsNewTagsDifficultyDemoParityTest {
         val script = scene.substringAfter("script = {")
         assertTrue(
             "the picker must take the scene's targets",
-            scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)")
+            scene.contains("DifficultyPicker(") &&
+                scene.contains("selectedRes = difficultyRes") &&
+                scene.contains("targets = targets") &&
+                scene.contains("scroll = menuScroll")
         )
         assertTrue(
             "the Hard row must be a demo target",

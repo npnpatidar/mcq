@@ -175,6 +175,68 @@ class WhatsNewRichTableCellDemoParityTest {
     }
 
     @Test
+    fun theCellMenuIsBoundedToTheRemainingStageSpace() {
+        val scene = source("RichTableCellDemo.kt")
+        // The menu rows scroll in their own bounded DemoScroll viewport and
+        // the card height is capped to the stage space remaining on the
+        // side it hangs (mirroring CategoryScopeDemo), so nor the 260 dp
+        // floor nor HI/large-font labels push the 4th row off-stage.
+        assertTrue(
+            "the cell menu must own a DemoScroll",
+            scene.contains("val menuScroll = remember { DemoScroll() }")
+        )
+        val cellMenuCard = scene.substringAfter("private fun CellMenuCard(")
+        assertTrue(
+            "the cell menu rows must scroll inside the bound",
+            cellMenuCard.contains(".viewport(scroll)") && scene.contains("scroll = menuScroll")
+        )
+        assertTrue(
+            "the menu must be bounded to the space below the button",
+            scene.contains("(rootBounds.bottom - menuButtonBounds.bottom).coerceAtLeast(0f)")
+        )
+        assertTrue(
+            "the menu must measure the space above the button for the flip",
+            scene.contains("(menuButtonBounds.top - rootBounds.top).coerceAtLeast(0f)")
+        )
+        assertTrue(
+            "the menu must flip above when that space fits better",
+            scene.contains("val flipAbove = remainingAbovePx > remainingBelowPx")
+        )
+        assertTrue(
+            "the menu height must stay bounded to the remaining space",
+            scene.contains("heightIn(") && scene.contains("maxMenuHeightPx")
+        )
+        assertTrue(
+            "the menu card must take the menu scroll",
+            scene.contains("CellMenuCard(") && scene.contains("scroll = menuScroll")
+        )
+        // The script scrolls the 4th row into view inside the bounded menu
+        // before the finger moves onto and taps it.
+        val script = scene.substringAfter("script = {")
+        val menuScrollStep = script.indexOf("menuScroll.scrollToTarget(targets, TARGET_STRUCTURE_OPTION)")
+        assertTrue(
+            "the script must scroll to Structure inside the menu before tapping it",
+            menuScrollStep >= 0 &&
+                script.indexOf("targets.center(TARGET_STRUCTURE_OPTION)", menuScrollStep) > menuScrollStep
+        )
+    }
+
+    @Test
+    fun theSampleCellTextIsTheFormulaForWater() {
+        // RT-6: the sample cell carries the formula, not the word "Water"
+        // again — reverting the value to "Water" must fail here.
+        val cellText = Regex(""""demo_rich_table_cell_cell_text"[^>]*>([^<]*)<""")
+        val en = File("src/main/res/values/strings_demo_rich_table_cell.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_rich_table_cell_hi.xml").readText()
+        assertEquals("H₂O", cellText.find(en)!!.groupValues[1])
+        assertEquals("H₂O", cellText.find(hi)!!.groupValues[1])
+        assertFalse(
+            "the sample cell must not repeat the Water row label",
+            cellText.find(en)!!.groupValues[1] == "Water"
+        )
+    }
+
+    @Test
     fun theCellEditorIsANearFullScreenCardWithALabelledField() {
         val scene = source("RichTableCellDemo.kt")
         // The real dialog is near-full-screen (0.96 × 0.92 of the window, as

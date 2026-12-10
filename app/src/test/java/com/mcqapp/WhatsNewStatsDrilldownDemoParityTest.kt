@@ -238,10 +238,15 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "the Overview value must not hard-code its percent",
             scene.contains("\"71%\"")
         )
-        // The Again KPI carries its delta against the previous window.
+        // The Again KPI carries its delta against the previous window, from
+        // this demo's own localised format — never a hard-coded literal.
         assertTrue(
-            "the Again tile must carry a delta",
-            scene.contains("delta = \"+2 pts\"")
+            "the Again tile must carry its delta from the demo string",
+            scene.contains("delta = stringResource(R.string.demo_stats_drilldown_again_delta, \"+2\")")
+        )
+        assertFalse(
+            "the Again delta must not be hard-coded English",
+            scene.contains("\"+2 pts\"")
         )
         // The tab row is scrolled to Progress before the finger is shown.
         val scrollIndex = scene.indexOf("tabScroll.animateScrollTo(Int.MAX_VALUE)")
@@ -249,6 +254,67 @@ class WhatsNewStatsDrilldownDemoParityTest {
         assertTrue(
             "the tab row must scroll to Progress before the finger points at it",
             scrollIndex in 1 until fingerIndex
+        )
+    }
+
+    /**
+     * The Again delta mirrors the real Progress tab's signed-points format.
+     *
+     * The real Again delta (ProgressSection.kt, `signedPoints` on
+     * `againRateDelta`) is a hard-coded Kotlin template — `"+N pts"` — with
+     * no string resource behind it. The only localised points resource,
+     * `stats_honest_headline_points`, renders "+2 points" in English, which
+     * would change the drawn text, so the demo carries its own format key
+     * (`demo_stats_drilldown_again_delta`, declared only in this demo's two
+     * files). Its Hindi template must stay byte-for-byte the real localised
+     * points template, and its English template must keep the real Again
+     * template's " pts" suffix, so rendering "+2" draws exactly "+2 pts" in
+     * English and "+2 अंक" in Hindi instead of mixing English into Hindi.
+     */
+    @Test
+    fun theAgainDeltaMatchesTheRealSignedPointsFormat() {
+        fun stringValue(path: String, name: String): String? =
+            Regex("""name="$name">([^<]*)<""").find(File(path).readText())?.groupValues?.get(1)
+
+        val demoEn = stringValue(
+            "src/main/res/values/strings_demo_stats_drilldown.xml",
+            "demo_stats_drilldown_again_delta"
+        )
+        val demoHi = stringValue(
+            "src/main/res/values-hi/strings_demo_stats_drilldown_hi.xml",
+            "demo_stats_drilldown_again_delta"
+        )
+        // English: the real Again template's suffix, pinned against its source.
+        val progress = File(
+            "src/main/java/com/mcqapp/ui/stats/sections/ProgressSection.kt"
+        ).readText()
+        assertTrue(
+            "the real Again delta must keep its hard-coded pts template",
+            progress.contains("roundToInt()} pts\"")
+        )
+        assertEquals(
+            "the English demo delta must mirror the real signedPoints template",
+            "%1\$s pts",
+            demoEn
+        )
+        assertEquals(
+            "rendering the English demo delta must draw the unchanged text",
+            "+2 pts",
+            demoEn?.replace("%1\$s", "+2")
+        )
+        // Hindi: byte-for-byte the real localised points template.
+        assertEquals(
+            "the Hindi demo delta must match the real localised points copy",
+            stringValue(
+                "src/main/res/values-hi/strings_stats_honesty_hi.xml",
+                "stats_honest_headline_points"
+            ),
+            demoHi
+        )
+        assertEquals(
+            "rendering the Hindi demo delta must draw the localised text",
+            "+2 अंक",
+            demoHi?.replace("%1\$s", "+2")
         )
     }
 
@@ -265,7 +331,8 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "demo_stats_drilldown_category_weak",
             "demo_stats_drilldown_category_mid",
             "demo_stats_drilldown_card_question",
-            "demo_stats_drilldown_one_review_shown"
+            "demo_stats_drilldown_one_review_shown",
+            "demo_stats_drilldown_again_delta"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

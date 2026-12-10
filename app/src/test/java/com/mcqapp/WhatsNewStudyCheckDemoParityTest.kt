@@ -57,12 +57,12 @@ class WhatsNewStudyCheckDemoParityTest {
         assertTrue("scene must show the bookmark control", scene.contains("R.string.bookmark_question"))
         assertTrue("scene must show session reviewed count", scene.contains("R.string.reviewed_this_session"))
         assertTrue("scene must show the paper title stand-in", scene.contains("R.string.demo_study_check_paper_title"))
-        // The scope label under the title is the real Study header's own copy:
-        // StudyScreen.kt:1126-1130 shows the paper title and a Study scope
-        // label, and of_scope_whole ("Whole paper") is that label. Browse's
-        // category-filter chip (all_categories) belongs to another screen.
-        assertTrue(
-            "scene must show the real Study scope label",
+        // No scope line: a whole-paper sitting prints none. The real header
+        // resolves ScopeLabel.WholePaper to "" and draws no second line
+        // (StudyScreen.kt:1125-1140); "Whole paper" is picker-chip copy the
+        // header never prints.
+        assertFalse(
+            "the whole-paper header must not invent a scope line",
             scene.contains("R.string.of_scope_whole")
         )
         assertFalse(
@@ -113,11 +113,24 @@ class WhatsNewStudyCheckDemoParityTest {
             "the next-in line must use the real resource",
             scene.contains("R.string.study_next_in")
         )
-        val nextIn = scene.indexOf("R.string.study_next_in")
-        val sample = scene.indexOf("R.string.demo_study_check_next_in_sample")
+        // The interval itself is computed the real way: previewDelays for the
+        // named demo card state, formatted by IntervalFormat. No invented
+        // sample day count may remain.
         assertTrue(
-            "the real next-in label must be built from the demo interval string",
-            nextIn in 0 until sample
+            "the next-in interval must be computed via Study.previewDelays",
+            scene.contains("Study.previewDelays(")
+        )
+        assertTrue(
+            "the interval must come from the named q-sci-1 demo card state",
+            scene.contains("CardState(questionId = \"q-sci-1\")")
+        )
+        assertTrue(
+            "the result must format the computed Good delay",
+            scene.contains("IntervalFormat.format(demoGoodDelayMs)")
+        )
+        assertFalse(
+            "no invented sample interval string may remain",
+            scene.contains("demo_study_check_next_in_sample")
         )
     }
 
@@ -181,11 +194,58 @@ class WhatsNewStudyCheckDemoParityTest {
             scene.contains("SessionStatsRow(reviewed = reviewed)") &&
                 scene.contains("stringResource(R.string.reviewed_this_session, reviewed)")
         )
+        // The stats row sits inside the header Surface, in one Column with
+        // the top row, exactly as the real sticky header draws it.
+        val bar = scene.substringAfter("private fun StudyTopBar(")
+            .substringBefore("private fun SessionStatsRow(")
+        assertTrue(
+            "the header must take the reviewed tally",
+            scene.contains("StudyTopBar(reviewed = reviewed)")
+        )
+        assertTrue(
+            "the stats row must live inside the header Surface's Column",
+            bar.contains("SessionStatsRow(reviewed = reviewed)") &&
+                bar.contains("Column(modifier = Modifier.fillMaxWidth())")
+        )
         // The advance must be given time to read, in the scenes' 900-2000 ms band.
         assertTrue(
             "the frame after Next must stay long enough to read",
             Regex("""reviewed = 1\s*\n\s*delay\((\d+)\)""").find(scene)
                 ?.groupValues?.get(1)?.toInt()?.let { it in 900..2000 } == true
+        )
+    }
+
+    /**
+     * The checked body scrolls: question and result sit in a DemoScroll
+     * viewport while the footer stays fixed below it, and the script scrolls
+     * each tapped option into view first. The clock's second line is
+     * labelMedium and the question is regular bodyLarge, as the real card
+     * draws them.
+     */
+    @Test
+    fun theBodyScrollsAndTheFooterStaysFixed() {
+        val scene = demoSource()
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(bodyScroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        for (target in listOf("TARGET_OPTION_B", "TARGET_OPTION_C")) {
+            val scroll = scene.indexOf("scrollToTarget(targets, $target)")
+            val tap = scene.indexOf("targets.center($target)", scroll)
+            assertTrue(
+                "the script must scroll to $target before tapping it",
+                scroll >= 0 && tap > scroll
+            )
+        }
+        val clockLine = scene.substringAfter("R.string.r2_study_clock_state").take(300)
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            clockLine.contains("MaterialTheme.typography.labelMedium")
+        )
+        val question = scene.substringAfter("R.string.demo_study_check_question").take(200)
+        assertFalse(
+            "the question must not be SemiBold",
+            question.contains("FontWeight.SemiBold")
         )
     }
 
@@ -202,18 +262,17 @@ class WhatsNewStudyCheckDemoParityTest {
             "demo_study_check_option_a",
             "demo_study_check_option_b",
             "demo_study_check_option_c",
-            "demo_study_check_option_d",
-            "demo_study_check_next_in_sample"
+            "demo_study_check_option_d"
         )
         required.forEach { key ->
             assertTrue("en strings must contain $key", en.contains("name=\"$key\""))
             assertTrue("hi strings must contain $key", hi.contains("name=\"$key\""))
         }
-        // The sample string is the interval half only: the label is the real resource.
-        assertTrue("the sample must hold an interval, not a full line", en.contains(">1 day<"))
-        assertTrue("the Hindi sample must hold an interval, not a full line", hi.contains(">1 दिन<"))
-        // The scope label moved to the real of_scope_whole copy, so the demo
+        // The next-in interval is computed in code now, so its old sample
         // string is gone in both locales. An unused demo string is a lint error.
+        assertFalse("en must not declare the removed interval sample", en.contains("demo_study_check_next_in_sample"))
+        assertFalse("hi must not declare the removed interval sample", hi.contains("demo_study_check_next_in_sample"))
+        // No scope-line demo string either: a whole-paper header draws none.
         assertFalse("en must not declare the removed scope string", en.contains("demo_study_check_scope"))
         assertFalse("hi must not declare the removed scope string", hi.contains("demo_study_check_scope"))
     }

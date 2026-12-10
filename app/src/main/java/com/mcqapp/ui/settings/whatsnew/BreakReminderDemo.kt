@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -24,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,11 +73,19 @@ private const val CLOCK_SECONDS = 34L
  * break state with Resume. The end frame holds that break state, so the scene
  * still explains the feature when it is not running. The finger is theatre and
  * never dispatches a touch; the script drives the scene's own state.
+ *
+ * On a break the real controls stand down: Check and the Guess switch are
+ * disabled (`enabled = !onBreak`), the option rows ignore taps, and the
+ * clock tap is disabled. The scene draws that disabled Check and switch in
+ * its fixed Simplified footer (inert Guess row above Check); the options
+ * stay pictures of themselves, as everywhere in these scenes. The card body
+ * is a [DemoScroll] viewport; header and footer stay fixed.
  */
 @Composable
 internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val bodyScroll = remember { DemoScroll() }
     var showBreak by remember { mutableStateOf(false) }
     var onBreak by remember { mutableStateOf(false) }
     // The reading the clock shows; the display is formatted by the real clock
@@ -88,6 +98,7 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
             // and its Resume action are visible.
             showBreak = true
             onBreak = true
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -95,6 +106,7 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
             // before the break reminder appears.
             showBreak = false
             onBreak = false
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(900)
             // 1. After 10 reviewed cards the break reminder appears in the header.
@@ -121,10 +133,11 @@ internal fun BreakReminderDemo(active: Boolean, modifier: Modifier = Modifier) {
                 targets = targets
             )
             StudyQuestionCard(
+                scroll = bodyScroll,
+                onBreak = onBreak,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
         finger.Draw()
@@ -169,12 +182,13 @@ private fun StudyHeader(
             // Top bar, in Study's order: back, paper title, overflow, bookmark,
             // Done for now (StudyScreen.kt:1090-1241).
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.demo_break_reminder_paper_title),
@@ -186,18 +200,20 @@ private fun StudyHeader(
                     // No second line: the real header shows the scope label here,
                     // and a whole-paper sitting has none.
                 }
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.suspend_card_actions),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.bookmark_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.suspend_card_actions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 TextButton(onClick = {}) {
                     Text(stringResource(R.string.done_for_now))
                 }
@@ -319,44 +335,83 @@ private fun StudyHeader(
 
 /**
  * The question card behind the break reminder, drawn like the real Study card:
- * the reason chip Study draws above a new question, Study's option rows, and
- * the filled Check button of the fixed footer (StudyScreen.kt:1437-1536 and
- * 905-923). No divider and no stand-in label.
+ * the reason chip Study draws above a new question and Study's option rows in
+ * the scrolling card body, then the fixed Simplified footer below it — the
+ * inert Guess row above Check (StudyScreen.kt:1437-1536 and 876-931). On a
+ * break both footer controls are disabled, exactly as the real ones are.
+ * No divider and no stand-in label.
  */
 @Composable
-private fun StudyQuestionCard(modifier: Modifier = Modifier) {
+private fun StudyQuestionCard(
+    scroll: DemoScroll,
+    onBreak: Boolean,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .viewport(scroll)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = stringResource(R.string.new_question),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.demo_break_reminder_card_question),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(4.dp))
-                DemoOption(R.string.demo_break_reminder_option_a)
-                DemoOption(R.string.demo_break_reminder_option_b)
-                DemoOption(R.string.demo_break_reminder_option_c)
-                DemoOption(R.string.demo_break_reminder_option_d)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.new_question),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_break_reminder_card_question),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    DemoOption(R.string.demo_break_reminder_option_a)
+                    DemoOption(R.string.demo_break_reminder_option_b)
+                    DemoOption(R.string.demo_break_reminder_option_c)
+                    DemoOption(R.string.demo_break_reminder_option_d)
+                }
             }
         }
         // The fixed footer Study keeps below the card.
-        Button(
-            onClick = {},
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            Text(stringResource(R.string.check))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Casino,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.guessing))
+                    Text(
+                        stringResource(R.string.guessing_this_is_a_guess),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = false,
+                    onCheckedChange = {},
+                    enabled = !onBreak
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {},
+                enabled = !onBreak,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.check))
+            }
         }
     }
 }

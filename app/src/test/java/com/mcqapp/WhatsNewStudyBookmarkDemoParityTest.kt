@@ -95,6 +95,26 @@ class WhatsNewStudyBookmarkDemoParityTest {
         assertTrue(scene.contains("IconButton"))
     }
 
+    /**
+     * The footer drawn is Classic mode's Show answer, and the scene states
+     * Classic mode in its KDoc rather than implying the default Simplified
+     * footer. The question-card body is a DemoScroll viewport, the region
+     * that scrolls on the real screen.
+     */
+    @Test
+    fun theFooterModeIsStatedAndTheCardBodyScrolls() {
+        val scene = source()
+        assertTrue("the footer must be the real Show answer", scene.contains("R.string.show_answer"))
+        assertTrue(
+            "the scene must state it draws Classic mode",
+            scene.contains("drawn in Classic mode")
+        )
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_study_bookmark.xml")

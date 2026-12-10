@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.Dwell
 import com.mcqapp.domain.Study
+import com.mcqapp.ui.study.OptionMark
 import com.mcqapp.ui.study.studyDwellBandRes
 import com.mcqapp.ui.theme.clockBandColors
 import kotlinx.coroutines.delay
@@ -88,6 +89,9 @@ private data class GuessOption(
 internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The question/result body scrolls like the real Study body; the Guess +
+    // Check footer stays fixed below it.
+    val bodyScroll = remember { DemoScroll() }
     var guessOn by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var revealed by remember { mutableStateOf(false) }
@@ -110,6 +114,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             selected = correct
             revealed = true
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -118,6 +123,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             selected = emptySet()
             revealed = false
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(900)
             // 1. Turn Guessing on before answering.
@@ -126,12 +132,17 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             guessOn = true
             delay(900)
-            // 2. Pick the first correct option.
+            // 2. Pick the first correct option. The row may sit below the
+            // body's fold, so scroll it into view before tapping it.
+            finger.hide()
+            bodyScroll.scrollToTarget(targets, TARGET_OPT_B)
+            finger.show(targets.center(TARGET_OPT_B))
             finger.moveTo(targets.center(TARGET_OPT_B))
             finger.tap()
             selected = setOf("b")
             delay(650)
             // 3. Pick the second correct option (this question needs both).
+            bodyScroll.scrollToTarget(targets, TARGET_OPT_C)
             finger.moveTo(targets.center(TARGET_OPT_C))
             finger.tap()
             selected = setOf("b", "c")
@@ -166,6 +177,7 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .viewport(bodyScroll)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -234,18 +246,10 @@ internal fun GuessingDemo(active: Boolean, modifier: Modifier = Modifier) {
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.guessing))
                                 Text(
-                                    text = stringResource(R.string.guessing),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = stringResource(R.string.guessing_this_is_a_guess),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    stringResource(R.string.guessing_this_is_a_guess),
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
                             Switch(
@@ -336,7 +340,7 @@ private fun StudyHeaderChrome(reviewed: Int, modifier: Modifier = Modifier) {
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.MoreVert,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.suspend_card_actions),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -429,9 +433,7 @@ private fun QuestionCardDemo(
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = stringResource(R.string.demo_guessing_question),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                style = MaterialTheme.typography.bodyLarge
             )
             Spacer(Modifier.height(8.dp))
 
@@ -464,23 +466,16 @@ private fun QuestionCardDemo(
                 Row(
                     modifier = rowModifier
                         .padding(top = 6.dp)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = 48.dp)
                         .background(container, RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = mark,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = markColor,
-                        modifier = Modifier.width(28.dp)
-                    )
+                    OptionMark(mark = mark, color = markColor)
                     Text(
                         text = stringResource(option.textRes),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                 }

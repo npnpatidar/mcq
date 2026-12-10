@@ -30,6 +30,7 @@
     <string name="demo_study_bookmarks_option_a">A gas has a fixed volume but no fixed shape.</string>
     <string name="demo_study_bookmarks_option_b">A liquid keeps its volume but takes the shape of its container.</string>
     <string name="demo_study_bookmarks_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_study_bookmarks_option_d">All three states are compressible to the same degree.</string>
 
     <!-- A second bookmarked question, so the list does not show one question
          twice (from the same bundled sample paper, q-math-3). -->

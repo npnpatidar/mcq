@@ -1,5 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
@@ -25,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,36 +53,120 @@ import kotlinx.coroutines.delay
 private const val TARGET_REASON = "reason-chip"
 
 /**
- * Which reason the scene is showing. Study carries four reason labels
- * (StudyScreen.kt:1445-1456): a new card, a card at recall risk, a card in a
- * learning step, and a leech. The scene cycles all four so the vocabulary is
- * complete.
+ * Which reason the scene is showing, in the order the script visits them.
+ * Study's pull reasons (StudyScreen.kt:1445-1461): a new card, a card at
+ * recall risk, a card in a learning step, a card relearning after a lapse,
+ * a card that is simply due (no label at all), and a leech. Each reason is
+ * shown on a different card (see [WHY_CARDS]): one card cannot be new,
+ * at risk, learning and a leech in turn, so the scene is a montage over
+ * separate sample cards rather than one card changing its story.
  */
 private const val REASON_NEW = 0
 private const val REASON_AT_RISK = 1
 private const val REASON_LEARNING = 2
-private const val REASON_TRICKY = 3
+private const val REASON_RELEARNING = 3
+private const val REASON_DUE = 4
+private const val REASON_TRICKY = 5
 
+/** One sample card per reason: its stem, its options and its mark shape. */
+private data class WhyCard(
+    @StringRes val questionRes: Int,
+    val optionRes: List<Int>,
+    val multiCorrect: Boolean
+)
+
+private val WHY_CARDS = listOf(
+    // NEW: the sample multi-correct question (q-sci-1, square marks).
+    WhyCard(
+        R.string.demo_why_this_card_card_question,
+        listOf(
+            R.string.demo_why_this_card_option_a,
+            R.string.demo_why_this_card_option_b,
+            R.string.demo_why_this_card_option_c,
+            R.string.demo_why_this_card_option_d
+        ),
+        multiCorrect = true
+    ),
+    // At recall risk: a graduated single-correct card coming due.
+    WhyCard(
+        R.string.demo_why_this_card_risk_question,
+        listOf(
+            R.string.demo_why_this_card_risk_option_a,
+            R.string.demo_why_this_card_risk_option_b,
+            R.string.demo_why_this_card_risk_option_c,
+            R.string.demo_why_this_card_risk_option_d
+        ),
+        multiCorrect = false
+    ),
+    // Learning step: a first-exposure card in its short-term step.
+    WhyCard(
+        R.string.demo_why_this_card_learning_question,
+        listOf(
+            R.string.demo_why_this_card_learning_option_a,
+            R.string.demo_why_this_card_learning_option_b,
+            R.string.demo_why_this_card_learning_option_c,
+            R.string.demo_why_this_card_learning_option_d
+        ),
+        multiCorrect = false
+    ),
+    // Relearning after a lapse: a graduated card recovering from a failure.
+    WhyCard(
+        R.string.demo_why_this_card_relearning_question,
+        listOf(
+            R.string.demo_why_this_card_relearning_option_a,
+            R.string.demo_why_this_card_relearning_option_b,
+            R.string.demo_why_this_card_relearning_option_c,
+            R.string.demo_why_this_card_relearning_option_d
+        ),
+        multiCorrect = false
+    ),
+    // Simply due: no label is drawn for this card at all.
+    WhyCard(
+        R.string.demo_why_this_card_due_question,
+        listOf(
+            R.string.demo_why_this_card_due_option_a,
+            R.string.demo_why_this_card_due_option_b,
+            R.string.demo_why_this_card_due_option_c,
+            R.string.demo_why_this_card_due_option_d
+        ),
+        multiCorrect = false
+    ),
+    // Tricky (leech): the sample average-speed question (q-math-3).
+    WhyCard(
+        R.string.demo_why_this_card_tricky_question,
+        listOf(
+            R.string.demo_why_this_card_tricky_option_a,
+            R.string.demo_why_this_card_tricky_option_b,
+            R.string.demo_why_this_card_tricky_option_c,
+            R.string.demo_why_this_card_tricky_option_d
+        ),
+        multiCorrect = false
+    )
+)
 /**
  * The "why this card" labels of Study, played as a scene. Study shows a short
  * label above the question telling the learner why this card came up now: a new
  * card says "New question", a card the scheduler thinks you may forget soon says
  * "Likely to be forgotten soon", a card in a short-term step says "Learning
- * step", and a card you keep missing wears the tricky chip ("You keep missing
- * this one"). The labels come from the card's real state, not a guess.
+ * step" or, after a lapse, "Relearning after a lapse", a card that is simply
+ * due shows no label, and a card you keep missing wears the tricky chip
+ * ("You keep missing this one"). The labels come from the card's real state,
+ * not a guess.
  *
- * The scene shows the real Study screen chrome (top bar, stats, question card
- * and the Check action) so the label is seen where it actually appears. It cycles
- * through
- * all four labels on the same question so the difference is easy to see. The
- * final frame holds the tricky-chip state, so a parked stage still shows a
- * reason label. The finger is theatre and never dispatches a touch; the script
- * drives the scene's own state.
+ * The labels themselves are plain, non-clickable text: the finger never taps
+ * one. It points at each label in turn while the scene cuts to a different
+ * sample card for each reason, because no single card can wear mutually
+ * exclusive reasons in turn. The final frame holds the tricky-chip card, so
+ * a parked stage still shows a reason label. The finger is theatre and never
+ * dispatches a touch; the script drives the scene's own state. The card body
+ * is a [DemoScroll] viewport, the region that scrolls on the real screen;
+ * header and footer stay fixed.
  */
 @Composable
 internal fun WhyThisCardDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val bodyScroll = remember { DemoScroll() }
     var reason by remember { mutableIntStateOf(REASON_NEW) }
 
     DemoLoop(
@@ -87,29 +175,47 @@ internal fun WhyThisCardDemo(active: Boolean, modifier: Modifier = Modifier) {
             // The explanatory frame: the tricky chip is the most distinct label,
             // and it leaves a reason visible on the card.
             reason = REASON_TRICKY
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
             // One pass. Reset at the top so a restart is identical to the first run.
             reason = REASON_NEW
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(900)
-            // 1. Point at the "New question" label on a real Study card.
+            // 1. Point at the "New question" label on the first card. The
+            // label is not tappable in the real app, so the finger only
+            // points and holds; the scene then cuts to the next card.
             finger.show(targets.center(TARGET_REASON) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_REASON))
-            finger.tap()
             delay(1800)
-            // 2. The same card can come up because it is likely to be forgotten soon.
+            // 2. A different card, pulled because it is likely to be
+            // forgotten soon: point at its label, still without tapping.
             reason = REASON_AT_RISK
-            finger.tap()
+            delay(250)
+            finger.moveTo(targets.center(TARGET_REASON))
             delay(1800)
-            // 3. Or because it is in a short-term learning step.
+            // 3. Another card, in a short-term learning step.
             reason = REASON_LEARNING
-            finger.tap()
+            delay(250)
+            finger.moveTo(targets.center(TARGET_REASON))
             delay(1800)
-            // 4. Or because you keep missing it (tricky / leech).
+            // 4. Another card, relearning after a lapse.
+            reason = REASON_RELEARNING
+            delay(250)
+            finger.moveTo(targets.center(TARGET_REASON))
+            delay(1800)
+            // 5. A card that is simply due: no label at all, so the finger
+            // points at the empty place where one would sit.
+            reason = REASON_DUE
+            delay(250)
+            finger.moveTo(targets.center(TARGET_REASON))
+            delay(1800)
+            // 6. And a tricky card you keep missing.
             reason = REASON_TRICKY
-            finger.tap()
+            delay(250)
+            finger.moveTo(targets.center(TARGET_REASON))
             delay(2200)
             finger.hide()
             delay(700)
@@ -119,19 +225,16 @@ internal fun WhyThisCardDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             StudyTopBar()
-            // No inner scroll: the card holds the question and its four options,
-            // which is content the whole stage shows at once. The fit measures
-            // this column's full height and scales the scene to the stage, so
-            // nothing is cut (WhatsNewScreen.kt, FittedDemo).
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .viewport(bodyScroll)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 QuestionReasonCard(
                     reason = reason,
-                    modifier = Modifier.demoTarget(targets, TARGET_REASON)
+                    targets = targets
                 )
             }
             StudyFooter()
@@ -259,16 +362,22 @@ private fun StudyTopBar() {
     }
 }
 
-/** The question card with the reason label above the question, like Study. */
+/**
+ * One sample card with its reason label above the question, like Study. The
+ * label box carries the finger target, so the finger lands on the label
+ * itself; its fixed minimum height keeps the card steady while the label
+ * (or, for a simply-due card, the blank) changes. Each reason shows its own
+ * card from [WHY_CARDS], never the same card wearing a new story.
+ */
 @Composable
-private fun QuestionReasonCard(reason: Int, modifier: Modifier) {
+private fun QuestionReasonCard(reason: Int, targets: DemoTargets) {
+    val card = WHY_CARDS[reason]
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
-            // The reason label, drawn the way Study draws it: a plain text
-            // label for New / at-risk, and the leech chip for a tricky card.
-            // A fixed min height keeps the target steady as the label changes.
             Box(
-                modifier = modifier.heightIn(min = 28.dp),
+                modifier = Modifier
+                    .demoTarget(targets, TARGET_REASON)
+                    .heightIn(min = 28.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 when (reason) {
@@ -298,29 +407,44 @@ private fun QuestionReasonCard(reason: Int, modifier: Modifier) {
                         )
                     }
 
+                    REASON_RELEARNING -> {
+                        Text(
+                            // A lapsed card recovering: Study's step label for a
+                            // RELEARNING card, in the same primary colour
+                            // (StudyScreen.kt:1453-1457, 1983-1986).
+                            stringResource(R.string.study_polish_relearning_step),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    REASON_DUE -> {
+                        // No label: a simply-due card draws nothing above the
+                        // question (StudyScreen.kt:1460). The box keeps its
+                        // reserved height so the card does not jump.
+                    }
+
                     REASON_TRICKY -> {
                         TrickyReasonChip()
                     }
                 }
             }
             Spacer(Modifier.height(6.dp))
-            // The question on screen (q-sci-1 from the bundled sample paper).
             Text(
-                stringResource(R.string.demo_why_this_card_card_question),
+                stringResource(card.questionRes),
                 style = MaterialTheme.typography.bodyLarge
             )
             Spacer(Modifier.height(8.dp))
-            // The option texts come from the app's own sample strings, so Hindi
-            // shows the Hindi text instead of an English literal.
-            // The four options of the sample question, this demo's own copies.
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_a)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_b)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_c)
-            DemoOptionRow(mark = "▢", textRes = R.string.demo_why_this_card_option_d)
+            // The four options of this reason's sample card, from this demo's
+            // own strings so Hindi shows the Hindi text. Square marks for the
+            // multi-correct card, circles for the single-correct ones.
+            val mark = if (card.multiCorrect) "▢" else "○"
+            card.optionRes.forEach { optionRes ->
+                DemoOptionRow(mark = mark, textRes = optionRes)
+            }
         }
     }
 }
-
 /**
  * One option row, drawn like Study's unanswered multi-correct option: the
  * shared mark in its 32 dp slot wearing onSurface, and bodyLarge option text
@@ -347,12 +471,8 @@ private fun DemoOptionRow(mark: String, textRes: Int) {
 }
 
 /**
- * The simplified-study footer: the Check action, like the real screen.
- *
- * Trimmed for the fit: the guess toggle is cut. The scene's subject is the
- * reason labels, and the whole scene now reads at the app's own text size
- * instead of being scaled down — the toggle adds a block this scene does not
- * use.
+ * The fixed Simplified footer: the inert Guess row above Check, exactly as
+ * the real pre-reveal footer draws them (StudyScreen.kt:876-931).
  */
 @Composable
 private fun StudyFooter() {
@@ -361,12 +481,28 @@ private fun StudyFooter() {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.Casino,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.guessing))
+                Text(
+                    stringResource(R.string.guessing_this_is_a_guess),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Switch(checked = false, onCheckedChange = {})
+        }
+        Spacer(Modifier.height(12.dp))
         Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.check))
         }
     }
 }
-
 /**
  * The tricky/leech chip as Study shows it: the same warning icon, copy and
  * error-container colours as [com.mcqapp.ui.study]'s LeeChip, drawn here so the

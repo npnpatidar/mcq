@@ -11,10 +11,12 @@
 
     <!-- कारण वाले लेबल की सरल भाषा में व्याख्या: हर लेबल का मतलब क्या है।
          पढ़ाई स्क्रीन पर दिखने वाले वही लेबल नाम इस्तेमाल किए गए हैं। -->
-    <string name="demo_why_this_card_body">पढ़ाई अब प्रश्न के ऊपर एक छोटा लेबल दिखाता है, जिससे पता चलता है कि यह कार्ड अभी क्यों आया। नया प्रश्न का मतलब है कि आपने इसे पहले नहीं देखा है। जल्द भुलाने की संभावना का मतलब है कि इसकी दोहराई करने का अच्छा समय है। सीखने का चरण का मतलब है कि यह कार्ड उस छोटे चरण में है जिस पर आप काम कर रहे हैं। आप बार-बार यही प्रश्न गलत कर रहे हैं का मतलब है कि यह कार्ड आपको बार-बार अटका रहा है, इसलिए इस पर थोड़ा ज़्यादा ध्यान दें। यह लेबल उस कार्ड पर आपकी पिछली कोशिशों के हिसाब से दिखता है, अंदाज़े से नहीं।</string>
+    <string name="demo_why_this_card_body">पढ़ाई अब प्रश्न के ऊपर एक छोटा लेबल दिखाता है, जिससे पता चलता है कि यह कार्ड अभी क्यों आया। नया प्रश्न का मतलब है कि आपने इसे पहले नहीं देखा है। जल्द भुलाने की संभावना का मतलब है कि इसकी दोहराई करने का अच्छा समय है। सीखने का चरण का मतलब है कि यह कार्ड उस छोटे चरण में है जिस पर आप काम कर रहे हैं। गलत होने के बाद फिर सीखना का मतलब है कि यह कार्ड कुछ समय के लिए भूल गया था और फिर से सीखा जा रहा है। जो कार्ड बस अपने समय पर आया है, उस पर कोई लेबल नहीं दिखता। आप बार-बार यही प्रश्न गलत कर रहे हैं का मतलब है कि यह कार्ड आपको बार-बार अटका रहा है, इसलिए इस पर थोड़ा ज़्यादा ध्यान दें। यह लेबल उस कार्ड पर आपकी पिछली कोशिशों के हिसाब से दिखता है, अंदाज़े से नहीं।</string>
 
-    <!-- डेमो क्या दिखाता है, स्क्रीन रीडर के लिए: ऐनिमेशन खुद नहीं पढ़ा जाता। -->
-    <string name="demo_why_this_card_demo_description">सजीव डेमो: पढ़ाई स्क्रीन पर एक प्रश्न कार्ड दिख रहा है। प्रश्न के ऊपर वाला कारण लेबल बदलकर नया प्रश्न, फिर जल्द भुलाने की संभावना, फिर सीखने का चरण, फिर आप बार-बार यही प्रश्न गलत कर रहे हैं दिखाता है, ताकि आप देख सकें कि पढ़ाई कार्ड आने का कारण कैसे बताता है।</string>
+    <!-- डेमो क्या दिखाता है, स्क्रीन रीडर के लिए: ऐनिमेशन खुद नहीं पढ़ा जाता।
+         लेबल टैप नहीं होते; उँगली हर कार्ड पर उसके लेबल की ओर सिर्फ़ इशारा
+         करती है। -->
+    <string name="demo_why_this_card_demo_description">सजीव डेमो: पढ़ाई स्क्रीन पर हर कारण के लिए एक अलग प्रश्न कार्ड दिखता है। उँगली हर प्रश्न के ऊपर वाले लेबल की ओर बारी-बारी से इशारा करती है — नया प्रश्न, फिर जल्द भुलाने की संभावना, फिर सीखने का चरण, फिर गलत होने के बाद फिर सीखना, फिर बिना लेबल वाला समय पर आया कार्ड, फिर आप बार-बार यही प्रश्न गलत कर रहे हैं — ताकि आप देख सकें कि पढ़ाई कार्ड आने का कारण कैसे बताता है। लेबल टैप नहीं किए जा सकते; हर कार्ड बस दिखाया जाता है।</string>
 
     <!-- डेमो का नमूना प्रश्न, बंडल किए गए सैंपल पेपर (sample_paper.json: q-sci-1)
          से लिया गया, ताकि डेमो पहचाना जा सके। -->
@@ -30,4 +32,40 @@
     <string name="demo_why_this_card_option_b">द्रव अपना आयतन बनाए रखता है, लेकिन अपने पात्र का आकार ले लेता है।</string>
     <string name="demo_why_this_card_option_c">ठोस का आकार और आयतन, दोनों निश्चित होते हैं।</string>
     <string name="demo_why_this_card_option_d">तीनों अवस्थाएँ एक समान सीमा तक संपीड्य हैं।</string>
+
+    <!-- ख़तरे वाला कार्ड: दोहराई का समय आ गया कार्ड, जिसके जल्द भूलने की
+         संभावना है। -->
+    <string name="demo_why_this_card_risk_question">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+    <string name="demo_why_this_card_risk_option_a">शुक्र</string>
+    <string name="demo_why_this_card_risk_option_b">मंगल</string>
+    <string name="demo_why_this_card_risk_option_c">बृहस्पति</string>
+    <string name="demo_why_this_card_risk_option_d">शनि</string>
+
+    <!-- सीखने के चरण वाला कार्ड: पहली बार देखा जा रहा छोटा चरण। -->
+    <string name="demo_why_this_card_learning_question">बल की SI इकाई क्या है?</string>
+    <string name="demo_why_this_card_learning_option_a">जूल</string>
+    <string name="demo_why_this_card_learning_option_b">न्यूटन</string>
+    <string name="demo_why_this_card_learning_option_c">वाट</string>
+    <string name="demo_why_this_card_learning_option_d">पास्कल</string>
+
+    <!-- फिर सीखने वाला कार्ड: गलत होने के बाद संभल रहा कार्ड। -->
+    <string name="demo_why_this_card_relearning_question">हरी वनस्पतियाँ प्रकाश-संश्लेषण के लिए कौन-सी गैस लेती हैं?</string>
+    <string name="demo_why_this_card_relearning_option_a">ऑक्सीजन</string>
+    <string name="demo_why_this_card_relearning_option_b">कार्बन डाइऑक्साइड</string>
+    <string name="demo_why_this_card_relearning_option_c">नाइट्रोजन</string>
+    <string name="demo_why_this_card_relearning_option_d">हाइड्रोजन</string>
+
+    <!-- बस समय पर आया कार्ड: इस प्रश्न के ऊपर कोई कारण लेबल नहीं दिखता। -->
+    <string name="demo_why_this_card_due_question">15 + 27 कितना होता है?</string>
+    <string name="demo_why_this_card_due_option_a">32</string>
+    <string name="demo_why_this_card_due_option_b">42</string>
+    <string name="demo_why_this_card_due_option_c">52</string>
+    <string name="demo_why_this_card_due_option_d">62</string>
+
+    <!-- कठिन कार्ड, बंडल किए गए सैंपल पेपर (q-math-3) से लिया गया। -->
+    <string name="demo_why_this_card_tricky_question">एक कार 4 घंटे में 240 km और फिर 2 घंटे में 150 km तय करती है। पूरी यात्रा की औसत चाल क्या है?</string>
+    <string name="demo_why_this_card_tricky_option_a">60 km/h</string>
+    <string name="demo_why_this_card_tricky_option_b">65 km/h</string>
+    <string name="demo_why_this_card_tricky_option_c">70 km/h</string>
+    <string name="demo_why_this_card_tricky_option_d">75 km/h</string>
 </resources>

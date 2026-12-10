@@ -47,9 +47,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.CardState
+import com.mcqapp.domain.DayBoundary
 import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.FsrsScheduler
 import com.mcqapp.domain.ReviewGrade
 import com.mcqapp.domain.Study
+import com.mcqapp.util.IntervalFormat
 import com.mcqapp.ui.study.OptionMark
 import com.mcqapp.ui.study.studyGradeLabelRes
 import com.mcqapp.ui.study.studyDwellBandRes
@@ -81,6 +85,23 @@ private val DEMO_OPTIONS = listOf(
 )
 
 /**
+ * The named demo card state the result's "Next in ..." interval is computed
+ * from: q-sci-1, never studied, previewed at the shared fixed study-day
+ * boundary (FlashcardRevealDemo). The real result interval is
+ * `Study.previewDelays(...)[grade]` for the card on screen
+ * (StudyViewModel.kt:1344-1352), so the scene computes the Good delay the
+ * same way instead of inventing a day count.
+ */
+private val DEMO_CARD_STATE = CardState(questionId = "q-sci-1")
+
+private val demoGoodDelayMs: Long =
+    Study.previewDelays(
+        FsrsScheduler(zone = DayBoundary.utc()),
+        DEMO_CARD_STATE,
+        DEMO_GRADE_PREVIEW_NOW_MS
+    )[ReviewGrade.GOOD] ?: 0L
+
+/**
  * The simplified Answer + Check flow, played as a scene a script loops through.
  *
  * This is drawn as the main Study screen (top bar, session stats, question
@@ -100,6 +121,9 @@ private val DEMO_OPTIONS = listOf(
 internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The question/result body scrolls like the real Study body; the footer
+    // (Guess row + Check, then Change grade + Next) stays fixed below it.
+    val bodyScroll = remember { DemoScroll() }
     // The options the learner has picked, whether Check has been tapped, and
     // how many cards this sitting has reviewed so far.
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -116,6 +140,7 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
             selected = setOf("B", "C")
             checked = true
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -125,15 +150,19 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
             selected = emptySet()
             checked = false
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(1100)
-            // 1. Pick option B.
+            // 1. Pick option B. The row can sit below the body's fold at a
+            // short stage height, so scroll it into view before tapping.
+            bodyScroll.scrollToTarget(targets, TARGET_OPTION_B)
             finger.show(targets.center(TARGET_OPTION_B) + Offset(0f, 180f))
             finger.moveTo(targets.center(TARGET_OPTION_B))
             finger.tap()
             selected = setOf("B")
             delay(900)
             // 2. Pick option C as well (this question needs both).
+            bodyScroll.scrollToTarget(targets, TARGET_OPTION_C)
             finger.moveTo(targets.center(TARGET_OPTION_C))
             finger.tap()
             selected = setOf("B", "C")
@@ -164,25 +193,25 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            StudyTopBar()
-            SessionStatsRow(reviewed = reviewed)
+            StudyTopBar(reviewed = reviewed)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .viewport(bodyScroll)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 QuestionCard(selected = selected, checked = checked, targets = targets)
-                Spacer(Modifier.height(10.dp))
                 if (checked) {
+                    Spacer(Modifier.height(10.dp))
                     ResultCard()
                 }
-                Spacer(Modifier.weight(1f))
-                ActionArea(
-                    checked = checked,
-                    targets = targets
-                )
             }
+            ActionArea(
+                checked = checked,
+                targets = targets,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
         }
         finger.Draw()
     }
@@ -190,58 +219,54 @@ internal fun StudyCheckDemo(active: Boolean, modifier: Modifier = Modifier) {
 
 /** The study top bar: back, paper title + scope, card actions, bookmark, Done. */
 @Composable
-private fun StudyTopBar(modifier: Modifier = Modifier) {
+private fun StudyTopBar(reviewed: Int, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 2.dp,
         modifier = modifier
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                modifier = Modifier.padding(10.dp).size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.demo_study_check_paper_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    modifier = Modifier.padding(10.dp).size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
-                // The scope label the real Study header draws: the Study
-                // screen's own of_scope_whole copy ("Whole paper"), not
-                // Browse's category-filter chip.
-                Text(
-                    text = stringResource(R.string.of_scope_whole),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.demo_study_check_paper_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // No scope line: this is a whole-paper sitting, and the
+                    // real header draws no second line for one
+                    // (StudyScreen.kt:1125-1140, ScopeLabel.WholePaper -> "").
+                }
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.suspend_card_actions),
+                    modifier = Modifier.padding(10.dp).size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Icon(
+                    imageVector = Icons.Default.BookmarkBorder,
+                    contentDescription = stringResource(R.string.bookmark_question),
+                    modifier = Modifier.padding(10.dp).size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.done_for_now))
+                }
             }
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = stringResource(R.string.suspend_card_actions),
-                modifier = Modifier.padding(10.dp).size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Icon(
-                imageVector = Icons.Default.BookmarkBorder,
-                contentDescription = stringResource(R.string.bookmark_question),
-                modifier = Modifier.padding(10.dp).size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(onClick = {}) {
-                Text(stringResource(R.string.done_for_now))
-            }
+            SessionStatsRow(reviewed = reviewed)
         }
     }
 }
@@ -317,7 +342,7 @@ private fun SessionStatsRow(reviewed: Int, modifier: Modifier = Modifier) {
                     stringResource(R.string.r2_study_pause),
                     bandLabel
                 ),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = clockColor
             )
         }
@@ -339,8 +364,7 @@ private fun QuestionCard(
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = stringResource(R.string.demo_study_check_question),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.bodyLarge
             )
             // No "select all that apply" line: the Study card never draws one
             // (that copy belongs to the Test session screen).
@@ -507,7 +531,7 @@ private fun ResultCard(modifier: Modifier = Modifier) {
             Text(
                 stringResource(
                     R.string.study_next_in,
-                    stringResource(R.string.demo_study_check_next_in_sample)
+                    IntervalFormat.format(demoGoodDelayMs)
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

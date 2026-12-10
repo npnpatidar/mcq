@@ -12,7 +12,7 @@
     <!-- Plain-language copy for the break reminder: after a study stretch on the
          main Study screen, Study suggests a break, and taking it pauses the
          sitting until you resume. -->
-    <string name="demo_break_reminder_body">While you study, the main Study screen keeps track of how many cards you have reviewed. After 10 cards in a row, a break reminder appears right there. Tap Take a break to pause the sitting and both clocks, or Dismiss to keep going. When you are ready, tap Resume to continue where you left off.</string>
+    <string name="demo_break_reminder_body">While you study, the main Study screen keeps track of how many cards you have reviewed. After every 10 cards you\'ve reviewed, a break reminder appears right there. Tap Take a break to pause the sitting and both clocks, or Dismiss to keep going. When you are ready, tap Resume to continue where you left off.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->

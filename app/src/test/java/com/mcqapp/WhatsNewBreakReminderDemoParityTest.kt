@@ -188,6 +188,56 @@ class WhatsNewBreakReminderDemoParityTest {
         )
     }
 
+    /**
+     * On a break the footer controls stand down enabled-looking no longer:
+     * Check and the Guess switch are disabled while on break, the inert
+     * Guess row sits above Check in the fixed Simplified footer, the card
+     * body scrolls through the kit viewport, and the header icons ride
+     * 48 dp targets like the real IconButtons.
+     */
+    @Test
+    fun theFooterStandsDownOnBreakAndTheBodyScrolls() {
+        val scene = source()
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+        assertTrue(scene.contains("Icons.Filled.Casino"))
+        assertTrue(
+            "Check must be disabled on break, like the real button",
+            scene.contains("enabled = !onBreak")
+        )
+        val footer = scene.substringAfter("private fun StudyQuestionCard(")
+        assertTrue(
+            "the footer switch must stand down on break too",
+            footer.contains("enabled = !onBreak")
+        )
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        // The header icons ride 48 dp boxes, back/overflow/bookmark alike.
+        val header = scene.substringAfter("private fun StudyHeader(")
+            .substringBefore("private fun StudyQuestionCard(")
+        val boxes = Regex("""Modifier\.size\(48\.dp\)""").findAll(header).count()
+        assertTrue("the header must draw three 48 dp icon boxes (was $boxes)", boxes >= 3)
+    }
+
+    @Test
+    fun theBodyCopyStatesTheEveryTenRuleInBothLocales() {
+        val en = res("values/strings_demo_break_reminder.xml")
+        val hi = res("values-hi/strings_demo_break_reminder_hi.xml")
+        val enBody = Regex("""<string name="demo_break_reminder_body">([^<]*)</string>""")
+            .find(en)?.groupValues?.get(1).orEmpty()
+        val hiBody = Regex("""<string name="demo_break_reminder_body">([^<]*)</string>""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertTrue(
+            "the English body must say every 10 cards reviewed",
+            enBody.replace("\\'", "'").contains("After every 10 cards you've reviewed")
+        )
+        assertFalse("the old in-a-row wording must be gone", enBody.contains("in a row"))
+        assertTrue("the Hindi body must state the every-ten rule", hiBody.contains("हर 10 कार्ड"))
+        assertFalse("the old consecutive wording must be gone", hiBody.contains("लगातार 10"))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnglishHindiKeys() {
         val en = stringNames(res("values/strings_demo_break_reminder.xml"))

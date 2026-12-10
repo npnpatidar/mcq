@@ -139,4 +139,77 @@ class WhatsNewFlashcardRevealDemoParityTest {
         assertFalse("a preview must not carry a \"<\" prefix", scene.contains("\"<1m\""))
         assertFalse("previews must not be bare literals", scene.contains("preview = \"2d\""))
     }
+
+    /**
+     * The previews are computed once from a named new-card state via
+     * `Study.previewDelays` at a fixed study-day boundary, and GradeIntervalsDemo
+     * reads that same shared set: the two demos show the same SI-force card, so
+     * they can never again disagree about its Hard/Good/Easy previews. The old
+     * day literals (10m/2d/4d/7d here, 10m/2d/5d/12d there) are gone.
+     */
+    @Test
+    fun thePreviewsComeFromTheOneSharedComputedSet() {
+        val scene = source("FlashcardRevealDemo.kt")
+        val intervals = source("GradeIntervalsDemo.kt")
+        assertTrue(
+            "the set must be computed by Study.previewDelays",
+            scene.contains("Study.previewDelays(")
+        )
+        assertTrue(
+            "the set must be for the named demo card state",
+            scene.contains("DEMO_GRADE_PREVIEW_CARD_STATE") &&
+                scene.contains("CardState(questionId = \"q-fc-table\")")
+        )
+        for (grade in listOf("AGAIN", "HARD", "GOOD", "EASY")) {
+            val read = "demoGradePreviewDelays.getValue(ReviewGrade.$grade)"
+            assertTrue("this demo must read the shared $grade delay", scene.contains(read))
+            assertTrue("grade_intervals must read the same shared $grade delay", intervals.contains(read))
+        }
+        // No invented day literals survive in either scene.
+        for (literal in listOf(
+            "IntervalFormat.format(10 *", "IntervalFormat.format(2 *",
+            "IntervalFormat.format(4 *", "IntervalFormat.format(5 *",
+            "IntervalFormat.format(7 *", "IntervalFormat.format(12 *"
+        )) {
+            assertFalse("no invented preview literal may remain: $literal", scene.contains(literal))
+            assertFalse("no invented preview literal may remain: $literal", intervals.contains(literal))
+        }
+    }
+
+    /**
+     * The revealed heading and answer wear the real styles (plain labelMedium
+     * heading, bodyLarge answer in the default colour), neither stem nor
+     * answer is capped with an ellipsis, and the card body is a DemoScroll
+     * viewport bounded by its weight, with the footer fixed below it.
+     */
+    @Test
+    fun theRevealedCardUsesRealStylesAndAScrollingBody() {
+        val scene = source("FlashcardRevealDemo.kt")
+        val revealed = scene.substringAfter("R.string.r2_study_answer_heading")
+            .substringBefore("DemoGradeButton(")
+        assertTrue("the answer must be bodyLarge", revealed.contains("MaterialTheme.typography.bodyLarge"))
+        assertFalse("the heading must not be bolded", revealed.contains("FontWeight.SemiBold"))
+        assertFalse("the heading must not be primary-coloured", revealed.contains("colorScheme.primary"))
+        assertFalse("the answer must not be the variant colour", revealed.contains("onSurfaceVariant"))
+        assertFalse("the question must not be line-capped", scene.contains("maxLines = 4"))
+        assertFalse("the answer must not be line-capped", scene.contains("maxLines = 3"))
+        assertTrue(
+            "the card body must be a DemoScroll viewport",
+            scene.contains("val bodyScroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(bodyScroll)")
+        )
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+    }
+
+    @Test
+    fun theHindiBodyDoesNotLeaveEnglishControlNames() {
+        val hi = res("values-hi/strings_demo_flashcard_reveal_hi.xml")
+        val body = Regex("""<string name="demo_flashcard_reveal_body">([^<]*)</string>""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertTrue("the Hindi body must name guessing in Hindi", body.contains("अनुमान"))
+        assertTrue("the Hindi body must name check in Hindi", body.contains("जाँच"))
+        assertFalse("the Hindi body must not leave Guess in Latin", body.contains("Guess"))
+        assertFalse("the Hindi body must not leave Check in Latin", body.contains("Check"))
+    }
 }

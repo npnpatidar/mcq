@@ -131,6 +131,64 @@ class WhatsNewSessionSummaryDemoParityTest {
         )
     }
 
+    /**
+     * The finished frame carries the real back-only bar above a scrolling
+     * summary body with the real summary's padding and text styles, and the
+     * script scrolls Study again into view before pointing at it.
+     */
+    @Test
+    fun theSummaryFrameHasTheBackBarAndScrolls() {
+        val scene = source("SessionSummaryDemo.kt")
+        val summary = scene.substringAfter("private fun SummaryFrame(")
+        assertTrue(
+            "the summary must draw the back-only bar",
+            scene.contains("private fun BackOnlyBar(") && summary.contains("BackOnlyBar()")
+        )
+        val bar = scene.substringAfter("private fun BackOnlyBar(")
+            .substringBefore("private fun SummaryFrame(")
+        assertTrue(
+            "the back bar must draw the real back arrow",
+            bar.contains("Icons.AutoMirrored.Filled.ArrowBack") &&
+                bar.contains("contentDescription = stringResource(R.string.back)")
+        )
+        assertTrue(scene.contains("val summaryScroll = remember { DemoScroll() }"))
+        assertTrue(summary.contains(".viewport(scroll)"))
+        assertTrue(scene.contains("val progressScroll = remember { DemoScroll() }"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        // Real summary padding and styles, not the old 16/12 bodyLarge frame.
+        assertTrue("the summary must pad by the real 24 dp", summary.contains(".padding(24.dp)"))
+        assertTrue(
+            "the summary line must be bodyMedium",
+            summary.contains("study_session_summary, 8, 2, 6") &&
+                summary.contains("MaterialTheme.typography.bodyMedium")
+        )
+        assertFalse(
+            "the old summary padding must be gone",
+            summary.contains("padding(horizontal = 16.dp, vertical = 12.dp)")
+        )
+        // The script scrolls to Study again before re-reading its centre.
+        val scroll = scene.indexOf("scrollToTarget(targets, TARGET_STUDY_AGAIN)")
+        val tap = scene.indexOf("targets.center(TARGET_STUDY_AGAIN)", scroll)
+        assertTrue(
+            "the script must scroll to Study again before pointing at it",
+            scroll >= 0 && tap > scroll
+        )
+        // Type drift fixed in the in-progress frame.
+        val clockLine = scene.substringAfter("R.string.r2_study_clock_state").take(300)
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            clockLine.contains("MaterialTheme.typography.labelMedium")
+        )
+        val question = scene.substringAfter("demo_session_summary_question").take(220)
+        assertFalse("the question must not be SemiBold", question.contains("FontWeight.SemiBold"))
+        // The footer mode is stated, not implied.
+        assertTrue(
+            "the scene must state it draws Classic mode in progress",
+            scene.contains("drawn in Classic mode")
+        )
+    }
+
     @Test
     fun theDemoStringsArePairedOneForOne() {
         val en = stringNames(res("values/strings_demo_session_summary.xml"))

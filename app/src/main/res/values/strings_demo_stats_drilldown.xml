@@ -35,4 +35,12 @@
 
     <!-- Caption under the one history row the sheet draws. -->
     <string name="demo_stats_drilldown_one_review_shown">One review shown — the sheet lists them all in the app.</string>
+
+    <!-- The Again KPI delta, formatted like the real Progress tab's signed
+         points (ProgressSection.signedPoints: "+N pts"). There is no real
+         resource for that abbreviation — the localised points resource
+         (stats_honest_headline_points) reads "points" in English — so this
+         demo carries its own format and the parity test pins it to the real
+         sources. Rendering "+2" through it keeps the drawn "+2 pts". -->
+    <string name="demo_stats_drilldown_again_delta">%1$s pts</string>
 </resources>

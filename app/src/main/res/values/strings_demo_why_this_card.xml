@@ -46,7 +46,7 @@
     <!-- The learning-step card: a first-exposure card in its short-term step. -->
     <string name="demo_why_this_card_learning_question">What is the SI unit of force?</string>
     <string name="demo_why_this_card_learning_option_a">Joule</string>
-    <string name="demo_why_this_card_learning_option_b">Newtown</string>
+    <string name="demo_why_this_card_learning_option_b">Newton</string>
     <string name="demo_why_this_card_learning_option_c">Watt</string>
     <string name="demo_why_this_card_learning_option_d">Pascal</string>
 

@@ -167,6 +167,31 @@ class WhatsNewWhyThisCardDemoParityTest {
         assertTrue(hi.contains("लेबल टैप नहीं"))
     }
 
+    /**
+     * The learning-step montage card is the bundled simple-questions sample
+     * ("What is the SI unit of force?" — Joule / Newton / Watt / Pascal), so
+     * option B is the unit's name, Newton. The misspelling "Newtown" must not
+     * come back in either locale; Hindi न्यूटन already spells it correctly.
+     */
+    @Test
+    fun theLearningCardSpellsNewtonCorrectly() {
+        val en = File("src/main/res/values/strings_demo_why_this_card.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_why_this_card_hi.xml").readText()
+        val optionB = Regex("""name="demo_why_this_card_learning_option_b">([^<]*)<""")
+        assertEquals(
+            "the English learning option must be Newton, as in simple_questions.json",
+            "Newton",
+            optionB.find(en)?.groupValues?.get(1)
+        )
+        assertEquals(
+            "the Hindi learning option must be न्यूटन",
+            "न्यूटन",
+            optionB.find(hi)?.groupValues?.get(1)
+        )
+        assertFalse("the Newtown misspelling must not return", en.contains("Newtown"))
+        assertFalse("the Newtown misspelling must not return", hi.contains("Newtown"))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_why_this_card.xml")

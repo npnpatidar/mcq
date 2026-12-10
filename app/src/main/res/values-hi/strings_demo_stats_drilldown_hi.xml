@@ -33,4 +33,11 @@
 
     <!-- शीट में दिखती एक इतिहास पंक्ति के नीचे का विवरण। -->
     <string name="demo_stats_drilldown_one_review_shown">एक समीक्षा दिखती है — ऐप में शीट सभी दिखाती है।</string>
+
+    <!-- Again KPI का अंतर, असली Progress टैब के signed points की तरह
+         ("%1$s pts")। उस संक्षेप के लिए कोई असली resource नहीं है — स्थानीय
+         points resource (stats_honest_headline_points) हिन्दी में वही
+         "%1$s अंक" देता है — इसलिए डेमो अपना format रखता है और parity test
+         उसे असली स्रोतों से पिन करता है। "+2" डालने पर "+2 अंक" दिखता है। -->
+    <string name="demo_stats_drilldown_again_delta">%1$s अंक</string>
 </resources>

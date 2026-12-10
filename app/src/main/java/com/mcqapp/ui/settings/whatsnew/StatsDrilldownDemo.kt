@@ -388,7 +388,7 @@ private fun ProgressPreview(scroll: DemoScroll) {
                 KpiTile(
                     label = stringResource(R.string.stats_progress_again),
                     value = "12%",
-                    delta = "+2 pts",
+                    delta = stringResource(R.string.demo_stats_drilldown_again_delta, "+2"),
                     modifier = Modifier.weight(1f)
                 )
                 KpiTile(

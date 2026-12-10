@@ -747,8 +747,11 @@ private fun ImportPreviewFakeScreen(
                         // "Import ${totalQuestionCount} questions"
                         // (ImportViewModel.kt:414): here, "Import 240
                         // questions", matching the large-bank notice above.
-                        stringResource(
-                            R.string.demo_import_preview_button_label,
+                        // Drawn through the demo plurals, so the count
+                        // selects the quantity; 240 takes "other".
+                        pluralStringResource(
+                            R.plurals.demo_import_preview_button_label,
+                            TOTAL_QUESTIONS,
                             TOTAL_QUESTIONS
                         )
                     }

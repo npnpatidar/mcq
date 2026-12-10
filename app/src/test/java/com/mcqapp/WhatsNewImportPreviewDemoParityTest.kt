@@ -83,23 +83,28 @@ class WhatsNewImportPreviewDemoParityTest {
      * ImportViewModel.kt:414) and the report counts all describe the same
      * file. The old scene combined the 240 notice with an "Import 1 new
      * question" button, a combination the real screen can never show.
+     *
+     * The label is a demo `<plurals>`, not a `<string>`: a "%1$d followed by
+     * words" string trips lint's PluralsCandidate, and quantity selection
+     * keeps the drawn text at 240 ("other") exactly as the old string read,
+     * with a correct singular under "one" for completeness.
      */
     @Test
     fun theImportButtonLabelMatchesTheTruncatedBankNotice() {
         val scene = source()
         assertTrue(
-            "the button label must be the real truncated shape with the total count",
-            scene.contains("R.string.demo_import_preview_button_label") &&
+            "the button label must be the demo plurals with the total count",
+            scene.contains("R.plurals.demo_import_preview_button_label") &&
                 scene.contains("TOTAL_QUESTIONS")
         )
         assertFalse(
-            "the old new-question-count button label must not return",
-            scene.contains("R.plurals.demo_import_preview_button_label")
+            "the old <string> button label must not return (PluralsCandidate)",
+            scene.contains("R.string.demo_import_preview_button_label")
         )
         assertEquals(
             "the one pinned Import button must draw the label once",
             1,
-            Regex("""R\.string\.demo_import_preview_button_label,\s*TOTAL_QUESTIONS""")
+            Regex("""R\.plurals\.demo_import_preview_button_label,\s*TOTAL_QUESTIONS,\s*TOTAL_QUESTIONS""")
                 .findAll(scene).count()
         )
         assertTrue(
@@ -114,18 +119,27 @@ class WhatsNewImportPreviewDemoParityTest {
         )
         val en = File("src/main/res/values/strings_demo_import_preview.xml").readText()
         val hi = File("src/main/res/values-hi/strings_demo_import_preview_hi.xml").readText()
+        val enPlurals = pluralBodies("src/main/res/values/strings_demo_import_preview.xml")
+        val hiPlurals = pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml")
+        val enBody = enPlurals["demo_import_preview_button_label"] ?: ""
+        val hiBody = hiPlurals["demo_import_preview_button_label"] ?: ""
         assertTrue(
-            "the English label must read: Import %1\$d questions",
-            en.contains(">Import %1\$d questions<")
+            "the English 'other' item must read: Import %1\$d questions (the drawn 240 text)",
+            enBody.contains("quantity=\"other\">Import %1\$d questions<")
         )
         assertTrue(
-            "the Hindi label must carry the count format argument",
-            hi.contains(">%1\$d प्रश्न इम्पोर्ट करें<")
+            "the English 'one' item must read: Import %1\$d question",
+            enBody.contains("quantity=\"one\">Import %1\$d question<")
         )
         assertTrue(
-            "neither locale may keep the old plural button label",
-            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").isEmpty() &&
-                pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").isEmpty()
+            "the Hindi 'one' and 'other' items must carry the count format argument",
+            hiBody.contains("quantity=\"one\">%1\$d प्रश्न इम्पोर्ट करें<") &&
+                hiBody.contains("quantity=\"other\">%1\$d प्रश्न इम्पोर्ट करें<")
+        )
+        assertFalse(
+            "neither locale may keep the old <string> button label",
+            en.contains("<string name=\"demo_import_preview_button_label\"") ||
+                hi.contains("<string name=\"demo_import_preview_button_label\"")
         )
     }
 
@@ -309,24 +323,52 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_option_new_c",
             "demo_import_preview_option_new_d",
             "demo_import_preview_question_duplicate",
-            "demo_import_preview_option_duplicate_a",
-            "demo_import_preview_option_duplicate_b",
-            "demo_import_preview_option_duplicate_c",
-            "demo_import_preview_option_duplicate_d",
             "demo_import_preview_flashcard_back",
-            "demo_import_preview_button_label",
             "demo_import_preview_button_importing"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
-        // The truncated button label has no plural distinction (the real
-        // Kotlin-built label has none either), so neither locale may waste
-        // a plurals entry on it — pinned by
-        // theImportButtonLabelMatchesTheTruncatedBankNotice.
-        assertTrue(
-            "neither locale may declare demo plurals for the truncated label",
-            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").isEmpty() &&
-                pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").isEmpty()
+        // The button label is a <plurals>, not a <string> (PluralsCandidate):
+        // exactly that one plurals, with one+other in both locales. It sits
+        // in R.plurals, so the <string> key sets above rightly omit it.
+        val enPlurals = pluralBodies("src/main/res/values/strings_demo_import_preview.xml")
+        val hiPlurals = pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml")
+        assertEquals(
+            "English plurals must be exactly the button label",
+            setOf("demo_import_preview_button_label"),
+            enPlurals.keys
+        )
+        assertEquals(
+            "Hindi plurals must mirror the English plurals one-for-one",
+            enPlurals.keys,
+            hiPlurals.keys
+        )
+        val enButtonBody = enPlurals["demo_import_preview_button_label"] ?: ""
+        val hiButtonBody = hiPlurals["demo_import_preview_button_label"] ?: ""
+        listOf("one", "other").forEach { quantity ->
+            assertTrue(
+                "the English button plurals must carry quantity=$quantity",
+                enButtonBody.contains("quantity=\"$quantity\"")
+            )
+            assertTrue(
+                "the Hindi button plurals must carry quantity=$quantity",
+                hiButtonBody.contains("quantity=\"$quantity\"")
+            )
+        }
+        assertFalse(
+            "neither locale may declare the button label as a <string>",
+            en.contains("demo_import_preview_button_label") ||
+                hi.contains("demo_import_preview_button_label")
+        )
+        // The duplicate row is a zero-option flashcard, so its four option
+        // strings were declared but never drawn (UnusedResources): they
+        // stay deleted from both locales. The drawn flashcard back stays.
+        val enText = File("src/main/res/values/strings_demo_import_preview.xml").readText()
+        val hiText = File("src/main/res/values-hi/strings_demo_import_preview_hi.xml").readText()
+        assertFalse(
+            "neither locale may bring back the unused duplicate options",
+            enText.contains("demo_import_preview_option_duplicate") ||
+                hiText.contains("demo_import_preview_option_duplicate")
         )
         // The invented category-count meta strings are gone in both locales
         // (IP-7): card summaries are built from the real terms instead.
@@ -370,6 +412,17 @@ class WhatsNewImportPreviewDemoParityTest {
         assertFalse(
             "the card copy must not invent a new badge",
             body.contains("badges such as new")
+        )
+        // The zero-option duplicate row draws no options, so the four
+        // demo_import_preview_option_duplicate_* strings are dead
+        // (UnusedResources) and stay deleted from the scene and the file.
+        assertFalse(
+            "the duplicate options must not be drawn by the scene",
+            scene.contains("demo_import_preview_option_duplicate")
+        )
+        assertFalse(
+            "the duplicate option strings must stay deleted from the English file",
+            body.contains("demo_import_preview_option_duplicate")
         )
         // The report: whole-import counts led by the new-papers line, in a
         // bounded scrolling slot under a headlineSmall title, with centred

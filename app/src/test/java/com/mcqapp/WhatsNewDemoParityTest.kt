@@ -540,7 +540,9 @@ class WhatsNewDemoParityTest {
 
     /**
      * One demo, one string pair: no `demo_*` name is declared in two demos'
-     * files, so a scene that reads another demo's string cannot hide.
+     * files, so a scene that reads another demo's string cannot hide. The
+     * same assertion runs over the Hindi files, so a duplicate Hindi
+     * declaration cannot hide either.
      */
     @Test
     fun noDemoStringNameIsDeclaredInAnotherDemosFile() {
@@ -557,6 +559,21 @@ class WhatsNewDemoParityTest {
                     declaredIn == null
                 )
                 owner[name] = file.name
+            }
+        }
+        val hindiFiles = (valuesHiDir.listFiles() ?: emptyArray())
+            .filter { it.name.startsWith("strings_demo_") && it.name.endsWith(".xml") }
+            .sortedBy { it.name }
+        assertEquals("one Hindi demo string file per card", registryCards().size, hindiFiles.size)
+        val hindiOwner = HashMap<String, String>()
+        hindiFiles.forEach { file ->
+            stringNamesIn(valuesHiDir, file.name).forEach { name ->
+                val declaredIn = hindiOwner[name]
+                assertTrue(
+                    "$name is declared in both $declaredIn and ${file.name}",
+                    declaredIn == null
+                )
+                hindiOwner[name] = file.name
             }
         }
     }
@@ -760,9 +777,10 @@ class WhatsNewDemoParityTest {
      * for `scrollToTarget`.
      *
      * The per-scene half — that every `verticalScroll(` site in a scene goes
-     * through `DemoScroll` and its script scrolls before tapping — is
-     * deferred to the per-demo parity tests, which own each scene's scroll
-     * region; this shared guard pins only the scaffold claims above. The
+     * through `DemoScroll` — is pinned by
+     * [everySceneScrollsOnlyThroughTheKitViewport] below; this shared guard
+     * pins only the scaffold claims above, and the per-demo parity tests
+     * still own each scene's scroll-before-tapping. The
      * check is a source-level proxy — no Compose measurement is possible
      * here (the unit-test classpath has no `androidx.compose.ui.test`, and
      * Robolectric cannot run on this ARM64 host), so a rendered height stays
@@ -831,6 +849,26 @@ class WhatsNewDemoParityTest {
         )
     }
 
+    @Test
+    fun everySceneScrollsOnlyThroughTheKitViewport() {
+        // DemoKit is the one legitimate verticalScroll site (inside
+        // Modifier.viewport); sceneFiles() excludes it, so any bare
+        // .verticalScroll( in a scene is a scroll the script cannot drive.
+        // Horizontal chip/prose rows are exempt: they are not the region
+        // that scrolls on the real screen.
+        sceneFiles().forEach { file ->
+            assertFalse(
+                "${file.name} must scroll through DemoScroll.viewport, not a bare verticalScroll",
+                file.readText().contains(".verticalScroll(")
+            )
+        }
+        assertEquals(
+            "the kit viewport must be the one verticalScroll site",
+            1,
+            countOf(source("DemoKit.kt"), ".verticalScroll(scroll.state)")
+        )
+    }
+
     // ---- Cross-screen copy ---------------------------------------------------
 
     /**
@@ -873,7 +911,11 @@ class WhatsNewDemoParityTest {
             "ui/settings/AiSchemaScreen.kt",
             "ui/settings/SettingsScreen.kt",
             "ui/settings/AppearanceSection.kt",
-            "ui/settings/BackupDataSection.kt"
+            "ui/settings/BackupDataSection.kt",
+            // The Tests/Study section headers the scene draws are those
+            // sections' own titles (settings_section_tests/study).
+            "ui/settings/TestsSection.kt",
+            "ui/settings/StudySchedulerSection.kt"
         ),
         "appearance_settings" to listOf(
             "ui/settings/AppearanceSection.kt",
@@ -886,7 +928,12 @@ class WhatsNewDemoParityTest {
         ),
         "bookmark_browse" to listOf(
             "ui/browse/BrowseScreen.kt",
-            "ui/history/BookmarksScreen.kt"
+            "ui/history/BookmarksScreen.kt",
+            // The scene passes through the Library home and its drawer:
+            // the drawer header (menu) is LibraryDrawer's, and the Library
+            // top bar (mcq_app/open_menu) is LibraryScreen's.
+            "ui/library/LibraryDrawer.kt",
+            "ui/library/LibraryScreen.kt"
         ),
         "break_reminder" to listOf("ui/study/StudyScreen.kt"),
         "browse_search" to listOf("ui/browse/BrowseScreen.kt"),
@@ -894,7 +941,11 @@ class WhatsNewDemoParityTest {
         "card_type_switch" to listOf(
             "ui/editor/QuestionEditorScreen.kt",
             "ui/browse/BrowseScreen.kt",
-            "domain/Models.kt"
+            "domain/Models.kt",
+            // The editor embeds the block list, and its save-blocked hint
+            // is resolved by EditorViewModel and printed by that screen.
+            "ui/editor/BlockListEditor.kt",
+            "ui/editor/EditorViewModel.kt"
         ),
         "category_scope" to listOf("ui/browse/BrowseScreen.kt"),
         "create_paper" to listOf(
@@ -913,7 +964,13 @@ class WhatsNewDemoParityTest {
         "delete_undo" to listOf("ui/browse/BrowseScreen.kt"),
         "duplicate_merge" to listOf("ui/browse/BrowseScreen.kt"),
         "dwell_pause" to listOf("ui/study/StudyScreen.kt"),
-        "editor_queue" to listOf("ui/editor/QuestionEditorScreen.kt"),
+        "editor_queue" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            // The editor embeds the block list, and its blocked-move line
+            // is resolved by EditorViewModel and printed by that screen.
+            "ui/editor/BlockListEditor.kt",
+            "ui/editor/EditorViewModel.kt"
+        ),
         "export_paper" to listOf(
             "ui/library/LibraryScreen.kt",
             "ui/library/LibraryPaperCard.kt"
@@ -979,7 +1036,11 @@ class WhatsNewDemoParityTest {
             "ui/library/LibraryScreen.kt",
             "ui/library/LibraryDrawer.kt",
             "ui/library/LibraryPaperCard.kt",
-            "ui/editor/PassagesScreen.kt"
+            "ui/editor/PassagesScreen.kt",
+            // The new-passage form is the editor's block list, and its
+            // save-blocked hint is resolved by EditorViewModel.
+            "ui/editor/BlockListEditor.kt",
+            "ui/editor/EditorViewModel.kt"
         ),
         // Practice is a Test mode, and this scene is the Test practice screen
         // and nothing else, so it is held to TestSessionScreen.kt alone. Its
@@ -1052,7 +1113,13 @@ class WhatsNewDemoParityTest {
         "test_setup" to listOf("ui/library/TestSetupSheet.kt", "ui/test/TestSessionScreen.kt"),
         "timed_warning" to listOf("ui/test/TestSessionScreen.kt"),
         "tricky_drill" to listOf("ui/study/StudyScreen.kt"),
-        "unsaved_guard" to listOf("ui/editor/QuestionEditorScreen.kt"),
+        "unsaved_guard" to listOf(
+            "ui/editor/QuestionEditorScreen.kt",
+            // The editor embeds the block list, and its save-blocked hint
+            // is resolved by EditorViewModel and printed by that screen.
+            "ui/editor/BlockListEditor.kt",
+            "ui/editor/EditorViewModel.kt"
+        ),
         "welcome_chooser" to listOf(
             "ui/library/LibraryScreen.kt",
             "ui/library/LibraryPaperCard.kt",

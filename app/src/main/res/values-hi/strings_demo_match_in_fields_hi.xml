@@ -27,7 +27,7 @@
     <!-- जिस उत्तर में खोजा शब्द मिला और जो नमूना फ़्लैशकार्ड है। शब्द उत्तर में है और
          किसी और फ़ील्ड में नहीं, यही एक स्थिति है जिसमें असली स्क्रीन उत्तर का स्निपेट दिखाती है। -->
     <string name="demo_match_in_fields_flashcard_question">कठोर सीधे किसी विद्युत रूप में बदलने की प्रक्रिया का नाम लिखिए।</string>
-    <string name="demo_match_in_fields_flashcard_answer">उपगमन — states-of-matter बदलाव, जिसमें तरल पदार्थ छोड़कर कठोर सीधे गैस बन जाता है।</string>
+    <string name="demo_match_in_fields_flashcard_answer">उपगमन — states-of-matter बदलाव, जिसमें तरल पदार्थ छोड़कर कठो…</string>
 
     <string name="demo_match_in_fields_paper">विज्ञान — कक्षा 9</string>
 </resources>

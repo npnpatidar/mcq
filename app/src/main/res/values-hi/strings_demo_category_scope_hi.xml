@@ -16,4 +16,5 @@
     <string name="demo_category_scope_q2">इनमें से कौन-से रासायनिक समीकरण संतुलित हैं?</string>
     <string name="demo_category_scope_q3">तालिका का उपयोग करके बताइए: किस तत्व का परमाणु क्रमांक 17 है?</string>
     <string name="demo_category_scope_q4">कोशिका का कौन-सा भाग उसकी क्रियाओं को नियंत्रित करता है और आनुवंशिक पदार्थ रखता है?</string>
+    <string name="demo_category_scope_explanation">पानी के एक अणु में एक ऑक्सीजन परमाणु और दो हाइड्रोजन परमाणु होते हैं — कुल तीन परमाणु।</string>
 </resources>

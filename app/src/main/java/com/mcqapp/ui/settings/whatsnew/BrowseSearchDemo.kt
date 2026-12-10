@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
@@ -73,6 +74,9 @@ private const val TARGET_SEARCH = "search"
 /** The clear button inside the search field. */
 private const val TARGET_CLEAR = "clear"
 
+/** The first result row, scrolled into view before the script points at it. */
+private const val TARGET_FIRST_ROW = "first-row"
+
 /** The query the script types: it matches the water question and nothing else here. */
 private const val DEMO_QUERY = "water"
 
@@ -86,6 +90,7 @@ private data class BrowseSearchOption(val label: String, @StringRes val textRes:
 private data class DemoResult(
     val index: Int,
     @StringRes val textRes: Int,
+    @StringRes val explanationRes: Int,
     val matchesWater: Boolean,
     val options: List<BrowseSearchOption>
 )
@@ -94,6 +99,7 @@ private val DEMO_RESULTS = listOf(
     DemoResult(
         index = 1,
         textRes = R.string.demo_browse_search_card_other,
+        explanationRes = R.string.demo_browse_search_explanation_q1,
         matchesWater = false,
         options = listOf(
             BrowseSearchOption("A", R.string.demo_browse_search_q1_a, correct = false),
@@ -105,6 +111,7 @@ private val DEMO_RESULTS = listOf(
     DemoResult(
         index = 2,
         textRes = R.string.demo_browse_search_card_match,
+        explanationRes = R.string.demo_browse_search_explanation_q2,
         matchesWater = true,
         options = listOf(
             BrowseSearchOption("A", R.string.demo_browse_search_q2_a, correct = false),
@@ -137,9 +144,10 @@ private val DEMO_TAGS = listOf(
  *
  * The scene shows the idea, not a live Browse screen: the top bar, the field,
  * the filter panel and the result cards are drawn here, and the script changes
- * their state. The finger never dispatches a touch. A real search in Browse
- * waits a moment before it filters; the scene shows the typed word and the
- * narrowed result so the change is easy to follow.
+ * their state. The finger never dispatches a touch. Browse commits typed
+ * text to the list query only after a 300 ms debounce (BrowseScreen), so the
+ * scene holds the previous result set for that wait after the last
+ * keystroke — and after clearing — before the narrowed list replaces it.
  *
  * Everything is drawn from the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -152,6 +160,11 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var filtersExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // The query the list has committed to, lagging the field text by the real
+    // 300 ms debounce: the field shows each keystroke at once, the list only
+    // follows once typing pauses.
+    var committedQuery by remember { mutableStateOf("") }
+    val scroll = remember { DemoScroll() }
     // The filter panel's own starting state, as BrowseViewModel seeds it: the
     // search looks in the question text and the correct option only, no card
     // filter is applied (the empty set is "All") and no tag is ticked, so the
@@ -163,7 +176,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     // Tag match mode: false is the fresh default, "match any tag" (OR).
     var tagMatchAll by remember { mutableStateOf(false) }
 
-    val visible = if (query.isBlank()) DEMO_RESULTS else DEMO_RESULTS.filter { it.matchesWater }
+    val visible = if (committedQuery.isBlank()) DEMO_RESULTS else DEMO_RESULTS.filter { it.matchesWater }
 
     DemoLoop(
         active = active,
@@ -176,6 +189,7 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
             // instead of scaled down by the whole filter strip.
             filtersExpanded = false
             query = DEMO_QUERY
+            committedQuery = DEMO_QUERY
             matchFields = MatchField.Default
             cardFilters = emptySet()
             selectedTags = emptySet()
@@ -185,13 +199,15 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         script = {
             // One pass. The state is reset at the top so a restart of the loop
             // is identical to its first run: the normal Browse screen, full list
-            // visible, filters tucked away.
+            // visible, filters tucked away, and the list scrolled back to its top.
             filtersExpanded = false
             query = ""
+            committedQuery = ""
             matchFields = MatchField.Default
             cardFilters = emptySet()
             selectedTags = emptySet()
             tagMatchAll = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(1200)
             // 1. Open the filters beside the search field.
@@ -201,8 +217,9 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             filtersExpanded = true
             delay(1200)
-            // 2. Tap the search field and type a word. The list narrows to the
-            // question that contains it.
+            // 2. Tap the search field and type a word. The field shows each
+            // keystroke at once; the list keeps the old result set until the
+            // 300 ms debounce after the last keystroke commits the query.
             finger.moveTo(targets.center(TARGET_SEARCH))
             finger.tap()
             delay(350)
@@ -210,11 +227,27 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                 query = DEMO_QUERY.substring(0, i)
                 delay(180)
             }
-            delay(1600)
-            // 3. Clear the search. The full list comes back.
-            finger.moveTo(targets.center(TARGET_CLEAR))
+            delay(300)
+            committedQuery = query
+            delay(300)
+            // Point at the narrowed result, scrolling the list to it first so
+            // it sits in the viewport at every stage height.
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_FIRST_ROW)
+            delay(200)
+            finger.show(targets.center(TARGET_FIRST_ROW))
+            delay(1400)
+            finger.hide()
+            scroll.state.animateScrollTo(0)
+            delay(200)
+            // 3. Clear the search. The full list comes back, again only after
+            // the debounce commits the empty query.
+            finger.show(targets.center(TARGET_CLEAR))
+            delay(250)
             finger.tap()
             query = ""
+            delay(300)
+            committedQuery = ""
             delay(1400)
             finger.hide()
             delay(700)
@@ -231,6 +264,21 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                // The bulk action sits above the sticky search controls, as
+                // real Browse keeps it (between the top bar and the list,
+                // above the search field): it covers the whole result set,
+                // here the rows the current query shows, and hides itself
+                // when that set is empty.
+                MatchInBulkBookmarkActions(
+                    total = visible.size,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+
+                Spacer(Modifier.height(8.dp))
+
                 // The search row, kept above the results the way Browse keeps it
                 // sticky: the field takes the space, the filter toggle sits beside it.
                 Row(
@@ -263,127 +311,131 @@ internal fun BrowseSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
                 }
 
-                // The collapsible filter panel, shown only when expanded, in the
-                // real Browse order: the field-scope chips first, then the card
-                // filters, then the tag strip above the category scope. The
-                // search field above it stays visible either way.
-                if (filtersExpanded) {
-                    Spacer(Modifier.height(8.dp))
-                    // The field-scope chips, inside the panel like Browse. The
-                    // shared control carries no leading heading (the chips name
-                    // their own fields), starts at the fresh-search default, and
-                    // its All-six chip selects every field from any partial set.
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    ) {
-                        MatchInFilterChips(
-                            selected = matchFields,
-                            onToggle = { field ->
-                                matchFields = if (field in matchFields) {
-                                    matchFields - field
-                                } else {
-                                    matchFields + field
-                                }
-                            },
-                            onSelectAll = { matchFields = toggledAllSix(matchFields) }
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    // Card filters: multi-select OR, like Browse. Each ticked
-                    // chip adds its restriction and unticking removes it, so
-                    // chips can combine; the All chip is the reset, shown ticked
-                    // only while no restrictive filter is applied.
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        DrawnFilterChip(
-                            label = stringResource(R.string.r2_browse_filter_all),
-                            selected = cardFilters.isEmpty()
-                        )
-                        DrawnFilterChip(
-                            label = stringResource(R.string.r2_browse_filter_no_answer),
-                            selected = BrowseListFilter.NO_ANSWER in cardFilters
-                        )
-                        DrawnFilterChip(
-                            label = stringResource(R.string.r2_browse_filter_no_explanation),
-                            selected = BrowseListFilter.NO_EXPLANATION in cardFilters
-                        )
-                        DrawnFilterChip(
-                            label = stringResource(R.string.uncategorized),
-                            selected = BrowseListFilter.UNCATEGORIZED in cardFilters
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    // The tag strip, above the category scope like Browse: the
-                    // clear chip first, then (once at least two tags are ticked)
-                    // the any/all mode chip, then one chip per sample tag. No
-                    // tag is ticked here, so the strip starts unticked at the
-                    // fresh OR default and the mode chip stays hidden.
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val allTagsOn = DEMO_TAGS.isNotEmpty() &&
-                            selectedTags.containsAll(DEMO_TAGS.map { it.first }) &&
-                            selectedTags.size == DEMO_TAGS.size
-                        DrawnFilterChip(
-                            label = stringResource(R.string.r2_browse_tag_all),
-                            selected = allTagsOn
-                        )
-                        if (selectedTags.size >= 2) {
-                            DrawnFilterChip(
-                                label = stringResource(
-                                    if (tagMatchAll) R.string.r2_browse_tag_mode_and
-                                    else R.string.r2_browse_tag_mode_or
-                                ),
-                                selected = tagMatchAll
+                // The collapsible panel and the result list share the one
+                // scrolling region below the sticky search row, as the real
+                // list scrolls under the sticky header: at the smallest
+                // stage height the expanded panel alone is taller than the
+                // stage, so it must be reachable by scrolling, not clipped.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .viewport(scroll)
+                ) {
+                    // The collapsible filter panel, shown only when expanded, in the
+                    // real Browse order: the field-scope chips first, then the card
+                    // filters, then the tag strip above the category scope. The
+                    // search field above it stays visible either way.
+                    if (filtersExpanded) {
+                        Spacer(Modifier.height(8.dp))
+                        // The field-scope chips, inside the panel like Browse. The
+                        // shared control carries no leading heading (the chips name
+                        // their own fields), starts at the fresh-search default, and
+                        // its All-six chip selects every field from any partial set.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        ) {
+                            MatchInFilterChips(
+                                selected = matchFields,
+                                onToggle = { field ->
+                                    matchFields = if (field in matchFields) {
+                                        matchFields - field
+                                    } else {
+                                        matchFields + field
+                                    }
+                                },
+                                onSelectAll = { matchFields = toggledAllSix(matchFields) }
                             )
                         }
-                        DEMO_TAGS.forEach { (tagRes, count) ->
+                        Spacer(Modifier.height(8.dp))
+                        // Card filters: multi-select OR, like Browse. Each ticked
+                        // chip adds its restriction and unticking removes it, so
+                        // chips can combine; the All chip is the reset, shown ticked
+                        // only while no restrictive filter is applied.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             DrawnFilterChip(
-                                label = stringResource(
-                                    R.string.r2_browse_tag_chip,
-                                    stringResource(tagRes),
-                                    count
-                                ),
-                                selected = tagRes in selectedTags
+                                label = stringResource(R.string.r2_browse_filter_all),
+                                selected = cardFilters.isEmpty()
+                            )
+                            DrawnFilterChip(
+                                label = stringResource(R.string.r2_browse_filter_no_answer),
+                                selected = BrowseListFilter.NO_ANSWER in cardFilters
+                            )
+                            DrawnFilterChip(
+                                label = stringResource(R.string.r2_browse_filter_no_explanation),
+                                selected = BrowseListFilter.NO_EXPLANATION in cardFilters
+                            )
+                            DrawnFilterChip(
+                                label = stringResource(R.string.uncategorized),
+                                selected = BrowseListFilter.UNCATEGORIZED in cardFilters
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        // The tag strip, above the category scope like Browse: the
+                        // clear chip first, then (once at least two tags are ticked)
+                        // the any/all mode chip, then one chip per sample tag. No
+                        // tag is ticked here, so the strip starts unticked at the
+                        // fresh OR default and the mode chip stays hidden.
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val allTagsOn = DEMO_TAGS.isNotEmpty() &&
+                                selectedTags.containsAll(DEMO_TAGS.map { it.first }) &&
+                                selectedTags.size == DEMO_TAGS.size
+                            DrawnFilterChip(
+                                label = stringResource(R.string.r2_browse_tag_all),
+                                selected = allTagsOn
+                            )
+                            if (selectedTags.size >= 2) {
+                                DrawnFilterChip(
+                                    label = stringResource(
+                                        if (tagMatchAll) R.string.r2_browse_tag_mode_and
+                                        else R.string.r2_browse_tag_mode_or
+                                    ),
+                                    selected = tagMatchAll
+                                )
+                            }
+                            DEMO_TAGS.forEach { (tagRes, count) ->
+                                DrawnFilterChip(
+                                    label = stringResource(
+                                        R.string.r2_browse_tag_chip,
+                                        stringResource(tagRes),
+                                        count
+                                    ),
+                                    selected = tagRes in selectedTags
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        // The category scope, below the tag strip: Browse's own
+                        // menu-anchored dropdown field, at its fresh "all" value.
+                        // The menu it opens lists "All categories" first, the way
+                        // Browse's does, and carries no title row of its own.
+                        DrawnCategoryScopeField()
                     }
-                    Spacer(Modifier.height(8.dp))
-                    // The category scope, below the tag strip: Browse's own
-                    // menu-anchored dropdown field, at its fresh "all" value.
-                    // The menu it opens lists "All categories" first, the way
-                    // Browse's does, and carries no title row of its own.
-                    DrawnCategoryScopeField()
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // The first row draws Browse's full question card: the
+                    // category and match-pill header row, the stem, the option
+                    // lines with their text, the explanation, and the row's
+                    // actions (its move arrows hidden while a query is
+                    // committed, exactly as real Browse draws none then). The
+                    // second is the compact row below it in the scroll.
+                    visible.forEachIndexed { position, result ->
+                        DrawnQuestionRow(
+                            result = result,
+                            compact = position > 0,
+                            targets = targets,
+                            targetName = if (position == 0) TARGET_FIRST_ROW else null,
+                            showMoveArrows = committedQuery.isBlank()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
-
-                Spacer(Modifier.height(10.dp))
-
-                // The bulk action Browse keeps between the filter panel and the
-                // list: it covers the whole result set, here the rows the
-                // current scope shows, and hides itself when that set is empty.
-                MatchInBulkBookmarkActions(
-                    total = visible.size,
-                    allBookmarked = false,
-                    busy = false,
-                    onBookmarkAll = {},
-                    onClearAll = {}
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                // The first row draws Browse's full question card: the category
-                // and match-pill header row, the stem, the option lines with
-                // their text, and the row's six actions. The second is the
-                // compact row, so the two-row scene still fits the stage.
-                visible.forEachIndexed { position, result ->
-                    DrawnQuestionRow(result = result, compact = position > 0)
-                    Spacer(Modifier.height(8.dp))
-                }
-
-                // (the rows follow the bulk action above)
             }
         }
 
@@ -415,7 +467,7 @@ private fun DrawnBrowseTopBar() {
                 )
             }
             Text(
-                text = stringResource(R.string.browse_title),
+                text = stringResource(R.string.demo_browse_search_paper_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -521,7 +573,7 @@ private fun DrawnCategoryScopeField() {
                 onClick = { expanded = false }
             )
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.category)) },
+                text = { Text(stringResource(R.string.demo_browse_search_category_science)) },
                 onClick = { expanded = false }
             )
         }
@@ -557,14 +609,26 @@ private fun DrawnFilterChip(label: String, selected: Boolean) {
 /**
  * A drawn stand-in for one Browse question row. The full card draws what the
  * real row draws: the category and match-pill header row, the index and the
- * stem, the option lines with their text, and the row's six actions. The
- * compact row keeps the stem and the options only, so a two-row scene still
- * fits the stage.
+ * stem, the option lines with their text, the explanation under its
+ * lightbulb, and the row's actions. The compact row keeps the stem and the
+ * options only; it sits below the full card in the scrolling list.
+ *
+ * [showMoveArrows] is false while a query is committed: real Browse disables
+ * question moves for any non-blank query, so the move arrows are not drawn
+ * at all on the narrowed row.
  */
 @Composable
-private fun DrawnQuestionRow(result: DemoResult, compact: Boolean = false) {
+private fun DrawnQuestionRow(
+    result: DemoResult,
+    compact: Boolean = false,
+    targets: DemoTargets,
+    targetName: String? = null,
+    showMoveArrows: Boolean = true
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (targetName != null) Modifier.demoTarget(targets, targetName) else Modifier),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -630,8 +694,26 @@ private fun DrawnQuestionRow(result: DemoResult, compact: Boolean = false) {
                 }
             }
             if (!compact) {
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(result.explanationRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
-                DrawnRowActions()
+                DrawnRowActions(includeMoveArrows = showMoveArrows)
             }
         }
     }
@@ -647,12 +729,17 @@ private fun DrawnQuestionRow(result: DemoResult, compact: Boolean = false) {
  * and category rows), so every scene draws a row action the same way.
  */
 @Composable
-internal fun DrawnRowAction(icon: androidx.compose.ui.graphics.vector.ImageVector, @StringRes labelRes: Int) {
+internal fun DrawnRowAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @StringRes labelRes: Int,
+    enabled: Boolean = true
+) {
     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = icon,
             contentDescription = stringResource(labelRes),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
         )
     }
 }
@@ -662,10 +749,12 @@ internal fun DrawnRowAction(icon: androidx.compose.ui.graphics.vector.ImageVecto
  * to position, bookmark and delete, in Browse's own order.
  */
 @Composable
-internal fun DrawnRowActions() {
+internal fun DrawnRowActions(includeMoveArrows: Boolean = true) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        if (includeMoveArrows) {
+            DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+            DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+        }
         DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
         DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
         DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)

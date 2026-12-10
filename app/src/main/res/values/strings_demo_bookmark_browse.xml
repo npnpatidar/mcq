@@ -40,4 +40,10 @@
     <!-- A second sample question, so the Browse list's second row is its own
          question rather than a repeat of the first. -->
     <string name="demo_bookmark_browse_card_question_2">Which quantity is measured in newtons?</string>
+    <!-- Explanation of the target row (sample_paper.json: q-sci-1). -->
+    <string name="demo_bookmark_browse_explanation">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
+
+    <!-- Library home the back action returns to, and its menu entry. -->
+    <string name="demo_bookmark_browse_library_title">MCQ App</string>
+    <string name="demo_bookmark_browse_open_menu">Open menu</string>
 </resources>

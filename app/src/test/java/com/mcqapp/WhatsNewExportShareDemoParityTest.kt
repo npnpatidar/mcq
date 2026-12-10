@@ -43,6 +43,30 @@ class WhatsNewExportShareDemoParityTest {
         // Formats come from the real enum and render their caveat the same way
         // the real dialog does, so format notes stay honest.
         assertTrue("the scene must render real ExportFormat entries", scene.contains("ExportFormat."))
+        // Every format, in the real enum's entry order: the scene iterates
+        // ExportFormat.entries itself rather than a hand-picked subset in a
+        // hand-picked order.
+        assertTrue(
+            "the chooser must iterate every real format in entry order",
+            scene.contains("ExportFormat.entries")
+        )
+        assertFalse(
+            "the chooser must not hand-pick a subset of formats",
+            scene.contains("listOf(ExportFormat.JSON_INLINE, ExportFormat.PDF")
+        )
+        val realOrder = listOf(
+            "JSON_INLINE", "ZIP", "HTML", "HTML_QUIZ",
+            "PDF", "PDF_ANSWER_KEY", "APKG", "DOCX"
+        )
+        val enumSource = File("src/main/java/com/mcqapp/data/export/ExportFormat.kt").readText()
+        val enumOrder = Regex("""^\s{4}(\w+)\(""", RegexOption.MULTILINE)
+            .findAll(enumSource).map { it.groupValues[1] }
+            .filter { it in realOrder }.toList()
+        assertEquals(
+            "the real enum order the scene inherits must be the shipped order",
+            realOrder,
+            enumOrder
+        )
         assertTrue(
             "the scene must render format caveats via descriptionWithCaveat",
             scene.contains("descriptionWithCaveat")
@@ -168,11 +192,16 @@ class WhatsNewExportShareDemoParityTest {
     @Test
     fun theChooserKeepsNoInnerScrollAndAlwaysOffersCancel() {
         val scene = source()
-        // Three format rows fit without one: an inner scroll would hand the
-        // stage the full content height and shrink the scene.
-        assertFalse(
-            "the chooser body must not scroll inside the scene",
-            scene.contains("verticalScroll(")
+        // All eight formats live in the chooser's bounded scrolling column,
+        // as the real dialog's verticalScroll keeps every format reachable.
+        assertTrue(
+            "the format list must scroll in a DemoScroll viewport",
+            scene.contains("val formatScroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(formatScroll)")
+        )
+        assertTrue(
+            "format descriptions must not be line-capped (the caveat rides in them)",
+            !scene.contains("maxLines = 3")
         )
         // The real dialog always offers a way out.
         assertTrue(
@@ -239,8 +268,29 @@ class WhatsNewExportShareDemoParityTest {
             card.contains("verdictColors().correctBorder")
         )
         assertFalse(
-            "the correct-option glyph must not use the primary colour",
-            card.contains("MaterialTheme.colorScheme.primary")
+            "the correct-option glyph must not use the primary colour (the explanation lightbulb's tint aside)",
+            card.contains("MaterialTheme.colorScheme.primary") &&
+                !card.contains("tint = MaterialTheme.colorScheme.primary")
+        )
+        // Only the Checkbox toggles selection, so only it carries the target.
+        assertTrue(
+            "the checkbox itself must be the finger target",
+            card.contains(".demoTarget(targets, targetName)")
+        )
+        assertFalse(
+            "the whole card must not carry the finger target",
+            card.contains("Modifier\n            .fillMaxWidth()\n            .demoTarget(targets, targetName)")
+        )
+        // The full card draws its explanation, and its actions hide in
+        // selection mode as real Browse hides them.
+        assertTrue(
+            "the full card must draw the explanation",
+            card.contains("Icons.Default.Lightbulb") &&
+                card.contains("R.string.demo_export_share_explanation")
+        )
+        assertTrue(
+            "the action row must be gated on not selecting",
+            card.contains("if (!selectionMode)")
         )
         // The category title the real card draws at its top, and the six row actions.
         assertTrue(
@@ -255,6 +305,38 @@ class WhatsNewExportShareDemoParityTest {
         assertTrue(
             "the second card must be the compact row",
             scene.contains("compact = true")
+        )
+    }
+
+    @Test
+    fun theBulkActionSitsAboveTheSearchAndTheListsScroll() {
+        val scene = source()
+        assertTrue(
+            "the bulk action must sit above the search row",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("BrowseSearchRow(")
+        )
+        assertTrue(
+            "the scene must own DemoScrolls for the cards and the formats",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        // The script scrolls to each checkbox, and to the fifth (PDF) format
+        // row, before tapping it.
+        val script = scene.substringAfter("script = {")
+        val oneAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_ONE)")
+        val twoAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_TWO)")
+        val formatAt = script.indexOf("formatScroll.scrollToTarget(targets, TARGET_FORMAT)")
+        assertTrue(
+            "the script must scroll to each checkbox before tapping it",
+            oneAt >= 0 && twoAt > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_ONE)", oneAt) > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_TWO)", twoAt) > twoAt
+        )
+        assertTrue(
+            "the script must scroll to the PDF format before tapping it",
+            formatAt > twoAt &&
+                script.indexOf("targets.center(TARGET_FORMAT)", formatAt) > formatAt
         )
     }
 
@@ -277,7 +359,8 @@ class WhatsNewExportShareDemoParityTest {
             "demo_export_share_opt_e",
             "demo_export_share_opt_f",
             "demo_export_share_opt_g",
-            "demo_export_share_opt_h"
+            "demo_export_share_opt_h",
+            "demo_export_share_explanation"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

@@ -33,4 +33,7 @@
 
     <!-- दूसरा नमूना प्रश्न, जिससे Browse सूची की दूसरी पंक्ति पहली का दोहरावेरन हो न कि केवल एक दोहरा गया हो। -->
     <string name="demo_bookmark_browse_card_question_2">कौन-सी मात्रा में नापी की कृत मापी जाती है?</string>
+    <string name="demo_bookmark_browse_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
+    <string name="demo_bookmark_browse_library_title">MCQ App</string>
+    <string name="demo_bookmark_browse_open_menu">मेन्यू खोलें</string>
 </resources>

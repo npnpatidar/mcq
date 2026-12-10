@@ -18,4 +18,10 @@
     <string name="demo_selection_bulk_q2_b">2</string>
     <string name="demo_selection_bulk_q2_c">3</string>
     <string name="demo_selection_bulk_q2_d">6</string>
+    <!-- Category title the real card draws at its top (sample_paper.json: cat-science). -->
+    <string name="demo_selection_bulk_category">Science</string>
+
+    <!-- Explanations of the two rows (q-sci-1, q-sci-2). -->
+    <string name="demo_selection_bulk_explanation_q1">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
+    <string name="demo_selection_bulk_explanation_q2">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
 </resources>

@@ -45,6 +45,12 @@ class WhatsNewDeleteUndoDemoParityTest {
         assertTrue(scene.contains("demoTarget(targets, TARGET_UNDO)"))
         // The confirm step must be present (never one-tap).
         assertTrue(scene.contains("showConfirm"))
+        // Undo is confirmed by Browse's second success message, the real
+        // restored plural, shown after the row comes back.
+        assertTrue(
+            "the restored confirmation must use the real restored plural",
+            scene.contains("R.plurals.browse_bulk_restored")
+        )
     }
 
     @Test
@@ -116,7 +122,17 @@ class WhatsNewDeleteUndoDemoParityTest {
             "the cards must not read one shared explanation string",
             scene.contains("explanationRes = R.string.demo_delete_undo_explanation)")
         )
-        // The second row is the compact row, so the scene fits the stage.
+        // Only the correct glyph is coloured; the option text stays onSurface.
+        assertTrue(
+            "only the glyph must take the verdict colour",
+            card.contains("color = glyphColor")
+        )
+        assertFalse(
+            "the option label must not take the verdict colour",
+            card.contains("color = color")
+        )
+        // The second row is the compact row, below the full card in the
+        // scrolling list.
         assertTrue(
             "the second card must be the compact row",
             scene.contains("compact = true")
@@ -151,6 +167,44 @@ class WhatsNewDeleteUndoDemoParityTest {
         val scene = source("DeleteUndoDemo.kt")
         assertTrue(scene.contains("internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier)"))
         assertTrue(scene.contains("DemoLoop("))
+    }
+
+    @Test
+    fun undoShowsTheRestoredMessageAndTheListScrolls() {
+        val scene = source("DeleteUndoDemo.kt")
+        val script = scene.substringAfter("script = {")
+        // After the Undo tap the row is restored and the restored message
+        // appears (and is held) before the ending.
+        val undoAt = script.indexOf("targets.center(TARGET_UNDO)")
+        val restoredAt = script.indexOf("showRestored = true")
+        assertTrue(
+            "the restored message must follow the Undo tap",
+            undoAt >= 0 && restoredAt > undoAt &&
+                script.indexOf("deleted = false", undoAt) in undoAt until restoredAt
+        )
+        assertTrue(
+            "the restored snackbar must draw the real plural",
+            scene.contains("private fun RestoredSnackbar(") &&
+                scene.contains("R.plurals.browse_bulk_restored, 1, 1")
+        )
+        // The bulk action sits above the sticky search row, and the cards
+        // sit in the list's scroll viewport.
+        assertTrue(
+            "the bulk action must sit above the search row",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("DemoSearchRow()")
+        )
+        assertTrue(
+            "the scene must own a DemoScroll for its card list",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        val scrollAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_DELETE)")
+        assertTrue(
+            "the script must scroll to the delete icon before tapping it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_DELETE)", scrollAt) > scrollAt
+        )
     }
 
     @Test

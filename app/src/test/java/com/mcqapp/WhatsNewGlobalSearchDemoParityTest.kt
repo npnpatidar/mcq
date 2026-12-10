@@ -144,6 +144,67 @@ class WhatsNewGlobalSearchDemoParityTest {
             "the opened card must draw Browse's six row actions",
             scene.contains("BrowseRowActions()")
         )
+        // Arrival in Browse keeps its sticky chrome: the bulk action and a
+        // search row with its filter toggle above the focused card.
+        assertTrue(
+            "the opened view must draw Browse's search row above the card",
+            browse.contains("R.string.search_text_tags_options") &&
+                browse.indexOf("R.string.search_text_tags_options") <
+                    browse.indexOf("tertiaryContainer")
+        )
+        assertTrue(
+            "the opened view must draw the bulk bookmark action",
+            browse.contains("MatchInBulkBookmarkActions(")
+        )
+        assertTrue(
+            "the opened view must draw the filter toggle beside the field",
+            browse.contains("R.string.r2_browse_show_filters")
+        )
+        // The focused card draws its explanation under the lightbulb.
+        assertTrue(
+            "the opened card must draw the explanation",
+            browse.contains("Icons.Default.Lightbulb") &&
+                browse.contains("R.string.demo_global_search_explanation")
+        )
+    }
+
+    @Test
+    fun theSearchFieldOpensEmptyLikeTheRealScreen() {
+        val scene = demo()
+        // Real Search opens empty with its type-to-search hint; the scene
+        // must not pre-fill the sample query before the script types it.
+        assertTrue(
+            "the typed query must start as the empty string",
+            scene.contains("var typed by remember { mutableStateOf(\"\") }")
+        )
+        assertFalse(
+            "the first frame must not show a pre-filled sample query",
+            scene.contains("mutableStateOf<String?>(null)")
+        )
+    }
+
+    @Test
+    fun theResultsAndOpenedCardScrollInViewports() {
+        val scene = demo()
+        // Search results sit in a DemoScroll viewport below the fixed
+        // field/chips/bulk/scope chrome, and the script scrolls the result
+        // into view before tapping it. The opened Browse card sits in its
+        // own viewport under the sticky search row.
+        assertTrue(
+            "the scene must own a DemoScroll for the results region",
+            scene.contains("val searchScroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "the results must sit in the scroll viewport",
+            scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        val scrollAt = script.indexOf("searchScroll.scrollToTarget(targets, TARGET_RESULT)")
+        assertTrue(
+            "the script must scroll to the result before tapping it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_RESULT)", scrollAt) > scrollAt
+        )
     }
 
     @Test
@@ -223,7 +284,8 @@ class WhatsNewGlobalSearchDemoParityTest {
             "demo_global_search_opt_a",
             "demo_global_search_opt_b",
             "demo_global_search_opt_c",
-            "demo_global_search_opt_d"
+            "demo_global_search_opt_d",
+            "demo_global_search_explanation"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
     }

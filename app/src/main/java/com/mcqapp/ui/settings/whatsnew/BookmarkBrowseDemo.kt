@@ -1,10 +1,12 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,6 +32,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.common.ScopeTrigger
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,10 +59,19 @@ import kotlinx.coroutines.delay
 /** The bookmark toggle on the Browse question row. */
 private const val TARGET_BROWSE_BOOKMARK = "browse-bookmark"
 
+/** The back arrow on the Browse top bar, which returns to Library home. */
+private const val TARGET_BACK = "browse-back"
+
+/** The menu button on the Library home top bar. */
+private const val TARGET_LIBRARY_MENU = "library-menu"
+
+/** The Bookmarks row in the Library drawer. */
+private const val TARGET_DRAWER_BOOKMARKS = "drawer-bookmarks"
+
 /** The bookmarked question row on the Bookmarks screen. */
 private const val TARGET_BOOKMARK_ROW = "bookmark-row"
 
-private enum class BookmarkBrowsePhase { BROWSE, BOOKMARKS, OPENED }
+private enum class BookmarkBrowsePhase { BROWSE, LIBRARY, DRAWER, BOOKMARKS, OPENED }
 
 /** One option line of a Browse question row, with the correct one marked. */
 private data class BookmarkOption(
@@ -64,10 +79,13 @@ private data class BookmarkOption(
     val correct: Boolean
 )
 
-/** The options of the target Browse row (sample_paper.json: q-sci-1). */
+/**
+ * The options of the target Browse row (sample_paper.json: q-sci-1, whose
+ * correctOptionIds are ["b", "c"]): B and C are both correct.
+ */
 private val TARGET_ROW_OPTIONS = listOf(
     BookmarkOption(R.string.demo_bookmark_browse_opt_a, correct = false),
-    BookmarkOption(R.string.demo_bookmark_browse_opt_b, correct = false),
+    BookmarkOption(R.string.demo_bookmark_browse_opt_b, correct = true),
     BookmarkOption(R.string.demo_bookmark_browse_opt_c, correct = true),
     BookmarkOption(R.string.demo_bookmark_browse_opt_d, correct = false)
 )
@@ -105,6 +123,8 @@ internal fun BookmarkBrowseDemo(active: Boolean, modifier: Modifier = Modifier) 
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     var phase by remember { mutableStateOf(BookmarkBrowsePhase.BROWSE) }
+    val browseScroll = remember { DemoScroll() }
+    val bookmarksScroll = remember { DemoScroll() }
     // The bookmark state of the question on the Browse row.
     var bookmarked by remember { mutableStateOf(false) }
 
@@ -119,30 +139,50 @@ internal fun BookmarkBrowseDemo(active: Boolean, modifier: Modifier = Modifier) 
         },
         script = {
             // 1. Start on the main Browse screen (full list) with the question unbookmarked.
+            // The list scroll resets so each pass starts at its top.
             phase = BookmarkBrowsePhase.BROWSE
             bookmarked = false
+            browseScroll.state.animateScrollTo(0)
+            bookmarksScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
-            // 2. Move to the bookmark icon on the question row in Browse.
+            // 2. Scroll the bookmark toggle into view and move to it.
+            browseScroll.scrollToTarget(targets, TARGET_BROWSE_BOOKMARK)
             finger.show(targets.center(TARGET_BROWSE_BOOKMARK) + Offset(0f, 140f))
-            delay(300)
+            delay(250)
             finger.moveTo(targets.center(TARGET_BROWSE_BOOKMARK))
             delay(200)
             // 3. Tap the bookmark icon to save the question.
             finger.tap()
             bookmarked = true
             delay(1100)
-            // 4. Leave Browse and open the Bookmarks screen.
-            finger.hide()
-            delay(500)
+            // 4. Leave Browse through its back arrow, which returns to the
+            // Library home — the real way out of Browse.
+            finger.moveTo(targets.center(TARGET_BACK))
+            delay(150)
+            finger.tap()
+            phase = BookmarkBrowsePhase.LIBRARY
+            delay(1000)
+            // 5. Open the Library drawer from its menu button.
+            finger.show(targets.center(TARGET_LIBRARY_MENU) + Offset(0f, 120f))
+            delay(250)
+            finger.moveTo(targets.center(TARGET_LIBRARY_MENU))
+            delay(150)
+            finger.tap()
+            phase = BookmarkBrowsePhase.DRAWER
+            delay(1000)
+            // 6. Tap Bookmarks in the drawer to open the Bookmarks screen.
+            finger.moveTo(targets.center(TARGET_DRAWER_BOOKMARKS))
+            delay(150)
+            finger.tap()
             phase = BookmarkBrowsePhase.BOOKMARKS
             delay(1000)
-            // 5. Move to the saved question in the Bookmarks list.
+            // 7. Scroll to the saved question and tap it to open it in context.
+            bookmarksScroll.scrollToTarget(targets, TARGET_BOOKMARK_ROW)
             finger.show(targets.center(TARGET_BOOKMARK_ROW) + Offset(0f, 140f))
             delay(250)
             finger.moveTo(targets.center(TARGET_BOOKMARK_ROW))
             delay(200)
-            // 6. Tap it to open the question in context.
             finger.tap()
             phase = BookmarkBrowsePhase.OPENED
             delay(2000)
@@ -153,8 +193,17 @@ internal fun BookmarkBrowseDemo(active: Boolean, modifier: Modifier = Modifier) 
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         when (phase) {
-            BookmarkBrowsePhase.BROWSE -> BrowseBookmarkPhase(bookmarked = bookmarked, targets = targets)
-            BookmarkBrowsePhase.BOOKMARKS -> BookmarksListPhase(targets = targets)
+            BookmarkBrowsePhase.BROWSE -> BrowseBookmarkPhase(
+                bookmarked = bookmarked,
+                targets = targets,
+                scroll = browseScroll
+            )
+            BookmarkBrowsePhase.LIBRARY -> LibraryStubPhase(targets = targets)
+            BookmarkBrowsePhase.DRAWER -> DrawerStubPhase(targets = targets)
+            BookmarkBrowsePhase.BOOKMARKS -> BookmarksListPhase(
+                targets = targets,
+                scroll = bookmarksScroll
+            )
             BookmarkBrowsePhase.OPENED -> OpenedBookmarkPhase()
         }
         finger.Draw()
@@ -163,7 +212,7 @@ internal fun BookmarkBrowseDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /** A genuine-looking Browse screen: top bar, search, and a list of question rows. */
 @Composable
-private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
+private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets, scroll: DemoScroll) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Browse top bar, like the real screen in its normal (non-selection)
         // state: back, title, and the icon-only Add / Duplicates / Select
@@ -175,12 +224,17 @@ private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
                 .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(8.dp).size(24.dp)
-            )
+            Box(
+                modifier = Modifier.size(40.dp).demoTarget(targets, TARGET_BACK),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             Text(
                 // The paper's own title, as the real bar shows it; the generic
                 // browse_title string is only its fallback.
@@ -211,30 +265,56 @@ private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
             )
         }
 
-        // Search field, like Browse's real search (visual only in the demo).
-        OutlinedTextField(
-            value = "",
-            onValueChange = {},
-            readOnly = true,
-            label = {
-                Text(
-                    text = stringResource(R.string.search_text_tags_options),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            singleLine = true,
+        // The bulk action above the sticky search row, as real Browse keeps
+        // it: it covers the whole result set, here the two scene rows.
+        MatchInBulkBookmarkActions(
+            total = 2,
+            allBookmarked = false,
+            busy = false,
+            onBookmarkAll = {},
+            onClearAll = {}
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Search field with the filter toggle beside it, like Browse's real
+        // sticky search row (visual only in the demo).
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            enabled = false
-        )
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = "",
+                onValueChange = {},
+                readOnly = true,
+                label = {
+                    Text(
+                        text = stringResource(R.string.search_text_tags_options),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                enabled = false
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.r2_browse_show_filters),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         Spacer(Modifier.height(8.dp))
 
@@ -242,6 +322,11 @@ private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
         // list, and a second row keeps the list a list rather than a lone card.
         // The first row draws the real card in full; the second is the compact
         // row, so the scene still fits the stage.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .viewport(scroll)
+        ) {
         BrowseQuestionRow(
             index = 1,
             questionRes = R.string.demo_bookmark_browse_card_question,
@@ -258,6 +343,7 @@ private fun BrowseBookmarkPhase(bookmarked: Boolean, targets: DemoTargets) {
             showTarget = false,
             compact = true
         )
+        }
     }
 }
 
@@ -333,6 +419,24 @@ private fun BrowseQuestionRow(
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_bookmark_browse_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
@@ -374,7 +478,7 @@ private fun BrowseQuestionRow(
 
 /** The Bookmarks screen listing the saved question, faithful to the real list. */
 @Composable
-private fun BookmarksListPhase(targets: DemoTargets) {
+private fun BookmarksListPhase(targets: DemoTargets, scroll: DemoScroll) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Bookmarks top bar, like the real screen in its normal state: back,
         // title, and the icon-only Study / Select / Share actions. Study is a
@@ -439,7 +543,14 @@ private fun BookmarksListPhase(targets: DemoTargets) {
         Spacer(Modifier.height(8.dp))
 
         // The saved rows, like the real Bookmarks list rows: the question, the
-        // paper it came from, and the remove action.
+        // paper it came from, and the remove action. They sit in the list's
+        // scrolling viewport under the fixed scope trigger, as the real
+        // LazyColumn scrolls under it.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .viewport(scroll)
+        ) {
         BOOKMARK_ROWS.forEachIndexed { position, questionRes ->
             Card(
                 modifier = Modifier
@@ -487,12 +598,96 @@ private fun BookmarksListPhase(targets: DemoTargets) {
                 }
             }
         }
+        }
+    }
+}
+
+/** Library home after Browse's back action: menu button and title. */
+@Composable
+private fun LibraryStubPhase(targets: DemoTargets) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(48.dp).demoTarget(targets, TARGET_LIBRARY_MENU),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.List,
+                    contentDescription = stringResource(R.string.demo_bookmark_browse_open_menu),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                text = stringResource(R.string.demo_bookmark_browse_library_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        HorizontalDivider()
+    }
+}
+
+/** The Library drawer open, with its Bookmarks entry as the tapped row. */
+@Composable
+private fun DrawerStubPhase(targets: DemoTargets) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        androidx.compose.material3.Surface(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.72f),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.demo_bookmark_browse_library_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .demoTarget(targets, TARGET_DRAWER_BOOKMARKS)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bookmark,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = stringResource(R.string.bookmarks),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
 /** The opened question in context, the result of tapping a bookmark in the list. */
 @Composable
 private fun OpenedBookmarkPhase() {
+    val scroll = remember { DemoScroll() }
     Column(modifier = Modifier.fillMaxSize()) {
         // Opening a bookmark goes to Browse in context (browseRoute), so the
         // bar is Browse's own: back, the paper's title, and the icon-only
@@ -537,6 +732,58 @@ private fun OpenedBookmarkPhase() {
             )
         }
 
+        // Arrival in Browse keeps its sticky chrome above the list: the
+        // bulk action and the search row with its filter toggle.
+        Box(modifier = Modifier.padding(horizontal = 12.dp)) {
+            MatchInBulkBookmarkActions(
+                total = 2,
+                allBookmarked = false,
+                busy = false,
+                onBookmarkAll = {},
+                onClearAll = {}
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = "",
+                onValueChange = {},
+                readOnly = true,
+                enabled = false,
+                label = {
+                    Text(
+                        text = stringResource(R.string.search_text_tags_options),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.r2_browse_show_filters),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .viewport(scroll)
+        ) {
         // The opened question, highlighted the way Browse highlights a
         // deep-linked row: the tertiary container and nothing else. The real
         // card draws no hint line of its own, so none is drawn here.
@@ -593,6 +840,24 @@ private fun OpenedBookmarkPhase() {
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_bookmark_browse_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
@@ -608,6 +873,7 @@ private fun OpenedBookmarkPhase() {
                     DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
                 }
             }
+        }
         }
     }
 }

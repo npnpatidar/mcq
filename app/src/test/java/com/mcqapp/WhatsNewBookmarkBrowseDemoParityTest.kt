@@ -206,6 +206,22 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             "the Browse card must not pin its own container colour",
             scene.contains("surfaceContainerLow")
         )
+        // The target row is q-sci-1, whose correctOptionIds are ["b", "c"]:
+        // both B and C must be marked correct, in that exact pattern.
+        val optionsBlock = scene.substringAfter("private val TARGET_ROW_OPTIONS")
+            .substringBefore("\n)\n")
+        assertEquals(
+            "q-sci-1 must mark B and C correct (correctOptionIds [b, c])",
+            listOf(false, true, true, false),
+            Regex("""correct = (true|false)""").findAll(optionsBlock)
+                .map { it.groupValues[1] == "true" }.toList()
+        )
+        // The full card draws its explanation under the lightbulb.
+        assertTrue(
+            "the full Browse card must draw the explanation",
+            scene.contains("Icons.Default.Lightbulb") &&
+                scene.contains("R.string.demo_bookmark_browse_explanation")
+        )
         // The two rows are their own questions, not one question twice.
         assertTrue(
             "the second Browse row must be a second question",
@@ -299,6 +315,40 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             "the bookmark list row must be a demo target",
             scene.contains("demoTarget(targets, TARGET_BOOKMARK_ROW)")
         )
+        // Leaving Browse is shown, not teleported: the finger taps Browse's
+        // back arrow (to Library), the Library menu button (drawer), then
+        // the drawer's Bookmarks row, in that order, before the list phase.
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        val backAt = script.indexOf("targets.center(TARGET_BACK)")
+        val libraryAt = script.indexOf("phase = BookmarkBrowsePhase.LIBRARY")
+        val menuAt = script.indexOf("targets.center(TARGET_LIBRARY_MENU)")
+        val drawerAt = script.indexOf("phase = BookmarkBrowsePhase.DRAWER")
+        val drawerRowAt = script.indexOf("targets.center(TARGET_DRAWER_BOOKMARKS)")
+        val listAt = script.indexOf("phase = BookmarkBrowsePhase.BOOKMARKS")
+        assertTrue(
+            "the script must leave Browse via its back arrow to Library",
+            backAt >= 0 && libraryAt > backAt
+        )
+        assertTrue(
+            "the script must open the drawer from the Library menu button",
+            menuAt > libraryAt && drawerAt > menuAt
+        )
+        assertTrue(
+            "the script must tap the drawer's Bookmarks row before the list",
+            drawerRowAt > drawerAt && listAt > drawerRowAt
+        )
+        assertTrue(
+            "the back arrow must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_BACK)")
+        )
+        assertTrue(
+            "the Library menu button must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_LIBRARY_MENU)")
+        )
+        assertTrue(
+            "the drawer Bookmarks row must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_DRAWER_BOOKMARKS)")
+        )
         // The final frame is the explanatory frame: it must end on the opened
         // question with the finger hidden.
         assertTrue(
@@ -310,6 +360,59 @@ class WhatsNewBookmarkBrowseDemoParityTest {
         assertTrue(
             "the script must show the Bookmarks list",
             scene.contains("phase = BookmarkBrowsePhase.BOOKMARKS")
+        )
+    }
+
+    @Test
+    fun theBrowsePhasesKeepTheBulkActionAndStickySearch() {
+        val scene = source()
+        // Real Browse keeps the bulk action above its sticky search row,
+        // with the filter toggle beside the field — in the starting Browse
+        // phase and again in the opened-in-Browse phase.
+        val browse = scene.substringAfter("private fun BrowseBookmarkPhase(")
+            .substringBefore("private fun BrowseQuestionRow(")
+        assertTrue(
+            "the Browse phase must draw the bulk action above the search row",
+            browse.contains("MatchInBulkBookmarkActions(") &&
+                browse.indexOf("MatchInBulkBookmarkActions(") <
+                    browse.indexOf("R.string.search_text_tags_options")
+        )
+        assertTrue(
+            "the Browse phase must draw the filter toggle beside the field",
+            browse.contains("R.string.r2_browse_show_filters")
+        )
+        val opened = scene.substringAfter("private fun OpenedBookmarkPhase(")
+        assertTrue(
+            "the opened phase must keep the search row above the focused card",
+            opened.contains("R.string.search_text_tags_options") &&
+                opened.indexOf("R.string.search_text_tags_options") <
+                    opened.indexOf("tertiaryContainer")
+        )
+    }
+
+    @Test
+    fun theListsScrollInViewportsAndTheToggleIsScrolledTo() {
+        val scene = source()
+        // The Browse and Bookmarks lists are DemoScroll viewports under
+        // fixed chrome, and the script scrolls the bookmark toggle into
+        // view before tapping it (it sits below the fold at small heights).
+        assertTrue(
+            "the scene must own DemoScrolls for its lists",
+            scene.contains("val browseScroll = remember { DemoScroll() }") &&
+                scene.contains("val bookmarksScroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "the lists must sit in scroll viewports",
+            scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        val scrollAt = script.indexOf(
+            "browseScroll.scrollToTarget(targets, TARGET_BROWSE_BOOKMARK)"
+        )
+        assertTrue(
+            "the script must scroll to the bookmark toggle before tapping it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_BROWSE_BOOKMARK)", scrollAt) > scrollAt
         )
     }
 
@@ -328,7 +431,10 @@ class WhatsNewBookmarkBrowseDemoParityTest {
             "demo_bookmark_browse_opt_b",
             "demo_bookmark_browse_opt_c",
             "demo_bookmark_browse_opt_d",
-            "demo_bookmark_browse_paper_name"
+            "demo_bookmark_browse_paper_name",
+            "demo_bookmark_browse_explanation",
+            "demo_bookmark_browse_library_title",
+            "demo_bookmark_browse_open_menu"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

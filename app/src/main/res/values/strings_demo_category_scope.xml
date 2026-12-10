@@ -16,4 +16,6 @@
     <string name="demo_category_scope_q2">Which of these chemical equations are balanced?</string>
     <string name="demo_category_scope_q3">Use the table to answer: which element has the atomic number 17?</string>
     <string name="demo_category_scope_q4">Which part of the cell controls its activities and contains genetic material?</string>
+    <!-- Explanation of the full row (sample_paper.json: q-sci-2). -->
+    <string name="demo_category_scope_explanation">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
 </resources>

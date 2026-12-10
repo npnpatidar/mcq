@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
@@ -97,9 +98,10 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     val query = stringResource(R.string.demo_global_search_query)
-    // Null is "nothing typed yet", so the field holds the scene's own sample
-    // query until the script clears it to the empty field the pass starts from.
-    var typed by remember { mutableStateOf<String?>(null) }
+    // Real Search opens empty, with its type-to-search hint; the script types
+    // the sample query from empty, character by character.
+    var typed by remember { mutableStateOf("") }
+    val searchScroll = remember { DemoScroll() }
     var showResults by remember { mutableStateOf(false) }
     var showBrowse by remember { mutableStateOf(false) }
 
@@ -138,7 +140,9 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
             showResults = true
             delay(1400)
 
-            // 4. Tap the matching result to open it in Browse.
+            // 4. Scroll the result into the centre of the results viewport,
+            // then tap it to open it in Browse.
+            searchScroll.scrollToTarget(targets, TARGET_RESULT)
             finger.moveTo(targets.center(TARGET_RESULT))
             finger.tap()
             showBrowse = true
@@ -148,8 +152,7 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    // The field's own text: its sample query until the script types over it.
-    val fieldText = typed ?: query
+    val fieldText = typed
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         if (showBrowse) {
@@ -160,6 +163,7 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
                 onType = { typed = it },
                 onClear = { typed = "" },
                 showResults = showResults,
+                scroll = searchScroll,
                 targets = targets,
                 modifier = Modifier.fillMaxSize()
             )
@@ -175,6 +179,7 @@ private fun SearchMainScreen(
     onType: (String) -> Unit,
     onClear: () -> Unit,
     showResults: Boolean,
+    scroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -275,34 +280,41 @@ private fun SearchMainScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        when {
-            fieldText.isBlank() -> {
-                Text(
-                    text = stringResource(R.string.followup_search_type_to_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            !showResults -> {
-                Text(
-                    text = stringResource(R.string.searching),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> {
-                // The live count, in the real screen's own plural form.
-                Text(
-                    text = pluralStringResource(R.plurals.search_result_count, 1, 1),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                SearchResultCard(
-                    targets = targets,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .viewport(scroll)
+        ) {
+            when {
+                fieldText.isBlank() -> {
+                    Text(
+                        text = stringResource(R.string.followup_search_type_to_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                !showResults -> {
+                    Text(
+                        text = stringResource(R.string.searching),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                else -> {
+                    // The live count, in the real screen's own plural form.
+                    Text(
+                        text = pluralStringResource(R.plurals.search_result_count, 1, 1),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SearchResultCard(
+                        targets = targets,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+        }
         }
     }
 }
@@ -356,9 +368,9 @@ private fun SearchResultCard(targets: DemoTargets, modifier: Modifier = Modifier
 /** The Browse view after the tap: the opened question is focused/highlighted. */
 @Composable
 private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
+    val scroll = remember { DemoScroll() }
     Column(
-        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         // Browse top bar with back arrow and paper title.
         Row(
@@ -406,6 +418,59 @@ private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
             }
         }
 
+        Spacer(Modifier.height(8.dp))
+
+        // Arrival in Browse keeps its sticky chrome: the bulk action above
+        // the search row (with the filter toggle beside the field), exactly
+        // as the real screen draws them over the list.
+        MatchInBulkBookmarkActions(
+            total = 1,
+            allBookmarked = false,
+            busy = false,
+            onBookmarkAll = {},
+            onClearAll = {}
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = "",
+                onValueChange = {},
+                readOnly = true,
+                enabled = false,
+                label = {
+                    Text(
+                        stringResource(R.string.search_text_tags_options),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.r2_browse_show_filters),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // The focused card sits in the scrolling list under the sticky
+        // search row, as on the real screen.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .viewport(scroll)
+        ) {
         // The focused question, highlighted the way Browse highlights a
         // deep-linked result (tertiary container). Nothing else is added:
         // the real card draws no subtitle and no pill of its own, so the
@@ -463,9 +528,28 @@ private fun BrowseFocusedResult(modifier: Modifier = Modifier) {
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_global_search_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 BrowseRowActions()
             }
+        }
         }
     }
 }

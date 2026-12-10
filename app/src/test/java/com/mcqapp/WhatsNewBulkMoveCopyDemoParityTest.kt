@@ -139,8 +139,9 @@ class WhatsNewBulkMoveCopyDemoParityTest {
             card.contains("verdictColors().correctBorder")
         )
         assertFalse(
-            "the correct-option glyph must not use the primary colour",
-            card.contains("MaterialTheme.colorScheme.primary")
+            "the correct-option glyph must not use the primary colour (the explanation lightbulb's tint aside)",
+            card.contains("MaterialTheme.colorScheme.primary") &&
+                !card.contains("tint = MaterialTheme.colorScheme.primary")
         )
         // The six row actions, in Browse's own order.
         assertTrue(card.contains("R.string.move_up"))
@@ -160,6 +161,37 @@ class WhatsNewBulkMoveCopyDemoParityTest {
         assertTrue("edit precedes move to position", edit in 0 until toPosition)
         assertTrue("move to position precedes bookmark", toPosition in 0 until bookmark)
         assertTrue("bookmark precedes delete", bookmark in 0 until delete)
+        // The action row is hidden in selection mode, as real Browse hides
+        // it (the options stay): both picked rows must lose their actions.
+        assertTrue(
+            "the action row must be gated on not selecting",
+            card.contains("if (!selectionMode)")
+        )
+        // Only the Checkbox toggles selection, so only it is the finger target.
+        assertTrue(
+            "the checkbox itself must be the finger target",
+            card.contains("modifier = Modifier.demoTarget(targets, targetName)")
+        )
+        assertFalse(
+            "the stem row must not carry the finger target",
+            card.contains(".fillMaxWidth()\n                    .demoTarget(targets, targetName)")
+        )
+        // The full card draws its explanation under the lightbulb.
+        assertTrue(
+            "the full card must draw the explanation",
+            card.contains("Icons.Default.Lightbulb") &&
+                card.contains("R.string.demo_bulk_move_copy_explanation")
+        )
+        // Only the correct glyph is coloured; the option text stays onSurface.
+        val optionRow = scene.substringAfter("private fun DemoOptionRow(")
+        assertTrue(
+            "only the glyph must take the verdict colour",
+            optionRow.contains("color = glyphColor")
+        )
+        assertFalse(
+            "the option label must not take the verdict colour",
+            optionRow.contains("color = color")
+        )
         // The category title the real card draws at its top, in tertiary.
         assertTrue(
             "the card must draw its category title",
@@ -251,6 +283,70 @@ class WhatsNewBulkMoveCopyDemoParityTest {
             finalFrame.contains("selectionMode = false") &&
                 finalFrame.contains("selectedOne = false") &&
                 finalFrame.contains("selectedTwo = false")
+        )
+    }
+
+    @Test
+    fun thePaperMenuOverlaysAndTheDialogBodyScrolls() {
+        val scene = source("BulkMoveCopyDemo.kt")
+        val dialog = scene.substringAfter("private fun MoveDialogFrame(")
+        // The paper field carries the real exposed-dropdown trailing icon,
+        // not a static arrow, and its menu overlays under the field instead
+        // of expanding the dialog inline.
+        assertTrue(
+            "the paper field must use the real trailing icon",
+            dialog.contains("ExposedDropdownMenuDefaults.TrailingIcon(expanded = showPaperMenu)")
+        )
+        assertFalse(
+            "the paper field must not draw a static arrow icon",
+            dialog.contains("Icons.Default.KeyboardArrowDown")
+        )
+        assertTrue(
+            "the paper menu must be positioned from the field's measured bounds",
+            dialog.contains("fieldBounds.bottom - boxBounds.top")
+        )
+        // The dialog body is a bounded scrolling column under its fixed
+        // title and Cancel row.
+        assertTrue(
+            "the dialog body must scroll in a bounded viewport",
+            dialog.contains("val dialogScroll") || scene.contains("dialogScroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "the dialog content must sit in the scroll viewport",
+            dialog.contains(".viewport(dialogScroll)")
+        )
+        // The script scrolls to the destination before tapping it (the
+        // warnings above it may have pushed it below the fold).
+        val script = scene.substringAfter("script = {")
+        val scrollAt = script.indexOf("dialogScroll.scrollToTarget(targets, TARGET_DESTINATION)")
+        assertTrue(
+            "the script must scroll to the destination before tapping it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_DESTINATION)", scrollAt) > scrollAt
+        )
+    }
+
+    @Test
+    fun theBulkActionSitsAboveTheSearchAndTheCardsScroll() {
+        val scene = source("BulkMoveCopyDemo.kt")
+        assertTrue(
+            "the bulk action must sit above the search row",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("DemoSearchRow()")
+        )
+        assertTrue(
+            "the scene must own a DemoScroll for its card list",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {")
+        val oneAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_ONE)")
+        val twoAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_TWO)")
+        assertTrue(
+            "the script must scroll to each checkbox before tapping it",
+            oneAt >= 0 && twoAt > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_ONE)", oneAt) > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_TWO)", twoAt) > twoAt
         )
     }
 

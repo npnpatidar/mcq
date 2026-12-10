@@ -70,6 +70,11 @@ private const val TARGET_ALL = "all"
  * the tag hit — back. The chip labels, the match pill, the count plural and
  * the snippet label come from the real search strings and composables.
  *
+ * A tick is not applied at once: real Search debounces the whole request
+ * (query, ticks and scope) by 300 ms and shows "Searching…" meanwhile, so the
+ * scene holds the previous result set for that wait after each tap and shows
+ * the real searching line in its place.
+ *
  * Drawn from the app's own composables and theme tokens so it reads in light
  * and dark, at every text size and in both languages. The stage that hosts it
  * carries the written description instead, because an animation cannot be read.
@@ -82,6 +87,11 @@ internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
     // fresh-search default (question text + correct option). "All six"
     // ticks every field; it is not the starting state any more.
     var selected by remember { mutableStateOf(MatchField.Default) }
+    // The selection the results have committed to, lagging the chips by the
+    // real 300 ms request debounce, and whether that wait is running.
+    var committed by remember { mutableStateOf(MatchField.Default) }
+    var searching by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -90,28 +100,43 @@ internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
             // the finger gone — a clear picture of the "All six" state the
             // script reaches by tapping the chip, not the fresh default.
             selected = MatchField.All
+            committed = MatchField.All
+            searching = false
             finger.hide()
         },
         script = {
             // One pass, reset at the top so a restart is identical to the first run.
             selected = MatchField.Default
+            committed = MatchField.Default
+            searching = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(1100)
             // Default ticks (question text, correct option) do not include
             // Tags, so the tag-only result is not found yet. Tap "All six"
             // to tick every field — from a partial selection it turns all on.
+            // The results follow only after the 300 ms debounce, with the
+            // real "Searching…" line shown during the wait.
             finger.show(targets.center(TARGET_ALL) + Offset(0f, 140f))
             delay(250)
             finger.moveTo(targets.center(TARGET_ALL))
             delay(120)
             finger.tap()
             selected = MatchField.All
+            searching = true
+            delay(300)
+            committed = MatchField.All
+            searching = false
             delay(1800)
             // The learner unticks Tags so the search no longer looks in tags.
             finger.moveTo(targets.center(TARGET_TAGS))
             delay(120)
             finger.tap()
             selected = MatchField.All - MatchField.TAGS
+            searching = true
+            delay(300)
+            committed = MatchField.All - MatchField.TAGS
+            searching = false
             delay(1800)
             // With Tags off, the result is gone. Tap "All six" again (still a
             // partial selection, so it turns every field back on).
@@ -119,6 +144,10 @@ internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(120)
             finger.tap()
             selected = MatchField.All
+            searching = true
+            delay(300)
+            committed = MatchField.All
+            searching = false
             delay(1600)
             // Linger on the restored match so the "found in a tag" label reads.
             finger.moveTo(targets.center(TARGET_TAGS) + Offset(80f, 220f), durationMillis = 450)
@@ -131,6 +160,9 @@ internal fun MatchInFieldsDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         MatchInFieldsScene(
             selected = selected,
+            committed = committed,
+            searching = searching,
+            scroll = scroll,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
@@ -177,12 +209,16 @@ private val DEMO_HITS = listOf(
 @Composable
 private fun MatchInFieldsScene(
     selected: Set<MatchField>,
+    committed: Set<MatchField>,
+    searching: Boolean,
+    scroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
     // A hit is found only when its own field is ticked — the same rule the
-    // real screen applies to the SQL's labelled match.
-    val hits = DEMO_HITS.filter { it.kind in selected }
+    // real screen applies to the SQL's labelled match — and only once the
+    // debounced request has committed that tick set.
+    val hits = DEMO_HITS.filter { it.kind in committed }
     // The field's own text: null is the scene's sample query, and the clear
     // button empties the field, so no control in the scene does nothing.
     var typed by remember { mutableStateOf<String?>(null) }
@@ -190,9 +226,9 @@ private fun MatchInFieldsScene(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface
     ) {
-        // No vertical scroll: the real Search screen keeps its list as the only
-        // vertical scrollable, and a scroll here would hand the stage the full
-        // content height instead of the height the scene actually needs.
+        // The real Search screen keeps its list as the only vertical
+        // scrollable: the field, chips, bulk action and scope trigger above
+        // it stay fixed, and the results below scroll in this viewport.
         Column(modifier = Modifier.fillMaxSize()) {
             SearchTopBar()
             Column(
@@ -246,28 +282,43 @@ private fun MatchInFieldsScene(
                     )
                 }
 
-                if (hits.isEmpty()) {
-                    // The real screen's own no-matches line: the query is not
-                    // blank, and no ticked field matched anything.
-                    Text(
-                        text = stringResource(R.string.no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                } else {
-                    // The live count, in the real screen's plural form.
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.search_result_count,
-                            hits.size,
-                            hits.size
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    hits.forEach { hit ->
-                        MatchResultCard(hit = hit)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .viewport(scroll)
+                ) {
+                    if (searching) {
+                        // The real screen's debouncing line: the previous
+                        // result set is held, not replaced, until the wait ends.
+                        Text(
+                            text = stringResource(R.string.searching),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else if (hits.isEmpty()) {
+                        // The real screen's own no-matches line: the query is not
+                        // blank, and no ticked field matched anything.
+                        Text(
+                            text = stringResource(R.string.no_matches),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        // The live count, in the real screen's plural form.
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.search_result_count,
+                                hits.size,
+                                hits.size
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        hits.forEach { hit ->
+                            MatchResultCard(hit = hit)
+                        }
                     }
                 }
             }
@@ -384,8 +435,11 @@ private fun MatchResultCard(hit: MatchInHit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 // A hit whose only match is in the back says so, with the
-                // back's own text around the match, so the row cannot read as
-                // a false positive. The label names the card's own kind.
+                // window backSnippet returns (at most 60 characters around
+                // the match, ellipsised at the cut ends — the demo string
+                // stores that window, never the whole back), so the row
+                // cannot read as a false positive. The label names the
+                // card's own kind.
                 hit.backRes?.let { backRes ->
                     Text(
                         text = stringResource(

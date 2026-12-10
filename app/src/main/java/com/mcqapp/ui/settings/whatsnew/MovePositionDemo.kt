@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
+import androidx.compose.material3.Surface
 import kotlinx.coroutines.delay
 
 /** The move-to-position action on the question row the learner taps. */
@@ -77,10 +79,12 @@ private val MOVED_ORDER = listOf(
  * Move a question to an exact position in Browse, played as a scene. The scene
  * starts on the main Browse screen (full list) showing a passage group with its
  * questions. The learner taps the real move-to-position row action on a
- * question, enters a reachable position in the dialog, and taps Apply. The
- * question moves to that position; the reachable range keeps the move inside the
- * group. The passage header's own up/down arrows reorder the whole passage block
- * (shown on the header for context, like the real screen).
+ * question, edits the position the dialog pre-fills with the question's
+ * current position, and taps Apply; Browse then confirms the actual landing
+ * position ("Moved to position 1"), because a request is clamped to the
+ * reachable range inside the passage group. The passage header's own
+ * up/down arrows reorder the whole passage block (shown on the header for
+ * context, like the real screen).
  *
  * The scene shows the real dialog shape (title, reachable range, position field,
  * Cancel/Apply) and ends with the question at its moved position. The final
@@ -95,6 +99,8 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
     var rows by remember { mutableStateOf(START_ORDER) }
     var showDialog by remember { mutableStateOf(false) }
     var positionText by remember { mutableStateOf("") }
+    var showMoved by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -104,26 +110,34 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
             rows = MOVED_ORDER
             showDialog = false
             positionText = "1"
+            showMoved = false
             finger.hide()
         },
         script = {
             // 1. Start on the main Browse screen (full list), original order.
             rows = START_ORDER
             showDialog = false
-            positionText = ""
+            positionText = "3"
+            showMoved = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
-            // 2. Move to the move-to-position action on the last question (q3).
+            // 2. Scroll the last question's move action into view and move
+            // to it (q3 starts last, below the header and its siblings).
+            scroll.scrollToTarget(targets, TARGET_MOVE_TO_POSITION)
             finger.show(targets.center(TARGET_MOVE_TO_POSITION) + Offset(0f, 140f))
             delay(300)
             finger.moveTo(targets.center(TARGET_MOVE_TO_POSITION))
             delay(200)
-            // 3. Tap it to open the move-to-position dialog.
+            // 3. Tap it to open the move-to-position dialog. Real Browse
+            // pre-fills the field with the question's current 1-based
+            // position, so the dialog opens showing "3" for this last row.
             finger.tap()
             showDialog = true
-            positionText = ""
+            positionText = "3"
             delay(900)
-            // 4. Move to the position field and enter position 1.
+            // 4. Move to the position field and replace its pre-filled "3"
+            // with position 1.
             finger.moveTo(targets.center(TARGET_POSITION_FIELD))
             delay(200)
             finger.tap()
@@ -135,7 +149,12 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             showDialog = false
             rows = MOVED_ORDER
+            // Browse confirms the actual landing position (requests are
+            // clamped to the reachable range), shown here for ~1.6 s.
+            showMoved = true
             delay(1600)
+            showMoved = false
+            delay(400)
             // 6. Hold the reordered list so the result is readable.
             finger.hide()
             delay(700)
@@ -145,21 +164,74 @@ internal fun MovePositionDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             BrowseTopBar()
-            BrowseSearchField()
-            Spacer(Modifier.height(6.dp))
-            // The passage group as it appears in Browse: a header plus its
-            // member question rows in order.
-            PassageHeader()
-            rows.forEachIndexed { index, row ->
-                QuestionRow(
-                    position = index + 1,
-                    textRes = row.labelRes,
-                    // The action target sits on the row that starts last (q3),
-                    // so the finger always taps the question being moved.
-                    targets = if (row.id == "q3") targets else null
+            // The bulk action above the sticky search row, as real Browse
+            // keeps it: it covers the whole result set, here the passage's
+            // three member rows.
+            Box(modifier = Modifier.padding(horizontal = 12.dp)) {
+                MatchInBulkBookmarkActions(
+                    total = 3,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(Modifier.height(6.dp))
+            BrowseSearchField()
+            Spacer(Modifier.height(6.dp))
+            // The passage group scrolls in the list viewport under the fixed
+            // chrome, as the real Browse LazyColumn does.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
+                // The passage group as it appears in Browse: a header above
+                // the first member only, an "In passage" label above the
+                // later members, then the member rows in order.
+                PassageHeader()
+                rows.forEachIndexed { index, row ->
+                    if (index > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.in_passage_label,
+                                stringResource(R.string.demo_move_position_passage_title)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+                        )
+                    }
+                    QuestionRow(
+                        position = index + 1,
+                        textRes = row.labelRes,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < rows.lastIndex,
+                        // The action target sits on the row that starts last (q3),
+                        // so the finger always taps the question being moved.
+                        targets = if (row.id == "q3") targets else null
+                    )
+                }
+            }
+        }
+
+        if (showMoved) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(10.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                shape = MaterialTheme.shapes.small,
+                shadowElevation = 4.dp
+            ) {
+                Text(
+                    text = stringResource(R.string.browse_moved_to_position, 1),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
+            }
         }
 
         if (showDialog) {
@@ -238,31 +310,44 @@ private fun BrowseTopBar() {
     }
 }
 
-/** Browse's search field (visual only in the demo). */
+/** Browse's search row: the field (visual only) with the filter toggle beside it. */
 @Composable
 private fun BrowseSearchField() {
-    OutlinedTextField(
-        value = "",
-        onValueChange = {},
-        readOnly = true,
-        label = {
-            Text(
-                text = stringResource(R.string.search_text_tags_options),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        singleLine = true,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            disabledTextColor = MaterialTheme.colorScheme.onSurface,
-            disabledBorderColor = MaterialTheme.colorScheme.outline,
-            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        enabled = false
-    )
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            readOnly = true,
+            label = {
+                Text(
+                    text = stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            colors = OutlinedTextFieldDefaults.colors(
+                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            enabled = false
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.r2_browse_show_filters),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 /** A passage header, mirroring Browse's passage block header with reorder arrows. */
@@ -298,12 +383,12 @@ private fun PassageHeader() {
             DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_passage_down)
         }
         Spacer(Modifier.height(4.dp))
-        // The passage body preview the real header draws under its title row.
+        // The passage body the real header draws under its title row at the
+        // same 12 dp inset, uncapped: the real ContentElements impose no
+        // line limit, so the Hindi body wraps instead of ellipsising away.
         Text(
             text = stringResource(R.string.demo_move_position_passage_body),
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp)
         )
     }
@@ -323,7 +408,13 @@ private fun PassageHeaderAction(icon: ImageVector, @androidx.annotation.StringRe
 
 /** A simplified Browse question row with its position and action icons. */
 @Composable
-private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
+private fun QuestionRow(
+    position: Int,
+    textRes: Int,
+    targets: DemoTargets?,
+    canMoveUp: Boolean = true,
+    canMoveDown: Boolean = true
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -353,13 +444,16 @@ private fun QuestionRow(position: Int, textRes: Int, targets: DemoTargets?) {
             Spacer(Modifier.height(6.dp))
             // The real row action icons (reorder, edit, move-to-position,
             // bookmark, delete) so the move action sits in genuine context.
+            // A passage member at its run edge cannot move outwards: the
+            // outward arrow is drawn disabled (greyed), exactly as real
+            // Browse draws canMoveUp/canMoveDown for the run edges.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up, enabled = canMoveUp)
+                DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down, enabled = canMoveDown)
                 DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
                 // The real move-to-position affordance (same icon and content
                 // description as Browse's row action), and the one the finger

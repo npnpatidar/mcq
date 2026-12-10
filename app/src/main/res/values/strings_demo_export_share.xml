@@ -37,4 +37,6 @@
     <string name="demo_export_share_opt_f">The newton, N.</string>
     <string name="demo_export_share_opt_g">The pascal, Pa.</string>
     <string name="demo_export_share_opt_h">The joule, J.</string>
+    <!-- Explanation of the first row (sample_paper.json: q-sci-1). -->
+    <string name="demo_export_share_explanation">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
 </resources>

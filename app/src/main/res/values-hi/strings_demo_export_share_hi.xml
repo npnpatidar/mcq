@@ -34,4 +34,5 @@
     <string name="demo_export_share_opt_f">न्यूटन, N।</string>
     <string name="demo_export_share_opt_g">पास्कल, Pa।</string>
     <string name="demo_export_share_opt_h">जूल, J।</string>
+    <string name="demo_export_share_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
 </resources>

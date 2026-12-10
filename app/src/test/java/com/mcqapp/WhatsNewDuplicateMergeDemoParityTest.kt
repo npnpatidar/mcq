@@ -173,11 +173,26 @@ class WhatsNewDuplicateMergeDemoParityTest {
     fun theFinderDialogDrawsOnlyWhatTheRealFinderDraws() {
         val scene = source("DuplicateMergeDemo.kt")
         val dialog = scene.substringAfter("private fun DuplicateDialogFrame(")
-        // No inner scroll: a two-copy group fits without one, and a scroll here
-        // would hand the stage the full content height.
+        // The dialog body scrolls inside its bounded height, as the real
+        // duplicates dialog does: the keeper chips and merge action stay
+        // reachable at every stage height.
+        assertTrue(
+            "the dialog body must scroll in a bounded DemoScroll viewport",
+            dialog.contains(".viewport(dialogScroll)")
+        )
+        // Each compare column is labelled Original exactly when it holds
+        // the keeper, so picking copy 2 swaps the headers.
+        assertTrue(
+            "the left column label must follow the keeper",
+            dialog.contains("if (keeper == 1) R.string.duplicates_column_original")
+        )
+        assertTrue(
+            "the right column label must follow the keeper",
+            dialog.contains("if (keeper == 2) R.string.duplicates_column_original")
+        )
         assertFalse(
-            "the dialog body must not scroll inside the scene",
-            dialog.contains("verticalScroll(")
+            "the column labels must not be hard-coded original-left/copy-right",
+            dialog.contains("text = stringResource(R.string.duplicates_column_original)")
         )
         // The real finder's dialog has no close control of its own.
         assertFalse(
@@ -222,27 +237,32 @@ class WhatsNewDuplicateMergeDemoParityTest {
             "the scene must not declare a leadingIcon slot",
             frame.contains("leadingIcon")
         )
-        // The chips live inside the collapsible filter panel, behind the filter
-        // toggle, and are the shared real control rather than hand-drawn chips.
-        assertTrue(
-            "the panel must use the shared match-in control",
-            frame.contains("MatchInFilterChips(")
+        // No filter-panel step exists in this flow any more: Duplicates is
+        // always in the top bar, so the script never opens the panel, the
+        // chips are not drawn, and the toggle simply sits collapsed beside
+        // the field as real Browse draws it.
+        assertFalse(
+            "the scene must not carry the removed filter-panel state",
+            scene.contains("filtersExpanded")
         )
         assertFalse(
-            "the scene must not hand-draw its own filter chips",
-            frame.contains("FakeFilterChip")
+            "the script must not tap a filter toggle",
+            scene.contains("TARGET_FILTER_TOGGLE")
+        )
+        assertFalse(
+            "the collapsed panel's chips must not be drawn in this scene",
+            frame.contains("MatchInFilterChips(")
         )
         assertTrue(
-            "the chips must sit behind the filter toggle",
-            frame.contains("if (filtersExpanded)")
+            "the toggle icon must sit collapsed beside the field",
+            frame.contains("R.string.r2_browse_show_filters")
         )
+        // The bulk action sits above the sticky search row, as real Browse
+        // keeps it.
         assertTrue(
-            "the filter panel must start collapsed, as Browse's does",
-            scene.contains("var filtersExpanded by remember { mutableStateOf(false) }")
-        )
-        assertTrue(
-            "the filter toggle must be a demo target the script taps",
-            frame.contains("demoTarget(targets, TARGET_FILTER_TOGGLE)")
+            "the bulk action must sit above the search row",
+            frame.indexOf("MatchInBulkBookmarkActions(") <
+                frame.indexOf("R.string.search_text_tags_options")
         )
         // The question rows use the real card surface, not a tinted one.
         assertFalse(
@@ -287,6 +307,69 @@ class WhatsNewDuplicateMergeDemoParityTest {
         assertTrue(
             "demo must not depend on a ViewModel",
             !scene.contains("ViewModel")
+        )
+    }
+
+    @Test
+    fun theBodyCopyNamesTheWholeLibraryScope() {
+        val en = res("values/strings_demo_duplicate_merge.xml")
+        val hi = res("values-hi/strings_demo_duplicate_merge_hi.xml")
+        // The finder reads every question hash in the library (no paper
+        // argument), so groups can span papers; only same-paper review
+        // history folds into the keeper — other-paper copies are removed
+        // without their history. The copy must say exactly that.
+        assertTrue(
+            "the English copy must scope the finder to the whole library",
+            en.contains("check your whole library")
+        )
+        assertTrue(
+            "the English copy must say groups can span papers",
+            en.contains("can span papers")
+        )
+        assertTrue(
+            "the English copy must limit the merge to same-paper history",
+            en.contains("copies in the same paper is merged into it") &&
+                en.contains("removed without their history being folded in")
+        )
+        assertFalse(
+            "the copy must not scope the finder to a single paper",
+            en.contains("check a paper for exact")
+        )
+        assertTrue(
+            "the Hindi copy must scope the finder to the whole library",
+            hi.contains("पूरी लाइब्रेरी")
+        )
+    }
+
+    @Test
+    fun theListsScrollBeforeTheirTaps() {
+        val scene = source("DuplicateMergeDemo.kt")
+        // The Browse rows and the dialog body are DemoScroll viewports, and
+        // the script scrolls to the keeper chip and the merge action before
+        // pointing at them.
+        assertTrue(
+            "the scene must own DemoScrolls for the list and the dialog",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains("val dialogScroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".viewport(dialogScroll)")
+        )
+        val script = scene.substringAfter("script = {")
+        val keeperAt = script.indexOf("dialogScroll.scrollToTarget(targets, TARGET_KEEPER_TWO)")
+        val mergeAt = script.indexOf("dialogScroll.scrollToTarget(targets, TARGET_MERGE)")
+        assertTrue(
+            "the script must scroll to the keeper chip before picking it",
+            keeperAt >= 0 &&
+                script.indexOf("targets.center(TARGET_KEEPER_TWO)", keeperAt) > keeperAt
+        )
+        assertTrue(
+            "the script must scroll to the merge action before pointing at it",
+            mergeAt > keeperAt &&
+                script.indexOf("targets.center(TARGET_MERGE)", mergeAt) > mergeAt
+        )
+        assertFalse(
+            "the script must not open the filter panel as a first step",
+            script.contains("TARGET_FILTER_TOGGLE")
         )
     }
 

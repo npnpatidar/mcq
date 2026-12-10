@@ -49,4 +49,5 @@
     <!-- मूव डायलॉग में दिखाए गए नमूना गंतव्य श्रेणी नाम। -->
     <string name="demo_bulk_move_copy_destination_algebra">बीजगणित (12)</string>
     <string name="demo_bulk_move_copy_destination_geometry">ज्यामिति (8)</string>
+    <string name="demo_bulk_move_copy_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
 </resources>

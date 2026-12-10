@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
@@ -28,7 +29,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
@@ -40,7 +43,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -102,6 +104,8 @@ internal fun PassagesManagerDemo(active: Boolean, modifier: Modifier = Modifier)
     var showPassagesScreen by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var showNewPassage by remember { mutableStateOf(false) }
+    val drawerScroll = remember { DemoScroll() }
+    val listScroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -118,6 +122,8 @@ internal fun PassagesManagerDemo(active: Boolean, modifier: Modifier = Modifier)
             showPassagesScreen = false
             expanded = false
             showNewPassage = false
+            drawerScroll.state.animateScrollTo(0)
+            listScroll.state.animateScrollTo(0)
             finger.hide()
             delay(700)
             // 1. Open the menu on the Library screen.
@@ -126,14 +132,19 @@ internal fun PassagesManagerDemo(active: Boolean, modifier: Modifier = Modifier)
             finger.tap()
             drawerOpen = true
             delay(900)
-            // 2. Tap Passages in the menu to open the Passages manager.
+            // 2. Scroll the drawer's Passages row (seventh of its nine
+            // destinations) into view and tap it.
+            drawerScroll.scrollToTarget(targets, TARGET_PASSAGES_DRAWER)
+            delay(200)
             finger.moveTo(targets.center(TARGET_PASSAGES_DRAWER))
             finger.tap()
             drawerOpen = false
             showPassagesScreen = true
             finger.hide()
             delay(700)
-            // 3. Expand the passage to see its member questions.
+            // 3. Scroll the passage card's Show-questions control into view
+            // and expand the passage to see its member questions.
+            listScroll.scrollToTarget(targets, TARGET_SHOW_QUESTIONS)
             finger.show(targets.center(TARGET_SHOW_QUESTIONS) + Offset(0f, 100f))
             finger.moveTo(targets.center(TARGET_SHOW_QUESTIONS))
             finger.tap()
@@ -155,11 +166,13 @@ internal fun PassagesManagerDemo(active: Boolean, modifier: Modifier = Modifier)
             showPassagesScreen -> PassagesListFrame(
                 expanded = expanded,
                 targets = targets,
+                scroll = listScroll,
                 modifier = Modifier.fillMaxSize()
             )
             else -> LibraryFrame(
                 drawerOpen = drawerOpen,
                 targets = targets,
+                drawerScroll = drawerScroll,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -172,8 +185,10 @@ internal fun PassagesManagerDemo(active: Boolean, modifier: Modifier = Modifier)
 private fun LibraryFrame(
     drawerOpen: Boolean,
     targets: DemoTargets,
+    drawerScroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
+    val libraryScroll = remember { DemoScroll() }
     Box(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Top app bar: menu, title, search.
@@ -212,10 +227,12 @@ private fun LibraryFrame(
             }
             HorizontalDivider()
 
-            // A couple of paper cards, like the real Library list.
+            // A couple of paper cards in the Library list's scrolling
+            // viewport, like the real Library LazyColumn.
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .viewport(libraryScroll)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -223,13 +240,13 @@ private fun LibraryFrame(
                     titleRes = R.string.demo_passages_manager_library_paper_title,
                     questionCount = 3,
                     minutes = 10,
-                    negative = "1"
+                    negative = 1
                 )
                 LibraryPaperCard(
                     titleRes = R.string.demo_passages_manager_library_paper_title_two,
                     questionCount = 2,
                     minutes = 5,
-                    negative = "0"
+                    negative = 0
                 )
             }
         }
@@ -267,23 +284,53 @@ private fun LibraryFrame(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     )
                     HorizontalDivider()
-                    DrawerRow(
-                        icon = { Icon(Icons.Default.History, contentDescription = null) },
-                        label = stringResource(R.string.history)
-                    )
-                    DrawerRow(
-                        icon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        label = stringResource(R.string.search)
-                    )
-                    DrawerRow(
-                        icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null) },
-                        label = stringResource(R.string.passages),
-                        modifier = Modifier.demoTarget(targets, TARGET_PASSAGES_DRAWER)
-                    )
-                    DrawerRow(
-                        icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = stringResource(R.string.settings)
-                    )
+                    // All nine destinations in the real drawer order
+                    // (LibraryDrawer), in the drawer's own scrolling list:
+                    // Passages is the seventh row, below the fold until the
+                    // script scrolls to it.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .viewport(drawerScroll)
+                    ) {
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.History, contentDescription = null) },
+                            label = stringResource(R.string.history)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                            label = stringResource(R.string.sessions)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.QueryStats, contentDescription = null) },
+                            label = stringResource(R.string.stats)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
+                            label = stringResource(R.string.bookmarks)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.Sell, contentDescription = null) },
+                            label = stringResource(R.string.tags_screen_title)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            label = stringResource(R.string.search)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null) },
+                            label = stringResource(R.string.passages),
+                            modifier = Modifier.demoTarget(targets, TARGET_PASSAGES_DRAWER)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                            label = stringResource(R.string.settings)
+                        )
+                        DrawerRow(
+                            icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null) },
+                            label = stringResource(R.string.ai_schemas)
+                        )
+                    }
                 }
             }
         }
@@ -292,15 +339,18 @@ private fun LibraryFrame(
 
 /**
  * A Library paper card shaped like the real one: the paper's own title, its
- * summary line (questions, minutes, negative marking), the two category
- * actions, and Study alone on its own full-width row.
+ * summary line (questions, plus minutes and negative marking only when
+ * non-zero, exactly as the real summary omits zero segments), the two
+ * category actions, and Study alone on its own full-width row. The real
+ * card's second action row (Test, Browse, export and the rest) is trimmed
+ * in this excerpt, as the scene's cards already were.
  */
 @Composable
 private fun LibraryPaperCard(
     @StringRes titleRes: Int,
     questionCount: Int,
     minutes: Int,
-    negative: String,
+    negative: Int,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -312,7 +362,9 @@ private fun LibraryPaperCard(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
-            // The paper's own summary, in the real card's own format.
+            // The paper's own summary, in the real card's own format: zero
+            // minutes and zero negative marking are omitted entirely, never
+            // drawn as "0 min" / "-0 neg".
             Text(
                 text = buildString {
                     append(
@@ -322,10 +374,14 @@ private fun LibraryPaperCard(
                             questionCount
                         )
                     )
-                    append(" • ")
-                    append(stringResource(R.string.r2_lib_minutes, minutes))
-                    append(" • ")
-                    append(stringResource(R.string.r2_lib_negative, negative))
+                    if (minutes > 0) {
+                        append(" • ")
+                        append(stringResource(R.string.r2_lib_minutes, minutes))
+                    }
+                    if (negative > 0) {
+                        append(" • ")
+                        append(stringResource(R.string.r2_lib_negative, negative))
+                    }
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -383,6 +439,7 @@ private fun DrawerRow(
 private fun PassagesListFrame(
     expanded: Boolean,
     targets: DemoTargets,
+    scroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
@@ -431,11 +488,20 @@ private fun PassagesListFrame(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                PassageCard(
-                    expanded = expanded,
-                    targets = targets,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // The passage list (card and its expanded members) scrolls
+                // in the viewport under the fixed scope trigger, as the
+                // real Passages LazyColumn does.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .viewport(scroll)
+                ) {
+                    PassageCard(
+                        expanded = expanded,
+                        targets = targets,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
@@ -568,18 +634,23 @@ private fun MemberRow(index: Int, text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The real editor's category picker: menu-anchored, and empty until chosen. */
+/**
+ * The real editor's category picker: menu-anchored with no trailing icon,
+ * seeded with the first category (the real form's effective category falls
+ * back to the first category and a new form is seeded with the scoped
+ * paper's first category), so it reads that category's title here — never
+ * the "Select category" placeholder while papers are loaded.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CategoryPickerField() {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = stringResource(R.string.select_category),
+            value = stringResource(R.string.demo_passages_manager_editor_category),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.category)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -596,6 +667,7 @@ private fun CategoryPickerField() {
 /** The New passage editor, like the real full-screen editor. */
 @Composable
 private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
+    val scroll = remember { DemoScroll() }
     Column(modifier = modifier.fillMaxSize()) {
         // Top app bar: Cancel, title, Save - like the real editor.
         Surface(color = MaterialTheme.colorScheme.surface) {
@@ -624,9 +696,12 @@ private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
         }
         HorizontalDivider()
 
+        // The editor body scrolls under the fixed top bar, as the real
+        // editor's verticalScroll body does.
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .viewport(scroll)
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -638,52 +713,36 @@ private fun NewPassageEditorFrame(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 readOnly = true
             )
-            // The real editor's category picker: a menu-anchored exposed
-            // dropdown that reads "Select category" until one is chosen.
+            // The seeded category picker (see CategoryPickerField).
             CategoryPickerField()
-            // The picture row the real editor offers above the block editor.
-            OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+            // The picture row, exactly as the real editor draws it above the
+            // block editor: its label, then a wrap-content Pick button (not
+            // a full-width one) while no picture is chosen.
+            Text(
+                text = stringResource(R.string.passage_image),
+                style = MaterialTheme.typography.labelMedium
+            )
+            OutlinedButton(onClick = {}) {
                 Text(stringResource(R.string.pick))
             }
-            // A stand-in for the rich block editor: the blocks a passage is
-            // written in, each with its own up/down/remove actions.
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    repeat(2) { block ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.demo_passages_manager_block_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                            DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                            DrawnRowAction(Icons.Default.Delete, R.string.delete)
-                        }
-                    }
-                }
+            // A brand-new form opens empty: no blocks yet, just the real
+            // Add-block control blocks are added from. (Its wording rides in
+            // the demo string file, pinned against the real add_block copy
+            // by the parity test: the shared cross-screen map for this scene
+            // does not list the block-editor file that draws add_block.)
+            OutlinedButton(onClick = {}) {
+                Text(stringResource(R.string.demo_passages_manager_add_block))
             }
             // The live preview the real editor draws under the block editor.
+            // It renders the form's own elements — empty for a new passage —
+            // so the preview card is empty here, never sample text.
             Text(
                 text = stringResource(R.string.preview),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
             Card(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.demo_passages_manager_passage_preview),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Box(modifier = Modifier.padding(12.dp))
             }
         }
     }

@@ -186,10 +186,38 @@ class WhatsNewCategoryScopeDemoParityTest {
             File("src/main/res/values/strings_demo_category_scope.xml").readText()
                 .contains("demo_category_scope_sheet_title")
         )
-        // The menu is the real popup menu, not a scrollable sheet.
+        // The menu is the real popup menu: height-bounded to the space
+        // below the control, with its rows scrolling inside that bound in
+        // their own DemoScroll viewport (the real popup scrolls internally).
+        assertTrue(
+            "the menu rows must scroll in a bounded DemoScroll viewport",
+            scene.contains("val menuScroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        assertTrue(
+            "the menu height must stay bounded to the space below the control",
+            scene.contains("heightIn(") && scene.contains("maxMenuHeightPx")
+        )
+        // The fixed stage draws at scale 1: no dead scale arithmetic may
+        // survive in the menu placement.
         assertFalse(
-            "the menu must not scroll inside the scene",
-            scene.contains("verticalScroll(")
+            "the menu placement must not divide by a root scale",
+            scene.contains("rootWidth") || scene.contains("/ scale")
+        )
+        // Menu rows are plain dropdown items: labelSmall text, depth-prefixed
+        // with the real separator, and no selected highlight or weight.
+        val option = scene.substringAfter("private fun ScopeOption(")
+        assertTrue(
+            "menu rows must use labelSmall text",
+            option.contains("MaterialTheme.typography.labelSmall")
+        )
+        assertTrue(
+            "menu rows must depth-prefix their titles like the real menu",
+            option.contains("R.string.label).repeat(depth)")
+        )
+        assertFalse(
+            "menu rows must not draw a selected highlight",
+            option.contains("secondaryContainer") || option.contains("FontWeight.SemiBold")
         )
         // The scope field is Browse's menu-anchored exposed dropdown, with the
         // real trailing icon.
@@ -255,6 +283,12 @@ class WhatsNewCategoryScopeDemoParityTest {
                 row.contains("R.string.browse_move_to_position") &&
                 row.contains("R.string.delete_question")
         )
+        // The full card draws its explanation under the lightbulb.
+        assertTrue(
+            "the full row must draw the explanation",
+            row.contains("Icons.Default.Lightbulb") &&
+                row.contains("R.string.demo_category_scope_explanation")
+        )
         // The card pads 16 dp and uses the real card surface.
         assertTrue(
             "the card must use Browse's own 16 dp padding",
@@ -269,17 +303,21 @@ class WhatsNewCategoryScopeDemoParityTest {
     @Test
     fun theListDrawsTheBulkBookmarkActionAndAtMostThreeRows() {
         val scene = source("CategoryScopeDemo.kt")
-        // Browse keeps the bulk action between the filter area and the list.
+        // Browse keeps the bulk action above the sticky search row (between
+        // the top bar and the search field), not below the filter panel.
         assertTrue(
             "the scene must draw the shared bulk bookmark action",
             scene.contains("MatchInBulkBookmarkActions(")
         )
-        val header = scene.substringAfter("private fun BrowseFilterHeader(")
         val bulk = scene.indexOf("MatchInBulkBookmarkActions(")
         val rows = scene.indexOf("items.forEachIndexed")
         assertTrue(
             "the bulk action must sit above the question rows",
             bulk in 0 until rows
+        )
+        assertTrue(
+            "the bulk action must sit above the search/filter header",
+            bulk < scene.indexOf("BrowseFilterHeader(")
         )
         // The unfiltered frame shows three rows, not four: four full rows
         // pushed the scene below the readable size on a short stage.
@@ -317,6 +355,22 @@ class WhatsNewCategoryScopeDemoParityTest {
             "script must start unfiltered (All categories)",
             script.contains("selectedCategoryRes = null")
         )
+        // The panel starts collapsed (real Browse seeds it so) and the
+        // script's first tap is the filter toggle beside the search field.
+        assertTrue(
+            "the panel must start collapsed",
+            scene.contains("var filtersExpanded by remember { mutableStateOf(false) }")
+        )
+        val toggleIndex = script.indexOf("targets.center(TARGET_FILTER)")
+        assertTrue("script must tap the filter toggle first", toggleIndex >= 0)
+        assertTrue(
+            "the toggle tap must expand the panel",
+            script.indexOf("filtersExpanded = true") > toggleIndex
+        )
+        assertTrue(
+            "the toggle tap must precede opening the scope menu",
+            toggleIndex < script.indexOf("menuOpen = true")
+        )
         // Then it opens the menu and picks Chemistry.
         val openIndex = script.indexOf("menuOpen = true")
         val pickIndex = script.indexOf("selectedCategoryRes = R.string.demo_category_scope_category_chemistry")
@@ -346,6 +400,38 @@ class WhatsNewCategoryScopeDemoParityTest {
     }
 
     @Test
+    fun thePanelAndMenuScrollBeforeTheirTaps() {
+        val scene = source("CategoryScopeDemo.kt")
+        // The panel and list share a DemoScroll viewport under the fixed
+        // search row; the script scrolls to the scope control before
+        // opening its menu, to Chemistry inside the menu before picking it,
+        // and to the filtered first row before holding on it.
+        assertTrue(
+            "the scene must own DemoScrolls for the panel/list and the menu",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains("val menuScroll = remember { DemoScroll() }")
+        )
+        val script = scene.substringAfter("script = {")
+        val scopeScroll = script.indexOf("scroll.scrollToTarget(targets, TARGET_SCOPE_CONTROL)")
+        val chemistryScroll = script.indexOf("menuScroll.scrollToTarget(targets, TARGET_CHEMISTRY)")
+        val firstRowScroll = script.indexOf("scroll.scrollToTarget(targets, TARGET_FIRST_ROW)")
+        assertTrue(
+            "the script must scroll to the scope control before opening the menu",
+            scopeScroll >= 0 &&
+                script.indexOf("targets.center(TARGET_SCOPE_CONTROL)", scopeScroll) > scopeScroll
+        )
+        assertTrue(
+            "the script must scroll to Chemistry before tapping it",
+            chemistryScroll >= 0 &&
+                script.indexOf("targets.center(TARGET_CHEMISTRY)", chemistryScroll) > chemistryScroll
+        )
+        assertTrue(
+            "the script must scroll to the filtered first row at the end",
+            firstRowScroll > chemistryScroll
+        )
+    }
+
+    @Test
     fun demoStringsHaveEnglishHindiParity() {
         val en = stringKeys("src/main/res/values/strings_demo_category_scope.xml")
         val hi = stringKeys("src/main/res/values-hi/strings_demo_category_scope_hi.xml")
@@ -367,6 +453,10 @@ class WhatsNewCategoryScopeDemoParityTest {
         assertTrue(
             "expected demo_category_scope sample tag",
             en.contains("demo_category_scope_tag_important")
+        )
+        assertTrue(
+            "expected demo_category_scope explanation",
+            en.contains("demo_category_scope_explanation")
         )
     }
 }

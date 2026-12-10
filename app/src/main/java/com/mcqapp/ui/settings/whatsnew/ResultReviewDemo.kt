@@ -25,7 +25,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -455,13 +454,16 @@ private fun WrongDetailCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.onContainer
                 )
-                IconButton(onClick = {}) {
+                // The real card's 48 dp bookmark toggle, drawn unfocused:
+                // the script never taps it, so it carries no click.
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (bookmarked) Icons.Default.Bookmark
                         else Icons.Default.BookmarkBorder,
                         contentDescription = stringResource(
                             if (bookmarked) R.string.remove_bookmark else R.string.bookmark_question
-                        )
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

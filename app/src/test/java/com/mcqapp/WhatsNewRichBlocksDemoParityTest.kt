@@ -12,10 +12,10 @@ import java.io.File
  * The scene redraws the main question editor and its Add block menu with its
  * own composables, so nothing structural pins that redraw to what actually
  * ships. These read the source and string resources instead and anchor on
- * stable markers: the real editor labels/icons the scene mimics, and the three
- * fidelity points the review found (the table is a chip grid with a toolbar,
- * the top bar carries no Save/Delete icons, and the block menu is a popup under
- * the button instead of a card in the flow).
+ * stable markers: the real editor labels/icons the scene mimics, and the
+ * fidelity points the review found (inserting Table yields the real 1×1
+ * empty table, the top bar carries no Save/Delete icons, the form scrolls in
+ * its viewport, and the block menu is a staged popup instead of flow).
  */
 class WhatsNewRichBlocksDemoParityTest {
 
@@ -76,26 +76,23 @@ class WhatsNewRichBlocksDemoParityTest {
     }
 
     @Test
-    fun theInsertedTableIsAChipGridWithAToolbar() {
+    fun theInsertedTableIsTheRealOneByOneEmptyTable() {
         val scene = source("RichBlocksDemo.kt")
-        // The table block and its chips are the last two helpers in the file.
+        // The table block and its chip are the last helpers in the file.
         val tableBlock = scene.substringAfter("private fun InsertedTableBlock()")
-        // The real table block shows the dimensions plus four toolbar actions.
-        assertTrue("the table must show its dimensions", tableBlock.contains("R.string.table_dimensions"))
+        // Choosing Table inserts exactly what the real editor inserts: a 1×1
+        // table with one empty cell — never a filled multi-row grid.
+        assertTrue("the table must show 1 by 1 dimensions", tableBlock.contains("R.string.table_dimensions, 1, 1"))
+        assertTrue("the single cell must be the real empty-cell chip", tableBlock.contains("R.string.table_cell_empty"))
+        assertFalse("no invented filled cell may remain", tableBlock.contains("demo_rich_blocks_table_cell_"))
+        assertFalse("the invented three-row grid must be gone", scene.contains("table_dimensions, 3, 2"))
+        // The real toolbar: dimensions plus four actions, remove actions
+        // inert at 1×1, each naming its real target.
         assertTrue("the table must have an add-row action", tableBlock.contains("R.string.table_add_row_named"))
-        assertTrue("the table must have a remove-row action", tableBlock.contains("R.string.table_remove_row_named"))
+        assertTrue("the table must have a remove-row action", tableBlock.contains("R.string.table_remove_row_named, 1, 2"))
         assertTrue("the table must have an add-column action", tableBlock.contains("R.string.table_add_column_named"))
-        assertTrue("the table must have a remove-column action", tableBlock.contains("R.string.table_remove_column_named"))
+        assertTrue("the table must have a remove-column action", tableBlock.contains("R.string.table_remove_column_named, 1, 2"))
         assertTrue("the toolbar icons must be drawn at 48 dp", tableBlock.contains("TableToolbarIcon("))
-        // And one chip per cell, with no header row and no dividers.
-        assertTrue("the table must draw cell chips", tableBlock.contains("TableCellChip("))
-        assertFalse("the table must not draw a header row", tableBlock.contains("HeaderCell"))
-        assertFalse("the table must not draw column dividers", tableBlock.contains("width(1.dp)"))
-        assertFalse(
-            "the table must not tint one cell as a header",
-            tableBlock.contains("surfaceContainerLow")
-        )
-        // Each cell is the same surfaceVariant chip, the real chip's colour.
         assertTrue("the chip must use the real chip colour", tableBlock.contains("surfaceVariant"))
     }
 
@@ -116,7 +113,8 @@ class WhatsNewRichBlocksDemoParityTest {
             scene.contains("AddBlockMenuCard(targets = targets)")
         )
         // The menu is a sibling of the form, not a child of the form column,
-        // and it is anchored to the button the scene measured.
+        // and it is anchored to the button the scene measured. The stage is
+        // fixed-size now, so no local scale math remains.
         val anchor = scene.indexOf("onGloballyPositioned { addButtonBounds = it.boundsInRoot() }")
         val overlay = scene.indexOf("AddBlockMenuCard(targets = targets)")
         assertTrue("the scene must measure the Add block button", anchor > 0)
@@ -128,14 +126,18 @@ class WhatsNewRichBlocksDemoParityTest {
             "the menu must sit above the button by measured bounds",
             scene.contains("rootBounds.bottom - addButtonBounds.top")
         )
+        assertFalse("the dead local scale math must be gone", scene.contains("rootWidth"))
     }
 
     @Test
     fun theSceneFitsTheStage() {
         val scene = source("RichBlocksDemo.kt")
-        // A scrolling scene hands FittedDemo its full content height, so the
-        // scene must not scroll.
-        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        // The form body scrolls in its own DemoScroll viewport inside the
+        // fixed stage; the passage picker follows the selected category.
+        assertTrue("the form body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue("the script must scroll to targets", scene.contains("scrollToTarget(targets, TARGET_ADD_BLOCK)"))
+        assertTrue(scene.contains("R.string.assign_to_passage"))
+        assertTrue(scene.contains("R.string.no_passage"))
         // Save and Delete are not redrawn at the bottom for this scene; the
         // scene teaches the block menu and the inserted block.
         assertFalse("the scene must not draw a preview section", scene.contains("R.string.preview"))
@@ -157,13 +159,7 @@ class WhatsNewRichBlocksDemoParityTest {
             "demo_rich_blocks_body",
             "demo_rich_blocks_demo_description",
             "demo_rich_blocks_category",
-            "demo_rich_blocks_question_text",
-            "demo_rich_blocks_table_cell_11",
-            "demo_rich_blocks_table_cell_12",
-            "demo_rich_blocks_table_cell_21",
-            "demo_rich_blocks_table_cell_22",
-            "demo_rich_blocks_table_cell_31",
-            "demo_rich_blocks_table_cell_32"
+            "demo_rich_blocks_question_text"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

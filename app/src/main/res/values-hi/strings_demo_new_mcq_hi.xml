@@ -8,11 +8,11 @@
     <string name="demo_new_mcq_title">प्रश्न जोड़ें और सहेजें</string>
 
     <!-- Plain-language copy for creating a new MCQ and saving it. -->
-    <string name="demo_new_mcq_body">अपने पेपर की प्रश्न सूची से, नया प्रश्न खोलने के लिए प्रश्न जोड़ें टैप करें। प्रश्न और उसके उत्तर विकल्प लिखें, सही उत्तर पर निशान लगाएँ, फिर इसे अपने पेपर में रखने के लिए सहेजें टैप करें।</string>
+    <string name="demo_new_mcq_body">अपने पेपर की प्रश्न सूची से, नया प्रश्न खोलने के लिए प्रश्न जोड़ें टैप करें। प्रश्न और उसके उत्तर विकल्प लिखें, सही उत्तर पर निशान लगाएँ, फिर इसे अपने पेपर में रखने के लिए सहेजें टैप करें। यह दृश्य संपादक का प्रश्न और विकल्प वाला हिस्सा दिखाता है, पूरा फ़ॉर्म नहीं।</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_new_mcq_demo_description">लाइव डेमो: पेपर की ब्राउज़ स्क्रीन प्रश्न सूची और प्रश्न जोड़ें कार्रवाई दिखाती है। उँगली प्रश्न जोड़ें टैप करती है, नया-प्रश्न संपादक खुलता है, प्रश्न और उत्तर विकल्प टाइप किए जाते हैं, सही उत्तर पर निशान लगता है, और सहेजें टैप होता है, जिससे नए प्रश्न के साथ पेपर की सूची पर वापस आ जाते हैं।</string>
+    <string name="demo_new_mcq_demo_description">लाइव डेमो: पेपर की ब्राउज़ स्क्रीन प्रश्न सूची और प्रश्न जोड़ें कार्रवाई दिखाती है। उँगली प्रश्न जोड़ें टैप करती है, नया-प्रश्न संपादक खुलता है, प्रश्न और उत्तर विकल्प टाइप किए जाते हैं — नया प्रश्न पहले उत्तर पर निशान के साथ शुरू होता है, और उँगली उसे हटाकर दूसरे पर निशान लगाती है — और फ़ॉर्म सहेजा जा सके तब सहेजें टैप होता है, जिससे नए प्रश्न के साथ पेपर की सूची पर वापस आ जाते हैं।</string>
 
     <!-- Paper title shown on the demo Browse screen. -->
     <string name="demo_new_mcq_paper_title">विज्ञान</string>
@@ -28,4 +28,12 @@
     <!-- Sample answer choices typed in the editor. -->
     <string name="demo_new_mcq_option_a">शुक्र</string>
     <string name="demo_new_mcq_option_b">मंगल</string>
+
+    <!-- मौजूदा ब्राउज़ पंक्तियों पर दिखाए गए उत्तर विकल्प। -->
+    <string name="demo_new_mcq_list_q1_opt_a">ऑक्सीजन</string>
+    <string name="demo_new_mcq_list_q1_opt_b">कार्बन डाइऑक्साइड</string>
+    <string name="demo_new_mcq_list_q2_opt_a">100 °C</string>
+    <string name="demo_new_mcq_list_q2_opt_b">90 °C</string>
+    <string name="demo_new_mcq_list_q3_opt_a">सूरज की रोशनी हवा में बिखरती है</string>
+    <string name="demo_new_mcq_list_q3_opt_b">बादल उसे परावर्तित करते हैं</string>
 </resources>

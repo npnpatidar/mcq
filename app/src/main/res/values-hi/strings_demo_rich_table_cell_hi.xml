@@ -22,12 +22,12 @@
     <string name="demo_rich_table_cell_col_name">नाम</string>
     <string name="demo_rich_table_cell_col_structure">संरचना</string>
 
-    <!-- दूसरी पंक्ति, पहला सेल: जिस यौगिक की तालिका है। सेल की सामग्री के लिए
-         वही शब्द, ताकि कॉपी एक जैसी रहे। -->
+    <!-- दूसरी पंक्ति, पहला सेल: जिस यौगिक की तालिका है। -->
     <string name="demo_rich_table_cell_water">जल</string>
 
-    <!-- दूसरी पंक्ति, दूसरा सेल: टोकन आने से पहले सेल की सामग्री। -->
-    <string name="demo_rich_table_cell_cell_text">जल</string>
+    <!-- दूसरी पंक्ति, दूसरा सेल: टोकन आने से पहले सेल की अपनी सामग्री —
+         पड़ोसी से अलग, ताकि डालने पर टोकन पहले से मौजूद पाठ में खुलकर जुड़े। -->
+    <string name="demo_rich_table_cell_cell_text">H₂O</string>
 
     <!-- वह सवाल जिसका यह तालिका हिस्सा है। -->
     <string name="demo_rich_table_cell_question_text">यौगिक के लिए तालिका पूरी करें।</string>

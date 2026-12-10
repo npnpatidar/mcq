@@ -32,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +103,12 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     var structureDialogOpen by remember { mutableStateOf(false) }
     var structureInserted by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
+    // Root and cell-menu-button bounds, so the cell menu can hang below its
+    // button as a popup instead of pushing the cell editor's content down.
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var menuButtonBounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
 
     DemoLoop(
         active = active,
@@ -115,10 +126,12 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             menuOpen = false
             structureDialogOpen = false
             structureInserted = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(700)
             // 1. Start on the main question editor screen. Point at the table
             //    cell that needs a structure.
+            scroll.scrollToTarget(targets, TARGET_CELL)
             finger.show(targets.center(TARGET_CELL) + Offset(0f, 140f))
             delay(500)
             finger.moveTo(targets.center(TARGET_CELL))
@@ -156,6 +169,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             editorOpen = false
             delay(900)
             // 8. Point at the updated cell in the table.
+            scroll.scrollToTarget(targets, TARGET_CELL)
             finger.moveTo(targets.center(TARGET_CELL))
             delay(1400)
             finger.hide()
@@ -163,7 +177,12 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .demoRoot(targets)
+            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface
@@ -172,9 +191,12 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                 EditorTopBar()
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                // The form body scrolls in its own viewport, as the real
+                // editor's column does; the top bar stays fixed above it.
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
+                        .viewport(scroll)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     // Category field, like the real editor. The category is
@@ -196,6 +218,26 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                         textStyle = MaterialTheme.typography.bodySmall
                     )
 
+                    Spacer(Modifier.height(8.dp))
+
+                    // With a category selected the real editor shows the
+                    // passage picker under it ("Assign to passage").
+                    OutlinedTextField(
+                        value = stringResource(R.string.no_passage),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.assign_to_passage)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = stringResource(R.string.question),
@@ -207,6 +249,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // Block 1: the question text, with real block controls.
                     BlockRow(
                         label = stringResource(R.string.block_label, 1, stringResource(R.string.text)),
+                        blockNumber = 1,
                         showMoveUp = false,
                         showMoveDown = true
                     ) {
@@ -226,12 +269,16 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // Block 2: the table block already present in the editor.
                     BlockRow(
                         label = stringResource(R.string.block_label, 2, stringResource(R.string.table)),
+                        blockNumber = 2,
                         showMoveUp = true,
                         showMoveDown = false
                     ) {
                         TableBlock(
                             structureInserted = structureInserted,
-                            cellSelected = editorOpen || structureDialogOpen,
+                            // The real active cell defaults to the last cell,
+                            // so (2,2) carries the primary border from the
+                            // start and keeps it after Done closes the editor.
+                            cellSelected = true,
                             targets = targets
                         )
                     }
@@ -278,9 +325,32 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             ) {
                 CellEditorCard(
                     structureInserted = structureInserted,
-                    menuOpen = menuOpen,
-                    targets = targets
+                    targets = targets,
+                    onMenuButtonBounds = { menuButtonBounds = it }
                 )
+            }
+        }
+
+        // The cell menu hangs below its MoreVert button as a popup, anchored
+        // by measured bounds, exactly as the real DropdownMenu does — it
+        // overlays the cell editor instead of pushing its content down.
+        if (menuOpen && editorOpen && !structureDialogOpen && menuButtonBounds != Rect.Zero) {
+            val belowButtonPx = menuButtonBounds.bottom - rootBounds.top
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = with(density) { belowButtonPx.toDp() }
+                    )
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.TopEnd
+                ) {
+                    CellMenuCard(targets = targets, modifier = Modifier.width(220.dp))
+                }
             }
         }
 
@@ -353,6 +423,7 @@ private fun EditorTopBar() {
 @Composable
 private fun BlockRow(
     label: String,
+    blockNumber: Int,
     showMoveUp: Boolean,
     showMoveDown: Boolean,
     modifier: Modifier = Modifier,
@@ -371,21 +442,21 @@ private fun BlockRow(
             )
             Icon(
                 imageVector = Icons.Default.ArrowUpward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_up_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveUp) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.ArrowDownward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_down_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveDown) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.remove_block_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -532,8 +603,8 @@ private fun TableCellChip(
 @Composable
 private fun CellEditorCard(
     structureInserted: Boolean,
-    menuOpen: Boolean,
-    targets: DemoTargets
+    targets: DemoTargets,
+    onMenuButtonBounds: (Rect) -> Unit
 ) {
     val cellLabel = stringResource(R.string.table_cell_label, 2, 2)
     val tokenLabel = stringResource(R.string.chem_editor_cell_token_structure)
@@ -543,27 +614,27 @@ private fun CellEditorCard(
     val cellText = stringResource(R.string.demo_rich_table_cell_cell_text)
     val fieldValue = if (structureInserted) "$cellText $tokenLabel" else cellText
     Card(
-        modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
+        modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = cellLabel,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.close),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                IconButton(onClick = {}) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.close)
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
 
@@ -576,7 +647,11 @@ private fun CellEditorCard(
                 singleLine = true,
                 label = { Text(cellLabel) },
                 trailingIcon = {
-                    Box(modifier = Modifier.demoTarget(targets, TARGET_MENU)) {
+                    Box(
+                        modifier = Modifier
+                            .demoTarget(targets, TARGET_MENU)
+                            .onGloballyPositioned { onMenuButtonBounds(it.boundsInRoot()) }
+                    ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = stringResource(
@@ -592,11 +667,6 @@ private fun CellEditorCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (menuOpen) {
-                Spacer(Modifier.height(6.dp))
-                CellMenuCard(targets = targets)
-            }
-
             Spacer(Modifier.weight(1f))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
@@ -610,11 +680,11 @@ private fun CellEditorCard(
     }
 }
 
-/** The cell menu, mirroring the editor's insert/edit options. */
+/** The cell menu popup, mirroring the editor's insert/edit options. */
 @Composable
-private fun CellMenuCard(targets: DemoTargets) {
+private fun CellMenuCard(targets: DemoTargets, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -624,7 +694,6 @@ private fun CellMenuCard(targets: DemoTargets) {
             MenuRow(label = stringResource(R.string.chem_editor_cell_image))
             MenuRow(
                 label = stringResource(R.string.chem_editor_cell_structure),
-                emphasized = true,
                 modifier = Modifier.demoTarget(targets, TARGET_STRUCTURE_OPTION)
             )
         }
@@ -652,31 +721,41 @@ private fun CellStructureDialogCard(targets: DemoTargets) {
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
-            ChemFieldRow(
-                label = stringResource(R.string.chem_editor_template),
-                value = ChemTemplates.BENZENE.label
-            )
-            Spacer(Modifier.height(4.dp))
-            ChemFieldRow(
-                label = stringResource(R.string.chem_editor_smiles),
-                value = benzene.smiles
-            )
-            Spacer(Modifier.height(4.dp))
-            ChemFieldRow(
-                label = stringResource(R.string.chem_editor_formula),
-                value = benzene.formula
-            )
-            Spacer(Modifier.height(4.dp))
-            ChemFieldRow(
-                label = stringResource(R.string.chem_editor_caption),
-                value = benzene.caption
-            )
-            Spacer(Modifier.height(4.dp))
-            ChemFieldRow(
-                label = stringResource(R.string.chem_editor_spoken),
-                value = benzene.spoken
-            )
-            Spacer(Modifier.height(8.dp))
+            // The fields sub-scroll inside the dialog, as a real dialog's
+            // overflowing content does; the title and actions stay fixed.
+            val dialogScroll = remember { DemoScroll() }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(dialogScroll)
+            ) {
+                ChemFieldRow(
+                    label = stringResource(R.string.chem_editor_template),
+                    value = ChemTemplates.BENZENE.label,
+                    showDropdown = true
+                )
+                Spacer(Modifier.height(4.dp))
+                ChemFieldRow(
+                    label = stringResource(R.string.chem_editor_smiles),
+                    value = benzene.smiles
+                )
+                Spacer(Modifier.height(4.dp))
+                ChemFieldRow(
+                    label = stringResource(R.string.chem_editor_formula),
+                    value = benzene.formula
+                )
+                Spacer(Modifier.height(4.dp))
+                ChemFieldRow(
+                    label = stringResource(R.string.chem_editor_caption),
+                    value = benzene.caption
+                )
+                Spacer(Modifier.height(4.dp))
+                ChemFieldRow(
+                    label = stringResource(R.string.chem_editor_spoken),
+                    value = benzene.spoken
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -696,9 +775,13 @@ private fun CellStructureDialogCard(targets: DemoTargets) {
     }
 }
 
-/** One read-only field of the structure dialog's chem source panel. */
+/**
+ * One read-only field of the structure dialog's chem source panel. Only the
+ * Template field is an exposed dropdown and carries the arrow; SMILES,
+ * formula, caption and spoken are plain fields, as the real editor draws them.
+ */
 @Composable
-private fun ChemFieldRow(label: String, value: String) {
+private fun ChemFieldRow(label: String, value: String, showDropdown: Boolean = false) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -719,12 +802,14 @@ private fun ChemFieldRow(label: String, value: String) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
+            if (showDropdown) {
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -742,12 +827,11 @@ private fun TableToolbarIcon(imageVector: ImageVector, description: String) {
     }
 }
 
-/** A single row in the cell menu. */
+/** A single plain row in the cell menu, as the real menu items are drawn. */
 @Composable
 private fun MenuRow(
     label: String,
-    modifier: Modifier = Modifier,
-    emphasized: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
@@ -758,12 +842,7 @@ private fun MenuRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (emphasized) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

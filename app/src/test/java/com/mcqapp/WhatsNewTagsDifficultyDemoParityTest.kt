@@ -13,8 +13,9 @@ import java.io.File
  * own composables, so nothing structural pins that redraw to what actually
  * ships. These read the source and the string resources instead and anchor on
  * stable names: the real string ids the editor uses, the demo-target ids the
- * script taps, and the two fidelity points the review found (the chip keeps the
- * typed spelling; the scene fits the stage without scrolling).
+ * script taps, and the fidelity points the review found (the chip keeps the
+ * typed spelling; difficulty, marks and tags keep the real order inside a
+ * scrolling form; the difficulty menu is a popup, not inline content).
  */
 class WhatsNewTagsDifficultyDemoParityTest {
 
@@ -106,19 +107,30 @@ class WhatsNewTagsDifficultyDemoParityTest {
     }
 
     @Test
-    fun theSceneFitsTheStageWithoutScrolling() {
+    fun theSceneScrollsInTheRealFormOrderWithAPopupMenu() {
         val scene = source("TagsDifficultyDemo.kt")
-        // A scrolling scene hands FittedDemo its full content height, so the
-        // scene must not scroll: it is cut to this part of the form.
-        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
-        assertFalse("the scene must not drive a scroll state", scene.contains("animateScrollTo"))
+        // The trimmed form body scrolls in its own DemoScroll viewport, as
+        // the real editor's column scrolls; the top bar stays fixed.
+        assertTrue("the form body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue("the script must scroll to targets", scene.contains("scrollToTarget(targets, TARGET_MARKS)"))
         // The cut parts of the form are gone.
         assertFalse("the question field is cut", scene.contains("R.string.question"))
         assertFalse("the options section is cut", scene.contains("R.string.options"))
         assertFalse("the card-type picker is cut", scene.contains("R.string.r2_editor_card_type"))
         assertFalse("the explanation is cut", scene.contains("R.string.explanation"))
-        // The menu opens under the field, and the script closes it on pick.
-        assertTrue("the picker is drawn under the field", scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)"))
+        // Shown parts keep the real relative order: difficulty, marks, tags.
+        val difficulty = scene.indexOf("stringResource(R.string.difficulty)")
+        val marks = scene.indexOf("stringResource(R.string.marks_default_1)")
+        val tags = scene.indexOf("stringResource(R.string.tags_comma_separated)")
+        assertTrue("difficulty must come before marks", difficulty in 0 until marks)
+        assertTrue("marks must come before tags", marks in 0 until tags)
+        // The menu is a popup overlay anchored below the field (never an
+        // inline card pushing the form down), plain rows with the real
+        // exposed-dropdown trailing icon, and picking closes it.
+        assertTrue("the picker is drawn as a popup", scene.contains("DifficultyPicker(selectedRes = difficultyRes, targets = targets)"))
+        assertTrue("the picker must hang below the measured field", scene.contains("fieldBounds.bottom - rootBounds.top"))
+        assertTrue("the field must use the real trailing icon", scene.contains("ExposedDropdownMenuDefaults.TrailingIcon"))
+        assertFalse("menu rows must not be highlighted", scene.contains("secondaryContainer"))
         assertTrue("picking closes the menu", scene.contains("difficultyOpen = false"))
     }
 
@@ -129,30 +141,29 @@ class WhatsNewTagsDifficultyDemoParityTest {
         // so the script taps the field first and types a draft.
         assertTrue(
             "the Add tag action must be enabled by the draft",
-            scene.contains("enabled = !draft")
+            scene.contains("enabled = draftFraction > 0f")
         )
         assertTrue("the script must tap the field before Add", scene.contains("finger.tap()"))
     }
 
     @Test
-    fun theMarksFieldIsTypedNotTapped() {
+    fun theMarksFieldIsTappedThenTyped() {
         val scene = source("TagsDifficultyDemo.kt")
-        // The real marks field is typed in and reports an invalid entry, so the
-        // script types the value instead of tapping a read-only field.
+        // The real marks field is tapped to focus it, then typed in: the
+        // script taps the field first and only then sets the value.
         val script = scene.substringAfter("script = {", "")
         val marksStep = script.substringAfter("TARGET_MARKS").substringBefore("delay(900)")
-        assertFalse(
-            "the marks step must not tap the field",
-            marksStep.contains("finger.tap()")
-        )
-        assertTrue("the script must set the marks value", script.contains("marks = \"2\""))
+        val tap = marksStep.indexOf("finger.tap()")
+        val typed = marksStep.indexOf("marks = \"2\"")
+        assertTrue("the marks step must tap the field", tap >= 0)
+        assertTrue("the marks value must be typed after the tap", typed > tap)
     }
 
     @Test
     fun theFinalFrameShowsTheAddedTagAndAdjustedDifficultyAndMarks() {
         val scene = source("TagsDifficultyDemo.kt")
         val finalFrame = scene.substringAfter("finalFrame = {", "").substringBefore("script = {")
-        assertTrue("final frame must clear the draft", finalFrame.contains("draft = null"))
+        assertTrue("final frame must clear the draft", finalFrame.contains("draftFraction = 0f"))
         assertTrue(
             "final frame must show the added tag chip",
             finalFrame.contains("tags = listOf(addedTag)")
@@ -237,20 +248,21 @@ class WhatsNewTagsDifficultyDemoParityTest {
             "the Add tag field must be a demo target",
             scene.contains("demoTarget(targets, TARGET_TAG_FIELD)")
         )
-        val firstStep = scene.substringAfter("script = {").substringBefore("finger.tap()")
+        val tagStep = scene.substringAfter("script = {").substringAfter("TARGET_TAG_FIELD")
+            .substringBefore("finger.tap()")
         assertTrue(
             "the script must move onto the field",
-            firstStep.contains("finger.moveTo(targets.center(TARGET_TAG_FIELD))")
+            tagStep.contains("finger.moveTo(targets.center(TARGET_TAG_FIELD))")
         )
         assertFalse(
             "the script must not aim the field tap at an offset",
-            Regex("""finger\.moveTo\(.*Offset""").containsMatchIn(firstStep)
+            Regex("""finger\.moveTo\(.*Offset""").containsMatchIn(tagStep)
         )
         // The field stays blank until the draft is typed, exactly as the real
         // field does: the draft lands in the field, not in the chip.
         assertTrue(
-            "the field must be drawn from the draft",
-            scene.contains("value = draft?.let { stringResource(it) }.orEmpty()")
+            "the field must be drawn from the typing draft",
+            scene.contains("value = draftText") && scene.contains("draftFraction = step / 10f")
         )
     }
 

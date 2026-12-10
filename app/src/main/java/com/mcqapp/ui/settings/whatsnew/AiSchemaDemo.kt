@@ -1,6 +1,7 @@
 package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +99,12 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
     var sectionExpanded by remember { mutableStateOf(false) }
     var mathOn by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    val settingsScroll = remember { DemoScroll() }
+    val generatorScroll = remember { DemoScroll() }
+    // The blocks chip row scrolls sideways on the real screen; the script
+    // scrolls it to bring Math into view before tapping, as a learner must.
+    val blocksRowScroll = rememberScrollState()
+    val density = LocalDensity.current
 
     // The screen's own defaults: mixed questions, the two root containers on,
     // everything else off. The size line and the schema card are therefore the
@@ -112,9 +121,9 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
         )
     }
     val charCount = generated.characterCount
-    // The first property keys of the real compact schema, elided because the
-    // screen's own card is one long line.
-    val schemaPreview = generated.schema.take(SCHEMA_PREVIEW_CHARS) + "…"
+    // The first property keys of the real compact schema (the card shows a
+    // bounded preview with no appended ellipsis of its own invention).
+    val schemaPreview = generated.schema.take(SCHEMA_PREVIEW_CHARS)
 
     DemoLoop(
         active = active,
@@ -133,9 +142,13 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
             sectionExpanded = false
             mathOn = false
             copied = false
+            settingsScroll.state.animateScrollTo(0)
+            generatorScroll.state.animateScrollTo(0)
+            blocksRowScroll.scrollTo(0)
             finger.hide()
             delay(700)
             // 1. On Settings: point to where the AI schema generator lives.
+            settingsScroll.scrollToTarget(targets, TARGET_SECTION)
             finger.show(targets.center(TARGET_SECTION) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_SECTION))
             finger.tap()
@@ -143,19 +156,25 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
             sectionExpanded = true
             delay(900)
             // 3. Open the generator.
+            settingsScroll.scrollToTarget(targets, TARGET_OPEN)
             finger.moveTo(targets.center(TARGET_OPEN))
             finger.tap()
             onSettings = false
             delay(900)
-            // 4. Turn the Math block on; the output size updates.
+            // 4. Scroll the blocks row sideways to bring Math into view (as a
+            // learner must on a narrow screen), then turn it on; the output
+            // size updates.
+            blocksRowScroll.animateScrollTo(with(density) { 140.dp.roundToPx() })
             finger.moveTo(targets.center(TARGET_MATH))
             finger.tap()
             mathOn = true
             delay(1000)
             // 5. Point at the size line, so the updated output is noticed.
+            generatorScroll.scrollToTarget(targets, TARGET_SIZE)
             finger.moveTo(targets.center(TARGET_SIZE))
             delay(700)
             // 6. Move to Copy schema so the copy action is in focus, then tap it.
+            generatorScroll.scrollToTarget(targets, TARGET_COPY)
             finger.moveTo(targets.center(TARGET_COPY))
             finger.tap()
             copied = true
@@ -169,14 +188,17 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
         if (onSettings) {
             SettingsHomeFrame(
                 sectionExpanded = sectionExpanded,
-                targets = targets
+                targets = targets,
+                scroll = settingsScroll
             )
         } else {
             SchemaGeneratorFrame(
                 mathOn = mathOn,
                 charCount = charCount,
                 schemaPreview = schemaPreview,
-                targets = targets
+                targets = targets,
+                scroll = generatorScroll,
+                blocksRowScroll = blocksRowScroll
             )
         }
 
@@ -209,13 +231,15 @@ internal fun AiSchemaDemo(active: Boolean, modifier: Modifier = Modifier) {
 /**
  * A compact stand-in for the real Settings screen, showing where the AI schema
  * generator lives. The AI question schemas section is the one the script opens;
- * the sections around it keep the real order (Appearance, Backup & data, AI
- * question schemas, What's new).
+ * the sections around it keep the real order (Appearance, Tests, Study,
+ * Backup & data, AI question schemas, What's new). The list scrolls in its
+ * own viewport, as the real Settings column does.
  */
 @Composable
 private fun SettingsHomeFrame(
     sectionExpanded: Boolean,
-    targets: DemoTargets
+    targets: DemoTargets,
+    scroll: DemoScroll
 ) {
     Column(
         modifier = Modifier
@@ -249,14 +273,23 @@ private fun SettingsHomeFrame(
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
+                .viewport(scroll)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // The real Settings order: Appearance, then Backup & data, then the
-            // AI question schemas section, then What's new.
+            // The real Settings order: Appearance, Tests, Study, Backup & data,
+            // then the AI question schemas section, then What's new.
             SettingsSectionHeader(
                 titleRes = R.string.settings_section_appearance,
+                expanded = false
+            )
+            SettingsSectionHeader(
+                titleRes = R.string.demo_ai_schema_settings_tests,
+                expanded = false
+            )
+            SettingsSectionHeader(
+                titleRes = R.string.demo_ai_schema_settings_study,
                 expanded = false
             )
             SettingsSectionHeader(
@@ -350,14 +383,19 @@ private fun SettingsSectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
 
 /**
  * A compact stand-in for the real AI schema generator screen: question type,
- * content blocks, size, schema output, and the copy/save/share actions.
+ * content blocks, containers, size, schema output, and the copy/save/share
+ * actions. The body scrolls in its own viewport, as the real screen's column
+ * does; the Prompt and Example output cards the real screen shows under the
+ * schema are trimmed here (the card copy says so).
  */
 @Composable
 private fun SchemaGeneratorFrame(
     mathOn: Boolean,
     charCount: Int,
     schemaPreview: String,
-    targets: DemoTargets
+    targets: DemoTargets,
+    scroll: DemoScroll,
+    blocksRowScroll: ScrollState
 ) {
     Column(
         modifier = Modifier
@@ -391,7 +429,8 @@ private fun SchemaGeneratorFrame(
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
+                .viewport(scroll)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -437,7 +476,7 @@ private fun SchemaGeneratorFrame(
                     Spacer(Modifier.height(8.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                        modifier = Modifier.horizontalScroll(blocksRowScroll)
                     ) {
                         FilterChip(
                             selected = true,
@@ -467,6 +506,26 @@ private fun SchemaGeneratorFrame(
                             label = { Text(stringResource(R.string.ai_schema_block_chem)) }
                         )
                     }
+                }
+            }
+
+            // Containers, between blocks and size as on the real screen, with
+            // its real defaults: papers and categories in, passages out.
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.ai_schema_containers),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    ContainerToggleRow(labelRes = R.string.ai_schema_include_papers, checked = true)
+                    ContainerToggleRow(labelRes = R.string.ai_schema_include_categories, checked = true)
+                    ContainerToggleRow(labelRes = R.string.ai_schema_include_passages, checked = false)
+                    Text(
+                        text = stringResource(R.string.ai_schema_questions_always),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -569,5 +628,18 @@ private fun SchemaGeneratorFrame(
                 }
             }
         }
+    }
+}
+
+/** One containers-card toggle row, drawn as the real screen draws it. */
+@Composable
+private fun ContainerToggleRow(@StringRes labelRes: Int, checked: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 8.dp)
+        )
     }
 }

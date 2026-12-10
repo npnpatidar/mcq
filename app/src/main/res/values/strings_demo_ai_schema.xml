@@ -10,9 +10,12 @@
     <string name="demo_ai_schema_title">Make an AI question schema</string>
 
     <!-- Plain-language copy for the AI schema generator. -->
-    <string name="demo_ai_schema_body">Need help from an AI to write questions? Open the AI question schemas from Settings. Pick the question type and the content you want, like math. The screen makes a ready-to-use schema, a prompt, and an example that update as you change the options. When it looks right, copy it or save it and share it with the AI.</string>
+    <string name="demo_ai_schema_body">Need help from an AI to write questions? Open the AI question schemas from Settings. Pick the question type and the content you want, like math. The screen makes a ready-to-use schema, a prompt, and an example that update as you change the options. This demo shows the schema card; the prompt and example cards below it on the real screen work the same way. When it looks right, copy it or save it and share it with the AI.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
     <string name="demo_ai_schema_demo_description">Live demo: the Settings screen shows the AI question schemas section, between Backup &amp; data and What\'s new. The finger opens the section and taps Open generator. On the schema screen it turns the Math option on, the output size updates, then it taps Copy schema.</string>
+    <!-- Settings section titles mirrored from the real resources (settings_section_tests/study, en+hi values copied exactly): those names live in the Tests/Study section files, which the shared guard does not map for this card. -->
+    <string name="demo_ai_schema_settings_tests">Tests</string>
+    <string name="demo_ai_schema_settings_study">Study / Spaced repetition</string>
 </resources>

@@ -12,11 +12,11 @@
     <!-- Plain-language copy: the editor shows your place in the queue and Next
          saves then moves to the next question. The copy uses the same shape the
          top bar's own counter uses (2/5), so the card matches the stage. -->
-    <string name="demo_editor_queue_body">Editing questions from a list? The top of the editor shows where you are, like 2/5. Tap Next to save your change and move to the next question, or Prev to go back — without returning to the list.</string>
+    <string name="demo_editor_queue_body">Editing questions from a list? The top of the editor shows where you are, like 2/5. Tap Next to save your change and move to the next question, or Prev to go back — without returning to the list. If you have not changed anything, Next simply moves on without saving; if a change still has a problem, Next stays put and says why.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_editor_queue_demo_description">Live demo: the main question editor opens at question 2/5, showing the question and two options. Next is tapped, the edit is saved, and the editor moves to question 3/5, then to question 4/5.</string>
+    <string name="demo_editor_queue_demo_description">Live demo: the main question editor opens at question 2/5, showing the question and two options. Next is tapped with no change made, so the editor simply moves to question 3/5 without saving. The question is cleared and Next is tapped again: the editor stays on 3/5 and shows why, because the change cannot be saved yet. The corrected question is typed in, and Next now saves it and moves to question 4/5.</string>
 
     <!-- The first question shown (position 2/5), and the two options the scene
          draws. A real option row holds a block list, so the scene keeps the
@@ -25,13 +25,18 @@
     <string name="demo_editor_queue_q2_opt_a">Venus</string>
     <string name="demo_editor_queue_q2_opt_b">Mars</string>
 
-    <!-- The next question after tapping Next (position 3/5). -->
+    <!-- The next question after tapping Next (position 3/5). Option B (7) is
+         the ticked correct answer. -->
     <string name="demo_editor_queue_question_three">How many continents are there on Earth?</string>
-    <string name="demo_editor_queue_q3_opt_a">5</string>
-    <string name="demo_editor_queue_q3_opt_b">6</string>
+    <string name="demo_editor_queue_q3_question_edited">How many continents are there on Earth? Seven.</string>
+    <string name="demo_editor_queue_q3_opt_a">6</string>
+    <string name="demo_editor_queue_q3_opt_b">7</string>
 
     <!-- The next question after tapping Next again (position 4/5). -->
     <string name="demo_editor_queue_question_four">Which is the largest ocean on Earth?</string>
     <string name="demo_editor_queue_q4_opt_a">Pacific Ocean</string>
     <string name="demo_editor_queue_q4_opt_b">Atlantic Ocean</string>
+    <!-- Text label and blocked-move line mirrored from the real editor resources (text/editor_move_invalid, en+hi values copied exactly): those names live in BlockListEditor/EditorViewModel, which the shared guard does not map for this card. -->
+    <string name="demo_editor_queue_text">Text</string>
+    <string name="demo_editor_queue_move_invalid">Save or fix the highlighted problem before moving to another question.</string>
 </resources>

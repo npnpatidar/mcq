@@ -130,13 +130,29 @@ class WhatsNewCardTypeSwitchDemoParityTest {
     }
 
     @Test
+    fun theEditorTopBarDisablesPrevAtTheFirstQuestion() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        assertTrue(
+            "the scene must declare the editor top bar helper this test slices",
+            scene.contains("private fun DrawnEditorTopBar()")
+        )
+        val topBar = scene.substringAfter("private fun DrawnEditorTopBar()")
+            .substringBefore("private fun DrawnOptionRow(")
+        // At 1/3 the real Prev TextButton is disabled (prevId == null).
+        assertTrue("Prev must be a disabled TextButton", topBar.contains("enabled = false"))
+        assertTrue("Prev must use the real prev string", topBar.contains("R.string.prev"))
+    }
+
+    @Test
     fun theSwitchedBackIsNotPrefilledWithAClearedOption() {
         val scene = source("CardTypeSwitchDemo.kt")
         // The editor clears the options and the back is the explanation, which
         // starts empty (EditorViewModel: options = emptyList()). The scene must
-        // not copy a cleared option's text into the back field.
+        // not copy a cleared option's text into the back field. The back
+        // section stands after difficulty and marks, as the real answer block
+        // list does, so slice from its heading to the save row.
         val backBlock = scene.substringAfter("R.string.r2_editor_flashcard_back", "")
-            .substringBefore("R.string.difficulty")
+            .substringBefore("R.string.demo_card_type_switch_save_blocked_back")
         assertTrue("the scene must draw the flashcard back section", backBlock.isNotEmpty())
         assertFalse(
             "the flashcard back section must not carry a cleared option's text",
@@ -146,12 +162,24 @@ class WhatsNewCardTypeSwitchDemoParityTest {
             "the flashcard back field must be drawn empty",
             backBlock.contains("value = \"\",")
         )
-        // Both phases stay near one height: the Browse list carries a third
-        // question row so the stage does not rescale between the phases.
+        // An empty back cannot save a flashcard: Save is disabled after the
+        // switch and the real hint says why. (The stage is fixed-size now, so
+        // no row is padded to keep phases at one height — that pin is gone.)
         assertTrue(
-            "the Browse list must show a third question",
-            scene.contains("demo_card_type_switch_third_question")
+            "Save must be disabled for the switched flashcard",
+            scene.contains("enabled = !isFlashcard")
         )
+        assertTrue(
+            "the empty-back save hint must be the real string",
+            scene.contains("R.string.demo_card_type_switch_save_blocked_back")
+        )
+        // Difficulty and marks are stacked full-width controls: no shared
+        // half-width drawn field remains, and the editor body scrolls.
+        assertFalse("the side-by-side drawn fields must be gone", scene.contains("DrawnEditorField"))
+        assertTrue("the editor body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue(scene.contains("scrollToTarget(targets, TARGET_FLASHCARD)"))
+        // Browse rows mirror the real card: editor index plus glyph options.
+        assertTrue(scene.contains("R.string.editor_index"))
     }
 
     @Test
@@ -178,7 +206,13 @@ class WhatsNewCardTypeSwitchDemoParityTest {
             "demo_card_type_switch_other_option_two",
             "demo_card_type_switch_third_question",
             "demo_card_type_switch_third_option_one",
-            "demo_card_type_switch_third_option_two"
+            "demo_card_type_switch_third_option_two",
+            "demo_card_type_switch_block_label",
+            "demo_card_type_switch_text",
+            "demo_card_type_switch_move_block_up",
+            "demo_card_type_switch_move_block_down",
+            "demo_card_type_switch_remove_block",
+            "demo_card_type_switch_save_blocked_back"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

@@ -10,11 +10,11 @@
     <string name="demo_image_pick_title">Add an image to a question</string>
 
     <!-- Plain-language copy for inserting an image in the editor. -->
-    <string name="demo_image_pick_body">Need a picture in a question? In the editor, tap Add block, choose Image, then tap Pick next to the image field. A preview appears right away so you can check it before you save.</string>
+    <string name="demo_image_pick_body">Need a picture in a question? In the editor, tap Add block, choose Image, then tap Pick next to the image field. Pick opens your gallery — choose a picture there, and the image you choose is previewed below so you can check it before you save.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_image_pick_demo_description">Live demo: the main question editor screen shows a question and an Add block button. The finger opens the block menu, chooses Image, and an image block appears. The finger then taps Pick on the image block and a preview placeholder appears below the field.</string>
+    <string name="demo_image_pick_demo_description">Live demo: the main question editor screen shows a question and an Add block button. The finger opens the block menu, chooses Image, and an image block appears. The finger then taps Pick on the image block, a gallery panel stands in for the system picker, and the chosen image\'s preview appears below the field.</string>
 
     <!-- Sample question text shown in the editor. -->
     <string name="demo_image_pick_question_text">Label the parts of the plant cell shown.</string>
@@ -25,8 +25,10 @@
     <!-- Value the image field holds after picking. The real field stores the
          encoded image as a data URI, not a file name, so the scene shows the
          same kind of value (shortened). -->
-    <string name="demo_image_pick_sample_name">data:image/png;base64,iVBORw0KGgoAAAANSUhEUg…</string>
+    <string name="demo_image_pick_sample_name">data:image/png;base64,iVBORw0KGgoAAAANSUhEUg</string>
 
-    <!-- Label shown inside the preview placeholder frame. -->
-    <string name="demo_image_pick_preview_label">Image preview</string>
+    <!-- Label on the panel standing in for the system gallery between the
+         Pick tap and the preview. The preview frame itself carries no label,
+         as the real editor's drawn image does not. -->
+    <string name="demo_image_pick_gallery_label">Your gallery</string>
 </resources>

@@ -10,11 +10,11 @@
     <string name="demo_new_mcq_title">Add a question and save it</string>
 
     <!-- Plain-language copy for creating a new MCQ and saving it. -->
-    <string name="demo_new_mcq_body">From your paper\'s question list, tap Add question to open a new question. Type the question and its answer choices, tick the right answer, then tap Save to keep it in your paper.</string>
+    <string name="demo_new_mcq_body">From your paper\'s question list, tap Add question to open a new question. Type the question and its answer choices, tick the right answer, then tap Save to keep it in your paper. This scene shows the question and options part of the editor, not the whole form.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_new_mcq_demo_description">Live demo: the Browse screen for a paper shows the question list and the Add question action. The finger taps Add question, the new-question editor opens, the question and answer choices are typed in, the correct answer is ticked, and Save is tapped, which returns to the paper\'s list with the new question in it.</string>
+    <string name="demo_new_mcq_demo_description">Live demo: the Browse screen for a paper shows the question list and the Add question action. The finger taps Add question, the new-question editor opens, the question and answer choices are typed in — a new question starts with the first answer ticked, and the finger unticks it and ticks the second — and Save is tapped once the form can be saved, which returns to the paper\'s list with the new question in it.</string>
 
     <!-- Paper title shown on the demo Browse screen. -->
     <string name="demo_new_mcq_paper_title">Science</string>
@@ -30,4 +30,12 @@
     <!-- Sample answer choices typed in the editor. -->
     <string name="demo_new_mcq_option_a">Venus</string>
     <string name="demo_new_mcq_option_b">Mars</string>
+
+    <!-- Answer choices drawn on the three existing Browse rows. -->
+    <string name="demo_new_mcq_list_q1_opt_a">Oxygen</string>
+    <string name="demo_new_mcq_list_q1_opt_b">Carbon dioxide</string>
+    <string name="demo_new_mcq_list_q2_opt_a">100 °C</string>
+    <string name="demo_new_mcq_list_q2_opt_b">90 °C</string>
+    <string name="demo_new_mcq_list_q3_opt_a">Sunlight scatters in air</string>
+    <string name="demo_new_mcq_list_q3_opt_b">Clouds reflect it</string>
 </resources>

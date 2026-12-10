@@ -2,7 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -27,6 +25,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,15 +55,16 @@ private const val TARGET_SAVE = "save"
  *
  * When a question is opened from a list (Browse or search), the editor keeps
  * that queue: the top bar shows the position (for example 2/5) and Prev/Next
- * buttons. Tapping Next saves the current edit and moves to the next question,
- * so a learner can fix several questions in a row without going back to the
- * list. The scene opens on the editor with queue context, shows the question
- * being edited, taps Next to save and move on, then moves again to show the
- * flow continuing.
+ * buttons. The move rules are the real ones: a clean form moves to the next
+ * question without saving (and without a "Saved" message); an edited form
+ * that can be saved is saved on the way, with the snackbar; an edited form
+ * that cannot be saved does not move at all and says why. The scene plays all
+ * three: a clean Next, a cleared question whose Next is refused, then the
+ * corrected question saved on the way to the next question.
  *
  * The scene is cut to the parts that carry the feature — the top bar, the
- * question and its options, and the save row — so its natural height stays near
- * the stage height instead of being shrunk by a long form.
+ * question and its options, and the save row — inside a scrolling editor
+ * body, as on the real screen.
  *
  * Drawn from the app's own composables and theme tokens so it reads in light and
  * dark, at every text size and in both languages. The stage that hosts it
@@ -78,6 +78,12 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
     var index by remember { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     var savedFlash by remember { mutableStateOf(false) }
+    // The blocked-move message, and the 3/5 question's edit states: cleared
+    // (dirty and invalid), then corrected (dirty and valid).
+    var moveError by remember { mutableStateOf(false) }
+    var questionBlanked by remember { mutableStateOf(false) }
+    var questionEdited by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
     val queueSize = 5
 
     DemoLoop(
@@ -87,6 +93,9 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             index = 2
             busy = false
             savedFlash = false
+            moveError = false
+            questionBlanked = false
+            questionEdited = false
             finger.hide()
         },
         script = {
@@ -94,6 +103,10 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             index = 1
             busy = false
             savedFlash = false
+            moveError = false
+            questionBlanked = false
+            questionEdited = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
 
@@ -107,34 +120,55 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.moveTo(targets.center(TARGET_OPTION_B))
             delay(700)
 
-            // Move to Next to save and go to the next queued question.
+            // 1. Clean Next: nothing was edited, so the editor simply moves to
+            // question 3/5 — no save, no busy spell, no "Saved" message.
             finger.moveTo(targets.center(TARGET_NEXT))
             delay(350)
             finger.tap()
-            busy = true
-            savedFlash = false
-            delay(550)
-
-            // Next saves, then the editor moves to question 3/5.
             index = 2
-            busy = false
-            savedFlash = true
-            delay(1400)
-            savedFlash = false
-            delay(250)
+            moveError = false
+            delay(1200)
 
-            // Continue through the queue: move to the next question again.
+            // 2. Edit question 3/5: clear the question text. The form is now
+            // dirty and cannot be saved.
+            scroll.scrollToTarget(targets, TARGET_QUESTION)
+            finger.moveTo(targets.center(TARGET_QUESTION))
+            delay(250)
+            finger.tap()
+            questionBlanked = true
+            delay(800)
+
+            // 3. Next on a dirty, invalid form does not move at all: the
+            // editor stays on 3/5 and shows the real blocked-move message.
+            finger.moveTo(targets.center(TARGET_NEXT))
+            delay(300)
+            finger.tap()
+            moveError = true
+            delay(1300)
+
+            // 4. Fix the question: type the corrected text back in.
+            scroll.scrollToTarget(targets, TARGET_QUESTION)
+            finger.moveTo(targets.center(TARGET_QUESTION))
+            delay(250)
+            finger.tap()
+            questionBlanked = false
+            questionEdited = true
+            moveError = false
+            delay(900)
+
+            // 5. Next on the corrected (dirty, valid) form saves it, then
+            // moves to question 4/5 with the "Saved" snackbar.
             finger.moveTo(targets.center(TARGET_NEXT))
             delay(300)
             finger.tap()
             busy = true
             delay(550)
-
-            // Now on question 4/5.
             index = 3
             busy = false
             savedFlash = true
             delay(1500)
+            savedFlash = false
+            delay(250)
 
             // Show Prev is available for going back.
             finger.moveTo(targets.center(TARGET_PREV))
@@ -149,7 +183,11 @@ internal fun EditorQueueDemo(active: Boolean, modifier: Modifier = Modifier) {
             index = index,
             queueSize = queueSize,
             busy = busy,
+            questionBlanked = questionBlanked,
+            questionEdited = questionEdited,
+            moveError = moveError,
             targets = targets,
+            scroll = scroll,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -185,7 +223,11 @@ private fun EditorQueueScene(
     index: Int,
     queueSize: Int,
     busy: Boolean,
+    questionBlanked: Boolean,
+    questionEdited: Boolean,
+    moveError: Boolean,
     targets: DemoTargets,
+    scroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
     val questionTextRes = when (index) {
@@ -205,8 +247,14 @@ private fun EditorQueueScene(
     }
     val correctIndex = when (index) {
         1 -> 1 // Mars
-        2 -> 2 // 7 continents
+        2 -> 1 // 7 continents (option B)
         else -> 0 // Pacific
+    }
+    // Question 3/5 carries the script's edit: cleared, then corrected.
+    val questionText = when {
+        index == 2 && questionBlanked -> ""
+        index == 2 && questionEdited -> stringResource(R.string.demo_editor_queue_q3_question_edited)
+        else -> stringResource(questionTextRes)
     }
     // The queue is two options wide in this scene: the first row cannot move
     // up, the last cannot move down, and neither can be removed while only two
@@ -255,9 +303,12 @@ private fun EditorQueueScene(
             }
         }
 
+        // The editor body scrolls, as the real form does; the queue top bar
+        // above stays fixed.
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .viewport(scroll)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -266,18 +317,19 @@ private fun EditorQueueScene(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
-            OutlinedFieldBox(
+            // The question is a block list: its field is labelled "Text",
+            // exactly as the real block field is.
+            OutlinedTextField(
+                value = questionText,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.demo_editor_queue_text)) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .demoTarget(targets, TARGET_QUESTION)
-            ) {
-                Text(
-                    text = stringResource(questionTextRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                    .demoTarget(targets, TARGET_QUESTION),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                minLines = 2
+            )
 
             Text(
                 text = stringResource(R.string.options),
@@ -311,13 +363,24 @@ private fun EditorQueueScene(
                 Text(stringResource(R.string.add_option))
             }
 
-            if (busy) {
-                // An in-flight move is named on the real screen.
-                Text(
-                    text = stringResource(R.string.moving_progress),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            // Status lines reserve their height, so the form does not jump
+            // when a move starts or a blocked move is reported. The real
+            // screen names an in-flight move and a refused one in this same
+            // bottom error/hint area.
+            Box(modifier = Modifier.height(20.dp)) {
+                if (busy) {
+                    Text(
+                        text = stringResource(R.string.moving_progress),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (moveError) {
+                    Text(
+                        text = stringResource(R.string.demo_editor_queue_move_invalid),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -370,25 +433,6 @@ private fun QueueNavLabel(
     )
 }
 
-/** Outlined box mimicking a read-only/filled text field in the editor. */
-@Composable
-private fun OutlinedFieldBox(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(4.dp)
-            )
-            .padding(horizontal = 12.dp, vertical = 12.dp)
-    ) {
-        content()
-    }
-}
-
 /**
  * One option row mirroring the editor: the tick, the option label as a plain
  * text that takes the row width (not a chip), and the row actions. A disabled
@@ -439,14 +483,15 @@ private fun EditorOptionRow(
                 // A row of two options cannot be removed, so the real editor
                 // draws no delete action here.
             }
-            OutlinedFieldBox(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            // The option's block field, labelled "Text" as the real one is.
+            OutlinedTextField(
+                value = text,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.demo_editor_queue_text)) },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

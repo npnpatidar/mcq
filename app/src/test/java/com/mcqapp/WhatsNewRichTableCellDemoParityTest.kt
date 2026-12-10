@@ -141,12 +141,55 @@ class WhatsNewRichTableCellDemoParityTest {
     }
 
     @Test
+    fun theActiveCellMenuAndDialogFieldsMatchTheRealEditor() {
+        val scene = source("RichTableCellDemo.kt")
+        // The active cell defaults to the last cell, so (2,2) is selected from
+        // the start and stays selected after Done — never tied to the dialogs.
+        assertTrue("cell (2,2) must start selected", scene.contains("cellSelected = true"))
+        assertFalse(
+            "selection must not depend on the editor dialogs",
+            scene.contains("editorOpen || structureDialogOpen")
+        )
+        // Only the Template field is a dropdown; the other chem fields are plain.
+        val chemField = scene.substringAfter("private fun ChemFieldRow(")
+            .substringBefore("private fun TableToolbarIcon")
+        assertEquals(
+            "only one chem field may carry the dropdown arrow",
+            1,
+            Regex("ArrowDropDown").findAll(chemField).count()
+        )
+        assertTrue(scene.contains("showDropdown = true"))
+        // The cell menu is a popup anchored under its button, never inline
+        // content inside the cell editor card, and Structure is a plain row.
+        val cellEditor = scene.substringAfter("private fun CellEditorCard(")
+            .substringBefore("private fun CellMenuCard")
+        assertFalse("the menu must not be inline in the cell editor", cellEditor.contains("CellMenuCard("))
+        assertTrue("the menu must anchor to the measured button", scene.contains("menuButtonBounds.bottom - rootBounds.top"))
+        assertFalse("Structure must not be emphasised", scene.contains("emphasized = true"))
+        // The form scrolls in its viewport, the passage picker follows the
+        // category, and the structure fields sub-scroll inside their dialog.
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertTrue(scene.contains("R.string.assign_to_passage"))
+        assertTrue(scene.contains("R.string.no_passage"))
+        assertTrue(scene.contains(".viewport(dialogScroll)"))
+    }
+
+    @Test
     fun theCellEditorIsANearFullScreenCardWithALabelledField() {
         val scene = source("RichTableCellDemo.kt")
-        // The real dialog is near-full-screen; the field carries the cell label.
+        // The real dialog is near-full-screen (0.96 × 0.92 of the window, as
+        // staged here of the stage); the field carries the cell label.
         assertTrue(
             "the cell editor must be a near-full-screen card",
             scene.contains("fillMaxHeight(0.92f)")
+        )
+        assertTrue(
+            "the cell editor must take the real 0.96 width",
+            scene.contains("fillMaxWidth(0.96f)")
+        )
+        assertTrue(
+            "the cell editor title must be titleMedium",
+            scene.contains("MaterialTheme.typography.titleMedium")
         )
         assertTrue(
             "the cell field must be a text field",

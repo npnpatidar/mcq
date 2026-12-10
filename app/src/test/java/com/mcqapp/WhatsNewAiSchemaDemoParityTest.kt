@@ -67,6 +67,10 @@ class WhatsNewAiSchemaDemoParityTest {
             scene.contains("generated.schema.take(SCHEMA_PREVIEW_CHARS)")
         )
         assertFalse(
+            "the preview must not append an invented ellipsis character",
+            scene.contains("SCHEMA_PREVIEW_CHARS) +")
+        )
+        assertFalse(
             "the scene must not invent a schema preview",
             scene.contains("demo_ai_schema_preview_")
         )
@@ -94,14 +98,21 @@ class WhatsNewAiSchemaDemoParityTest {
     @Test
     fun theSettingsSectionsKeepTheRealOrder() {
         val scene = source()
-        // The real Settings order is Appearance, Backup & data, AI question
-        // schemas, What's new.
+        // The real Settings order is Appearance, Tests, Study, Backup & data,
+        // AI question schemas, What's new.
         val appearance = scene.indexOf("R.string.settings_section_appearance")
+        val tests = scene.indexOf("R.string.demo_ai_schema_settings_tests")
+        val study = scene.indexOf("R.string.demo_ai_schema_settings_study")
         val backup = scene.indexOf("R.string.settings_section_backup_data")
         val ai = scene.indexOf("R.string.ai_schema_settings_title")
         val whatsNew = scene.indexOf("R.string.whats_new_settings_label")
-        assertTrue("the scene must draw all four sections", listOf(appearance, backup, ai, whatsNew).all { it > 0 })
-        assertTrue("Appearance must come before Backup & data", appearance < backup)
+        assertTrue(
+            "the scene must draw all six sections",
+            listOf(appearance, tests, study, backup, ai, whatsNew).all { it > 0 }
+        )
+        assertTrue("Appearance must come before Tests", appearance < tests)
+        assertTrue("Tests must come before Study", tests < study)
+        assertTrue("Study must come before Backup & data", study < backup)
         assertTrue("Backup & data must come before AI question schemas", backup < ai)
         assertTrue("AI question schemas must come before What's new", ai < whatsNew)
     }
@@ -123,18 +134,46 @@ class WhatsNewAiSchemaDemoParityTest {
     }
 
     @Test
+    fun theContainersCardStandsBetweenBlocksAndSize() {
+        val scene = source()
+        // The real order is Blocks, then the Containers card (papers and
+        // categories in, passages out, questions always), then the size line.
+        assertTrue(scene.contains("R.string.ai_schema_containers"))
+        assertTrue(scene.contains("R.string.ai_schema_include_papers"))
+        assertTrue(scene.contains("R.string.ai_schema_include_categories"))
+        assertTrue(scene.contains("R.string.ai_schema_include_passages"))
+        assertTrue(scene.contains("R.string.ai_schema_questions_always"))
+        val blocks = scene.indexOf("R.string.ai_schema_blocks")
+        val containers = scene.indexOf("R.string.ai_schema_containers")
+        val size = scene.indexOf("R.string.ai_schema_size")
+        assertTrue("Blocks must come before Containers", blocks in 0 until containers)
+        assertTrue("Containers must come before the size line", containers in 0 until size)
+    }
+
+    @Test
     fun theBlockChipsAreOneRowAndTheSectionCardsUseTheRealTokens() {
         val scene = source()
         // The real control card keeps one horizontally-scrollable row of five
-        // chips, so the scene must not split them into two rows.
+        // chips, so the scene must not split them into two rows. The blocks
+        // row's state is hoisted so the script can scroll Math into view
+        // before tapping it, as a learner must on a narrow screen.
         assertTrue(
-            "the chip rows must scroll horizontally",
+            "the kind chip row must scroll horizontally",
             scene.contains("horizontalScroll(rememberScrollState())")
         )
-        assertEquals(
-            "the two control cards each scroll one row of chips",
-            2,
-            Regex("""horizontalScroll\(rememberScrollState\(\)\)""").findAll(scene).count()
+        assertTrue(
+            "the blocks chip row must scroll with the hoisted state",
+            scene.contains("horizontalScroll(blocksRowScroll)")
+        )
+        assertTrue(
+            "the script must scroll the blocks row to Math before tapping",
+            scene.contains("blocksRowScroll.animateScrollTo")
+        )
+        // Both scrolling bodies ride DemoScroll viewports inside the stage.
+        assertTrue("the generator body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue(
+            "the script must scroll to the copy action before tapping it",
+            scene.contains("scrollToTarget(targets, TARGET_COPY)")
         )
         // The real section is a default Card with 16 dp padding and a plain
         // titleSmall title.
@@ -151,14 +190,18 @@ class WhatsNewAiSchemaDemoParityTest {
             "the section title must not be SemiBold",
             scene.contains("fontWeight = FontWeight.SemiBold")
         )
-        // The size line uses the real screen's labelMedium, not labelSmall.
+        // The size line uses the real screen's labelMedium, not labelSmall
+        // (scoped to the size line: the containers card's "always included"
+        // line is labelSmall on the real screen too).
+        val sizeLine = scene.substringAfter("R.string.ai_schema_size")
+            .substringBefore("demoTarget(targets, TARGET_SIZE)")
         assertTrue(
             "the size line must use labelMedium",
-            scene.contains("style = MaterialTheme.typography.labelMedium")
+            sizeLine.contains("style = MaterialTheme.typography.labelMedium")
         )
         assertFalse(
             "the size line must not use labelSmall",
-            scene.contains("style = MaterialTheme.typography.labelSmall")
+            sizeLine.contains("style = MaterialTheme.typography.labelSmall")
         )
     }
 
@@ -233,7 +276,9 @@ class WhatsNewAiSchemaDemoParityTest {
         val expected = listOf(
             "demo_ai_schema_title",
             "demo_ai_schema_body",
-            "demo_ai_schema_demo_description"
+            "demo_ai_schema_demo_description",
+            "demo_ai_schema_settings_tests",
+            "demo_ai_schema_settings_study"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

@@ -80,13 +80,20 @@ internal data class DemoCardDef(
  *
  * ## Scene height rule
  *
- * A scene's content must fit the stage at a readable scale: the fit measures
- * the scene's own intrinsic height and scales the whole scene to the stage, so
- * nothing is clipped. See `FittedDemo`'s KDoc (`WhatsNewScreen.kt`) for the
- * rule and `WhatsNewDemoParityTest` for the guard. A scene that shows a list
- * too long to fit keeps its short list inside a height-bounded viewport around
- * its `verticalScroll`, so its full scroll height stays near the stage height
- * and it shrinks only a little.
+ * Every demo plays in the one fixed stage: a single height computed once per
+ * screen in `WhatsNewScreen` and plumbed to every card, at the pager page's
+ * full width. The scene is measured exactly at that size and drawn at the
+ * app's own text size — never scaled to fit, so no step, phase or locale can
+ * change a demo's width. See `FixedSizeDemo`'s KDoc (`WhatsNewScreen.kt`) for
+ * the rule and `WhatsNewDemoParityTest` for the guard. Content taller than
+ * the stage scrolls inside the scene instead of clipping or shrinking: the
+ * scene wraps exactly the region that scrolls on the real screen in a
+ * `DemoScroll` viewport (`Modifier.viewport(scroll)`, driven by
+ * `scrollToTarget` before the finger re-reads its target) and keeps the
+ * chrome outside that region fixed. A real dialog's own list cap stays a
+ * legitimate sub-viewport bound inside the fixed stage. Content that neither
+ * fits nor scrolls clips at the stage edge — visible, so the audit fixes it
+ * rather than hiding it.
  *
  * ## String rules
  *

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -98,12 +100,10 @@ internal fun DemoLoop(active: Boolean, finalFrame: suspend () -> Unit, script: s
  * part back relative to the scene, so the scene can sit anywhere in the page
  * and the finger still lands on it.
  *
- * [center] returns scene-local (unscaled) coordinates. The recorded bounds
- * are post-scale root coordinates, but the finger is drawn inside the scene,
- * where its offset is applied before any ancestor scale, so a part's centre
- * is divided by the root's effective scale (captured by [demoRoot]) to hand
- * back the local offset the finger must use. At a scale of 1 the division is
- * the identity, exactly as before.
+ * [center] returns the stored centre directly: the stage measures every
+ * scene at its exact fixed size with no graphics layer, so root coordinates
+ * and scene-local coordinates differ only by the scene's origin, which
+ * [partAt] already translates away when it records a part.
  *
  * A name the scene never declared is a bug in the script — a typo — and is
  * reported with an error line instead of passing silently: the silent
@@ -118,8 +118,6 @@ internal class DemoTargets {
     /** The scene's own top-left in root coordinates. */
     private var origin by mutableStateOf(Offset.Zero)
 
-    /** The scene root's effective scale, 1 when the scene is not scaled. */
-    private var rootScale by mutableStateOf(Offset(1f, 1f))
     private val bounds = mutableStateMapOf<String, Rect>()
 
     /**
@@ -133,24 +131,41 @@ internal class DemoTargets {
 
     /** Where a registered part of the scene is, in the scene's local coordinates. */
     fun center(name: String): Offset {
-        val centre = bounds[name]?.center ?: run {
-            // Declared but not laid out: normal while the script moves between
-            // steps, and [DemoFinger] keeps the finger hidden on Offset.Zero.
-            if (name !in declared && reported.add(name)) {
-                Logger.e(
-                    DEMO_TARGET_TAG,
-                    "unknown demo target \"$name\": no demoTarget in this scene uses that name"
-                )
-            }
-            return Offset.Zero
+        val centre = bounds[name]?.center
+        if (centre != null) return centre
+        // Declared but not laid out: normal while the script moves between
+        // steps, and [DemoFinger] keeps the finger hidden on Offset.Zero.
+        if (name !in declared && reported.add(name)) {
+            Logger.e(
+                DEMO_TARGET_TAG,
+                "unknown demo target \"$name\": no demoTarget in this scene uses that name"
+            )
         }
-        return Offset(centre.x / rootScale.x, centre.y / rootScale.y)
+        return Offset.Zero
+    }
+
+    /**
+     * Where a registered part of the scene is, in root coordinates: the stored
+     * scene-local bounds translated back by the scene's origin. [DemoScroll]
+     * reads this against its viewport's root bounds to work out how far to
+     * scroll. Null for a name that is not laid out (or never declared, which
+     * is reported exactly as [center] reports it).
+     */
+    fun boundsInRoot(name: String): Rect? {
+        val stored = bounds[name]
+        if (stored != null) return stored.translate(origin)
+        if (name !in declared && reported.add(name)) {
+            Logger.e(
+                DEMO_TARGET_TAG,
+                "unknown demo target \"$name\": no demoTarget in this scene uses that name"
+            )
+        }
+        return null
     }
 
     /** Called by [demoRoot] when the scene is laid out. */
-    internal fun rootAt(topLeft: Offset, scale: Offset) {
+    internal fun rootAt(topLeft: Offset) {
         origin = topLeft
-        rootScale = scale
     }
 
     /** Called by [demoTarget] when a part of the scene is laid out. */
@@ -165,28 +180,15 @@ internal class DemoTargets {
 }
 
 /**
- * On the root of a scene. Alongside the root's top-left it captures the
- * root's effective scale — the size of its bounds in root coordinates (which
- * already include any ancestor graphics-layer scale) over its layout size —
- * so [DemoTargets.center] can undo that scale for the finger. Zero layout or
- * bounds sizes (an unlaid-out or fully clipped scene) keep a scale of 1.
+ * On the root of a scene. Captures the root's top-left in root coordinates,
+ * so [DemoTargets.partAt] can translate every part back into scene-local
+ * coordinates and [DemoTargets.center] hands the finger the stored centre
+ * directly. The stage draws the scene at its exact fixed size with no
+ * graphics layer, so there is no scale for the finger to undo.
  */
 internal fun Modifier.demoRoot(targets: DemoTargets): Modifier =
     this.onGloballyPositioned { coordinates ->
-        val rootBounds = coordinates.boundsInRoot()
-        val scale = Offset(
-            x = if (coordinates.size.width > 0 && rootBounds.width > 0f) {
-                rootBounds.width / coordinates.size.width
-            } else {
-                1f
-            },
-            y = if (coordinates.size.height > 0 && rootBounds.height > 0f) {
-                rootBounds.height / coordinates.size.height
-            } else {
-                1f
-            }
-        )
-        targets.rootAt(rootBounds.topLeft, scale)
+        targets.rootAt(coordinates.boundsInRoot().topLeft)
     }
 
 /**
@@ -210,6 +212,71 @@ private class DemoTargetName(
 internal fun Modifier.demoTarget(targets: DemoTargets, name: String): Modifier =
     this.then(DemoTargetName(targets, name))
         .onGloballyPositioned { targets.partAt(name, it.boundsInRoot()) }
+
+/**
+ * One scrolling region of a demo scene, owned by the scene that draws it.
+ *
+ * A scene wraps exactly the region that scrolls on the real screen — a page
+ * body, a list, a card body, a dialog's rows — in [viewport], and keeps the
+ * chrome around it (top bar, buttons, dialog actions) outside the scroll, as
+ * on the real screen. The finger stays outside the scroll container too:
+ * `finger.Draw()` remains the last child of the scene root, so it is never
+ * scrolled away or clipped by the viewport. A script that must tap a part
+ * below the fold scrolls first and only then re-reads the part's centre —
+ * the pre-scroll centre of a part laid out below the fold points off-stage,
+ * and [DemoTargets.center]'s not-laid-out guard does not cover it, because a
+ * part inside a scrolling `Column` is composed and laid out with real
+ * off-stage bounds:
+ *
+ *     scroll.scrollToTarget(targets, TARGET_ROW)  // suspends until settled
+ *     finger.moveTo(targets.center(TARGET_ROW))   // re-read after scrolling
+ *     finger.tap()
+ *
+ * Where a gesture is being mimicked, hide the finger for the scroll itself
+ * (`finger.hide()` — scroll — `finger.show(centre)`), matching the real
+ * "swipe, then tap" reading.
+ *
+ * Use a scrolling `Column`, not a lazy list, for a region that holds finger
+ * targets: a lazy list does not compose below-fold items, so their centre
+ * reads as not laid out and the finger silently hides. Composing every row
+ * is fine at demo scale.
+ */
+@Stable
+internal class DemoScroll {
+    /** The region's own scroll state, remembered by the scene that owns it. */
+    val state = ScrollState(0)
+
+    /** The region's bounds in root coordinates, tracked by [viewport]. */
+    internal var viewportBoundsInRoot by mutableStateOf(Rect.Zero)
+
+    /**
+     * Scrolls [name] to the centre of this region's viewport and suspends
+     * until the scroll settles, so the caller can re-read the part's centre
+     * with [DemoTargets.center] afterwards and land the finger on it. A part
+     * that is not laid out yet, or a viewport that has not been laid out,
+     * leaves the scroll where it is.
+     */
+    suspend fun scrollToTarget(targets: DemoTargets, name: String) {
+        val targetBounds = targets.boundsInRoot(name) ?: return
+        val viewport = viewportBoundsInRoot
+        if (viewport.width <= 0f || viewport.height <= 0f) return
+        val destination =
+            (state.value + (targetBounds.center.y - viewport.center.y)).toInt()
+                .coerceIn(0, state.maxValue)
+        state.animateScrollTo(destination)
+    }
+}
+
+/**
+ * The scroll viewport of a [DemoScroll]: tracks the region's bounds in root
+ * coordinates for [DemoScroll.scrollToTarget], then scrolls vertically with
+ * the scene-owned state. Applied to the region's own node (a `Column` meant
+ * to be height-bounded by its parent, e.g. inside `Modifier.weight(1f)`),
+ * never to the scene root.
+ */
+internal fun Modifier.viewport(scroll: DemoScroll): Modifier =
+    this.onGloballyPositioned { scroll.viewportBoundsInRoot = it.boundsInRoot() }
+        .verticalScroll(scroll.state)
 
 /** The fingertip: 36 dp is the look of a touch, not a pointer. */
 private val FINGER_SIZE = 36.dp

@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.mcqapp.R
@@ -108,6 +108,17 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                 .padding(padding)
         ) {
             val sectionHeight = maxHeight
+            // The one stage height for every demo, computed once per screen
+            // before any card is composed: 52% of the viewport height, clamped
+            // to a readable range. The other ~48% is the reserve this layout
+            // needs around the stage — section chrome (header row, pager dots,
+            // padding, roughly 74 dp) plus the badge row, title and body of the
+            // longest card (roughly 270 dp on a typical handset: a nine-line
+            // body at 20 dp a line) — so stage plus texts fit inside the pager
+            // instead of the stage shrinking per card to whatever the texts
+            // left over. A larger fraction (the review sketched 62%) would
+            // push the longest cards' stages past the pager bottom.
+            val demoStageHeight = (maxHeight * 0.52f).coerceIn(260.dp, 480.dp)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 12.dp)
@@ -115,6 +126,7 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                 items(sections, key = { it.category.name }) { section ->
                     DemoCategorySection(
                         section = section,
+                        demoStageHeight = demoStageHeight,
                         modifier = Modifier
                             .fillParentMaxWidth()
                             .height(sectionHeight)
@@ -126,7 +138,11 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
 }
 
 @Composable
-private fun DemoCategorySection(section: DemoSection, modifier: Modifier = Modifier) {
+private fun DemoCategorySection(
+    section: DemoSection,
+    demoStageHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
     val pagerState = rememberPagerState(pageCount = { section.demos.size })
     Column(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -159,6 +175,7 @@ private fun DemoCategorySection(section: DemoSection, modifier: Modifier = Modif
         ) { page ->
             DemoPage(
                 card = section.demos[page],
+                demoStageHeight = demoStageHeight,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -198,7 +215,7 @@ private fun PagerDots(count: Int, selectedIndex: Int, modifier: Modifier = Modif
 }
 
 @Composable
-private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
+private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier = Modifier) {
     // Read here, outside the stage: the stage's own semantics are cleared, and
     // a description has to come from somewhere a screen reader can see.
     val demoDescription = stringResource(card.demoDescriptionRes)
@@ -245,77 +262,51 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .height(demoStageHeight)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .testTag(whatsNewDemoStageTag(card.id))
                 .clearAndSetSemantics { contentDescription = demoDescription }
         ) {
-            FittedDemo(card)
+            FixedSizeDemo(card)
         }
         Spacer(modifier = Modifier.height(2.dp))
     }
 }
 
 /**
- * A demo scene fitted inside the stage.
+ * A demo scene measured exactly at the fixed stage size.
  *
- * The scene is measured at the stage's width with the finite height it
- * reports intrinsically at that width, so it reports the height it actually
- * needs: roots wrap their content instead of expanding to an arbitrary
- * bound, and weighted sections report their natural content height instead
- * of claiming the stage's leftover space. The bound must stay finite — a
- * scrollable scene's own node throws when its parent measures it with an
- * unbounded max height
- * (`CheckScrollableContainerConstraints` in Compose Foundation 1.12.1: "Vertically
- * scrollable component was measured with an infinity maximum height
- * constraints, which is disallowed"), even though the scroll modifier itself
- * measures its content unbounded. An intrinsic height of zero or the
- * unbounded sentinel falls back to the stage height, which is finite for
- * this stage. The intrinsic query is a query and not a second measure:
- * "Asking for intrinsics measurements doesn't measure the children twice.
- * Children are queried for their intrinsic measurements before they're
- * measured, and then based on that information, the parent calculates the
- * constraints to measure their children with."
- * (https://developer.android.com/develop/ui/compose/layouts/intrinsic-measurements)
+ * The stage box is bounded by construction (`fillMaxWidth` plus the one
+ * `demoStageHeight` computed in `WhatsNewScreen`), so this wrapper measures
+ * the scene with exact constraints at the stage's own size and places it at
+ * the origin. There is no intrinsic query and no graphics layer: the scene
+ * is drawn at the size the stage reports, at the app's own text size, so no
+ * animation step, phase or locale can change a demo's drawn width or shrink
+ * its text. A scrollable scene measured with this finite exact height is
+ * legal — the scroll node itself measures its content unbounded inside, as
+ * usual.
  *
- * ## The height contract — one rule for all 52 scenes
+ * ## The fixed-stage contract — one rule for all 52 scenes
  *
- * 1. **The stage shows the whole scene, scaled to fit it.** The measure
- *    bound is the scene's own finite intrinsic height, with no cap at the
- *    stage height, and `scale = minOf(1f, widthScale, heightScale)` below
- *    then shrinks the whole scene about the top-start corner until it fits.
- *    Nothing is clipped: a scene whose content is taller than the stage is
- *    drawn smaller, not cut. Capping the bound at the stage height instead
- *    measured the scene at the viewport height while its content stayed
- *    taller, and the stage's own clip then cut the bottom off the scene —
- *    that cap is gone, so the scene is what is scaled, not what is hidden.
- *    A scene that scrolls an inner block hands the intrinsic query its full
- *    scroll height (`Modifier.verticalScroll` forwards its intrinsic
- *    measurements to its content — `ScrollNode.maxIntrinsicHeight` in
- *    Compose Foundation, and no parent bound caps an intrinsic query), so
- *    that scene shrinks with everything else: which is why a scrolling
- *    scene's content is trimmed to read at a reasonable scale (point 2).
- * 2. **A scene's content must fit the stage, so the scale stays near 1.**
- *    Content that reads at the app's own size is content that fits the
- *    stage. A real screen with more rows than the stage holds is drawn as a
- *    height-bounded viewport — the `verticalScroll` sits inside
- *    `Modifier.weight(1f)`, `heightIn` or `height` — so the fit measures
- *    that viewport's content and the script can scroll it;
- *    `WhatsNewDemoParityTest.aSceneThatScrollsDrawsAHeightBoundedViewport`
- *    pins that idiom per scene. A viewport bound is not a cap on the fit:
- *    the intrinsic query still returns the scroll height inside it, so the
- *    scene scales to the stage and the viewport keeps the top of the list
- *    on screen. Where the feature needs no list, the scene cuts its content
- *    until it fits and drops the scroll entirely.
- * 3. **The scale never goes above 1.** `minOf(1f, widthScale, heightScale)`
- *    about the top-start corner still handles a scene that measures wider
- *    than the stage, and the zero-size guards still keep it safe. Fitting
- *    only scales the drawing: the stage keeps its clip and background, and
- *    [DemoTargets] undoes the scale for the finger.
+ * 1. **One stage size for every demo.** The height is the single
+ *    `demoStageHeight` computed once per screen in `WhatsNewScreen` and
+ *    plumbed through the section to every page; the width is the pager
+ *    page's `fillMaxWidth`. No scene or card contributes to either.
+ * 2. **Content taller than the stage scrolls inside the scene, opt-in per
+ *    region.** A scene wraps exactly the region that scrolls on the real
+ *    screen in the kit's scroll viewport (`Modifier.viewport(scroll)` in
+ *    `DemoKit.kt`, driven by `scrollToTarget` before the finger re-reads its
+ *    target), and keeps chrome outside that region — top bars, buttons,
+ *    dialogs — fixed, as on the real screen. A real dialog's own list cap
+ *    stays a legitimate sub-viewport bound inside the fixed stage. Content
+ *    that is not wrapped and does not fit clips at the stage's rounded
+ *    edge instead of shrinking: the overflow stays visible so the scene is
+ *    fixed (wrapped, or trimmed with its trim documented), never silently
+ *    scaled down.
  */
 @Composable
-private fun FittedDemo(card: DemoCardDef) {
+private fun FixedSizeDemo(card: DemoCardDef) {
     Layout(
         content = { card.demo(true, Modifier.fillMaxSize()) },
         modifier = Modifier.fillMaxSize()
@@ -323,55 +314,11 @@ private fun FittedDemo(card: DemoCardDef) {
         val stageWidth = constraints.maxWidth
         val stageHeight = constraints.maxHeight
         val placeables = measurables.map { measurable ->
-            val intrinsicHeight = measurable.maxIntrinsicHeight(stageWidth)
-            // The height contract, point 1: the measure bound is the scene's
-            // own finite intrinsic height, so the whole scene is measured and
-            // then scaled down to fit the stage. A scene that scrolls hands
-            // the intrinsic query its full scroll height here, so it is the
-            // scene's content that must be trimmed — see point 2. A zero or
-            // unbounded-sentinel intrinsic falls back to the stage height.
-            val measuredHeight = when {
-                intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE -> intrinsicHeight
-                else -> stageHeight
-            }
-            measurable.measure(
-                Constraints(
-                    minWidth = 0,
-                    maxWidth = stageWidth,
-                    minHeight = 0,
-                    maxHeight = measuredHeight
-                )
-            )
+            measurable.measure(Constraints(stageWidth, stageWidth, stageHeight, stageHeight))
         }
-        val childWidth = placeables.maxOfOrNull { it.width } ?: 0
-        val childHeight = placeables.maxOfOrNull { it.height } ?: 0
-        val widthScale = if (constraints.hasBoundedWidth && stageWidth > 0 && childWidth > 0) {
-            stageWidth.toFloat() / childWidth
-        } else {
-            1f
-        }
-        val heightScale = if (constraints.hasBoundedHeight && stageHeight > 0 && childHeight > 0) {
-            stageHeight.toFloat() / childHeight
-        } else {
-            1f
-        }
-        // The height ratio can now be below 1: the bound is the scene's own
-        // intrinsic height, which a scene taller than the stage exceeds. It is
-        // kept inside minOf as the guard, and for a scene that measures narrower
-        // or shorter than the stage, where the width ratio still scales — so the
-        // layer maths below stays exactly as it was and
-        // theFingerTargetsUndoTheStageScale still holds.
-        val scale = minOf(1f, widthScale, heightScale)
-        layout(
-            width = if (constraints.hasBoundedWidth) stageWidth else childWidth,
-            height = if (constraints.hasBoundedHeight) stageHeight else childHeight
-        ) {
+        layout(stageWidth, stageHeight) {
             placeables.forEach { placeable ->
-                placeable.placeWithLayer(0, 0) {
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }
+                placeable.place(0, 0)
             }
         }
     }

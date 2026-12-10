@@ -1,6 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,26 +9,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,25 +50,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
-import com.mcqapp.ui.study.OptionMark
-import com.mcqapp.ui.study.studyOptionStateRes
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.ExamMode
+import com.mcqapp.domain.Feedback
+import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
-/** The option the learner taps before revealing. */
+/** The option the learner taps; practice judges it instantly. */
 private const val TARGET_OPTION_B = "option-b"
 
-/** The Show answer button the script taps to reveal the answer. */
-private const val TARGET_SHOW_ANSWER = "show-answer"
-
-/** The Next button the script taps to advance to the next question. */
+/** The Next button the real bottom row carries (drawn, never tapped here). */
 private const val TARGET_NEXT = "next"
 
+/** The explanation card the script points to after answering. */
+private const val TARGET_EXPLANATION = "explanation"
+
 /**
- * The mid-test position the bottom row shows, the way the real Test row does:
- * the learner is on question [TARGET_POSITION] of [TARGET_TOTAL].
+ * The mid-test position the header and bottom row show, the way the real Test
+ * rows do: the learner is on question [TARGET_POSITION] of [TARGET_TOTAL], with
+ * the questions before it already answered.
  */
 private const val TARGET_POSITION = 12
 private const val TARGET_TOTAL = 50
+
+/** Dwell staged in the question-clock header. */
+private const val DEMO_DWELL_SECONDS = 42L
 
 private data class PracticeRevealOption(val key: String, val textRes: Int, val target: String? = null)
 
@@ -74,187 +85,210 @@ private val DEMO_OPTIONS = listOf(
 )
 
 /**
- * Practice-mode reveal, played as a scene. Practice is a Test mode: in practice
- * (not a strict exam) the learner can tap Show answer, the correct option is
- * highlighted and the explanation appears, so they can learn from the question
- * right away. A test is never graded afterwards, so the revealed frame carries
- * the real Test bottom row — the question position and the Next button — and
- * no recall question and no grade buttons.
+ * Practice-mode instant feedback, played as a scene.
  *
- * The top bar is the real Test session bar — back, the paper title, Save &
- * exit, the countdown and the flag and bookmark toggles — never Study's chrome.
+ * Practice is a Test mode, and real practice has no "Show answer" tap:
+ * `ExamMode.canReveal` is false when practice mode is on (domain/ExamMode.kt),
+ * and answers are live-revealed from the start — `Feedback.liveReveal` colours
+ * the options and `Feedback.showExplanation` always shows the explanation in
+ * practice (domain/Feedback.kt), under the "answers shown instantly" banner
+ * (TestSessionScreen.kt). The scene therefore opens already marked: the correct
+ * option carries its tick and the explanation sits under the options. The
+ * finger picks an option and the radio fills — that selection is the tap's
+ * whole effect, exactly as on the real screen.
  *
- * The question card is the real Test practice card too: the question, its
- * option rows and, after the reveal, the explanation. Nothing of Study's sits
- * above the question — no "Learning step" label — because a Test practice
- * sitting carries no card state to report.
+ * The body is the real Test practice body, not Study's: the 48 dp question
+ * clock, the practice banner, the stem, Test option rows (radio button,
+ * verdict containers and borders, trailing check/close icons when revealed)
+ * and the secondary-container ExplanationCard with a titleSmall bold heading
+ * and a bodyMedium body. The top bar is the real Test session bar — back, the
+ * paper title, Save & exit, the countdown and the flag and bookmark toggles.
  *
- * The script starts on the Test practice screen, selects an option and reveals
- * the answer and the explanation. The end frame holds that revealed state with
- * the correct option highlighted, the explanation and the real bottom row
- * visible, so the scene still explains the feature when it is not running.
+ * The bottom chrome is the real pinned two-row chrome in every frame: the nav
+ * row (Previous, the answered-count palette toggle, Next) and the second row,
+ * where Show answer is gated off in practice so Submit test stands alone at
+ * full weight. The body scrolls between the top bar and those rows, as the
+ * real `weight(1f)` scroll body does.
  *
- * The Next button in that bottom row is drawn but never tapped: the real button
- * opens the next question, and this scene draws one question, so it cannot show
- * that question — a tap with no visible effect is worse than no tap. The finger
- * is theatre and never dispatches a touch; the script drives the scene's own
+ * The Next button is drawn but never tapped: the real button opens the next
+ * question, and this scene draws one question, so it cannot show that
+ * question — a tap with no visible effect is worse than no tap. The finger is
+ * theatre and never dispatches a touch; the script drives the scene's own
  * state.
  */
 @Composable
 internal fun PracticeRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val scroll = remember { DemoScroll() }
     var selectedKey by remember { mutableStateOf<String?>(null) }
-    var revealed by remember { mutableStateOf(false) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the answer is revealed, so a parked stage
-            // shows the correct highlight, the explanation and the real bottom
-            // row with the position and the Next button.
+            // The explanatory frame: option B picked, the live verdict and the
+            // explanation on screen, scrolled so the correct option is centred.
             selectedKey = "B"
-            revealed = true
             finger.hide()
+            delay(300)
+            scroll.scrollToTarget(targets, TARGET_OPTION_B)
         },
         script = {
-            // Reset so every pass starts on the unanswered question.
+            // Reset so every pass starts on the unanswered (but already
+            // live-revealed) practice question.
             selectedKey = null
-            revealed = false
             finger.hide()
             delay(900)
-            // 1. Select an option.
+            // 1. Pick an option. Practice has no Show answer tap: the correct
+            // option is already ticked and the explanation already shown, so
+            // the tap only fills the radio, as on the real screen.
+            scroll.scrollToTarget(targets, TARGET_OPTION_B)
             finger.show(targets.center(TARGET_OPTION_B) + Offset(0f, 140f))
-            delay(200)
             finger.moveTo(targets.center(TARGET_OPTION_B))
             finger.tap()
             selectedKey = "B"
-            delay(900)
-            // 2. Reveal the answer.
-            finger.moveTo(targets.center(TARGET_SHOW_ANSWER))
-            finger.tap()
-            revealed = true
-            delay(1800)
-            // 3. Rest on the revealed frame. The real Next button in this bottom
-            // row opens the next question; this scene draws one question, so it
-            // has no next question to show, and the script does not tap it.
+            delay(1100)
+            // 2. Point at the explanation that practice always shows.
             finger.hide()
-            delay(600)
+            scroll.scrollToTarget(targets, TARGET_EXPLANATION)
+            finger.show(targets.center(TARGET_EXPLANATION))
+            finger.moveTo(targets.center(TARGET_EXPLANATION))
+            delay(1400)
+            finger.hide()
+            delay(500)
         }
     )
 
-    val correctKey = "B"
-    val selected = DEMO_OPTIONS.firstOrNull { it.key == selectedKey }
+    // Practice feedback is live from the first frame: the pure rules the real
+    // screen reads, evaluated for a graded practice question.
+    val revealed = Feedback.liveReveal(practiceMode = true, manuallyRevealed = false, ungraded = false)
+    val answeredCount = (TARGET_POSITION - 1) + if (selectedKey != null) 1 else 0
+    // The second bottom row's Show answer is gated off in practice
+    // (ExamMode.canReveal), leaving Submit test alone at full weight.
+    val canReveal = ExamMode.canReveal(practiceMode = true, strictMode = false)
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             DemoPracticeHeader()
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            ) {
-                Spacer(Modifier.height(12.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.demo_practice_reveal_question),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        DEMO_OPTIONS.forEach { option ->
-                            DemoPracticeOptionRow(
-                                label = stringResource(option.textRes),
-                                selected = selectedKey == option.key,
-                                revealed = revealed,
-                                isCorrectOption = option.key == correctKey,
-                                modifier = if (option.target != null) {
-                                    Modifier.demoTarget(targets, option.target)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                        }
-
-                        if (revealed) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.explanation),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.demo_practice_reveal_explanation),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .viewport(scroll)
+                .padding(16.dp)
+        ) {
+            QuestionClockHeader()
+            Text(
+                text = stringResource(R.string.practice_answers_shown_instantly),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.demo_practice_reveal_question),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(16.dp))
+            DEMO_OPTIONS.forEach { option ->
+                DemoPracticeOptionRow(
+                    label = stringResource(option.textRes),
+                    selected = selectedKey == option.key,
+                    revealed = revealed,
+                    isCorrectOption = option.key == "B",
+                    modifier = if (option.target != null) {
+                        Modifier.demoTarget(targets, option.target)
+                    } else {
+                        Modifier
                     }
-                }
-                Spacer(Modifier.height(12.dp))
+                )
+                Spacer(Modifier.height(8.dp))
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+            if (Feedback.showExplanation(practiceMode = true, manuallyRevealed = false)) {
+                ExplanationCard(
+                    modifier = Modifier.demoTarget(targets, TARGET_EXPLANATION)
+                )
+            }
+        }
+
+        // The real pinned nav row, present in every frame.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(onClick = {}) {
+                Text(stringResource(R.string.previous))
+            }
+            TextButton(onClick = {}) {
+                Text(stringResource(R.string.answered_progress_text, answeredCount, TARGET_TOTAL))
+            }
+            Button(
+                onClick = {},
+                modifier = Modifier.demoTarget(targets, TARGET_NEXT)
             ) {
-                if (!revealed) {
-                    Button(
-                        onClick = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .demoTarget(targets, TARGET_SHOW_ANSWER)
-                    ) {
-                        Text(stringResource(R.string.show_answer))
-                    }
-                } else {
-                    // The real Test practice row after the reveal: the question
-                    // position and the button that advances to the next
-                    // question. A test is never graded, so there is no recall
-                    // question and no grade row here.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.position_progress_text,
-                                TARGET_POSITION,
-                                TARGET_TOTAL
-                            ),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Button(
-                            onClick = {},
-                            modifier = Modifier.demoTarget(targets, TARGET_NEXT)
-                        ) {
-                            Text(stringResource(R.string.next))
-                        }
-                    }
+                Text(stringResource(R.string.next))
+            }
+        }
+
+        // The real second row: in practice Show answer is gated off, so
+        // Submit test is alone at full weight.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!canReveal) {
+                Button(onClick = {}, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.submit_test_2))
                 }
             }
+        }
         }
         finger.Draw()
     }
 }
 
 /**
+ * The real Test question clock: a 48 dp control naming the position, marks and
+ * dwell, speaking `question_clock` with its running state.
+ */
+@Composable
+private fun QuestionClockHeader() {
+    val progress = stringResource(R.string.question_progress_text, TARGET_POSITION, TARGET_TOTAL)
+    val marks = stringResource(R.string.marks_one, "1")
+    val here = stringResource(R.string.dwell_here, Dwell.format(DEMO_DWELL_SECONDS))
+    val clockLabel = stringResource(R.string.question_clock)
+    val clockState = stringResource(R.string.clock_running)
+    TextButton(
+        onClick = {},
+        modifier = Modifier
+            .height(48.dp)
+            .semantics {
+                contentDescription = clockLabel
+                stateDescription = clockState
+            }
+    ) {
+        Text(
+            text = "$progress · $marks · $here",
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
  * A faithful, static slice of the Test session top bar: back, the paper title,
  * Save & exit, the countdown readout and the flag and bookmark toggles — the
- * controls a live Test practice sitting shows. The parked frame sits before any
- * tap, so both toggles read their unchecked state. It is visual only; the real
- * screen owns the behaviour.
+ * controls a live Test practice sitting shows. Both toggles read their
+ * unchecked state on a fresh question. It is visual only; the real screen owns
+ * the behaviour.
  */
 @Composable
 private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
@@ -269,7 +303,7 @@ private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = {}) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back)
@@ -286,12 +320,7 @@ private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
                     .padding(horizontal = 4.dp)
             )
             TextButton(onClick = {}) {
-                Text(
-                    text = stringResource(R.string.test_ux_save_and_exit),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(stringResource(R.string.test_ux_save_and_exit))
             }
             DemoPracticeTimer()
             Spacer(Modifier.width(4.dp))
@@ -330,8 +359,9 @@ private fun DemoPracticeHeader(modifier: Modifier = Modifier) {
 }
 
 /**
- * The countdown readout, drawn like the real Test timer: one merged node that
- * speaks `r2_test_time_remaining` and shows the mm:ss value.
+ * The countdown readout, drawn like the real Test timer: a default-size icon
+ * and the mm:ss value in the on-surface colour, one merged node that speaks
+ * `r2_test_time_remaining`.
  */
 @Composable
 private fun DemoPracticeTimer(
@@ -346,23 +376,21 @@ private fun DemoPracticeTimer(
         Icon(
             imageVector = Icons.Default.Timer,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp)
+            tint = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = stringResource(R.string.l_02d_02d).format(minutes, seconds),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
 /**
- * One option row, drawn to match the real Study question card: the real
- * `OptionMark` in a 32 dp column, rounded tinted background on reveal, and the
- * verdict colours the real screen uses. The row never dispatches a click;
- * selection and reveal are visual moments the script drives.
+ * One option row, drawn like the real Test option row: a radio button and the
+ * option text inside a verdict-bordered card, with the trailing check or cross
+ * when the live reveal marks it (TestSessionScreen.kt's OptionRow). The row
+ * never dispatches a click; selection is a visual moment the script drives.
  */
 @Composable
 private fun DemoPracticeOptionRow(
@@ -372,48 +400,89 @@ private fun DemoPracticeOptionRow(
     isCorrectOption: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val verdicts = verdictColors()
     val containerColor = when {
-        revealed && isCorrectOption -> MaterialTheme.colorScheme.primaryContainer
-        revealed && selected -> MaterialTheme.colorScheme.errorContainer
+        revealed && isCorrectOption -> verdicts.correctContainer
+        revealed && selected && !isCorrectOption -> verdicts.wrongContainer
+        selected -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surface
     }
-    val mark = when {
-        revealed && isCorrectOption -> "✓"
-        revealed && selected -> "✗"
-        selected -> "●"
-        else -> "○"
+    val borderColor = when {
+        revealed && isCorrectOption -> verdicts.correctBorder
+        revealed && selected && !isCorrectOption -> verdicts.wrongBorder
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outline
     }
-    val markColor = when {
-        revealed && isCorrectOption -> MaterialTheme.colorScheme.primary
-        revealed && selected -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurface
+    val bodyColor = when {
+        revealed && isCorrectOption -> verdicts.correctOnContainer
+        revealed && selected && !isCorrectOption -> verdicts.wrongOnContainer
+        else -> LocalContentColor.current
     }
-    val optionState = stringResource(
-        studyOptionStateRes(revealed = revealed, isCorrect = isCorrectOption, isSelected = selected)
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .heightIn(min = 48.dp)
-            .background(containerColor, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { stateDescription = optionState },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OptionMark(mark = mark, color = markColor)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (revealed && isCorrectOption) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else if (revealed && selected) {
-                MaterialTheme.colorScheme.onErrorContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            modifier = Modifier.weight(1f)
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(
+            width = if (selected || revealed) 2.dp else 1.dp,
+            color = borderColor
         )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            CompositionLocalProvider(LocalContentColor provides bodyColor) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (revealed) {
+                when (Feedback.revealMarker(isCorrectOption, selected)) {
+                    Feedback.RevealMarker.CORRECT -> Icon(
+                        Icons.Default.Check,
+                        contentDescription = stringResource(R.string.correct_answer),
+                        tint = verdicts.correctBorder
+                    )
+                    Feedback.RevealMarker.WRONG -> Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.wrong_answer),
+                        tint = verdicts.wrongBorder
+                    )
+                    Feedback.RevealMarker.NONE -> Unit
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The Test explanation card: a secondary-container card whose heading is
+ * titleSmall bold and whose body is bodyMedium (TestSessionScreen.kt's
+ * ExplanationCard).
+ */
+@Composable
+private fun ExplanationCard(modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                stringResource(R.string.explanation),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.demo_practice_reveal_explanation),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }

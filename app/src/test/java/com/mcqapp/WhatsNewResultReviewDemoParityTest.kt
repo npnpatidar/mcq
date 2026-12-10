@@ -32,8 +32,14 @@ class WhatsNewResultReviewDemoParityTest {
         // (score, next step, meaning), the review filters, and the review list
         // with its question markers.
         assertTrue(scene.contains("R.string.results"))
-        assertTrue(scene.contains("R.string.attempt_review"))
+        // The unreachable review route's title is never drawn copy: it may be
+        // mentioned in prose, but the scene must not render it.
+        assertFalse(
+            "the scene must not draw the attempt_review title",
+            scene.contains("stringResource(R.string.attempt_review")
+        )
         assertTrue(scene.contains("R.string.report_score_line"))
+        assertTrue(scene.contains("R.string.report_accuracy_line"))
         assertTrue(scene.contains("R.string.time_taken_02d_02d"))
         assertTrue(scene.contains("R.string.report_study_unchanged"))
         assertTrue(scene.contains("R.string.questions"))
@@ -97,13 +103,108 @@ class WhatsNewResultReviewDemoParityTest {
     @Test
     fun theFinalFrameShowsTheWrongFilterReview() {
         val scene = source("ResultReviewDemo.kt")
-        // The parked frame must leave the review list open with the Wrong
-        // filter applied, so the stage shows the review the flow leads to.
-        assertTrue(scene.contains("DemoScreen.REVIEW"))
+        // One screen only: the chips filter the list in place, so there is no
+        // SUMMARY/REVIEW screen swap in the scene.
+        assertFalse(
+            "the scene must not swap between two screens",
+            scene.contains("DemoScreen")
+        )
         assertTrue(scene.contains("selectedFilter = ReviewFilters.WRONG"))
         val finalFrame = scene.substringAfter("finalFrame = {").substringBefore("script = {")
         assertTrue("final frame must apply the Wrong filter", finalFrame.contains("ReviewFilters.WRONG"))
         assertTrue("final frame must hide the finger", finalFrame.contains("finger.hide()"))
+        assertTrue(
+            "final frame must scroll the wrong card into view",
+            finalFrame.contains("scrollToTarget(targets, TARGET_WRONG_CARD)")
+        )
+    }
+
+    @Test
+    fun theListScrollsInsideTheFixedStage() {
+        val scene = source("ResultReviewDemo.kt")
+        // The real screen is one LazyColumn; the demo mirrors its scroll
+        // region with a height-bounded scrolling Column under a pinned bar.
+        assertTrue(
+            "the list must live in a DemoScroll viewport",
+            scene.contains("DemoScroll()") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".weight(1f)")
+        )
+        val script = scriptBlock(scene)
+        assertTrue(
+            "the script must scroll the Wrong chip into view before tapping it",
+            script.indexOf("scrollToTarget(targets, TARGET_REVIEW_ANSWERS)") in
+                0 until script.indexOf("finger.tap()")
+        )
+        assertTrue(
+            "the script must scroll the wrong card into view after filtering",
+            script.indexOf("scrollToTarget(targets, TARGET_WRONG_CARD)") >
+                script.indexOf("selectedFilter = ReviewFilters.WRONG")
+        )
+        assertTrue(
+            "the sample wrong card must be a scroll target",
+            scene.contains("demoTarget(targets, TARGET_WRONG_CARD)")
+        )
+    }
+
+    @Test
+    fun theHeaderCardsUseTheRealTypographyAndTheAccuracyLine() {
+        val scene = source("ResultReviewDemo.kt")
+        val header = scene.substringAfter("private fun SummaryScoreCard()")
+            .substringBefore("private fun NextStepHeroCard()")
+        assertTrue(
+            "the paper title must be titleMedium, as on the real header",
+            header.contains("MaterialTheme.typography.titleMedium")
+        )
+        assertTrue(
+            "the raw score must be headlineMedium, as on the real header",
+            header.contains("MaterialTheme.typography.headlineMedium")
+        )
+        assertFalse(
+            "the raw score must not shrink to headlineSmall",
+            header.contains("headlineSmall")
+        )
+        assertTrue(
+            "the header card must use the real 16 dp padding",
+            header.contains("Modifier.padding(16.dp)")
+        )
+        // 7 correct of 9 answered (7 + 2) is 78% on the real card's rounding.
+        assertTrue(
+            "the meaning card must draw the accuracy line for this attempt",
+            scene.contains("R.string.report_accuracy_line, 78, 7, 9")
+        )
+    }
+
+    @Test
+    fun theWrongCardUsesTheRealVerdictPaletteAndBookmark() {
+        val scene = source("ResultReviewDemo.kt")
+        val card = scene.substringAfter("private fun WrongDetailCard(")
+            .substringBefore("private fun Stat(")
+        assertTrue(
+            "the card must use the full verdict container",
+            card.contains("verdictPaletteFor(Verdict.WRONG") &&
+                card.contains("containerColor = palette.container")
+        )
+        assertFalse(
+            "the card must not fade the verdict container",
+            card.contains("copy(alpha")
+        )
+        assertTrue(
+            "the verdict glyph and label must use the on-container colour",
+            card.contains("color = palette.onContainer")
+        )
+        assertFalse(
+            "option text must not be tinted by its mark",
+            card.contains("color = if (option.mark")
+        )
+        assertTrue(
+            "the bookmark must be the real 48 dp IconButton",
+            card.contains("IconButton(onClick = {})")
+        )
+        assertTrue(
+            "the bookmarked card must use the remove-bookmark label",
+            card.contains("R.string.remove_bookmark")
+        )
     }
 
     @Test

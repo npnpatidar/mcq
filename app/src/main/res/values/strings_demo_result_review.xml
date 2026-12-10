@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_result_review_demo_description">Live demo: the result screen shows the score, the next step, what the result means, and the review filter chips. A finger taps the Wrong chip, and the wrong answer opens with its options, verdict markers and explanation.</string>
+    <string name="demo_result_review_demo_description">Live demo: the result screen shows the score, the next step, what the result means, and the review filter chips in one scrolling list. A finger taps the Wrong chip, the list scrolls to the first wrong answer, and it shows its options, verdict markers and explanation.</string>
 
     <!-- Sample paper name shown in the scene's header card. -->
     <string name="demo_result_review_paper_name">General science mock</string>

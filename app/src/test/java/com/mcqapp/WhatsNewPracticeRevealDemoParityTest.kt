@@ -12,10 +12,10 @@ import java.io.File
  * The scene redraws the real Test practice question card out of its own
  * composables, so these pin it to the real Test strings and shape: the Test
  * top bar (Save & exit, the countdown, the flag and bookmark toggles), the
- * shared Study `OptionMark`, the Study option-state description, the revealed
- * explanation, and the real Test bottom row — the question position and the
- * Next button — never the Study recall question, grade row, Study chrome or
- * any other string only the Study screen draws.
+ * Test option row (radio button, verdict colours, trailing check/close — not
+ * Study's row), the Test ExplanationCard, and the real pinned two-row bottom
+ * chrome. Practice feedback is instant: there is no Show answer tap, and the
+ * copy must not promise one.
  */
 class WhatsNewPracticeRevealDemoParityTest {
 
@@ -31,25 +31,37 @@ class WhatsNewPracticeRevealDemoParityTest {
     @Test
     fun theSceneUsesTheRealPracticeRevealLabels() {
         val scene = source("PracticeRevealDemo.kt")
-        // The real Test practice screen uses these labels for reveal and
-        // explanation.
+        // Real practice is live, not tap-to-reveal: the instantly-shown banner
+        // is drawn and no Show answer control exists in the scene.
         assertTrue(
-            "the scene must use the real Show answer label",
+            "the scene must draw the real instantly-shown practice banner",
+            scene.contains("R.string.practice_answers_shown_instantly")
+        )
+        assertFalse(
+            "practice has no Show answer button (ExamMode.canReveal is false)",
             scene.contains("R.string.show_answer")
         )
         assertTrue(
             "the scene must use the real Explanation label",
             scene.contains("R.string.explanation")
         )
-        // Practice is a Test mode: after the reveal the real screen shows the
-        // question position and the button that advances to the next question.
+        // The pinned bottom chrome: Previous, the answered-count toggle, Next,
+        // and Submit test alone in the second row.
         assertTrue(
-            "the revealed frame must use the real position progress text",
-            scene.contains("R.string.position_progress_text")
+            "the bottom row must use the real Previous label",
+            scene.contains("R.string.previous")
         )
         assertTrue(
-            "the revealed frame must use the real Next button label",
+            "the bottom row must use the real answered-progress label",
+            scene.contains("R.string.answered_progress_text")
+        )
+        assertTrue(
+            "the bottom row must use the real Next button label",
             scene.contains("R.string.next")
+        )
+        assertTrue(
+            "the second row must draw Submit test",
+            scene.contains("R.string.submit_test_2")
         )
     }
 
@@ -92,9 +104,8 @@ class WhatsNewPracticeRevealDemoParityTest {
      * scene is held to `TestSessionScreen.kt` alone; this pins the same rule on
      * this scene's own card, next to the copy it owns.
      *
-     * The Study `OptionMark` and the `studyOptionStateRes` helper the option
-     * row reuses are code, not string names, so this guard reads only the
-     * `R.string` names the scene draws itself.
+     * This guard reads only the `R.string` names the scene draws itself; the
+     * option row is Test's own row, so every name it draws is Test copy.
      */
     @Test
     fun theQuestionCardDrawsNoStringOnlyTheStudyScreenDraws() {
@@ -136,8 +147,9 @@ class WhatsNewPracticeRevealDemoParityTest {
         val script = scriptBlock(scene)
         val taps = script.split("finger.tap()").drop(1)
         assertTrue("the script must tap at least once", taps.isNotEmpty())
-        // Two taps: the option the learner picks, then Show answer.
-        assertEquals("the script taps the option and Show answer", 2, taps.size)
+        // One tap: the option the learner picks. Practice feedback is instant,
+        // so there is no Show answer tap to answer.
+        assertEquals("the script taps only the option", 1, taps.size)
         taps.forEachIndexed { index, after ->
             assertTrue(
                 "tap ${index + 1} must be followed by a state change: a tap the " +
@@ -145,12 +157,15 @@ class WhatsNewPracticeRevealDemoParityTest {
                 Regex("""^            \w+ = """, RegexOption.MULTILINE).containsMatchIn(after)
             )
         }
-        // The reveal is the effect the Show answer tap must draw, and the
-        // selection is the effect of the option tap: both use the scene's own
-        // state keys, never a Study grade key.
-        assertTrue(
-            "the Show answer tap must set the reveal state",
+        // The selection is the effect of the option tap, and the script must
+        // never tap a Show answer control that practice does not have.
+        assertFalse(
+            "the script must not set a manual reveal state",
             script.contains("revealed = true")
+        )
+        assertFalse(
+            "the script must not tap Show answer in practice",
+            script.contains("TARGET_SHOW_ANSWER")
         )
         assertTrue(
             "the option tap must set the selection state",
@@ -177,44 +192,81 @@ class WhatsNewPracticeRevealDemoParityTest {
             .toSet()
 
     @Test
-    fun theBottomRowShowsARealPositionAndCount() {
+    fun thePinnedBottomChromeIsDrawnInEveryFrame() {
         val scene = source("PracticeRevealDemo.kt")
-        // The position text is formatted with a real-looking index and count,
-        // the way the real row formats state.currentIndex + 1 and
-        // state.questionCount.
-        assertTrue(
-            "the position text must be formatted with two arguments",
-            Regex("""R\.string\.position_progress_text,\s*[A-Z_]+\s*,\s*[A-Z_]+""")
-                .containsMatchIn(scene)
+        // The real two-row chrome is unconditional: no frame swaps it for an
+        // invented position+Next row, and no bare position text stands alone.
+        assertFalse(
+            "the bottom chrome must not swap rows on a reveal state",
+            scene.contains("if (!revealed)")
         )
-        // The revealed frame's action is the real next-question button.
+        assertFalse(
+            "the bottom row must not be a bare position + Next row",
+            scene.contains("R.string.position_progress_text")
+        )
         assertTrue(
-            "the revealed frame must draw the Next button as a demo target",
+            "the scene must draw the real Previous button",
+            scene.contains("R.string.previous")
+        )
+        assertTrue(
+            "the scene must draw the real answered-count toggle",
+            scene.contains("R.string.answered_progress_text")
+        )
+        assertTrue(
+            "the Next button must be a demo target",
             scene.contains("demoTarget(targets, TARGET_NEXT)")
+        )
+        assertTrue(
+            "the second row must follow the real canReveal gate",
+            scene.contains("ExamMode.canReveal(practiceMode = true, strictMode = false)")
+        )
+        assertTrue(
+            "the second row must draw Submit test",
+            scene.contains("R.string.submit_test_2")
         )
     }
 
     @Test
-    fun theOptionRowIsTheStudyRowNotTheTestRow() {
+    fun theOptionRowIsTheTestRowNotTheStudyRow() {
         val scene = source("PracticeRevealDemo.kt")
-        // The real Study option row draws the shared OptionMark (titleLarge in a
-        // 32 dp column) and speaks the Study option state — the test screen's
-        // correct_answer mark does not belong here.
+        // The real Test option row: a radio button, verdict containers and
+        // borders, and a trailing check/close icon when revealed. Study's
+        // OptionMark glyph row does not belong here.
         assertTrue(
-            "the option row must use the real Study OptionMark",
-            scene.contains("OptionMark(")
+            "the option row must draw the real Test radio button",
+            scene.contains("RadioButton(")
         )
         assertTrue(
-            "the option row must carry the Study option state description",
+            "the option row must use the real verdict colours",
+            scene.contains("verdictColors()") && scene.contains("correctContainer")
+        )
+        assertTrue(
+            "the revealed correct option must draw a trailing Check icon",
+            scene.contains("Icons.Default.Check")
+        )
+        assertTrue(
+            "the revealed wrong option must draw a trailing Close icon",
+            scene.contains("Icons.Default.Close")
+        )
+        assertTrue(
+            "the trailing icons must use the real test strings",
+            scene.contains("R.string.correct_answer") && scene.contains("R.string.wrong_answer")
+        )
+        assertTrue(
+            "the row must follow the real feedback reveal rule",
+            scene.contains("Feedback.liveReveal(") && scene.contains("Feedback.revealMarker(")
+        )
+        assertFalse(
+            "the Test option row must not reuse Study's OptionMark",
+            scene.contains("OptionMark(")
+        )
+        assertFalse(
+            "the Test option row must not use Study's option-state helper",
             scene.contains("studyOptionStateRes(")
         )
         assertFalse(
-            "the Study option row must not draw a trailing Check icon",
-            scene.contains("Icons.Default.Check")
-        )
-        assertFalse(
-            "the Study option row must not use the test screen's correct_answer string",
-            scene.contains("R.string.correct_answer")
+            "the scene must not import Study components",
+            scene.contains("com.mcqapp.ui.study")
         )
     }
 
@@ -271,8 +323,7 @@ class WhatsNewPracticeRevealDemoParityTest {
             "R.string.r2_study_pause",
             "R.string.r2_study_band_neutral",
             "R.string.demo_practice_reveal_scope",
-            "Icons.Default.MoreVert",
-            "Dwell.format("
+            "Icons.Default.MoreVert"
         ).forEach { token ->
             assertFalse(
                 "the scene must not draw Study chrome ($token)",
@@ -284,22 +335,52 @@ class WhatsNewPracticeRevealDemoParityTest {
     @Test
     fun theExplanationBodyMatchesTheRealCard() {
         val scene = source("PracticeRevealDemo.kt")
-        // The explanation body is bodyLarge, as on the real card.
-        val explanation = scene.substringAfter("R.string.demo_practice_reveal_explanation")
+        // The real Test ExplanationCard: secondary container, titleSmall bold
+        // heading, bodyMedium body — shown always in practice.
+        val card = scene.substringAfter("private fun ExplanationCard(")
         assertTrue(
-            "the explanation body must use bodyLarge",
-            explanation.contains("MaterialTheme.typography.bodyLarge")
+            "the explanation card must use the secondary container",
+            card.contains("MaterialTheme.colorScheme.secondaryContainer")
+        )
+        assertTrue(
+            "the explanation heading must be titleSmall",
+            card.contains("MaterialTheme.typography.titleSmall")
+        )
+        assertTrue(
+            "the explanation body must be bodyMedium, as on the real card",
+            card.contains("MaterialTheme.typography.bodyMedium")
+        )
+        assertFalse(
+            "the explanation body must not pin bodyLarge (that was Study's card)",
+            card.contains("MaterialTheme.typography.bodyLarge")
+        )
+        assertTrue(
+            "practice must always show the explanation",
+            scene.contains("Feedback.showExplanation(practiceMode = true")
+        )
+        assertTrue(
+            "the body must start with the real 48 dp question clock",
+            scene.contains("R.string.question_clock") && scene.contains(".height(48.dp)")
         )
     }
 
     @Test
     fun theSceneFitsTheStageWithoutClippingOrScrolling() {
         val scene = source("PracticeRevealDemo.kt")
-        // Height rule: no inner scroll, and no fixed maxLines that would clip
-        // the longer Hindi strings once the stage scales the scene down.
-        assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+        // Height rule (fixed stage): the body is a height-bounded scroll
+        // viewport between the pinned top bar and bottom rows, and no fixed
+        // maxLines clips the longer Hindi strings.
+        assertTrue(
+            "the body must scroll in a DemoScroll viewport",
+            scene.contains("DemoScroll()") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".weight(1f)")
+        )
+        val script = scriptBlock(scene)
+        assertTrue(
+            "the script must scroll the tapped option into view before touching it",
+            script.indexOf("scrollToTarget(targets, TARGET_OPTION_B)") in
+                0 until script.indexOf("targets.center(TARGET_OPTION_B)")
         )
         assertFalse(
             "the scene must not cap the question with maxLines",
@@ -318,13 +399,17 @@ class WhatsNewPracticeRevealDemoParityTest {
     @Test
     fun theSceneTargetsShowAnswerAndNext() {
         val scene = source("PracticeRevealDemo.kt")
-        assertTrue(
-            "Show answer must be a demo target",
-            scene.contains("demoTarget(targets, TARGET_SHOW_ANSWER)")
+        assertFalse(
+            "practice has no Show answer target",
+            scene.contains("TARGET_SHOW_ANSWER")
         )
         assertTrue(
             "the Next button must be a demo target",
             scene.contains("demoTarget(targets, TARGET_NEXT)")
+        )
+        assertTrue(
+            "the explanation card must be a demo target",
+            scene.contains("demoTarget(targets, TARGET_EXPLANATION)")
         )
         // The real Next button opens the next question. This scene draws one
         // question, so it cannot show that question, and the script does not tap
@@ -340,11 +425,16 @@ class WhatsNewPracticeRevealDemoParityTest {
                 scene.contains("Modifier.demoTarget(targets, option.target)")
         )
         assertTrue("scene must declare a final frame", scene.contains("finalFrame"))
-        // The final frame must leave the answer revealed, the explanation
-        // visible and the real bottom row in place.
+        // The final frame must leave the option picked, its live tick and the
+        // explanation visible, scrolled into view.
+        val finalFrame = scene.substringAfter("finalFrame = {").substringBefore("script = {")
         assertTrue(
-            "final frame must reveal the answer",
-            scene.contains("revealed = true")
+            "final frame must pick the correct option",
+            finalFrame.contains("selectedKey = \"B\"")
+        )
+        assertTrue(
+            "final frame must scroll the correct option into view",
+            finalFrame.contains("scrollToTarget(targets, TARGET_OPTION_B)")
         )
     }
 
@@ -386,6 +476,23 @@ class WhatsNewPracticeRevealDemoParityTest {
         assertTrue(
             "the English description must name the countdown readout",
             en.contains("time remaining")
+        )
+        // The copy must teach the real workflow: instant feedback, no tap.
+        val body = en.substringAfter("\"demo_practice_reveal_body\"")
+            .substringAfter(">")
+            .substringBefore("</string>")
+        assertTrue(
+            "the English body must say answers are shown instantly",
+            body.contains("instantly")
+        )
+        assertFalse(
+            "the English body must not tell the learner to tap Show answer",
+            body.contains("tap Show answer to see")
+        )
+        val hi = File(paths.getValue("hi")).readText()
+        assertTrue(
+            "the Hindi body must say answers are shown immediately",
+            hi.contains("तुरंत दिखते हैं")
         )
     }
 

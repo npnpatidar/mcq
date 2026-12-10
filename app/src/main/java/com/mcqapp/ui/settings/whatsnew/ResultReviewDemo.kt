@@ -25,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,7 +49,9 @@ import com.mcqapp.R
 import com.mcqapp.domain.ReviewFilters
 import com.mcqapp.domain.labelRes
 import com.mcqapp.domain.TestType
+import com.mcqapp.ui.Verdict
 import com.mcqapp.ui.common.testTypeLabel
+import com.mcqapp.ui.theme.verdictPaletteFor
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,8 +59,11 @@ import java.util.Date
 /** The Wrong review filter chip on the result screen: the entry into the review list. */
 private const val TARGET_REVIEW_ANSWERS = "review-answers"
 
-/** The "Wrong" review filter chip on the review screen. */
+/** The "Wrong" review filter chip once the Wrong filter is applied. */
 private const val TARGET_WRONG_FILTER = "wrong-filter"
+
+/** The first wrong-answer card in the list, scrolled to after filtering. */
+private const val TARGET_WRONG_CARD = "wrong-card"
 
 /** The question ids the demo's attempt has bookmarked (the real row shows one). */
 private val DEMO_BOOKMARKED = setOf("q2")
@@ -71,20 +77,21 @@ private const val DEMO_UNGRADED = 0
 /** The finished-at stamp the scene formats the way the real header does. */
 private const val DEMO_FINISHED_AT = 1_765_000_000_000L
 
-private enum class DemoScreen { SUMMARY, REVIEW }
-
 /**
  * The test result review flow, played as a scene a script loops through.
  *
  * The real flow stays on one screen: the result summary (score, next step,
- * what it means) sits above the question list, and the review filter chips —
- * the real entry into the answers — narrow that list to correct, wrong,
- * skipped or saved questions with their markers and explanations.
+ * what it means) sits above the question list in a single scrolling column,
+ * and the review filter chips narrow that list to correct, wrong, skipped or
+ * saved questions with their markers and explanations. There is no second
+ * review screen — the chips filter the list in place.
  *
- * The scene shows that: it opens on the result summary, the learner taps the
- * Wrong filter chip, and the wrong answers appear with their options and
- * explanations. The final frame parks on the filtered review list, so a parked
- * stage still explains the feature.
+ * The scene mirrors that scroll region: the top bar is pinned and the cards,
+ * chips and result cards live in one height-bounded scrolling column (the
+ * real screen's LazyColumn, drawn as a scrolling Column so the finger targets
+ * below the fold are composed). The script scrolls the Wrong chip into view,
+ * taps it, then scrolls the first wrong card to the centre. The final frame
+ * parks on that filtered card, so a parked stage still explains the feature.
  *
  * Everything is drawn with the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -95,79 +102,84 @@ private enum class DemoScreen { SUMMARY, REVIEW }
 internal fun ResultReviewDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    var screen by remember { mutableStateOf(DemoScreen.SUMMARY) }
+    val scroll = remember { DemoScroll() }
     var selectedFilter by remember { mutableStateOf(ReviewFilters.ALL) }
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the review list is open with the Wrong
-            // filter applied, so a parked stage shows the review the flow
-            // leads to.
-            screen = DemoScreen.REVIEW
+            // The explanatory frame: the Wrong filter applied and the first
+            // wrong card scrolled into view, so a parked stage shows the
+            // review the flow leads to.
             selectedFilter = ReviewFilters.WRONG
             finger.hide()
+            delay(300)
+            scroll.scrollToTarget(targets, TARGET_WRONG_CARD)
         },
         script = {
             // One pass. The state resets at the top so a restart is identical
             // to the first run.
-            screen = DemoScreen.SUMMARY
             selectedFilter = ReviewFilters.ALL
             finger.hide()
             delay(900)
-            // 1. The learner reads the result summary, then taps the Wrong
-            // filter chip — the real way into the answer review.
+            // 1. Scroll the Wrong filter chip into view and tap it — the real
+            // way into the answer review.
+            scroll.scrollToTarget(targets, TARGET_REVIEW_ANSWERS)
             finger.show(targets.center(TARGET_REVIEW_ANSWERS) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_REVIEW_ANSWERS))
             finger.tap()
-            screen = DemoScreen.REVIEW
             selectedFilter = ReviewFilters.WRONG
-            delay(1400)
-            // 2. Point at the filtered review list, then rest.
-            finger.moveTo(targets.center(TARGET_WRONG_FILTER))
             delay(900)
+            // 2. Scroll the first wrong card to the centre and rest on it.
             finger.hide()
-            delay(700)
+            scroll.scrollToTarget(targets, TARGET_WRONG_CARD)
+            finger.show(targets.center(TARGET_WRONG_CARD))
+            finger.moveTo(targets.center(TARGET_WRONG_CARD))
+            delay(1600)
+            finger.hide()
+            delay(500)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        when (screen) {
-            DemoScreen.SUMMARY -> SummaryScreen(targets = targets)
-            DemoScreen.REVIEW -> ReviewScreen(
-                selectedFilter = selectedFilter,
-                targets = targets
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
+            DemoTopBar(titleRes = R.string.results)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .viewport(scroll)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SummaryScoreCard()
+                NextStepHeroCard()
+                MeaningCard()
+                FilterChipsRow(
+                    selectedFilter = selectedFilter,
+                    targets = targets
+                )
+                WrongDetailCard(
+                    index = 2,
+                    questionRes = R.string.demo_result_review_q2,
+                    options = listOf(
+                        OptionRow(R.string.demo_result_review_q2_opt_a, OptionMark.NEUTRAL),
+                        OptionRow(R.string.demo_result_review_q2_opt_b, OptionMark.WRONG_CHOSEN),
+                        OptionRow(R.string.demo_result_review_q2_opt_c, OptionMark.CORRECT),
+                        OptionRow(R.string.demo_result_review_q2_opt_d, OptionMark.NEUTRAL)
+                    ),
+                    explanationRes = R.string.demo_result_review_q2_explanation,
+                    timeSpent = "0:48",
+                    bookmarked = true,
+                    modifier = Modifier.demoTarget(targets, TARGET_WRONG_CARD)
+                )
+            }
         }
         finger.Draw()
     }
 }
 
-/** The main result summary screen: header card, next step, meaning, then the filters. */
-@Composable
-private fun SummaryScreen(targets: DemoTargets) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        DemoTopBar(
-            titleRes = R.string.results
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SummaryScoreCard()
-            NextStepHeroCard()
-            MeaningCard()
-            FilterChipsRow(
-                selectedFilter = ReviewFilters.ALL,
-                targets = targets
-            )
-        }
-    }
-}
-
-/** A compact top app bar, mirroring the real result/review screen bar. */
+/** A compact top app bar, mirroring the real result screen bar. */
 @Composable
 private fun DemoTopBar(@StringRes titleRes: Int) {
     Surface(tonalElevation = 2.dp) {
@@ -209,10 +221,10 @@ private fun SummaryScoreCard() {
     val finishedAt = SimpleDateFormat("dd MMM yyyy, HH:mm", locale)
         .format(Date(DEMO_FINISHED_AT))
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.demo_result_review_paper_name),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -221,7 +233,7 @@ private fun SummaryScoreCard() {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.report_mock) + " · " +
                     testTypeLabel(TestType.RANDOM) + " · " +
@@ -230,10 +242,10 @@ private fun SummaryScoreCard() {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.tertiary
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.l_1f_0f).format(7.0, 10.0),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -241,12 +253,12 @@ private fun SummaryScoreCard() {
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.tertiary
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
                 progress = { 0.7f },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -262,7 +274,7 @@ private fun SummaryScoreCard() {
                     style = MaterialTheme.typography.labelMedium
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.report_study_unchanged),
                 style = MaterialTheme.typography.labelMedium,
@@ -276,7 +288,7 @@ private fun SummaryScoreCard() {
 @Composable
 private fun NextStepHeroCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.test_ux_next_step),
                 style = MaterialTheme.typography.labelLarge,
@@ -300,17 +312,21 @@ private fun NextStepHeroCard() {
     }
 }
 
-/** The "what this result means" card the real screen puts under the next step. */
+/**
+ * The "what this result means" card the real screen puts under the next step,
+ * including its accuracy line: 7 correct of the 9 answered (7 correct + 2
+ * wrong) is 78% on the real card's rounding.
+ */
 @Composable
 private fun MeaningCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.report_meaning_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(
                     R.string.report_answered_line,
@@ -320,6 +336,10 @@ private fun MeaningCard() {
                     2,
                     1
                 ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = stringResource(R.string.report_accuracy_line, 78, 7, 9),
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
@@ -369,10 +389,10 @@ private fun FilterChipsRow(
                     onClick = {},
                     modifier = when (key) {
                         ReviewFilters.WRONG -> if (selectedFilter == ReviewFilters.ALL) {
-                            // On the summary screen this chip is the way in.
+                            // Before filtering this chip is the way in.
                             Modifier.demoTarget(targets, TARGET_REVIEW_ANSWERS)
                         } else {
-                            // On the review screen it shows the applied filter.
+                            // Once applied it shows the active filter.
                             Modifier.demoTarget(targets, TARGET_WRONG_FILTER)
                         }
                         else -> Modifier
@@ -384,62 +404,16 @@ private fun FilterChipsRow(
     }
 }
 
-/**
- * The review state: the same result screen, with the Wrong filter applied.
- *
- * The real screen is one screen — the report cards, the filter chips and the
- * paged list sit in one LazyColumn and the chips filter that list in place
- * (ResultsScreen.kt:360-420) — so this frame keeps the summary cards and adds
- * the first wrong answer below them, in the real screen's own order. Its title
- * is `R.string.results`, the title the real bar shows for the route the app
- * opens: `R.string.attempt_review` is the real bar's reviewMode title
- * (ResultsScreen.kt:177), and no code opens that route
- * (McqNavHost.kt:279,291), so the scene must not draw a second screen that
- * ships nowhere.
- */
-@Composable
-private fun ReviewScreen(selectedFilter: String, targets: DemoTargets) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        DemoTopBar(titleRes = R.string.results)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // The summary stays, exactly as the real screen keeps it: the
-            // chips filter the list under it, they do not replace the screen.
-            SummaryScoreCard()
-            NextStepHeroCard()
-            MeaningCard()
-            FilterChipsRow(
-                selectedFilter = selectedFilter,
-                targets = targets
-            )
-            // One wrong answer in the parked frame: the fit measures the whole
-            // frame and scales it to the stage, so nothing is cut.
-            WrongDetailCard(
-                index = 2,
-                questionRes = R.string.demo_result_review_q2,
-                options = listOf(
-                    OptionRow(R.string.demo_result_review_q2_opt_a, OptionMark.NEUTRAL),
-                    OptionRow(R.string.demo_result_review_q2_opt_b, OptionMark.WRONG_CHOSEN),
-                    OptionRow(R.string.demo_result_review_q2_opt_c, OptionMark.CORRECT),
-                    OptionRow(R.string.demo_result_review_q2_opt_d, OptionMark.NEUTRAL)
-                ),
-                explanationRes = R.string.demo_result_review_q2_explanation,
-                timeSpent = "0:48",
-                bookmarked = true
-            )
-        }
-    }
-}
-
 private enum class OptionMark { CORRECT, WRONG_CHOSEN, NEUTRAL }
 
 private data class OptionRow(@StringRes val textRes: Int, val mark: OptionMark)
 
-/** A detailed wrong-answer card, mirroring the real result review card. */
+/**
+ * A detailed wrong-answer card, mirroring the real result card: the full
+ * verdict container, the verdict glyph and label in the palette's
+ * on-container colour, option text in the default colour (only the glyph is
+ * tinted), and the 48 dp bookmark toggle with its remove label.
+ */
 @Composable
 private fun WrongDetailCard(
     index: Int,
@@ -447,13 +421,14 @@ private fun WrongDetailCard(
     options: List<OptionRow>,
     @StringRes explanationRes: Int,
     timeSpent: String?,
-    bookmarked: Boolean
+    bookmarked: Boolean,
+    modifier: Modifier = Modifier
 ) {
-    val verdictColor = MaterialTheme.colorScheme.error
+    val palette = verdictPaletteFor(Verdict.WRONG, MaterialTheme.colorScheme)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+            containerColor = palette.container
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -472,21 +447,23 @@ private fun WrongDetailCard(
                 Text(
                     text = "✗",
                     style = MaterialTheme.typography.labelMedium,
-                    color = verdictColor
+                    color = palette.onContainer
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.wrong),
                     style = MaterialTheme.typography.labelMedium,
-                    color = verdictColor
+                    color = palette.onContainer
                 )
-                Icon(
-                    imageVector = if (bookmarked) Icons.Default.Bookmark
-                    else Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.bookmark_question),
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                IconButton(onClick = {}) {
+                    Icon(
+                        imageVector = if (bookmarked) Icons.Default.Bookmark
+                        else Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(
+                            if (bookmarked) R.string.remove_bookmark else R.string.bookmark_question
+                        )
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -506,12 +483,7 @@ private fun WrongDetailCard(
                     )
                     Text(
                         text = stringResource(option.textRes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (option.mark == OptionMark.NEUTRAL) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            color
-                        }
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.ExamMode
 import kotlinx.coroutines.delay
 
 /** The toggle that opens the jump grid in strict mode. */
@@ -118,6 +119,7 @@ private val QUESTIONS = listOf(
 internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val scroll = remember { DemoScroll() }
     var showGrid by remember { mutableStateOf(false) }
     var currentNumber by remember { mutableIntStateOf(5) }
     var q9Selected by remember { mutableStateOf<String?>(null) }
@@ -154,7 +156,10 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
             currentNumber = 9
             showGrid = false
             delay(1000)
-            // 4. Answer question 9 after jumping there.
+            // 4. Answer question 9 after jumping there (scroll it into view).
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_Q9_OPTION)
+            finger.show(targets.center(TARGET_Q9_OPTION))
             finger.moveTo(targets.center(TARGET_Q9_OPTION))
             finger.tap()
             q9Selected = "A"
@@ -193,22 +198,31 @@ internal fun StrictJumpGridDemo(active: Boolean, modifier: Modifier = Modifier) 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             StrictTopBar(bookmarked = bookmarked, targets = targets)
             Spacer(Modifier.height(4.dp))
 
+            // The grid card sits above the scrolling question body, as the
+            // real palette does; the question and its options stay composed
+            // (and scrollable) underneath it while it is open.
             if (showGrid) {
                 StrictJumpGridCard(targets = targets)
                 Spacer(Modifier.height(6.dp))
             }
 
-            StrictQuestionBody(
-                question = question,
-                selectedKey = selectedKey,
-                compact = showGrid,
-                targets = targets
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
+                StrictQuestionBody(
+                    question = question,
+                    selectedKey = selectedKey,
+                    targets = targets
+                )
+            }
 
             Spacer(Modifier.height(6.dp))
 
@@ -245,13 +259,13 @@ private fun StrictTopBar(bookmarked: Boolean, targets: DemoTargets) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = stringResource(R.string.test_ux_save_and_exit),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        TextButton(onClick = {}) {
+            Text(
+                text = stringResource(R.string.test_ux_save_and_exit),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Spacer(Modifier.width(6.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -260,13 +274,11 @@ private fun StrictTopBar(bookmarked: Boolean, targets: DemoTargets) {
             Icon(
                 imageVector = Icons.Default.Timer,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(16.dp)
+                tint = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = stringResource(R.string.l_02d_02d).format(9, 42),
-                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -292,14 +304,13 @@ private fun StrictTopBar(bookmarked: Boolean, targets: DemoTargets) {
 
 /**
  * The question body: the dwell-clock header, the strict label, the stem, and
- * the options. While the grid is open the body is compact — the learner is
- * choosing a question, so the stage keeps the grid and the stem only.
+ * the options. The options stay drawn while the grid is open, below it in the
+ * scrolling body — the real screen never hides the question under the grid.
  */
 @Composable
 private fun StrictQuestionBody(
     question: StrictJumpGridQuestion,
     selectedKey: String?,
-    compact: Boolean,
     targets: DemoTargets
 ) {
     val progress = stringResource(R.string.question_progress_text, question.number, QUESTION_COUNT)
@@ -342,20 +353,18 @@ private fun StrictQuestionBody(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            if (!compact) {
-                Spacer(Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    question.options.forEach { option ->
-                        OptionRow(
-                            text = stringResource(option.textRes),
-                            selected = option.key == selectedKey,
-                            modifier = if (option.target != null) {
-                                Modifier.demoTarget(targets, option.target)
-                            } else {
-                                Modifier
-                            }
-                        )
-                    }
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                question.options.forEach { option ->
+                    OptionRow(
+                        text = stringResource(option.textRes),
+                        selected = option.key == selectedKey,
+                        modifier = if (option.target != null) {
+                            Modifier.demoTarget(targets, option.target)
+                        } else {
+                            Modifier
+                        }
+                    )
                 }
             }
         }
@@ -414,12 +423,10 @@ private fun OptionRow(
 @Composable
 private fun StrictJumpGridCard(targets: DemoTargets) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors()
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = stringResource(R.string.questions),
                 style = MaterialTheme.typography.labelLarge
@@ -461,7 +468,11 @@ private fun StrictJumpGridCard(targets: DemoTargets) {
     }
 }
 
-/** Bottom bar like the real strict test screen: Previous, jump toggle + position, Next or Submit. */
+/**
+ * Bottom bar like the real strict test screen: Previous, jump toggle +
+ * position, Next or Submit — and always the second row beneath it, which in
+ * strict mode holds Submit test alone (Show answer is gated off).
+ */
 @Composable
 private fun StrictBottomBar(
     currentNumber: Int,
@@ -469,7 +480,9 @@ private fun StrictBottomBar(
     targets: DemoTargets
 ) {
     val isLast = currentNumber == QUESTION_COUNT
-    Row(
+    val canReveal = ExamMode.canReveal(practiceMode = false, strictMode = true)
+    Column {
+        Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -515,6 +528,21 @@ private fun StrictBottomBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+        }
+        // The always-present second row: strict mode gates Show answer off,
+        // so Submit test stands alone at full weight.
+        if (!canReveal) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(onClick = {}, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.submit_test_2))
+                }
             }
         }
     }

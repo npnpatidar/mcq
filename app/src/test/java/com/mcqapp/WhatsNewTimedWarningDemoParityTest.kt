@@ -27,10 +27,15 @@ class WhatsNewTimedWarningDemoParityTest {
     @Test
     fun theSceneUsesTheRealTimedWarningStrings() {
         val scene = source()
-        // The warning copy is the real one-minute threshold plural, not a literal.
+        // The warning copy is the real threshold plurals, not literals: both
+        // real thresholds (300 s and 60 s) are staged.
         assertTrue(
             "the warning must use the real one-minute warning plural",
             scene.contains("R.plurals.r2_test_warning_one_minute")
+        )
+        assertTrue(
+            "the warning must use the real five-minutes warning plural",
+            scene.contains("R.plurals.r2_test_warning_minutes")
         )
         assertTrue(
             "the dismiss action must use the real dismiss string",
@@ -50,11 +55,20 @@ class WhatsNewTimedWarningDemoParityTest {
     @Test
     fun theSceneFitsTheStageWithTheRealShapes() {
         val scene = source()
-        // Height rule: the stage measures the scene's full content height, so
-        // an inner scroll hands the fit everything and the whole scene shrinks.
-        assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+        // Height rule (fixed stage): the question body is a height-bounded
+        // scroll viewport; the warning card sits above it and the bottom rows
+        // stay pinned, so a warning appearing never rescales the scene.
+        assertTrue(
+            "the question body must scroll in a DemoScroll viewport",
+            scene.contains("DemoScroll()") &&
+                scene.contains(".viewport(scroll)") &&
+                scene.contains(".weight(1f)")
+        )
+        val script = scene.substringAfter("script = {")
+        assertTrue(
+            "the script must scroll the tapped option into view first",
+            script.indexOf("scrollToTarget(targets, TARGET_OPTION_B)") in
+                0 until script.indexOf("finger.tap()")
         )
         // The stem is titleMedium, as on the real screen.
         assertTrue(
@@ -70,10 +84,42 @@ class WhatsNewTimedWarningDemoParityTest {
             "the option text must not pin bodyMedium",
             scene.contains("typography.bodyMedium")
         )
-        // The warning card carries the real inset inside the content padding.
+        // The warning card carries the real vertical 4 dp outer padding; the
+        // horizontal 16 dp inset is the outer column's.
+        val warningCard = scene.substringAfter("private fun WarningCard(")
+            .substringBefore("private fun QuestionHeaderLine(")
         assertTrue(
-            "the warning card must carry the real inset",
-            scene.contains(".padding(horizontal = 16.dp)")
+            "the warning card must carry the real vertical inset",
+            warningCard.contains(".padding(vertical = 4.dp)")
+        )
+        assertFalse(
+            "the warning card must not add a second horizontal inset",
+            warningCard.contains(".padding(horizontal = 16.dp)")
+        )
+        // The timer uses the real default icon size and text style.
+        val timer = scene.substringAfter("private fun TimerReadout(")
+            .substringBefore("private fun WarningCard(")
+        assertFalse(
+            "the timer icon must use the real default size",
+            timer.contains("size(18.dp)")
+        )
+        assertFalse(
+            "the timer text must use the real default style",
+            timer.contains("labelLarge")
+        )
+        // The question clock speaks the real semantics and dwell formatting.
+        assertTrue(
+            "the question clock must use the real semantics",
+            scene.contains("R.string.question_clock") &&
+                scene.contains("R.string.clock_running")
+        )
+        assertTrue(
+            "the dwell must be formatted with the real Dwell.format",
+            scene.contains("Dwell.format(")
+        )
+        assertFalse(
+            "the scene must not hand-roll the dwell formatting",
+            scene.contains("formatDemoDwell")
         )
     }
 
@@ -113,17 +159,42 @@ class WhatsNewTimedWarningDemoParityTest {
             scene.contains("enabled = !revealed")
         )
 
-        // The timer counts down in steps, then crosses the 60-second mark.
-        assertTrue("scene must stage a pre-warning start time", scene.contains("SECONDS_START = 72"))
-        assertTrue("scene must stage a mid countdown step", scene.contains("SECONDS_MID = 66"))
-        assertTrue("scene must stage a near-warning step", scene.contains("SECONDS_NEAR = 62"))
+        // The timer counts down in steps across both real thresholds.
+        assertTrue("scene must stage a pre-warning start time", scene.contains("SECONDS_START = 312"))
+        assertTrue("scene must stage a mid countdown step", scene.contains("SECONDS_MID = 306"))
+        assertTrue("scene must stage the five-minute warning time", scene.contains("SECONDS_AT_FIVE_MINUTES = 299"))
+        assertTrue("scene must stage a near-one-minute step", scene.contains("SECONDS_NEAR_ONE_MINUTE = 72"))
         assertTrue("scene must stage the one-minute warning time", scene.contains("SECONDS_AT_WARNING = 59"))
+        assertTrue(
+            "the script must fire the five-minute warning at 300 s",
+            scene.contains("warningMinutes = 5")
+        )
+        assertTrue(
+            "the script must fire the one-minute warning at 60 s",
+            scene.contains("warningMinutes = 1")
+        )
         assertTrue("timer must turn urgent at 60 seconds like the real test", scene.contains("secondsLeft <= 60"))
         assertTrue("scene must register a dismiss-warning target", scene.contains("TARGET_DISMISS_WARNING"))
-        // The final frame holds the warning visible, so a parked stage explains
-        // the feature.
-        assertTrue("final frame must show the warning", scene.contains("warningVisible = true"))
+        // The final frame holds the one-minute warning visible, so a parked
+        // stage explains the feature.
+        assertTrue("final frame must show the warning", scene.contains("warningMinutes = 1"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+    }
+
+    @Test
+    fun theCopyNamesBothRealWarnings() {
+        val en = res("values/strings_demo_timed_warning.xml")
+        val hi = res("values-hi/strings_demo_timed_warning_hi.xml")
+        // The real thresholds are 300 s and 60 s; the copy must name both, not
+        // present the one-minute warning as the only warning.
+        assertTrue(
+            "the English body must name the 5-minute warning",
+            en.contains("5 minutes") && en.contains("1 minute")
+        )
+        assertTrue(
+            "the Hindi body must name both warnings",
+            hi.contains("5 मिनट") && hi.contains("1 मिनट")
+        )
     }
 
     @Test
@@ -165,12 +236,12 @@ class WhatsNewTimedWarningDemoParityTest {
         )
         assertTrue(
             "the dismiss tap must clear the warning state, as the real dismiss action does",
-            Regex("""finger\.tap\(\)\s*\n\s*warningVisible = false""").containsMatchIn(script)
+            Regex("""finger\.tap\(\)\s*\n\s*warningMinutes = 0""").containsMatchIn(script)
         )
         val finalFrame = scene.substringAfter("finalFrame = {")
         assertTrue(
-            "the parked frame must keep the warning visible",
-            finalFrame.contains("warningVisible = true")
+            "the parked frame must keep the one-minute warning visible",
+            finalFrame.contains("warningMinutes = 1")
         )
     }
 

@@ -81,8 +81,11 @@ internal data class DemoCardDef(
  * ## Scene height rule
  *
  * Every demo plays in the one fixed stage: a single height computed once per
- * screen in `WhatsNewScreen` and plumbed to every card, at the pager page's
- * full width. The scene is measured exactly at that size and drawn at the
+ * screen in `WhatsNewScreen` — the viewport height minus the section chrome
+ * and the tallest card's badge/title/body texts, clamped to 180–480 dp —
+ * and plumbed to every card, at the pager page's full width, with the card
+ * body in a bounded scroll area above the stage so no card's texts can
+ * squeeze it. The scene is measured exactly at that size and drawn at the
  * app's own text size — never scaled to fit, so no step, phase or locale can
  * change a demo's width. See `FixedSizeDemo`'s KDoc (`WhatsNewScreen.kt`) for
  * the rule and `WhatsNewDemoParityTest` for the guard. Content taller than

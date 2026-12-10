@@ -176,16 +176,45 @@ class WhatsNewDemoParityTest {
         val screen = source("WhatsNewScreen.kt")
         // One stage height for every demo: computed exactly once, at the
         // viewport, before any card is composed, and plumbed unchanged to
-        // every section and page. No card, scene or text height contributes
-        // to it, so no card can shrink or grow another card's stage.
+        // every section and page. It is the viewport height minus the
+        // section chrome and the tallest card's measured badge/title/body
+        // texts (measured with a TextMeasurer over every card in the
+        // current locale, at the page content width), clamped to
+        // 180–480 dp — so the stage plus the tallest texts fit the pager
+        // instead of a fraction of the viewport that long-body cards then
+        // squeezed, and no card's texts can shrink its own or another
+        // card's stage.
         assertEquals(
             "the stage height must be computed exactly once, at the screen",
             1,
             countOf(screen, "val demoStageHeight")
         )
+        assertFalse(
+            "the old viewport-fraction stage height must be gone",
+            screen.contains("(maxHeight * 0.52f)")
+        )
         assertTrue(
-            "the stage height must be one clamped fraction of the viewport height",
-            screen.contains("val demoStageHeight = (maxHeight * 0.52f).coerceIn(260.dp, 480.dp)")
+            "every card's texts must be measured with a TextMeasurer",
+            screen.contains("rememberTextMeasurer()")
+        )
+        assertTrue(
+            "the tallest card texts must be measured before the stage height",
+            screen.contains("var worstTextsHeight = 0.dp") &&
+                screen.indexOf("var worstTextsHeight = 0.dp") <
+                screen.indexOf("val demoStageHeight")
+        )
+        assertTrue(
+            "the section chrome must be reserved before the stage height",
+            screen.contains("val sectionChromeHeight") &&
+                screen.indexOf("val sectionChromeHeight") <
+                screen.indexOf("val demoStageHeight")
+        )
+        assertTrue(
+            "the stage height must be the viewport minus chrome and worst texts, clamped",
+            screen.contains(
+                "val demoStageHeight = (maxHeight - sectionChromeHeight - " +
+                    "worstTextsHeight).coerceIn(180.dp, 480.dp)"
+            )
         )
         assertEquals(
             "the stage height must be plumbed unchanged from section to page",
@@ -199,7 +228,12 @@ class WhatsNewDemoParityTest {
         // The stage box itself: the fixed height replaces the old weight
         // leftover (whatever the card's badge, title and body left of the
         // pager), while the clip, tag and spoken description stay exactly
-        // where they were — the TalkBack seam is unchanged.
+        // where they were — the TalkBack seam is unchanged. Defence in
+        // depth: the card body (screen chrome above the stage, not a demo
+        // scene, so the kit-only-scroll pin scoped to *Demo.kt files does
+        // not govern it) now sits in a weight(1f) scroll box above the
+        // stage, so the unweighted stage is measured at its full height
+        // first and a long body scrolls instead of squeezing it.
         assertTrue(
             "the stage must take the fixed height",
             screen.contains(".height(demoStageHeight)")
@@ -207,9 +241,21 @@ class WhatsNewDemoParityTest {
         val page = screen
             .substringAfter("private fun DemoPage(")
             .substringBefore("private fun FixedSizeDemo(")
+        val bodyWeightIndex = page.indexOf(".weight(1f)")
+        val stageHeightIndex = page.indexOf(".height(demoStageHeight)")
+        assertTrue(
+            "the card texts must be bounded in a weight area above the stage",
+            bodyWeightIndex >= 0 && stageHeightIndex > bodyWeightIndex
+        )
+        assertTrue(
+            "the bounded body area must scroll with a plain scroll state",
+            page.contains(".verticalScroll(rememberScrollState())")
+        )
+        val stageBoxStart = page.lastIndexOf("Box(", stageHeightIndex)
+        assertTrue("the stage must be a box in DemoPage", stageBoxStart >= 0)
         assertFalse(
-            "the stage must not take whatever height the card texts leave over",
-            page.contains(".weight(1f)")
+            "the stage must not be a weight child that texts can squeeze",
+            page.substring(stageBoxStart, stageHeightIndex).contains(".weight(")
         )
         assertTrue(
             "the stage must keep its rounded clip",
@@ -365,8 +411,8 @@ class WhatsNewDemoParityTest {
         assertTrue("screen must group by demoSections()", screen.contains("demoSections()"))
         assertTrue("screen must size sections to the viewport height", screen.contains("height(sectionHeight)"))
         // The stage is height-fixed (its height never depends on the card);
-        // the pager still fills the section's remaining height, which is the
-        // one weight left on this screen.
+        // the pager still fills the section's remaining height, and the
+        // card body takes the weighted leftover above the stage.
         assertTrue("stage must take the one fixed stage height", screen.contains(".height(demoStageHeight)"))
         assertTrue("pager must fill the section's remaining space", screen.contains(".weight(1f)"))
     }

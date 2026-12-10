@@ -141,23 +141,33 @@ class WhatsNewUiTest {
      *
      * Regression: the stage used to take whatever height the card's texts
      * left of the pager, so these two stages differed in height by roughly
-     * the difference between their bodies, and this test failed.
+     * the difference between their bodies, and this test failed. The stage
+     * height is now measured once per screen from the tallest card texts
+     * (viewport minus section chrome minus those texts, clamped), and the
+     * card body sits in a bounded scroll area above the unweighted stage,
+     * so a long body can no longer squeeze its stage down to the leftover.
      */
     @Test
     fun everyDemoStageHasTheSameSizeAcrossCards() {
         openSettings()
         openWhatsNew()
-        val firstStage = compose.onNodeWithTag(hiddenCardsStageTag)
-        firstStage.assertIsDisplayed()
-        val firstSize = firstStage.fetchSemanticsNode().size
+        compose.waitForIdle()
+        waitForTag(hiddenCardsStageTag)
+        compose.waitForIdle()
+        compose.onNodeWithTag(hiddenCardsStageTag).assertIsDisplayed()
+        compose.waitForIdle()
+        // Re-fetch after the waits: a settled stage, not one still being
+        // laid out after the page arrived.
+        val firstSize = compose.onNodeWithTag(hiddenCardsStageTag).fetchSemanticsNode().size
 
         // Page sideways to the Study section's next demo.
         compose.onNodeWithTag(hiddenCardsStageTag).performTouchInput { swipeLeft() }
         compose.waitForIdle()
         waitForTag(studyCheckStageTag)
-        val secondStage = compose.onNodeWithTag(studyCheckStageTag)
-        secondStage.assertIsDisplayed()
-        val secondSize = secondStage.fetchSemanticsNode().size
+        compose.waitForIdle()
+        compose.onNodeWithTag(studyCheckStageTag).assertIsDisplayed()
+        compose.waitForIdle()
+        val secondSize = compose.onNodeWithTag(studyCheckStageTag).fetchSemanticsNode().size
 
         assertEquals(
             "every demo stage must have the same width",

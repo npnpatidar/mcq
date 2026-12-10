@@ -107,15 +107,43 @@ class WhatsNewTimedWarningDemoParityTest {
             "the timer text must use the real default style",
             timer.contains("labelLarge")
         )
-        // The question clock speaks the real semantics and dwell formatting.
+        // TW-3: the question clock speaks the real TestSessionScreen semantics
+        // (TestSessionScreen.kt's QuestionHeader: contentDescription =
+        // question_clock, stateDescription = clock_running), assigned inside
+        // QuestionHeaderLine's own semantics block. The pre-fix scene spoke
+        // the whole visible "question · marks · here" label as its
+        // contentDescription instead; pin the assignments slice-locally and
+        // the old pattern's absence, so dropping the semantics block (while
+        // keeping the vals) fails.
+        val clock = scene.substringAfter("private fun QuestionHeaderLine()")
+            .substringBefore("private fun DemoOptionRow(")
         assertTrue(
-            "the question clock must use the real semantics",
-            scene.contains("R.string.question_clock") &&
-                scene.contains("R.string.clock_running")
+            "the clock label must be the real question_clock string",
+            clock.contains("val clockLabel = stringResource(R.string.question_clock)")
+        )
+        assertTrue(
+            "the clock state must be the real clock_running string",
+            clock.contains("val clockState = stringResource(R.string.clock_running)")
+        )
+        assertTrue(
+            "the clock must assign the question_clock label as its contentDescription",
+            clock.contains("contentDescription = clockLabel")
+        )
+        assertTrue(
+            "the clock must assign the running state as its stateDescription",
+            clock.contains("stateDescription = clockState")
+        )
+        assertFalse(
+            "the clock must not speak the whole visible label (the old pattern)",
+            clock.contains("contentDescription = label")
+        )
+        assertFalse(
+            "the clock must not build the old whole-label val",
+            clock.contains("val label =")
         )
         assertTrue(
             "the dwell must be formatted with the real Dwell.format",
-            scene.contains("Dwell.format(")
+            clock.contains("Dwell.format(DEMO_DWELL_SECONDS.toLong())")
         )
         assertFalse(
             "the scene must not hand-roll the dwell formatting",

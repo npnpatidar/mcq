@@ -81,7 +81,8 @@ private data class PracticeRevealOption(val key: String, val textRes: Int, val t
 private val DEMO_OPTIONS = listOf(
     PracticeRevealOption("A", R.string.demo_practice_reveal_option_a),
     PracticeRevealOption("B", R.string.demo_practice_reveal_option_b, TARGET_OPTION_B),
-    PracticeRevealOption("C", R.string.demo_practice_reveal_option_c)
+    PracticeRevealOption("C", R.string.demo_practice_reveal_option_c),
+    PracticeRevealOption("D", R.string.demo_practice_reveal_option_d)
 )
 
 /**

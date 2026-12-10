@@ -289,6 +289,42 @@ class WhatsNewExportPaperDemoParityTest {
         )
     }
 
+    /**
+     * EP-4: the scene never draws the sharing-in-progress state (its Save
+     * action would open the system picker, and Share is never tapped), so the
+     * shipped disclosure must say so in the spoken demo description. Pin the
+     * exact shipped sentence in both locales: removing the disclosure (or
+     * weakening it to a vague "not shown") must fail. The pre-fix description
+     * carried neither sentence.
+     */
+    @Test
+    fun theDemoDescriptionDisclosesTheSharingStateTheSceneDoesNotShow() {
+        val en = File("src/main/res/values/strings_demo_export_paper.xml").readText()
+        val enDescription = en.substringAfter("\"demo_export_paper_demo_description\"")
+            .substringAfter(">")
+            .substringBefore("</string>")
+        assertTrue(
+            "the English description must disclose the sharing-in-progress slice verbatim",
+            enDescription.contains(
+                "Saving runs from the system file picker, which this demo does not show, " +
+                    "and the sharing-in-progress state is not shown either."
+            )
+        )
+        val hi = File("src/main/res/values-hi/strings_demo_export_paper_hi.xml").readText()
+        val hiDescription = hi.substringAfter("\"demo_export_paper_demo_description\"")
+            .substringAfter(">")
+            .substringBefore("</string>")
+        assertTrue(
+            "the Hindi description must disclose the sharing-in-progress slice verbatim",
+            hiDescription.contains("शेयर होते समय वाली स्थिति भी नहीं दिखाई जाती")
+        )
+        // The scene's own KDoc carries the same disclosure for maintainers.
+        assertTrue(
+            "the scene KDoc must call the sharing state a disclosed slice",
+            source().contains("is a disclosed slice this scene does not draw")
+        )
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_export_paper.xml")

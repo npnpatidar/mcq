@@ -168,6 +168,20 @@ class WhatsNewResultReviewDemoParityTest {
             "the header card must use the real 16 dp padding",
             header.contains("Modifier.padding(16.dp)")
         )
+        // The section cards under it carry the same real 16 dp inner padding
+        // (ReportSection / NextStepHero in ResultsScreen.kt).
+        val hero = scene.substringAfter("private fun NextStepHeroCard()")
+            .substringBefore("private fun MeaningCard()")
+        assertTrue(
+            "the next-step card must use the real 16 dp padding",
+            hero.contains("Column(modifier = Modifier.padding(16.dp))")
+        )
+        val meaning = scene.substringAfter("private fun MeaningCard()")
+            .substringBefore("private fun FilterChipsRow(")
+        assertTrue(
+            "the meaning card must use the real 16 dp padding",
+            meaning.contains("Column(modifier = Modifier.padding(16.dp))")
+        )
         // 7 correct of 9 answered (7 + 2) is 78% on the real card's rounding.
         assertTrue(
             "the meaning card must draw the accuracy line for this attempt",
@@ -204,6 +218,19 @@ class WhatsNewResultReviewDemoParityTest {
         assertTrue(
             "the bookmarked card must use the remove-bookmark label",
             card.contains("R.string.remove_bookmark")
+        )
+        // RR-4 correction: the per-question result card is NOT a 16 dp section
+        // card. The real ResultCard (ResultsScreen.kt:1530) pads its column
+        // by 12 dp, and the demo card already matches it; "fixing" it to the
+        // section cards' 16 dp would make it less faithful. Pin both values
+        // so the two card kinds cannot be conflated again.
+        assertTrue(
+            "the wrong/result card must use the real ResultCard 12 dp padding",
+            card.contains("Column(modifier = Modifier.padding(12.dp))")
+        )
+        assertFalse(
+            "the wrong/result card must not take the section cards' 16 dp padding",
+            card.contains("Modifier.padding(16.dp)")
         )
     }
 

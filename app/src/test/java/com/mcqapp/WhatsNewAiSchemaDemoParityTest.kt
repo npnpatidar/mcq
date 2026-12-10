@@ -46,6 +46,9 @@ class WhatsNewAiSchemaDemoParityTest {
         assertTrue(scene.contains("R.string.ai_schema_output_schema"))
         assertTrue(scene.contains("R.string.ai_schema_copy_schema"))
         assertTrue(scene.contains("R.string.ai_schema_save"))
+        // The neighbouring Settings sections keep their real titles.
+        assertTrue(scene.contains("R.string.settings_section_tests"))
+        assertTrue(scene.contains("R.string.settings_section_study"))
     }
 
     @Test
@@ -101,8 +104,8 @@ class WhatsNewAiSchemaDemoParityTest {
         // The real Settings order is Appearance, Tests, Study, Backup & data,
         // AI question schemas, What's new.
         val appearance = scene.indexOf("R.string.settings_section_appearance")
-        val tests = scene.indexOf("R.string.demo_ai_schema_settings_tests")
-        val study = scene.indexOf("R.string.demo_ai_schema_settings_study")
+        val tests = scene.indexOf("R.string.settings_section_tests")
+        val study = scene.indexOf("R.string.settings_section_study")
         val backup = scene.indexOf("R.string.settings_section_backup_data")
         val ai = scene.indexOf("R.string.ai_schema_settings_title")
         val whatsNew = scene.indexOf("R.string.whats_new_settings_label")
@@ -115,6 +118,10 @@ class WhatsNewAiSchemaDemoParityTest {
         assertTrue("Study must come before Backup & data", study < backup)
         assertTrue("Backup & data must come before AI question schemas", backup < ai)
         assertTrue("AI question schemas must come before What's new", ai < whatsNew)
+        // The Tests/Study titles are the real Settings section strings, not
+        // demo-local mirrors.
+        assertFalse(scene.contains("demo_ai_schema_settings_tests"))
+        assertFalse(scene.contains("demo_ai_schema_settings_study"))
     }
 
     @Test
@@ -276,9 +283,7 @@ class WhatsNewAiSchemaDemoParityTest {
         val expected = listOf(
             "demo_ai_schema_title",
             "demo_ai_schema_body",
-            "demo_ai_schema_demo_description",
-            "demo_ai_schema_settings_tests",
-            "demo_ai_schema_settings_study"
+            "demo_ai_schema_demo_description"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

@@ -285,11 +285,11 @@ private fun SettingsHomeFrame(
                 expanded = false
             )
             SettingsSectionHeader(
-                titleRes = R.string.demo_ai_schema_settings_tests,
+                titleRes = R.string.settings_section_tests,
                 expanded = false
             )
             SettingsSectionHeader(
-                titleRes = R.string.demo_ai_schema_settings_study,
+                titleRes = R.string.settings_section_study,
                 expanded = false
             )
             SettingsSectionHeader(

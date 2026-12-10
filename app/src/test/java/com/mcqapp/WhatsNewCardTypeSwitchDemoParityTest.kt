@@ -152,7 +152,7 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         // section stands after difficulty and marks, as the real answer block
         // list does, so slice from its heading to the save row.
         val backBlock = scene.substringAfter("R.string.r2_editor_flashcard_back", "")
-            .substringBefore("R.string.demo_card_type_switch_save_blocked_back")
+            .substringBefore("R.string.r2_editor_save_blocked_flashcard_back")
         assertTrue("the scene must draw the flashcard back section", backBlock.isNotEmpty())
         assertFalse(
             "the flashcard back section must not carry a cleared option's text",
@@ -171,7 +171,7 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         )
         assertTrue(
             "the empty-back save hint must be the real string",
-            scene.contains("R.string.demo_card_type_switch_save_blocked_back")
+            scene.contains("R.string.r2_editor_save_blocked_flashcard_back")
         )
         // Difficulty and marks are stacked full-width controls: no shared
         // half-width drawn field remains, and the editor body scrolls.
@@ -180,6 +180,116 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         assertTrue(scene.contains("scrollToTarget(targets, TARGET_FLASHCARD)"))
         // Browse rows mirror the real card: editor index plus glyph options.
         assertTrue(scene.contains("R.string.editor_index"))
+    }
+
+    @Test
+    fun theEditorDrawsTheRealBlockChromeStringsNotDemoMirrors() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        // BlockListEditor / EditorViewModel copy is drawn through the real
+        // resources, so a real-copy change reaches this scene instead of a
+        // demo-local mirror drifting silently.
+        assertTrue("block header must use the real block_label string", scene.contains("R.string.block_label"))
+        assertTrue("the block field must use the real text string", scene.contains("R.string.text"))
+        assertTrue(
+            "move up must use the real move_block_up_named string",
+            scene.contains("R.string.move_block_up_named")
+        )
+        assertTrue(
+            "move down must use the real move_block_down_named string",
+            scene.contains("R.string.move_block_down_named")
+        )
+        assertTrue(
+            "remove must use the real remove_block_named string",
+            scene.contains("R.string.remove_block_named")
+        )
+        assertTrue(
+            "the save-blocked hint must use the real string",
+            scene.contains("R.string.r2_editor_save_blocked_flashcard_back")
+        )
+        // The demo-local mirrors are gone from both the scene and the files.
+        assertFalse(scene.contains("demo_card_type_switch_block_label"))
+        assertFalse(scene.contains("demo_card_type_switch_text"))
+        assertFalse(scene.contains("demo_card_type_switch_move_block_up"))
+        assertFalse(scene.contains("demo_card_type_switch_move_block_down"))
+        assertFalse(scene.contains("demo_card_type_switch_remove_block"))
+        assertFalse(scene.contains("demo_card_type_switch_save_blocked_back"))
+    }
+
+    @Test
+    fun theEditorSliceDrawsOptionBTheTickHintAndAddOption() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        // CT-7: the options section must not end at option A. In the editor
+        // slice (not the Browse list), option B is drawn ticked, under the
+        // real tick hint ("Tick the correct answer(s)") and above Add option.
+        assertTrue(
+            "the scene must declare the editor slice this test reads",
+            scene.contains("private fun DrawnEditorScreen(")
+        )
+        val editor = scene.substringAfter("private fun DrawnEditorScreen(")
+            .substringBefore("private fun DrawnEditorTopBar()")
+        assertTrue("the editor slice must not be empty", editor.isNotEmpty())
+        assertTrue(
+            "the tick hint must be the real tick_the_correct_answer_s string",
+            editor.contains("R.string.tick_the_correct_answer_s")
+        )
+        assertTrue("option B must be drawn in the editor", editor.contains("label = \"B\""))
+        val optionB = editor.substringAfter("label = \"B\"")
+            .substringBefore("Spacer(Modifier.height(8.dp))")
+        assertTrue(
+            "option B must draw its own text in the editor",
+            optionB.contains("R.string.demo_card_type_switch_option_two")
+        )
+        assertTrue("option B must be drawn ticked correct", optionB.contains("correct = true"))
+        assertTrue(
+            "Add option must use the real add_option string in the editor",
+            editor.contains("R.string.add_option")
+        )
+        val tickHint = editor.indexOf("R.string.tick_the_correct_answer_s")
+        val optionBIndex = editor.indexOf("label = \"B\"")
+        val addOption = editor.indexOf("R.string.add_option")
+        assertTrue("the tick hint must come before option B", tickHint in 0 until optionBIndex)
+        assertTrue("Add option must come after option B", optionBIndex in 0 until addOption)
+    }
+
+    @Test
+    fun theSwitchConfirmIsACustomCardInsideTheStageNotAnAlertDialog() {
+        val scene = source("CardTypeSwitchDemo.kt")
+        // CT-10, pinned by decision: the confirm is a custom Card on a scrim
+        // inside the fixed clipped stage, not a real AlertDialog. A real
+        // AlertDialog opens in a separate dialog window outside the stage,
+        // escaping the bounds-tracked finger targets and the fixed-stage
+        // size contract; the custom card keeps the real dialog's copy,
+        // Cancel-then-Switch order, and scrim. This rationale is also on
+        // SwitchConfirmDialog's KDoc in the scene.
+        assertTrue(
+            "the scene must declare the switch-confirm helper this test slices",
+            scene.contains("private fun SwitchConfirmDialog(targets: DemoTargets)")
+        )
+        val dialog = scene.substringAfter("private fun SwitchConfirmDialog(targets: DemoTargets)")
+        assertTrue("the confirm must draw the custom Card", dialog.contains("Card("))
+        assertFalse(
+            "the confirm must not draw a real AlertDialog",
+            dialog.contains("AlertDialog(")
+        )
+        assertFalse(
+            "the confirm must not import a real AlertDialog",
+            scene.contains("import androidx.compose.material3.AlertDialog")
+        )
+        // The host draws the dialog's scrim behind the custom card.
+        assertTrue(
+            "the dialog must sit on the real scrim",
+            scene.contains("MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)")
+        )
+        assertTrue(dialog.contains("R.string.r2_editor_switch_to_flashcard_title"))
+        assertTrue(dialog.contains("R.string.r2_editor_switch_to_flashcard_message"))
+        val cancel = dialog.indexOf("R.string.cancel")
+        val confirm = dialog.indexOf("R.string.r2_editor_switch_confirm")
+        assertTrue("Cancel must come before Switch, as in the real dialog", cancel in 0 until confirm)
+        assertTrue(
+            "the custom-card rationale must stay pinned in the scene KDoc",
+            scene.contains("separate dialog window outside the") &&
+                scene.contains("fixed, clipped stage")
+        )
     }
 
     @Test
@@ -206,13 +316,7 @@ class WhatsNewCardTypeSwitchDemoParityTest {
             "demo_card_type_switch_other_option_two",
             "demo_card_type_switch_third_question",
             "demo_card_type_switch_third_option_one",
-            "demo_card_type_switch_third_option_two",
-            "demo_card_type_switch_block_label",
-            "demo_card_type_switch_text",
-            "demo_card_type_switch_move_block_up",
-            "demo_card_type_switch_move_block_down",
-            "demo_card_type_switch_remove_block",
-            "demo_card_type_switch_save_blocked_back"
+            "demo_card_type_switch_third_option_two"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

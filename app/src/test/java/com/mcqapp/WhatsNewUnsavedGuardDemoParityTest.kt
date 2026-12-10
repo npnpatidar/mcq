@@ -89,6 +89,27 @@ class WhatsNewUnsavedGuardDemoParityTest {
         // The edited state is pointed out by the finger, not by an invented
         // hint under the field.
         assertFalse("no invented hint may sit under the field", scene.contains("edited_hint"))
+        // BlockListEditor chrome is drawn through the real resources, not
+        // demo-local mirrors, so a real-copy change reaches this scene.
+        assertTrue("block header must use the real block_label string", scene.contains("R.string.block_label"))
+        assertTrue("the block field must use the real text string", scene.contains("R.string.text"))
+        assertTrue(
+            "move up must use the real move_block_up_named string",
+            scene.contains("R.string.move_block_up_named")
+        )
+        assertTrue(
+            "move down must use the real move_block_down_named string",
+            scene.contains("R.string.move_block_down_named")
+        )
+        assertTrue(
+            "remove must use the real remove_block_named string",
+            scene.contains("R.string.remove_block_named")
+        )
+        assertFalse(scene.contains("demo_unsaved_guard_block_label"))
+        assertFalse(scene.contains("demo_unsaved_guard_text"))
+        assertFalse(scene.contains("demo_unsaved_guard_move_block_up"))
+        assertFalse(scene.contains("demo_unsaved_guard_move_block_down"))
+        assertFalse(scene.contains("demo_unsaved_guard_remove_block"))
         // Delete stays an icon with the real string as its accessible name.
         assertTrue(
             "the delete action must name itself with the real string",
@@ -150,12 +171,7 @@ class WhatsNewUnsavedGuardDemoParityTest {
             "demo_unsaved_guard_demo_description",
             "demo_unsaved_guard_question_text",
             "demo_unsaved_guard_option_a",
-            "demo_unsaved_guard_option_b",
-            "demo_unsaved_guard_block_label",
-            "demo_unsaved_guard_text",
-            "demo_unsaved_guard_move_block_up",
-            "demo_unsaved_guard_move_block_down",
-            "demo_unsaved_guard_remove_block"
+            "demo_unsaved_guard_option_b"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

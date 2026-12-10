@@ -107,31 +107,95 @@ class WhatsNewAppearanceSettingsDemoParityTest {
             "the feedback block must use the real switch row",
             scene.contains("R.string.haptic_feedback")
         )
-        // Choosing Hindi changes the rows to Hindi, like the real section.
+        // Choosing Hindi relocalises the whole scene through a Hindi context,
+        // the stand-in for the activity recreation the real change performs:
+        // every row resolves in Hindi, not only the language rows.
         assertTrue(
-            "the language rows must follow the chosen language",
-            scene.contains("hindiResources.getString(R.string.language_hindi)")
+            "the scene must read through a Hindi context when Hindi is picked",
+            scene.contains("createConfigurationContext(config)") &&
+                scene.contains("LocalContext provides hindiContext")
+        )
+        assertFalse(
+            "the scene must not relocalise only the language rows",
+            scene.contains("hindiResources.getString")
+        )
+        // Dark mode wraps the scene in the selected scheme, so the whole
+        // scene recolours the way the real app does.
+        assertTrue(
+            "the scene must be wrapped in the selected colour scheme",
+            scene.contains("selectedTheme.scheme(darkPreview)")
+        )
+        assertTrue(
+            "the dark preview must follow the real mode resolution",
+            scene.contains("isDarkMode(themeMode)")
         )
     }
 
     @Test
-    fun theSceneFitsTheStageThroughAFixedViewport() {
+    fun theSceneScrollsThroughADemoScrollViewport() {
         val scene = source()
-        // Height rule: the section is longer than the stage, so the scene shows
-        // it through a fixed viewport and never lets an inner scroll hand the
-        // fit the whole content height.
+        // Fixed stage: the section is longer than the stage, so the settings
+        // list scrolls in its own DemoScroll region under the fixed top bar,
+        // and the script scrolls each acted-on part into view before tapping.
+        assertTrue(
+            "the settings list must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(scroll)")
+        )
         assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+            "the scene must not use a fixed-height clip viewport",
+            scene.contains("APPEARANCE_VIEWPORT") || scene.contains("clipToBounds()")
         )
         assertTrue(
-            "the scene must show the section through a fixed viewport",
-            scene.contains("APPEARANCE_VIEWPORT") && scene.contains("clipToBounds()")
+            "the script must scroll the picker into view before tapping it",
+            scene.contains("scrollToTarget(targets, TARGET_THEME_PICKER)")
         )
         assertTrue(
-            "the viewport must scroll the acted-on part into view",
-            scene.contains("boundsInRoot()")
+            "the script must scroll the Nord row into view before tapping it",
+            scene.contains("scrollToTarget(targets, TARGET_THEME_NORD)")
         )
+        assertTrue(
+            "the script must scroll the Hindi row into view before tapping it",
+            scene.contains("scrollToTarget(targets, TARGET_LANGUAGE_HINDI)")
+        )
+        // The menu bundle matches the real dropdown: the real trailing icon,
+        // no invented selection wash, summaries that wrap, radio labels that
+        // wrap, and a TextButton import row.
+        assertTrue(
+            "the picker must use the real trailing icon",
+            scene.contains("ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)")
+        )
+        val menu = scene.substringAfter("private fun ThemeMenu(")
+        assertFalse(
+            "the menu rows must not carry an invented selection wash",
+            menu.contains("secondaryContainer")
+        )
+        assertFalse(
+            "the menu summaries must not be capped at one line",
+            menu.contains("maxLines = 1")
+        )
+        val radioRow = scene.substringAfter("private fun RadioRow(")
+            .substringBefore("/**\n * The colour theme picker")
+        assertFalse(
+            "radio labels must wrap like the real rows",
+            radioRow.contains("maxLines = 1")
+        )
+        val importRow = scene.substringAfter("private fun ImportThemeRow(")
+            .substringBefore("/** One switch row")
+        assertTrue(
+            "the import row must be a TextButton like the real row",
+            importRow.contains("TextButton(onClick = {})")
+        )
+    }
+
+    @Test
+    fun theCopyStatesWholeAppRelocalisationAndImportedThemes() {
+        val en = res("values/strings_demo_appearance_settings.xml")
+        val hi = res("values-hi/strings_demo_appearance_settings_hi.xml")
+        assertTrue(en.contains("restarts the app in that language"))
+        assertTrue(en.contains("every row"))
+        assertTrue(en.contains("import your own colour themes"))
+        assertTrue(hi.contains("फिर शुरू होता है"))
+        assertTrue(hi.contains("आयात करते हैं"))
     }
 
     @Test

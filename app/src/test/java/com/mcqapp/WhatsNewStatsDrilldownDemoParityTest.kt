@@ -135,10 +135,19 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "the sheet must show the real mean-time summary line",
             scene.contains("R.string.stats_card_mean_time")
         )
-        // The real sheet is a modal bottom sheet: no drag handle.
-        assertFalse(
-            "the sheet must not draw a drag handle",
-            scene.contains("width(32.dp)") && scene.contains("height(4.dp)")
+        // The real sheet is a modal bottom sheet with its default drag handle.
+        assertTrue(
+            "the sheet must draw the modal drag handle",
+            scene.contains("width = 32.dp") && scene.contains("height = 4.dp")
+        )
+        // The sheet body scrolls in its own viewport, like the real sheet.
+        assertTrue(
+            "the sheet body must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(scroll)")
+        )
+        assertTrue(
+            "the one drawn review must be captioned as such",
+            scene.contains("R.string.demo_stats_drilldown_one_review_shown")
         )
         // The KPI tile keeps the real shape: no two-line cap, and the delta row.
         assertFalse(
@@ -154,11 +163,92 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "the Overview preview must use a real stats string",
             scene.contains("R.string.stats_honest_headline_title")
         )
-        // Height rule: the stage measures the scene's full content height, so an
-        // inner scroll hands the fit everything and the whole scene shrinks.
+        // The Overview preview is the real headline whole, with today's card.
+        val overview = scene.substringAfter("private fun OverviewPreview(")
+            .substringBefore("private fun RetentionPreview(")
+        assertTrue(
+            "the Overview headline value must be titleMedium",
+            overview.contains("MaterialTheme.typography.titleMedium")
+        )
+        assertTrue(
+            "the Overview headline must carry gap, reviews and help lines",
+            overview.contains("R.string.stats_honest_headline_gap") &&
+                overview.contains("R.string.stats_honest_headline_reviews") &&
+                overview.contains("R.string.stats_honest_headline_help")
+        )
+        assertTrue(
+            "the Overview preview must show today's numbers",
+            overview.contains("R.string.period_today")
+        )
+        // Fixed stage: each list scrolls in its own DemoScroll viewport and
+        // the script scrolls the acted-on part into view before tapping.
+        assertTrue(
+            "the tab contents must scroll in DemoScroll viewports",
+            scene.contains(".viewport(scroll)")
+        )
+        assertTrue(
+            "the script must scroll the category row into view first",
+            scene.contains("scrollToTarget(targets, TARGET_CATEGORY_ROW)")
+        )
+        // The scoped retention subtitle is the group help, not the
+        // across-every-paper help the all-papers slice uses.
+        assertTrue(
+            "the scoped card must use the by-group subtitle",
+            scene.contains("R.string.stats_by_group_help")
+        )
         assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+            "the scoped card must not use the across-every-paper subtitle",
+            scene.contains("stats_by_category_all_help")
+        )
+        // Trend and calibration cards sit above the category card, in order.
+        val trendIndex = scene.indexOf("R.string.stats_retention_trend")
+        val calibrationIndex = scene.indexOf("R.string.stats_calibration,")
+        val categoryIndex = scene.indexOf("R.string.stats_by_category_all")
+        assertTrue(
+            "Retention must open on trend, then calibration, then categories",
+            trendIndex in 0 until calibrationIndex && calibrationIndex < categoryIndex
+        )
+        // Study/Retest actions are drawn only on the targeted row, as buttons.
+        assertTrue(
+            "the row actions must be gated on the targeted row",
+            scene.contains("if (showActions)")
+        )
+        assertTrue(
+            "the row actions must carry the real spoken labels",
+            scene.contains("R.string.stats_action_study_these_a11y")
+        )
+        assertFalse(
+            "the weak row must not carry an invented highlight wash",
+            scene.contains("primaryContainer.copy")
+        )
+        // Formats match the real helpers.
+        assertTrue(
+            "retention values must use the real percent formatter",
+            scene.contains("formatPct(retention)")
+        )
+        assertTrue(
+            "mean time must use the real seconds formatter",
+            scene.contains("formatSeconds(9.2)")
+        )
+        assertFalse(
+            "mean time must not invent a decimal-seconds format",
+            scene.contains("\"9.2s\"")
+        )
+        assertFalse(
+            "the Overview value must not hard-code its percent",
+            scene.contains("\"71%\"")
+        )
+        // The Again KPI carries its delta against the previous window.
+        assertTrue(
+            "the Again tile must carry a delta",
+            scene.contains("delta = \"+2 pts\"")
+        )
+        // The tab row is scrolled to Progress before the finger is shown.
+        val scrollIndex = scene.indexOf("tabScroll.animateScrollTo(Int.MAX_VALUE)")
+        val fingerIndex = scene.indexOf("targets.center(TARGET_TAB_PROGRESS)")
+        assertTrue(
+            "the tab row must scroll to Progress before the finger points at it",
+            scrollIndex in 1 until fingerIndex
         )
     }
 
@@ -174,7 +264,8 @@ class WhatsNewStatsDrilldownDemoParityTest {
             "demo_stats_drilldown_category_strong",
             "demo_stats_drilldown_category_weak",
             "demo_stats_drilldown_category_mid",
-            "demo_stats_drilldown_card_question"
+            "demo_stats_drilldown_card_question",
+            "demo_stats_drilldown_one_review_shown"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

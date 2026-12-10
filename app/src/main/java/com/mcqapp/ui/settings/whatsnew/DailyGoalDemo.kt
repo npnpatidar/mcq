@@ -2,7 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +21,13 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -45,7 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.DailyGoal
@@ -60,6 +62,7 @@ import kotlinx.coroutines.delay
 private const val TARGET_GOAL_GAUGE = "goal-gauge"
 private const val TARGET_GOAL_SETTING = "goal-setting"
 private const val TARGET_GOAL_PLUS = "goal-plus"
+private const val TARGET_TODAY = "goal-today"
 
 /** The full-screen Statistics view is shown first; Settings shows the adjust control. */
 private enum class DailyGoalScreen { STATS, SETTINGS }
@@ -88,6 +91,9 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
     var reviews by remember { mutableIntStateOf(8) }
     var goalCount by remember { mutableIntStateOf(20) }
     var goalEnabled by remember { mutableStateOf(true) }
+    // The two real scroll regions: the Overview list and the Settings list.
+    val overviewScroll = remember { DemoScroll() }
+    val settingsScroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -98,6 +104,7 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
             reviews = 20
             goalCount = 25
             goalEnabled = true
+            overviewScroll.state.animateScrollTo(0)
             finger.hide()
         },
         script = {
@@ -106,6 +113,8 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
             reviews = 8
             goalCount = 20
             goalEnabled = true
+            overviewScroll.state.animateScrollTo(0)
+            settingsScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
 
@@ -124,9 +133,18 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
             reviews = 20
             delay(1600)
 
-            // 4. Move to Settings to adjust the goal target.
+            // 3b. The Overview list scrolls on, to the Today card below it.
+            finger.hide()
+            overviewScroll.scrollToTarget(targets, TARGET_TODAY)
+            delay(900)
+
+            // 4. Move to Settings to adjust the goal target. The Settings list
+            // scrolls the goal rows into view before the finger points at them.
             screen = DailyGoalScreen.SETTINGS
             delay(500)
+            finger.hide()
+            settingsScroll.scrollToTarget(targets, TARGET_GOAL_PLUS)
+            delay(300)
             finger.show(targets.center(TARGET_GOAL_SETTING) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_GOAL_SETTING))
             delay(1000)
@@ -152,6 +170,8 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
             // 6. Back to Statistics: the same 20 reviews now sit against 25.
             screen = DailyGoalScreen.STATS
             delay(500)
+            overviewScroll.state.animateScrollTo(0)
+            delay(300)
             finger.show(targets.center(TARGET_GOAL_GAUGE) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_GOAL_GAUGE))
             delay(1600)
@@ -167,13 +187,16 @@ internal fun DailyGoalDemo(active: Boolean, modifier: Modifier = Modifier) {
                 reviews = reviews,
                 goalCount = goalCount,
                 goalEnabled = goalEnabled,
-                targets = targets
+                targets = targets,
+                scroll = overviewScroll
             )
 
             DailyGoalScreen.SETTINGS -> SettingsGoalScreen(
                 goalEnabled = goalEnabled,
                 goalCount = goalCount,
-                targets = targets
+                onCountChange = { goalCount = it },
+                targets = targets,
+                scroll = settingsScroll
             )
         }
         finger.Draw()
@@ -186,7 +209,8 @@ private fun StatsProgressScreen(
     reviews: Int,
     goalCount: Int,
     goalEnabled: Boolean,
-    targets: DemoTargets
+    targets: DemoTargets,
+    scroll: DemoScroll
 ) {
     Column(
         modifier = Modifier
@@ -239,10 +263,15 @@ private fun StatsProgressScreen(
             onSelect = {}
         )
 
-        // Overview content (top of the real Overview list).
+        // Overview content: the real Overview list, in its own scroll region.
+        // The list continues below Today (families, true retention, calendar);
+        // the families card is drawn as the peek below Today and the card copy
+        // says the list goes on.
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
+                .viewport(scroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -269,7 +298,13 @@ private fun StatsProgressScreen(
             HonestHeadlineCard()
 
             // The Today card (the real KPI grid, two columns).
-            TodayCard(reviews = reviews)
+            TodayCard(
+                reviews = reviews,
+                modifier = Modifier.demoTarget(targets, TARGET_TODAY)
+            )
+
+            // The families legend, the real next card on Overview.
+            FamiliesPeekCard()
         }
     }
 }
@@ -318,23 +353,77 @@ private fun HonestHeadlineCard() {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.stats_honest_headline_value, formatPct(0.71)),
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    R.string.stats_honest_headline_gap,
+                    formatPct(0.90),
+                    stringResource(R.string.stats_honest_headline_points, "-19")
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                // A negative gap is error-tinted on the real card.
+                color = MaterialTheme.colorScheme.error
             )
             Text(
-                text = stringResource(R.string.stats_honest_headline_gap, formatPct(0.90), "-19 pts"),
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.stats_honest_headline_reviews, 148),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.stats_honest_headline_help),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
-/** The Today card, with the real KPI grid: two columns per row. */
+/** The families legend card, drawn as on Overview below the Today card. */
 @Composable
-private fun TodayCard(reviews: Int) {
+private fun FamiliesPeekCard() {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = stringResource(R.string.stats_legend_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.stats_legend_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            listOf(
+                R.string.stats_legend_mock,
+                R.string.stats_legend_fresh,
+                R.string.stats_legend_practice,
+                R.string.stats_legend_short,
+                R.string.stats_legend_legacy
+            ).forEach { lineRes ->
+                Text(
+                    text = stringResource(lineRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** The Today card, with the real KPI grid: two columns per row. */
+@Composable
+private fun TodayCard(reviews: Int, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
@@ -369,26 +458,11 @@ private fun TodayCard(reviews: Int) {
 
 @Composable
 private fun DemoFilterChip(label: String, selected: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.outline
-        )
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    FilterChip(
+        selected = selected,
+        onClick = {},
+        label = { Text(label, maxLines = 1) }
+    )
 }
 
 /**
@@ -397,22 +471,20 @@ private fun DemoFilterChip(label: String, selected: Boolean) {
  * Tests, then Study — but only the goal rows are drawn in full: the scene's
  * subject is the goal, and the section's own height budget is spent on it.
  *
- * Why the rows below the goal are not drawn: this frame measures about 590 dp
- * after the collapsed Tests card was added, and the Statistics frame measures
- * about 620 dp, so the Statistics frame stays the scene's tallest and the fit
- * scales the whole scene to the stage (a 420-600 dp stage keeps that scale
- * near 1). Drawing the retention slider and the ranking mode would add about
- * 180 dp: this frame would become the tallest at about 770 dp, and the scale
- * on a 420 dp stage would fall from about 0.68 to about 0.55 — past the point
- * where the card's own text still reads. The cut is named in the comment
- * inside the card and in the card copy, so it is a stated omission and not a
- * claim of faithfulness.
+ * Why the rows below the goal are not drawn: the stage is a fixed height and
+ * never scales the scene, so the screen reads through its own scroll region
+ * instead — the same reading a learner gets scrolling the real screen. The
+ * collapsed Appearance/Tests cards are stand-ins (the real Settings opens
+ * every section expanded); both cuts are named here, inside the card and in
+ * the card copy, so they are stated omissions, not claims of faithfulness.
  */
 @Composable
 private fun SettingsGoalScreen(
     goalEnabled: Boolean,
     goalCount: Int,
-    targets: DemoTargets
+    onCountChange: (Int) -> Unit,
+    targets: DemoTargets,
+    scroll: DemoScroll
 ) {
     Column(
         modifier = Modifier
@@ -442,7 +514,9 @@ private fun SettingsGoalScreen(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
+                .viewport(scroll)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -496,6 +570,13 @@ private fun SettingsGoalScreen(
 
                     Spacer(Modifier.height(12.dp))
 
+                    Text(
+                        text = stringResource(R.string.fsrs_scheduling_help),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
                     // The two switch rows the real section carries above the goal,
                     // in the real section's order.
                     SwitchSettingPreview(
@@ -533,7 +614,8 @@ private fun SettingsGoalScreen(
                                 Spacer(Modifier.height(8.dp))
                                 GoalCountRow(
                                     count = goalCount,
-                                    targets = targets
+                                    targets = targets,
+                                    onCountChange = onCountChange
                                 )
                             }
                         }
@@ -590,10 +672,7 @@ private fun SwitchSettingPreview(
             Text(text = label, style = MaterialTheme.typography.bodyMedium)
             Text(
                 text = help,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                style = MaterialTheme.typography.bodySmall
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -603,15 +682,18 @@ private fun SwitchSettingPreview(
 
 /**
  * The daily-goal count row, drawn like the real stepper: the label and help, a
- * Remove and an Add IconButton with their content descriptions, and an 88 dp
- * text field between them. One tap moves the count by one step.
+ * Remove and an Add IconButton with their content descriptions (disabled at
+ * the real bounds), and an editable 88 dp text field between them — a learner
+ * can type a number just as on the real row. One tap moves the count by one.
  */
 @Composable
 private fun GoalCountRow(
     count: Int,
-    targets: DemoTargets
+    targets: DemoTargets,
+    onCountChange: (Int) -> Unit
 ) {
     val label = stringResource(R.string.daily_goal_count_label)
+    var text by remember(count) { mutableStateOf(count.toString()) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -625,35 +707,40 @@ private fun GoalCountRow(
             )
             Text(
                 text = stringResource(R.string.daily_goal_count_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall
             )
         }
-        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        IconButton(
+            onClick = { onCountChange(count - 1) },
+            enabled = count > DailyGoal.MIN_COUNT
+        ) {
             Icon(
                 imageVector = Icons.Default.Remove,
-                contentDescription = stringResource(R.string.decrease_label, label),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                contentDescription = stringResource(R.string.decrease_label, label)
             )
         }
         OutlinedTextField(
-            value = count.toString(),
-            onValueChange = {},
-            readOnly = true,
+            value = text,
+            onValueChange = { input ->
+                val filtered = input.filter { it.isDigit() }
+                text = filtered
+                filtered.toIntOrNull()
+                    ?.takeIf { it in DailyGoal.MIN_COUNT..DailyGoal.MAX_COUNT }
+                    ?.let(onCountChange)
+            },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.width(88.dp)
         )
         // Registered here only: the real row targets the Add button.
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .demoTarget(targets, TARGET_GOAL_PLUS),
-            contentAlignment = Alignment.Center
+        IconButton(
+            onClick = { onCountChange(count + 1) },
+            enabled = count < DailyGoal.MAX_COUNT,
+            modifier = Modifier.demoTarget(targets, TARGET_GOAL_PLUS)
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = stringResource(R.string.increase_label, label),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                contentDescription = stringResource(R.string.increase_label, label)
             )
         }
     }

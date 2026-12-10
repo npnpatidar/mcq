@@ -110,17 +110,56 @@ class WhatsNewFsrsResetGuardDemoParityTest {
             "the ranking controls must be the real FilterChips",
             scene.contains("FilterChip(")
         )
-        // Height rule: the settings list is longer than the stage, so the scene
-        // shows it through a fixed viewport instead of handing the fit the
-        // whole content height.
+        // Fixed stage: the settings list scrolls in its own DemoScroll region
+        // under the top bar; the script scrolls the FSRS area into view.
         assertTrue(
-            "the scene must show the settings through a fixed viewport",
-            scene.contains("SETTINGS_VIEWPORT") && scene.contains("clipToBounds()")
+            "the settings list must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(scroll)")
         )
         assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+            "the scene must not use a fixed-height clip viewport",
+            scene.contains("SETTINGS_VIEWPORT") || scene.contains("clipToBounds()")
         )
+        assertTrue(
+            "the script must scroll the restore action into view first",
+            scene.contains("scrollToTarget(targets, TARGET_RESTORE_DEFAULTS)")
+        )
+        // With correctness-only grading shown off, the real section draws the
+        // Easy/Hard response-time cut rows at the domain defaults.
+        assertTrue(
+            "the Easy threshold row must be drawn",
+            scene.contains("R.string.easy_answer_threshold")
+        )
+        assertTrue(
+            "the Hard threshold row must be drawn",
+            scene.contains("R.string.hard_answer_threshold")
+        )
+        assertTrue(
+            "the thresholds help must be drawn",
+            scene.contains("R.string.response_time_thresholds_help")
+        )
+        assertTrue(
+            "the threshold values must be the domain defaults",
+            scene.contains("SchedulerConfig().fastSeconds") &&
+                scene.contains("SchedulerConfig().slowSeconds")
+        )
+        // No invented dividers, and the section help texts keep the real
+        // default colour.
+        val code = scene.replace(Regex("//[^\n]*"), " ")
+        assertFalse(
+            "the scene must not invent dividers",
+            code.contains("HorizontalDivider")
+        )
+    }
+
+    @Test
+    fun theCopyDisclosesTheCollapsedStandIns() {
+        val en = File("src/main/res/values/strings_demo_fsrs_reset_guard.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_fsrs_reset_guard_hi.xml").readText()
+        assertTrue(en.contains("already open in the real Settings"))
+        assertTrue(en.contains("shown shut to save space"))
+        assertTrue(hi.contains("पहले से खुले होते हैं"))
+        assertTrue(hi.contains("बंद दिखाए गए हैं"))
     }
 
     @Test

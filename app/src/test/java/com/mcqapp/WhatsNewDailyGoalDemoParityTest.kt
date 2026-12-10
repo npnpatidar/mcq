@@ -81,6 +81,29 @@ class WhatsNewDailyGoalDemoParityTest {
             "the gauge must be followed by the honest headline card",
             scene.contains("R.string.stats_honest_headline_title")
         )
+        // The headline is the real card whole: titleMedium value, the gap via
+        // the localised points string, and the reviews + help lines.
+        assertTrue(
+            "the headline value must be titleMedium like the real card",
+            scene.contains("R.string.stats_honest_headline_value") &&
+                scene.contains("MaterialTheme.typography.titleMedium")
+        )
+        assertTrue(
+            "the gap must use the localised points string, not hard-coded English",
+            scene.contains("R.string.stats_honest_headline_points")
+        )
+        assertFalse(
+            "the gap must not hard-code the English points suffix",
+            scene.contains("\"-19 pts\"")
+        )
+        assertTrue(
+            "the headline must carry the reviews line",
+            scene.contains("R.string.stats_honest_headline_reviews")
+        )
+        assertTrue(
+            "the headline must carry the help line",
+            scene.contains("R.string.stats_honest_headline_help")
+        )
         // Neither the gauge nor the settings row carries a highlight border.
         assertFalse(
             "the scene must not draw highlight borders",
@@ -123,11 +146,39 @@ class WhatsNewDailyGoalDemoParityTest {
             "the simplified study switch must be shown",
             scene.contains("R.string.simplified_study")
         )
-        // The stepper is the real shape: 88 dp field between an Add and a
-        // Remove IconButton, each with its content description.
+        // The stepper is the real shape: an editable 88 dp field between Add
+        // and Remove IconButtons, each with its content description and
+        // disabled at the real bounds.
         assertTrue(
             "the stepper must use the real 88 dp field",
             scene.contains("Modifier.width(88.dp)")
+        )
+        assertTrue(
+            "the stepper buttons must be real IconButtons",
+            scene.contains("IconButton(")
+        )
+        assertFalse(
+            "the stepper field must be editable, not read-only",
+            scene.contains("readOnly = true")
+        )
+        assertTrue(
+            "the stepper bounds must be the real DailyGoal bounds",
+            scene.contains("DailyGoal.MIN_COUNT") && scene.contains("DailyGoal.MAX_COUNT")
+        )
+        // The scheduling help line sits under the Spaced repetition heading.
+        assertTrue(
+            "the fsrs scheduling help must be drawn under the heading",
+            scene.contains("R.string.fsrs_scheduling_help")
+        )
+        // Switch help renders in full, as on the real row.
+        assertFalse(
+            "switch help must not be capped at two lines",
+            scene.contains("maxLines = 2")
+        )
+        // Scope chips are the real FilterChip control.
+        assertTrue(
+            "the scope chips must be real FilterChips",
+            scene.contains("FilterChip(")
         )
         assertTrue(
             "the stepper buttons must carry their real descriptions",
@@ -173,11 +224,20 @@ class WhatsNewDailyGoalDemoParityTest {
         // Shows progress climbing and then reaching/celebrating the goal.
         assertTrue("scene must show progress building", scene.contains("reviews = 14"))
         assertTrue("scene must celebrate the goal being reached", scene.contains("reviews = 20"))
-        // Height rule: the stage measures the scene's full content height, so
-        // an inner scroll hands the fit everything and the whole scene shrinks.
-        assertFalse(
-            "the scene must not scroll an inner block",
-            scene.contains("verticalScroll")
+        // Fixed stage: the scene never scales, so the Overview and Settings
+        // lists scroll in their own DemoScroll viewports and the script
+        // scrolls each acted-on part into view before pointing at it.
+        assertTrue(
+            "the Overview list must scroll in a DemoScroll viewport",
+            scene.contains("viewport(scroll)")
+        )
+        assertTrue(
+            "the script must scroll the Today card into view",
+            scene.contains("scrollToTarget(targets, TARGET_TODAY)")
+        )
+        assertTrue(
+            "the script must scroll the goal stepper into view",
+            scene.contains("scrollToTarget(targets, TARGET_GOAL_PLUS)")
         )
         // The KPIs peek card is gone: the Overview shows the gauge, the honest
         // headline and the Today card only.
@@ -196,6 +256,24 @@ class WhatsNewDailyGoalDemoParityTest {
         // The final frame rests on the Progress screen with a meaningful state and hides the finger.
         assertTrue("final frame must return to the Progress screen", scene.contains("screen = DailyGoalScreen.STATS"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+    }
+
+    @Test
+    fun theCopyDisclosesItsCutsAndTheOffByDefaultPrecondition() {
+        val en = res("values/strings_demo_daily_goal.xml")
+        val hi = res("values-hi/strings_demo_daily_goal_hi.xml")
+        // The collapsed Appearance/Tests stand-ins are disclosed: the real
+        // Settings opens every section expanded.
+        assertTrue(en.contains("shown shut as stand-ins"))
+        assertTrue(en.contains("real Settings opens every section"))
+        // The goal is off until turned on, and the stepper can be typed into.
+        assertTrue(en.contains("off until you turn it on"))
+        assertTrue(en.contains("type a number"))
+        // The Overview list continues below Today.
+        assertTrue(en.contains("Overview list continues below the Today card"))
+        assertTrue(hi.contains("बंद स्टैंड-इन"))
+        assertTrue(hi.contains("संख्या लिखें"))
+        assertTrue(hi.contains("सारांश सूची आज वाले कार्ड के नीचे"))
     }
 
     @Test

@@ -25,6 +25,10 @@ class WhatsNewGlobalSearchDemoParityTest {
             .map { it.groupValues[1] }
             .toSet()
 
+    private fun demoWord(path: String, name: String): String? =
+        Regex("""name="$name">([^<]*)<""")
+            .find(File(path).readText())?.groupValues?.get(1)
+
     @Test
     fun theSceneUsesTheRealSearchEntryPoint() {
         val scene = demo()
@@ -288,6 +292,29 @@ class WhatsNewGlobalSearchDemoParityTest {
             "demo_global_search_explanation"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
+    }
+
+    @Test
+    fun theExplanationIsTheSampleQuestionsOwnSnapshot() {
+        // F28: pin the exact explanation text the focused q-sci-2 card
+        // draws, so swapping in another question's explanation fails here
+        // instead of passing silently.
+        assertEquals(
+            "q-sci-2 explanation EN",
+            "One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.",
+            demoWord(
+                "src/main/res/values/strings_demo_global_search.xml",
+                "demo_global_search_explanation"
+            )
+        )
+        assertEquals(
+            "q-sci-2 explanation HI",
+            "पानी के एक अणु में एक ऑक्सीजन परमाणु और दो हाइड्रोजन परमाणु होते हैं — कुल तीन परमाणु।",
+            demoWord(
+                "src/main/res/values-hi/strings_demo_global_search_hi.xml",
+                "demo_global_search_explanation"
+            )
+        )
     }
 
     @Test

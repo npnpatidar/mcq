@@ -24,6 +24,9 @@ class WhatsNewBrowseSearchDemoParityTest {
     private fun stringNames(xml: String): List<String> =
         Regex("""name="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.sorted().toList()
 
+    private fun demoWord(path: String, name: String): String? =
+        Regex("""name="$name">([^<]*)<""").find(values(path))?.groupValues?.get(1)
+
     @Test
     fun theSceneUsesBrowsesOwnSearchAndFilterControls() {
         val scene = source()
@@ -389,6 +392,60 @@ class WhatsNewBrowseSearchDemoParityTest {
         assertTrue("the script must start with filters collapsed", scene.contains("filtersExpanded = false"))
         assertTrue("the script must start with an empty query", scene.contains("query = \"\""))
         assertTrue("the script must type the query progressively", scene.contains("substring(0, i)"))
+    }
+
+    @Test
+    fun thePaperTitleIsTheBundledPapersOwnTitle() {
+        // F25: the drawn top-bar title is the bundled paper's own stored
+        // title (sample_paper.json papers[0]), shown as-is in both locales
+        // — never the generic browse_title fallback.
+        val expected = "Sample Bank — English + हिन्दी"
+        assertEquals(
+            "the EN paper title must be the bundled paper's title",
+            expected,
+            demoWord("values/strings_demo_browse_search.xml", "demo_browse_search_paper_title")
+        )
+        assertEquals(
+            "the HI paper title must be the bundled paper's title as stored",
+            expected,
+            demoWord(
+                "values-hi/strings_demo_browse_search_hi.xml",
+                "demo_browse_search_paper_title"
+            )
+        )
+        assertTrue(
+            "the pinned title must be sample_paper.json's paper title",
+            File("src/main/assets/sample_paper.json").readText().contains(expected)
+        )
+    }
+
+    @Test
+    fun theExplanationsAreTheSampleQuestionsOwnSnapshots() {
+        // F28: pin the exact explanation texts the two sample rows draw
+        // (q-sci-1, q-sci-2), so swapping in another question's explanation
+        // fails here instead of passing silently.
+        val en = "values/strings_demo_browse_search.xml"
+        val hi = "values-hi/strings_demo_browse_search_hi.xml"
+        assertEquals(
+            "q-sci-1 explanation EN",
+            "Liquids and solids both have definite volume, and only solids have a definite shape.",
+            demoWord(en, "demo_browse_search_explanation_q1")
+        )
+        assertEquals(
+            "q-sci-2 explanation EN",
+            "One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.",
+            demoWord(en, "demo_browse_search_explanation_q2")
+        )
+        assertEquals(
+            "q-sci-1 explanation HI",
+            "द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।",
+            demoWord(hi, "demo_browse_search_explanation_q1")
+        )
+        assertEquals(
+            "q-sci-2 explanation HI",
+            "पानी के एक अणु में एक ऑक्सीजन परमाणु और दो हाइड्रोजन परमाणु होते हैं — कुल तीन परमाणु।",
+            demoWord(hi, "demo_browse_search_explanation_q2")
+        )
     }
 
     @Test

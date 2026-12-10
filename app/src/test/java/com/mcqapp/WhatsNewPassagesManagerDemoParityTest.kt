@@ -251,7 +251,7 @@ class WhatsNewPassagesManagerDemoParityTest {
         )
         assertTrue(
             "the editor must offer the real Add-block control",
-            editor.contains("R.string.demo_passages_manager_add_block")
+            editor.contains("R.string.add_block")
         )
         assertFalse(
             "the editor must not invent labelled block rows",
@@ -294,24 +294,72 @@ class WhatsNewPassagesManagerDemoParityTest {
     }
 
     @Test
-    fun theAddBlockWordingMatchesTheRealEditor() {
-        // The real Add-block control (BlockListEditor) reads add_block; the
-        // demo carries the same wording in its own string file because the
-        // shared cross-screen map for this scene does not list the block
-        // editor file. Pin the two wordings together so they cannot drift.
+    fun theAddBlockUsesTheRealEditorString() {
+        // The real Add-block control (BlockListEditor) reads add_block, and
+        // this scene now draws that real string directly, so the wording
+        // matches by construction and no demo mirror remains in either locale.
+        val scene = source("PassagesManagerDemo.kt")
+        val editor = scene.substringAfter("private fun NewPassageEditorFrame")
+        assertTrue(
+            "the editor must draw the real add_block string",
+            editor.contains("R.string.add_block")
+        )
+        assertFalse(
+            "the editor must not draw a demo add-block mirror",
+            editor.contains("demo_passages_manager_add_block")
+        )
         val en = File("src/main/res/values/strings_demo_passages_manager.xml").readText()
-        val real = File("src/main/res/values/strings.xml").readText()
-        val demoWord = Regex("""name="demo_passages_manager_add_block">([^<]*)<""")
-            .find(en)?.groupValues?.get(1)
-        val realWord = Regex("""name="add_block">([^<]*)<""").find(real)?.groupValues?.get(1)
-        assertEquals(
-            "the demo Add-block wording must match the real add_block copy",
-            realWord,
-            demoWord
+        val hi = File("src/main/res/values-hi/strings_demo_passages_manager_hi.xml").readText()
+        assertFalse(
+            "no EN demo add-block mirror may remain",
+            en.contains("demo_passages_manager_add_block")
+        )
+        assertFalse(
+            "no HI demo add-block mirror may remain",
+            hi.contains("demo_passages_manager_add_block")
         )
         assertFalse(
             "the invented block hint string must not come back",
             en.contains("demo_passages_manager_block_hint")
+        )
+    }
+
+    @Test
+    fun theLibraryFrameKeepsTheRealListPaddingAndTitleRowActions() {
+        val scene = source("PassagesManagerDemo.kt")
+        // CR-2: the Library frame's list carries the real LazyColumn's
+        // content padding (16dp sides, 8dp top, 88dp bottom for the FAB).
+        val library = scene.substringAfter("private fun LibraryFrame(")
+            .substringBefore("private fun LibraryPaperCard(")
+        assertTrue(
+            "the Library list must keep the real content padding",
+            library.contains("start = 16.dp") &&
+                library.contains("end = 16.dp") &&
+                library.contains("top = 8.dp") &&
+                library.contains("bottom = 88.dp")
+        )
+        assertFalse(
+            "the Library list must not keep the old 10dp padding",
+            library.contains(".padding(10.dp)")
+        )
+        // The paper card's Show/Tune actions sit at the right of the title
+        // row (LibraryPaperCard), not in a row below the summary.
+        val card = scene.substringAfter("private fun LibraryPaperCard(")
+            .substringBefore("/** One row in the Library drawer menu. */")
+        assertTrue(
+            "the title and summary must sit in a weighted column",
+            card.contains("Column(modifier = Modifier.weight(1f))")
+        )
+        val showIndex = card.indexOf("Icons.Default.Visibility")
+        assertTrue(
+            "the category actions must sit in the title row, before Study",
+            showIndex > card.indexOf("Modifier.weight(1f)") &&
+                card.indexOf("Icons.Default.Tune") > showIndex &&
+                showIndex < card.indexOf("R.string.study")
+        )
+        assertFalse(
+            "the actions must not return to a row below the summary",
+            card.contains("Arrangement.spacedBy(2.dp)")
         )
     }
 

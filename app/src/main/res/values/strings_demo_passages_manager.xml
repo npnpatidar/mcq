@@ -30,6 +30,4 @@
 
     <!-- New-passage editor fields shown in the demo. -->
     <string name="demo_passages_manager_editor_category">Science</string>
-    <!-- The real editor's Add-block control wording (values/strings.xml: add_block), carried here because the shared parity map for this scene does not list the block editor file. -->
-    <string name="demo_passages_manager_add_block">Add block</string>
 </resources>

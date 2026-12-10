@@ -652,8 +652,10 @@ private fun DrawerStubPhase(targets: DemoTargets) {
             shadowElevation = 2.dp
         ) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                // The real drawer's own header (LibraryDrawer): its Menu title,
+                // not the Library top-bar title above it.
                 Text(
-                    text = stringResource(R.string.demo_bookmark_browse_library_title),
+                    text = stringResource(R.string.menu),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )

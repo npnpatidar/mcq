@@ -144,7 +144,7 @@ class WhatsNewUiTest {
      * the difference between their bodies, and this test failed.
      */
     @Test
-    fun everyDemoStageHasTheSameSize() {
+    fun everyDemoStageHasTheSameSizeAcrossCards() {
         openSettings()
         openWhatsNew()
         val firstStage = compose.onNodeWithTag(hiddenCardsStageTag)

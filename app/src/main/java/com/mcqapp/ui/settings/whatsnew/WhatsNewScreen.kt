@@ -63,8 +63,12 @@ internal fun whatsNewVersionTag(cardId: String): String = "whats_new_version_$ca
  * screen or other demos.
  *
  * Layout: vertical scroll between feature sections, horizontal paging between
- * demos inside a section. Each demo page is full-screen height so the stage
- * reads like a genuine app screen rather than a small preview strip.
+ * demos inside a section. Each section fills the viewport height, and inside
+ * it every demo plays in the one fixed stage — a single height (52% of the
+ * viewport, clamped to 260–480 dp) computed once per screen and plumbed to
+ * every card, measured exactly with no scaling — so the stage reads like a
+ * genuine app screen rather than a small preview strip and no card can
+ * shrink or grow another card's stage.
  *
  * The page is stateless — there is nothing to load, and each demo is a scene
  * the composable plays itself — so it takes only the way back, like the other
@@ -300,10 +304,9 @@ private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier 
  *    target), and keeps chrome outside that region — top bars, buttons,
  *    dialogs — fixed, as on the real screen. A real dialog's own list cap
  *    stays a legitimate sub-viewport bound inside the fixed stage. Content
- *    that is not wrapped and does not fit clips at the stage's rounded
- *    edge instead of shrinking: the overflow stays visible so the scene is
- *    fixed (wrapped, or trimmed with its trim documented), never silently
- *    scaled down.
+ *    that does not fit must scroll in its real region or be trimmed with
+ *    the trim documented in the scene; undocumented overflow clips
+ *    visibly (audit-forcing).
  */
 @Composable
 private fun FixedSizeDemo(card: DemoCardDef) {

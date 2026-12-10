@@ -91,9 +91,10 @@ internal data class DemoCardDef(
  * `DemoScroll` viewport (`Modifier.viewport(scroll)`, driven by
  * `scrollToTarget` before the finger re-reads its target) and keeps the
  * chrome outside that region fixed. A real dialog's own list cap stays a
- * legitimate sub-viewport bound inside the fixed stage. Content that neither
- * fits nor scrolls clips at the stage edge — visible, so the audit fixes it
- * rather than hiding it.
+ * legitimate sub-viewport bound inside the fixed stage. Content that does
+ * not fit must scroll in its real region or be trimmed with the trim
+ * documented in the scene; undocumented overflow clips visibly
+ * (audit-forcing).
  *
  * ## String rules
  *
@@ -103,8 +104,8 @@ internal data class DemoCardDef(
  * `WhatsNewDemoParityTest.everySceneReadsOnlyItsOwnDemoStrings` (the read
  * side, per scene) and `WhatsNewDemoParityTest.noDemoStringNameIsDeclaredInAnotherDemosFile`
  * (the declaration side, per name). A new card's `demo_<id>_demo_description`
- * opens with "Live demo:" — the wording the 44 released cards use; the seven
- * "Animation:" cards and the two one-off openings are copy in the per-demo
+ * opens with "Live demo:" — the wording the 45 released cards use; the six
+ * "Animation:" cards and the one one-off opening are copy in the per-demo
  * string files, which their own area owns.
  */
 internal fun demoCards(): List<DemoCardDef> = listOf(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,6 +105,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
     var structureDialogOpen by remember { mutableStateOf(false) }
     var structureInserted by remember { mutableStateOf(false) }
     val scroll = remember { DemoScroll() }
+    val menuScroll = remember { DemoScroll() }
     // Root and cell-menu-button bounds, so the cell menu can hang below its
     // button as a popup instead of pushing the cell editor's content down.
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
@@ -127,6 +129,7 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             structureDialogOpen = false
             structureInserted = false
             scroll.state.animateScrollTo(0)
+            menuScroll.state.animateScrollTo(0)
             finger.hide()
             delay(700)
             // 1. Start on the main question editor screen. Point at the table
@@ -147,8 +150,14 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             menuOpen = true
             delay(900)
-            // 5. Move to the Structure option. It opens the structure dialog;
-            //    the token only lands in the cell after Insert.
+            // 5. Scroll the Structure option into view inside the bounded
+            //    menu, then move to it. It opens the structure dialog; the
+            //    token only lands in the cell after Insert.
+            finger.hide()
+            menuScroll.scrollToTarget(targets, TARGET_STRUCTURE_OPTION)
+            delay(200)
+            finger.show(targets.center(TARGET_STRUCTURE_OPTION))
+            delay(250)
             finger.moveTo(targets.center(TARGET_STRUCTURE_OPTION))
             delay(350)
             finger.tap()
@@ -336,20 +345,42 @@ internal fun RichTableCellDemo(active: Boolean, modifier: Modifier = Modifier) {
         // overlays the cell editor instead of pushing its content down.
         if (menuOpen && editorOpen && !structureDialogOpen && menuButtonBounds != Rect.Zero) {
             val belowButtonPx = menuButtonBounds.bottom - rootBounds.top
+            // The menu cannot hang past the stage's bottom (or top): its
+            // height is bounded by the space the button leaves on the side
+            // it hangs, and its rows scroll inside that bound — the real
+            // cell-menu popup has its own max height and internal scroll.
+            // It flips above the button when the space above fits better
+            // than the space below (large font / the 260 dp stage floor),
+            // otherwise it hangs below capped to the remaining space.
+            val remainingBelowPx = (rootBounds.bottom - menuButtonBounds.bottom).coerceAtLeast(0f)
+            val remainingAbovePx = (menuButtonBounds.top - rootBounds.top).coerceAtLeast(0f)
+            val flipAbove = remainingAbovePx > remainingBelowPx
+            val maxMenuHeightPx = if (flipAbove) remainingAbovePx else remainingBelowPx
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
                         start = 12.dp,
                         end = 12.dp,
-                        top = with(density) { belowButtonPx.toDp() }
+                        top = if (flipAbove) 0.dp else with(density) { belowButtonPx.toDp() },
+                        bottom = if (flipAbove) {
+                            with(density) { (rootBounds.bottom - menuButtonBounds.top).toDp() }
+                        } else {
+                            0.dp
+                        }
                     )
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.TopEnd
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = if (flipAbove) Alignment.BottomEnd else Alignment.TopEnd
                 ) {
-                    CellMenuCard(targets = targets, modifier = Modifier.width(220.dp))
+                    CellMenuCard(
+                        targets = targets,
+                        scroll = menuScroll,
+                        modifier = Modifier
+                            .width(220.dp)
+                            .heightIn(max = with(density) { maxMenuHeightPx.toDp() })
+                    )
                 }
             }
         }
@@ -682,13 +713,13 @@ private fun CellEditorCard(
 
 /** The cell menu popup, mirroring the editor's insert/edit options. */
 @Composable
-private fun CellMenuCard(targets: DemoTargets, modifier: Modifier = Modifier) {
+private fun CellMenuCard(targets: DemoTargets, scroll: DemoScroll, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.viewport(scroll).padding(vertical = 4.dp)) {
             MenuRow(label = stringResource(R.string.chem_editor_cell_text))
             MenuRow(label = stringResource(R.string.chem_editor_cell_formula))
             MenuRow(label = stringResource(R.string.chem_editor_cell_image))

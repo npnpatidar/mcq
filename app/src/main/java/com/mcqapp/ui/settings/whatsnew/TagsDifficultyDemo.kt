@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,6 +103,7 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
     // The marks value shown in the field.
     var marks by remember { mutableStateOf("1") }
     val scroll = remember { DemoScroll() }
+    val menuScroll = remember { DemoScroll() }
 
     val addedTag = R.string.demo_tags_difficulty_tag_added
 
@@ -125,6 +127,7 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
             difficultyRes = R.string.r2_editor_difficulty_medium
             marks = "1"
             scroll.state.animateScrollTo(0)
+            menuScroll.state.animateScrollTo(0)
             finger.hide()
             delay(1000)
 
@@ -137,8 +140,14 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
             difficultyOpen = true
             delay(900)
 
-            // 2. Tap Hard in the menu: a pick closes the menu and the field
-            //    shows the level the real menu row was tapped on.
+            // 2. Scroll Hard into view inside the bounded picker, then tap
+            //    it: a pick closes the menu and the field shows the level
+            //    the real menu row was tapped on.
+            finger.hide()
+            menuScroll.scrollToTarget(targets, TARGET_HARD)
+            delay(200)
+            finger.show(targets.center(TARGET_HARD))
+            delay(250)
             finger.moveTo(targets.center(TARGET_HARD))
             delay(250)
             finger.tap()
@@ -193,6 +202,7 @@ internal fun TagsDifficultyDemo(active: Boolean, modifier: Modifier = Modifier) 
             marks = marks,
             targets = targets,
             scroll = scroll,
+            menuScroll = menuScroll,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -216,6 +226,7 @@ private fun EditorTagsScene(
     marks: String,
     targets: DemoTargets,
     scroll: DemoScroll,
+    menuScroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
     // Where the scene root and the difficulty field sit, so the popup menu
@@ -419,6 +430,13 @@ private fun EditorTagsScene(
         // measured bounds: it overlays the form and never pushes it down.
         if (difficultyOpen && fieldBounds != Rect.Zero) {
             val belowFieldPx = fieldBounds.bottom - rootBounds.top
+            // The picker cannot hang past the stage's bottom: its height is
+            // bounded by the space the field leaves below it, and its rows
+            // scroll inside that bound — the real exposed-dropdown popup
+            // has its own max height and internal scroll, independent of
+            // the space below the field. This keeps every row reachable at
+            // the 260 dp floor in Hindi / large font as well as English.
+            val maxMenuHeightPx = (rootBounds.bottom - fieldBounds.bottom).coerceAtLeast(0f)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -428,7 +446,12 @@ private fun EditorTagsScene(
                         top = with(density) { belowFieldPx.toDp() }
                     )
             ) {
-                DifficultyPicker(selectedRes = difficultyRes, targets = targets)
+                DifficultyPicker(
+                    selectedRes = difficultyRes,
+                    targets = targets,
+                    scroll = menuScroll,
+                    modifier = Modifier.heightIn(max = with(density) { maxMenuHeightPx.toDp() })
+                )
             }
         }
     }
@@ -441,18 +464,23 @@ private fun EditorTagsScene(
  * the finger taps the same row the learner taps.
  */
 @Composable
-private fun DifficultyPicker(@StringRes selectedRes: Int, targets: DemoTargets) {
+private fun DifficultyPicker(
+    @StringRes selectedRes: Int,
+    targets: DemoTargets,
+    scroll: DemoScroll,
+    modifier: Modifier = Modifier
+) {
     val options = listOf(
         R.string.r2_editor_difficulty_easy,
         R.string.r2_editor_difficulty_medium,
         R.string.r2_editor_difficulty_hard
     )
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.viewport(scroll).padding(vertical = 4.dp)) {
             options.forEach { optionRes ->
                 // The script picks Hard, so that row carries the demo target.
                 val picked = optionRes == R.string.r2_editor_difficulty_hard

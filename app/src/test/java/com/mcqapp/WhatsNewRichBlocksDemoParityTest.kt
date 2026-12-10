@@ -66,6 +66,57 @@ class WhatsNewRichBlocksDemoParityTest {
     }
 
     @Test
+    fun theBlockActionsCarryTheirNamedDescriptions() {
+        val scene = source("RichBlocksDemo.kt")
+        // RB-5: the block move/delete icons are named for a screen reader
+        // with the real named strings, each assigned as the icon's
+        // contentDescription — an unnamed (null) description must fail.
+        val blockRow = scene.substringAfter("private fun BlockRow(")
+            .substringBefore("private fun AddBlockMenuCard")
+        assertTrue(
+            "move up must carry its named description",
+            blockRow.contains(
+                "contentDescription = stringResource(R.string.move_block_up_named, blockNumber)"
+            )
+        )
+        assertTrue(
+            "move down must carry its named description",
+            blockRow.contains(
+                "contentDescription = stringResource(R.string.move_block_down_named, blockNumber)"
+            )
+        )
+        assertTrue(
+            "remove must carry its named description",
+            blockRow.contains(
+                "contentDescription = stringResource(R.string.remove_block_named, blockNumber)"
+            )
+        )
+        assertFalse(
+            "no block action icon may be unnamed",
+            blockRow.contains("contentDescription = null")
+        )
+        // Each named description is assigned to its own icon.
+        assertTrue(
+            "move up must name the ArrowUpward icon",
+            blockRow.contains("Icons.Default.ArrowUpward") &&
+                blockRow.indexOf("Icons.Default.ArrowUpward") <
+                blockRow.indexOf("R.string.move_block_up_named")
+        )
+        assertTrue(
+            "move down must name the ArrowDownward icon",
+            blockRow.contains("Icons.Default.ArrowDownward") &&
+                blockRow.indexOf("Icons.Default.ArrowDownward") <
+                blockRow.indexOf("R.string.move_block_down_named")
+        )
+        assertTrue(
+            "remove must name the Delete icon",
+            blockRow.contains("Icons.Default.Delete") &&
+                blockRow.indexOf("Icons.Default.Delete") <
+                blockRow.indexOf("R.string.remove_block_named")
+        )
+    }
+
+    @Test
     fun theCategoryFieldHasTheRealTrailingIcon() {
         val scene = source("RichBlocksDemo.kt")
         // The real category field is an exposed dropdown with a trailing arrow.

@@ -58,7 +58,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -997,8 +996,9 @@ private fun BrowseScreenFrame(modifier: Modifier = Modifier) {
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 // The sticky controls: the search field with its filter
-                // toggle as a separate button beside it (BrowseScreen.kt:
-                // 920-975) — the trailing slot is the clear-text X, shown
+                // toggle drawn beside it as a plain icon (BrowseScreen.kt:
+                // 920-975) — the script never taps it, so it carries no
+                // click. The trailing slot is the clear-text X, shown
                 // only for a non-empty query, and this field is empty. The
                 // question list below scrolls under the sticky controls.
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1017,10 +1017,11 @@ private fun BrowseScreenFrame(modifier: Modifier = Modifier) {
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = {}) {
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.r2_browse_show_filters)
+                            contentDescription = stringResource(R.string.r2_browse_show_filters),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

@@ -152,14 +152,17 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
     )
 
-    val fieldText = typed
+    // The script types `typed` as a growing prefix of the sample query and
+    // Clear resets it to empty, so the field shows the query's prefix of
+    // that length (a manual edit is overwritten on the next loop pass).
+    val fieldText = query.substring(0, typed.length.coerceAtMost(query.length))
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         if (showBrowse) {
             BrowseFocusedResult(Modifier.fillMaxSize())
         } else {
             SearchMainScreen(
-                fieldText = fieldText,
+                value = fieldText,
                 onType = { typed = it },
                 onClear = { typed = "" },
                 showResults = showResults,
@@ -175,7 +178,7 @@ internal fun GlobalSearchDemo(active: Boolean, modifier: Modifier = Modifier) {
 /** The main global Search screen: top bar, field, match-in chips, scope, and results. */
 @Composable
 private fun SearchMainScreen(
-    fieldText: String,
+    value: String,
     onType: (String) -> Unit,
     onClear: () -> Unit,
     showResults: Boolean,
@@ -207,9 +210,9 @@ private fun SearchMainScreen(
 
         // The real search field. It is editable, so its clear button really
         // clears the text the scene typed.
-        val hasText = fieldText.isNotEmpty()
+        val hasText = value.isNotEmpty()
         OutlinedTextField(
-            value = fieldText,
+            value = value,
             onValueChange = onType,
             singleLine = true,
             label = { Text(stringResource(R.string.search_text_or_tags)) },
@@ -286,7 +289,7 @@ private fun SearchMainScreen(
                 .viewport(scroll)
         ) {
             when {
-                fieldText.isBlank() -> {
+                value.isBlank() -> {
                     Text(
                         text = stringResource(R.string.followup_search_type_to_hint),
                         style = MaterialTheme.typography.bodyMedium,

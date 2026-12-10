@@ -212,7 +212,11 @@ class WhatsNewResultReviewDemoParityTest {
             card.contains("color = if (option.mark")
         )
         assertTrue(
-            "the bookmark must be the real 48 dp IconButton",
+            "the bookmark must be drawn at the real 48 dp size",
+            card.contains("Modifier.size(48.dp)") && card.contains("Icons.Default.Bookmark")
+        )
+        assertFalse(
+            "the untapped bookmark must not be a focusable no-op IconButton",
             card.contains("IconButton(onClick = {})")
         )
         assertTrue(

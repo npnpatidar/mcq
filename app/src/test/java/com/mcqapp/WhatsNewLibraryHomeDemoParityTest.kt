@@ -551,10 +551,15 @@ class WhatsNewLibraryHomeDemoParityTest {
                 scene.contains("R.plurals.session_elapsed_minutes") &&
                 scene.contains("R.string.r2_study_clock_state")
         )
-        // LH-4: the filter toggle is a separate IconButton beside the field;
-        // no trailing icon carries it.
+        // LH-4: the filter toggle is drawn beside the field as its own
+        // 48 dp icon — the script never taps it, so it must not be a
+        // focusable no-op button; no trailing icon carries it.
         assertTrue(
-            "the filter toggle must be its own IconButton",
+            "the filter toggle must be drawn beside the field",
+            scene.contains("R.string.r2_browse_show_filters")
+        )
+        assertFalse(
+            "the untapped filter toggle must not be a no-op IconButton",
             scene.contains("IconButton(onClick = {})")
         )
         assertFalse(

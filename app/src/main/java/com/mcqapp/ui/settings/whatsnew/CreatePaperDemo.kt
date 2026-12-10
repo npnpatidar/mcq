@@ -1,5 +1,6 @@
 package com.mcqapp.ui.settings.whatsnew
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -268,7 +269,7 @@ private fun LibraryScreenFrame(
                             questions = 0,
                             minutes = 0,
                             negative = 0.0,
-                            description = null
+                            descriptionRes = null
                         )
                     }
                     LibraryPaperCard(
@@ -276,7 +277,7 @@ private fun LibraryScreenFrame(
                         questions = EXISTING_QUESTIONS,
                         minutes = EXISTING_MINUTES,
                         negative = EXISTING_NEGATIVE,
-                        description = stringResource(R.string.demo_create_paper_existing_description)
+                        descriptionRes = R.string.demo_create_paper_existing_description
                     )
                 }
             }
@@ -312,7 +313,7 @@ private fun LibraryPaperCard(
     questions: Int,
     minutes: Int,
     negative: Double,
-    description: String?
+    @StringRes descriptionRes: Int?
 ) {
     // The real PaperCard's Card carries no container override, whichever card
     // it is: the created paper's first position already says it is new, so
@@ -335,9 +336,9 @@ private fun LibraryPaperCard(
                     )
                     // The real card's description line, shown when the paper
                     // has one (at most two lines, as the real card draws it).
-                    if (!description.isNullOrBlank()) {
+                    if (descriptionRes != null) {
                         Text(
-                            text = description,
+                            text = stringResource(descriptionRes),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis

@@ -323,7 +323,7 @@ private fun EditorQueueScene(
                 value = questionText,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text(stringResource(R.string.demo_editor_queue_text)) },
+                label = { Text(stringResource(R.string.text)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .demoTarget(targets, TARGET_QUESTION),
@@ -376,7 +376,7 @@ private fun EditorQueueScene(
                     )
                 } else if (moveError) {
                     Text(
-                        text = stringResource(R.string.demo_editor_queue_move_invalid),
+                        text = stringResource(R.string.editor_move_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -488,7 +488,7 @@ private fun EditorOptionRow(
                 value = text,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text(stringResource(R.string.demo_editor_queue_text)) },
+                label = { Text(stringResource(R.string.text)) },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = MaterialTheme.typography.bodySmall
             )

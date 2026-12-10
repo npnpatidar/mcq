@@ -391,7 +391,7 @@ private fun DrawnEditorScreen(
                     value = stringResource(R.string.demo_card_type_switch_question),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
+                    label = { Text(stringResource(R.string.text)) },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodySmall,
                     minLines = 2
@@ -504,7 +504,7 @@ private fun DrawnEditorScreen(
                     value = "",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
+                    label = { Text(stringResource(R.string.text)) },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodySmall,
                     minLines = 1
@@ -516,7 +516,7 @@ private fun DrawnEditorScreen(
                 // MCQ form above (filled question and options) can save.
                 if (isFlashcard) {
                     Text(
-                        text = stringResource(R.string.demo_card_type_switch_save_blocked_back),
+                        text = stringResource(R.string.r2_editor_save_blocked_flashcard_back),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -645,7 +645,7 @@ private fun DrawnOptionRow(
             value = text,
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
+            label = { Text(stringResource(R.string.text)) },
             modifier = Modifier.fillMaxWidth(),
             textStyle = MaterialTheme.typography.bodySmall,
             minLines = 1
@@ -659,33 +659,42 @@ private fun DrawnBlockHeader(blockNumber: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = stringResource(
-                R.string.demo_card_type_switch_block_label, blockNumber, stringResource(R.string.demo_card_type_switch_text)
+                R.string.block_label, blockNumber, stringResource(R.string.text)
             ),
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.weight(1f)
         )
         Icon(
             imageVector = Icons.Default.ArrowUpward,
-            contentDescription = stringResource(R.string.demo_card_type_switch_move_block_up, blockNumber),
+            contentDescription = stringResource(R.string.move_block_up_named, blockNumber),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
             modifier = Modifier.padding(6.dp).size(18.dp)
         )
         Icon(
             imageVector = Icons.Default.ArrowDownward,
-            contentDescription = stringResource(R.string.demo_card_type_switch_move_block_down, blockNumber),
+            contentDescription = stringResource(R.string.move_block_down_named, blockNumber),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
             modifier = Modifier.padding(6.dp).size(18.dp)
         )
         Icon(
             imageVector = Icons.Default.Delete,
-            contentDescription = stringResource(R.string.demo_card_type_switch_remove_block, blockNumber),
+            contentDescription = stringResource(R.string.remove_block_named, blockNumber),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(6.dp).size(18.dp)
         )
     }
 }
 
-/** The confirmation dialog, mirroring the editor's real switch-confirm dialog. */
+/**
+ * The confirmation dialog, mirroring the editor's real switch-confirm dialog.
+ *
+ * This is deliberately a custom [Card] on a scrim, not a real AlertDialog:
+ * Material3's AlertDialog opens in a separate dialog window outside the
+ * demo's fixed, clipped stage, escaping the bounds-tracked finger targets
+ * and the one-fixed-stage size contract. The custom card keeps the real
+ * dialog's copy, its Cancel-then-Switch button order, and the scrim behind
+ * it, so what the learner reads and taps is the real dialog's own.
+ */
 @Composable
 private fun SwitchConfirmDialog(targets: DemoTargets) {
     Card(

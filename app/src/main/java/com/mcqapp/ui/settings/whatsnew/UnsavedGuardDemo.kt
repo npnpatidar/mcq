@@ -139,26 +139,26 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(
-                            R.string.demo_unsaved_guard_block_label, 1, stringResource(R.string.demo_unsaved_guard_text)
+                            R.string.block_label, 1, stringResource(R.string.text)
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.weight(1f)
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowUpward,
-                        contentDescription = stringResource(R.string.demo_unsaved_guard_move_block_up, 1),
+                        contentDescription = stringResource(R.string.move_block_up_named, 1),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
                         modifier = Modifier.padding(6.dp).size(18.dp)
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDownward,
-                        contentDescription = stringResource(R.string.demo_unsaved_guard_move_block_down, 1),
+                        contentDescription = stringResource(R.string.move_block_down_named, 1),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
                         modifier = Modifier.padding(6.dp).size(18.dp)
                     )
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.demo_unsaved_guard_remove_block, 1),
+                        contentDescription = stringResource(R.string.remove_block_named, 1),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(6.dp).size(18.dp)
                     )
@@ -167,7 +167,7 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
                     value = stringResource(R.string.demo_unsaved_guard_question_text),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(R.string.demo_unsaved_guard_text)) },
+                    label = { Text(stringResource(R.string.text)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .demoTarget(targets, TARGET_QUESTION),
@@ -378,7 +378,7 @@ private fun OptionRow(
             value = stringResource(textRes),
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(R.string.demo_unsaved_guard_text)) },
+            label = { Text(stringResource(R.string.text)) },
             modifier = Modifier.fillMaxWidth(),
             textStyle = MaterialTheme.typography.bodySmall
         )

@@ -40,6 +40,15 @@ class WhatsNewEditorQueueDemoParityTest {
         )
         assertTrue("Prev must use the real prev string", scene.contains("R.string.prev"))
         assertTrue("Next must use the real next string", scene.contains("R.string.next"))
+        // BlockListEditor / EditorViewModel copy is drawn through the real
+        // resources, not demo-local mirrors.
+        assertTrue("the block field must use the real text string", scene.contains("R.string.text"))
+        assertTrue(
+            "a blocked move must use the real editor_move_invalid string",
+            scene.contains("R.string.editor_move_invalid")
+        )
+        assertFalse(scene.contains("demo_editor_queue_text"))
+        assertFalse(scene.contains("demo_editor_queue_move_invalid"))
     }
 
     @Test
@@ -98,7 +107,7 @@ class WhatsNewEditorQueueDemoParityTest {
         // The three real move outcomes are all played: a clean Next just moves
         // (no save, no snackbar), a dirty invalid Next is refused with the
         // real blocked-move line, and only the corrected form saves on Next.
-        assertTrue("a blocked move must show the real message", scene.contains("R.string.demo_editor_queue_move_invalid"))
+        assertTrue("a blocked move must show the real message", scene.contains("R.string.editor_move_invalid"))
         assertTrue("the script must clear the question to make it invalid", scene.contains("questionBlanked = true"))
         assertTrue("the script must show the blocked message", scene.contains("moveError = true"))
         assertTrue("the script must correct the question", scene.contains("questionEdited = true"))
@@ -153,9 +162,7 @@ class WhatsNewEditorQueueDemoParityTest {
             "demo_editor_queue_q3_opt_b",
             "demo_editor_queue_question_four",
             "demo_editor_queue_q4_opt_a",
-            "demo_editor_queue_q4_opt_b",
-            "demo_editor_queue_text",
-            "demo_editor_queue_move_invalid"
+            "demo_editor_queue_q4_opt_b"
         )
         assertEquals("demo string key set must match the known keys", required, en)
     }

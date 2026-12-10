@@ -33,10 +33,4 @@
     <string name="demo_card_type_switch_third_question">पौधे हवा से कौन-सी गैस लेते हैं?</string>
     <string name="demo_card_type_switch_third_option_one">ऑक्सीजन</string>
     <string name="demo_card_type_switch_third_option_two">कार्बन डाइऑक्साइड</string>
-    <string name="demo_card_type_switch_block_label">ब्लॉक %1$d (%2$s)</string>
-    <string name="demo_card_type_switch_text">पाठ</string>
-    <string name="demo_card_type_switch_move_block_up">ब्लॉक %1$d को ऊपर ले जाएँ</string>
-    <string name="demo_card_type_switch_move_block_down">ब्लॉक %1$d को नीचे ले जाएँ</string>
-    <string name="demo_card_type_switch_remove_block">ब्लॉक %1$d हटाएँ</string>
-    <string name="demo_card_type_switch_save_blocked_back">इस फ़्लैशकार्ड को सहेजने के लिए उत्तर जोड़ें।</string>
 </resources>

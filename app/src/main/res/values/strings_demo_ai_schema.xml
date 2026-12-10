@@ -15,7 +15,4 @@
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
     <string name="demo_ai_schema_demo_description">Live demo: the Settings screen shows the AI question schemas section, between Backup &amp; data and What\'s new. The finger opens the section and taps Open generator. On the schema screen it turns the Math option on, the output size updates, then it taps Copy schema.</string>
-    <!-- Settings section titles mirrored from the real resources (settings_section_tests/study, en+hi values copied exactly): those names live in the Tests/Study section files, which the shared guard does not map for this card. -->
-    <string name="demo_ai_schema_settings_tests">Tests</string>
-    <string name="demo_ai_schema_settings_study">Study / Spaced repetition</string>
 </resources>

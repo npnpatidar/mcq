@@ -36,6 +36,4 @@
     <string name="demo_editor_queue_question_four">पृथ्वी का सबसे बड़ा महासागर कौन सा है?</string>
     <string name="demo_editor_queue_q4_opt_a">प्रशांत महासागर</string>
     <string name="demo_editor_queue_q4_opt_b">अटलांटिक महासागर</string>
-    <string name="demo_editor_queue_text">पाठ</string>
-    <string name="demo_editor_queue_move_invalid">दूसरे प्रश्न पर जाने से पहले चिह्नित समस्या ठीक करें या अपने बदलाव सहेजें।</string>
 </resources>

@@ -36,7 +36,4 @@
     <string name="demo_editor_queue_question_four">Which is the largest ocean on Earth?</string>
     <string name="demo_editor_queue_q4_opt_a">Pacific Ocean</string>
     <string name="demo_editor_queue_q4_opt_b">Atlantic Ocean</string>
-    <!-- Text label and blocked-move line mirrored from the real editor resources (text/editor_move_invalid, en+hi values copied exactly): those names live in BlockListEditor/EditorViewModel, which the shared guard does not map for this card. -->
-    <string name="demo_editor_queue_text">Text</string>
-    <string name="demo_editor_queue_move_invalid">Save or fix the highlighted problem before moving to another question.</string>
 </resources>

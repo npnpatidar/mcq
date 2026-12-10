@@ -179,6 +179,87 @@ class WhatsNewWelcomeChooserDemoParityTest {
         )
     }
 
+    /**
+     * WC-1/WC-2/WC-3/WC-4: the sample card and its first Study card are the
+     * bundled asset's own content (Sample Bank — English + हिन्दी, 66
+     * questions, 20 min, -0.25; the states-of-matter multi-correct card),
+     * the library beat is a flash, and the Study header carries its stats
+     * row. Each pin fails on the old invented-card scene.
+     */
+    @Test
+    fun theSampleCardAndStudyCardAreTheBundledAssetsOwn() {
+        val scene = source("WelcomeChooserDemo.kt")
+        assertTrue(
+            "the sample title must be the asset's stored bilingual title",
+            scene.contains("Sample Bank — English + हिन्दी")
+        )
+        assertTrue(
+            "the sample counts must be the asset's 66 / 20 / 0.25",
+            scene.contains("private const val SAMPLE_QUESTIONS = 66") &&
+                scene.contains("private const val SAMPLE_MINUTES = 20") &&
+                scene.contains("private const val SAMPLE_NEGATIVE = 0.25")
+        )
+        assertTrue(
+            "the card must show the sample's stored description line",
+            scene.contains("SAMPLE_DESCRIPTION") && scene.contains("A showcase bank:")
+        )
+        assertTrue(
+            "the card summary must carry the real negative term",
+            scene.contains("R.string.r2_lib_negative, SAMPLE_NEGATIVE")
+        )
+        assertTrue(
+            "the Study card must be the asset's states-of-matter question",
+            scene.contains("Which two statements about the states of matter are correct?")
+        )
+        assertTrue(
+            "the Study card must draw all four stored options",
+            scene.contains("SAMPLE_STUDY_OPTION_A") && scene.contains("SAMPLE_STUDY_OPTION_B") &&
+                scene.contains("SAMPLE_STUDY_OPTION_C") && scene.contains("SAMPLE_STUDY_OPTION_D")
+        )
+        assertTrue(
+            "the multi-correct card must draw square marks",
+            scene.contains("OptionMark(mark = \"▢\"")
+        )
+        assertFalse(
+            "the invented continents question must not return",
+            scene.contains("continents") ||
+                File("src/main/res/values/strings_demo_welcome_chooser.xml").readText()
+                    .contains("continents")
+        )
+        assertFalse(
+            "no localized demo string may name the sample paper any more",
+            scene.contains("R.string.demo_welcome_chooser_sample_name") ||
+                scene.contains("R.string.demo_welcome_chooser_study_question")
+        )
+        // The library beat is a flash before Study, as the real same-step
+        // queue (LibraryViewModel.kt:1292-1296) makes it.
+        assertTrue(
+            "the library load beat must be short",
+            scene.contains("delay(500)")
+        )
+        assertFalse(
+            "the old 1600ms library interstitial must not return",
+            scene.contains("delay(1600)")
+        )
+        // The Study header carries its always-present stats/clock row and
+        // the NEW reason label of a never-studied card.
+        assertTrue(
+            "the Study frame must draw the stats/clock row",
+            scene.contains("R.string.reviewed_this_session") &&
+                scene.contains("R.plurals.session_elapsed_minutes") &&
+                scene.contains("R.string.r2_study_clock_state")
+        )
+        assertTrue(
+            "the fresh sample card must carry its NEW reason label",
+            scene.contains("R.string.new_question")
+        )
+        // The loaded card sits in the real 16dp-padded library list.
+        assertTrue(
+            "the loaded sample must use the real 16dp list padding",
+            scene.contains(".padding(horizontal = 16.dp, vertical = 10.dp)")
+        )
+    }
+
     @Test
     fun theSceneTargetsTheSampleOption() {
         val scene = source("WelcomeChooserDemo.kt")
@@ -200,9 +281,14 @@ class WhatsNewWelcomeChooserDemoParityTest {
             "expected demo_welcome_chooser description",
             en.contains("demo_welcome_chooser_demo_description")
         )
-        assertTrue(
-            "expected demo_welcome_chooser sample name",
+        assertFalse(
+            "the bundled sample's stored title is a drawable constant, not a demo string",
             en.contains("demo_welcome_chooser_sample_name")
+        )
+        assertFalse(
+            "the sample's stored study card is drawn from asset constants, not demo strings",
+            en.contains("demo_welcome_chooser_study_question") ||
+                en.contains("demo_welcome_chooser_study_option_a")
         )
         assertFalse(
             "the two-line sample meta string is gone",

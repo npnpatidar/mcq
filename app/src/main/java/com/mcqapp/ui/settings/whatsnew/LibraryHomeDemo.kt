@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,18 +34,21 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
@@ -53,6 +58,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -75,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.DailyGoal
+import com.mcqapp.domain.Dwell
 import com.mcqapp.domain.TestSnapshot
 import com.mcqapp.domain.TestType
 import com.mcqapp.domain.UnfinishedTest
@@ -90,9 +97,15 @@ private const val TARGET_BROWSE = "library-home-browse"
 private const val TARGET_ADD = "library-home-add"
 private const val TARGET_IMPORT = "library-home-import"
 
-/** The sample paper card's real counts: 24 questions, 30 minutes. */
-private const val SAMPLE_QUESTIONS = 24
+/**
+ * The sample paper card's real counts: the one canonical demo-paper spec
+ * every Library demo that draws the "General Science" paper agrees on —
+ * 120 questions, 30 minutes, -0.25 negative marking, with the school-course
+ * description its card shows (demo_library_home_paper_description).
+ */
+private const val SAMPLE_QUESTIONS = 120
 private const val SAMPLE_MINUTES = 30
+private const val SAMPLE_NEGATIVE = 0.25
 
 /** The sample daily-goal gauge and saved test the real library header shows. */
 private val SAMPLE_GOAL_PROGRESS = DailyGoal.progress(reviews = 12, count = 20, enabled = true)
@@ -108,12 +121,13 @@ private val SAMPLE_UNFINISHED_TEST = UnfinishedTest(
 
 /**
  * Which screen the scene shows. The real entry points leave the library: Study
- * opens the study screen, Browse the browse screen, the add FAB the New paper
- * dialog, and the drawer's Import the import screen. Each phase after a tap is
- * that control's real effect, drawn with the real screen's own copy, controls
- * and icons.
+ * opens the study screen, Browse the browse screen, and the add FAB the New
+ * paper dialog. The drawer's Import launches the system file picker, which
+ * no scene draws, so it has no phase: the tap hides the finger for that beat
+ * and the loop resets. Each phase after a tap is that control's real effect,
+ * drawn with the real screen's own copy, controls and icons.
  */
-private enum class LibraryHomePhase { HOME, STUDY, BROWSE, NEW_PAPER, IMPORT }
+private enum class LibraryHomePhase { HOME, STUDY, BROWSE, NEW_PAPER }
 
 /**
  * The Library home, played as a scene a script loops through.
@@ -125,7 +139,9 @@ private enum class LibraryHomePhase { HOME, STUDY, BROWSE, NEW_PAPER, IMPORT }
  * order. The script walks the key entry points and plays each one's real
  * effect: a tap on Study opens the study screen on the paper, a tap on Browse
  * opens the browse screen, a tap on the + FAB opens the New paper dialog, and
- * a tap on Import in the menu drawer opens the import screen.
+ * a tap on Import in the menu drawer launches the system file picker, which
+ * this scene does not show (the import preview itself is ImportPreviewDemo's
+ * scene, with its own picked file's values).
  *
  * The final frame leaves the Study action highlighted, so a parked stage still
  * shows where to tap to start studying.
@@ -139,6 +155,9 @@ private enum class LibraryHomePhase { HOME, STUDY, BROWSE, NEW_PAPER, IMPORT }
 internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The library home list scrolls on the real screen (its LazyColumn);
+    // the drawer and the study/browse bodies own their scroll regions.
+    val homeScroll = remember { DemoScroll() }
     // Which screen the scene currently shows; HOME is the library itself, and
     // NEW_PAPER is the library with the New paper dialog over it.
     var phase by remember { mutableStateOf(LibraryHomePhase.HOME) }
@@ -159,10 +178,12 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
             fabHighlighted = false
             browseHighlighted = false
             studyHighlighted = true
+            homeScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
-            // Reset so every loop starts on the plain library home.
+            // Reset so every loop starts on the plain library home, scrolled
+            // to its top.
             phase = LibraryHomePhase.HOME
             studyHighlighted = false
             browseHighlighted = false
@@ -170,10 +191,14 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
             menuOpen = false
             importHighlighted = false
             finger.hide()
+            homeScroll.state.scrollTo(0)
             delay(800)
 
             // 1. Tap Study on the first paper: the real action opens the
-            // study screen on that paper.
+            // study screen on that paper. The card sits below the home
+            // list's fold, so scroll it into view before tapping.
+            finger.hide()
+            homeScroll.scrollToTarget(targets, TARGET_STUDY)
             finger.show(targets.center(TARGET_STUDY) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_STUDY))
             finger.tap()
@@ -186,6 +211,8 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
             // real action opens the browse screen on that paper.
             phase = LibraryHomePhase.HOME
             delay(200)
+            finger.hide()
+            homeScroll.scrollToTarget(targets, TARGET_BROWSE)
             finger.show(targets.center(TARGET_BROWSE) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_BROWSE))
             finger.tap()
@@ -215,14 +242,17 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
             menuOpen = true
             delay(900)
 
-            // 5. Tap Import in the menu drawer: the real action opens the
-            // import screen.
+            // 5. Tap Import in the menu drawer: the real action launches
+            // the system file picker (LibraryScreen.kt:352). That picker is
+            // not shown and no preview form is invented from the library
+            // paper's counts — every value on the real import screen comes
+            // from the picked file — so the finger hides for the picker
+            // beat and the loop resets to the library home.
             finger.moveTo(targets.center(TARGET_IMPORT))
             finger.tap()
             importHighlighted = true
             delay(350)
             menuOpen = false
-            phase = LibraryHomePhase.IMPORT
             finger.hide()
             delay(1650)
 
@@ -247,18 +277,22 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     // The real list's item order: the daily-goal gauge, a saved test,
-                    // then the papers. The bottom padding is the real list's scroll
-                    // padding, so the add-paper FAB never covers a row.
+                    // then the papers. It scrolls in a height-bounded viewport
+                    // (the real LazyColumn), with the real 16dp content
+                    // padding and the 88dp bottom padding that keeps the
+                    // add-paper FAB from covering a row.
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .viewport(homeScroll)
                             .padding(
-                                start = 12.dp,
-                                end = 12.dp,
+                                start = 16.dp,
+                                end = 16.dp,
                                 top = 8.dp,
                                 bottom = 88.dp
                             ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         DailyGoalIndicator(SAMPLE_GOAL_PROGRESS)
                         UnfinishedTestCard(saved = SAMPLE_UNFINISHED_TEST, onResume = {})
@@ -322,7 +356,8 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
                         modifier = Modifier
                             .align(Alignment.Center)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
+                            .fillMaxHeight(0.94f)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -332,9 +367,6 @@ internal fun LibraryHomeDemo(active: Boolean, modifier: Modifier = Modifier) {
 
             // Browse opens on the paper: the real browse screen's frame.
             LibraryHomePhase.BROWSE -> BrowseScreenFrame()
-
-            // The drawer's Import opens the real import screen.
-            LibraryHomePhase.IMPORT -> ImportScreenFrame()
         }
 
         finger.Draw()
@@ -353,10 +385,12 @@ private fun LibraryDrawerOverlay(
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
+    // Material3's modal drawer width (360dp at most), never a fixed demo width.
     Surface(
         modifier = modifier
             .fillMaxHeight()
-            .width(280.dp),
+            .fillMaxWidth()
+            .widthIn(max = 360.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 1.dp,
         shadowElevation = 8.dp
@@ -372,6 +406,15 @@ private fun LibraryDrawerOverlay(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
             )
             HorizontalDivider()
+            // The real drawer's destinations and papers scroll in its list
+            // (LibraryDrawer.kt:103); Import stays pinned below it.
+            val drawerScroll = remember { DemoScroll() }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(drawerScroll)
+            ) {
             // The action rows, in the order the real drawer lists them, with
             // the real drawer's own icons.
             DrawerRow(R.string.history, Icons.Default.History)
@@ -384,10 +427,29 @@ private fun LibraryDrawerOverlay(
             DrawerRow(R.string.settings, Icons.Default.Settings)
             DrawerRow(R.string.ai_schemas, Icons.AutoMirrored.Filled.Notes)
             HorizontalDivider()
-            // One paper row stands for the paper list; a chevron opens its
-            // categories, exactly as the real drawer's paper row does.
-            DrawerRow(R.string.demo_library_home_paper_name, Icons.AutoMirrored.Filled.KeyboardArrowRight)
-            Spacer(Modifier.weight(1f))
+            // One paper row stands for the paper list, drawn as the real
+            // drawer's paper row: chevron leading, the title weighted in
+            // titleSmall (LibraryDrawer.kt:273-297) — not a destination row.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.demo_library_home_paper_name),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            }
             HorizontalDivider()
             Row(
                 modifier = Modifier
@@ -520,9 +582,17 @@ private fun PaperCardScene(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // The real card's description line (at most two lines),
+                    // shown because this paper has one.
+                    Text(
+                        text = stringResource(R.string.demo_library_home_paper_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(2.dp))
-                    // The real card's summary line: the question plural and
-                    // the minute term joined with the real " • ".
+                    // The real card's summary line: the question plural, with
+                    // the minute and negative terms only when non-zero.
                     Text(
                         buildString {
                             append(
@@ -532,8 +602,14 @@ private fun PaperCardScene(
                                     questions
                                 )
                             )
-                            append(" • ")
-                            append(stringResource(R.string.r2_lib_minutes, minutes))
+                            if (minutes > 0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_minutes, minutes))
+                            }
+                            if (SAMPLE_NEGATIVE > 0.0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_negative, SAMPLE_NEGATIVE))
+                            }
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -711,15 +787,74 @@ private fun StudyScreenFrame(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.done_for_now))
                 }
             }
+            // The header's second, always-present row: the session tally and
+            // minutes beside the dwell clock (StudyScreen.kt:1244-1380). A
+            // just-opened sitting has reviewed nothing and banked no dwell.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.reviewed_this_session, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.heightIn(min = 20.dp)
+                    )
+                    Text(
+                        text = pluralStringResource(R.plurals.session_elapsed_minutes, 0, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Timer,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = Dwell.format(0),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.r2_study_clock_state,
+                            stringResource(R.string.r2_study_pause),
+                            stringResource(R.string.r2_study_band_neutral)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
             // The question card, as Study opens it: the stem and the option
-            // rows, all unanswered.
-            Card(
+            // rows, all unanswered. The body scrolls on the real screen
+            // (StudyBody's weight(1f) scroll column above its fixed footer),
+            // so the card sits in a height-bounded scroll viewport. This
+            // sitting's first card is a due card, whose reason shows no
+            // label (StudyScreen.kt:1431-1461: DUE draws nothing).
+            val studyScroll = remember { DemoScroll() }
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .weight(1f)
-                    .padding(12.dp),
+                    .viewport(studyScroll)
+                    .padding(12.dp)
+            ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -736,6 +871,7 @@ private fun StudyScreenFrame(modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(8.dp))
                     StudyOptionRow(textRes = R.string.demo_library_home_study_option_c)
                 }
+            }
             }
 
             // The pre-reveal footer: the guess toggle and the Check action.
@@ -860,31 +996,44 @@ private fun BrowseScreenFrame(modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                // The sticky controls: the search field and the filter toggle.
-                OutlinedTextField(
-                    value = "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = {
-                        Text(
-                            stringResource(R.string.search_text_tags_options),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    singleLine = true,
-                    trailingIcon = {
-                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.r2_browse_show_filters)
+                // The sticky controls: the search field with its filter
+                // toggle as a separate button beside it (BrowseScreen.kt:
+                // 920-975) — the trailing slot is the clear-text X, shown
+                // only for a non-empty query, and this field is empty. The
+                // question list below scrolls under the sticky controls.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = {
+                            Text(
+                                stringResource(R.string.search_text_tags_options),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = {}) {
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.r2_browse_show_filters)
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(8.dp))
+
+                val browseScroll = remember { DemoScroll() }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .viewport(browseScroll)
+                ) {
 
                 // The question row, as the real list draws it: the category
                 // label, the index, the stem and every option with its mark.
@@ -927,10 +1076,35 @@ private fun BrowseScreenFrame(modifier: Modifier = Modifier) {
                             textRes = R.string.demo_library_home_browse_option_c,
                             correct = false
                         )
+                        // The row's bottom action row, as every real Browse
+                        // row carries it (BrowseScreen.kt:2452 onward):
+                        // move up/down, edit, move to position, bookmark,
+                        // delete.
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BrowseRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                            BrowseRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                            BrowseRowAction(Icons.Default.Edit, R.string.edit_question)
+                            BrowseRowAction(
+                                Icons.Default.KeyboardArrowDown,
+                                R.string.browse_move_to_position
+                            )
+                            BrowseRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                            BrowseRowAction(Icons.Default.Delete, R.string.delete_question)
+                        }
                     }
+                }
                 }
             }
         }
+    }
+}
+
+/** One icon-only action of a Browse row's bottom action row (48dp box). */
+@Composable
+private fun BrowseRowAction(icon: ImageVector, labelRes: Int) {
+    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = stringResource(labelRes))
     }
 }
 
@@ -952,7 +1126,7 @@ private fun BrowseOptionRow(textRes: Int, correct: Boolean) {
         )
         Text(
             text = stringResource(textRes),
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
@@ -971,12 +1145,16 @@ private fun NewPaperDialogFrame(modifier: Modifier = Modifier) {
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        // Height-bounded by the stage: the fields scroll in the bounded
+        // slot while Save/Cancel stay pinned below.
+        val dialogScroll = remember { DemoScroll() }
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
             Text(
                 text = stringResource(R.string.new_paper),
                 style = MaterialTheme.typography.headlineSmall
             )
             Spacer(Modifier.height(16.dp))
+            Column(modifier = Modifier.weight(1f).viewport(dialogScroll)) {
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
@@ -986,13 +1164,12 @@ private fun NewPaperDialogFrame(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
+            // No line limits, as the real field: it grows from one line.
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.description)) },
-                minLines = 2,
-                maxLines = 2,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
@@ -1013,6 +1190,7 @@ private fun NewPaperDialogFrame(modifier: Modifier = Modifier) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            }
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {}) {
@@ -1027,123 +1205,3 @@ private fun NewPaperDialogFrame(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The real import screen, opened by the drawer's Import action once a file is
- * picked: the top bar, the paper-details form, the new-question count and the
- * import action (ImportScreen.kt:267-480). The real button label is built in
- * Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418) and
- * carries this count, so the scene's label retypes that shape as a plural.
- */
-@Composable
-private fun ImportScreenFrame(modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier.fillMaxSize()
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.import_questions),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.paper_details),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = stringResource(R.string.demo_library_home_paper_name),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.paper_title)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = "",
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.description_optional)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = "30",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.duration_min)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = "0.25",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.negative_marking)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = stringResource(R.string.demo_library_home_import_category),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.category_name_for_all_questions)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(12.dp))
-                // The new-question count the preview header reads.
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.import_preview_new_count,
-                        SAMPLE_QUESTIONS,
-                        SAMPLE_QUESTIONS
-                    ),
-                    style = MaterialTheme.typography.titleSmall
-                )
-
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.demo_library_home_import_button_label,
-                            SAMPLE_QUESTIONS,
-                            SAMPLE_QUESTIONS
-                        )
-                    )
-                }
-            }
-        }
-    }
-}

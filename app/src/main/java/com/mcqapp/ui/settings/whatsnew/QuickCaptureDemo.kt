@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +65,18 @@ private const val TARGET_FRONT = "quick-capture-front"
 private const val TARGET_BACK = "quick-capture-back"
 private const val TARGET_TAG = "quick-capture-tag"
 private const val TARGET_SAVE = "quick-capture-save"
+
+/**
+ * The two library papers' real counts. Their summary lines are built with
+ * the real card's terms (questions · minutes · negative), never an invented
+ * "categories" meta.
+ */
+private const val FIRST_QUESTIONS = 18
+private const val FIRST_MINUTES = 20
+private const val FIRST_NEGATIVE = 0.25
+private const val SECOND_QUESTIONS = 9
+private const val SECOND_MINUTES = 15
+private const val SECOND_NEGATIVE = 0.0
 
 /**
  * The quick-capture flow, played as a scene.
@@ -81,6 +95,10 @@ private const val TARGET_SAVE = "quick-capture-save"
 internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The library list and the dialog's field column: the regions that scroll
+    // on the real screens (the LazyColumn and the dialog's verticalScroll).
+    val listScroll = remember { DemoScroll() }
+    val dialogScroll = remember { DemoScroll() }
     var menuOpen by remember { mutableStateOf(false) }
     var dialogOpen by remember { mutableStateOf(false) }
     // Typing progress as fractions (0f..1f), not character counts: the script
@@ -103,6 +121,7 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
             backFraction = 1f
             tagFraction = 1f
             saved = true
+            listScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -114,6 +133,8 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
             tagFraction = 0f
             saved = false
             finger.hide()
+            listScroll.state.scrollTo(0)
+            dialogScroll.state.scrollTo(0)
             delay(900)
 
             // 1. On the Library screen, open the top-bar overflow menu.
@@ -128,6 +149,7 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             menuOpen = false
             dialogOpen = true
+            dialogScroll.state.scrollTo(0)
             delay(1000)
 
             // 3. Tap the front (question) field.
@@ -143,7 +165,11 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
             delay(700)
 
-            // 5. Tap the back (answer) field.
+            // 5. Tap the back (answer) field. Typing the front pushed it
+            // down the scrolling dialog, so scroll it back into view first.
+            finger.hide()
+            dialogScroll.scrollToTarget(targets, TARGET_BACK)
+            finger.show(targets.center(TARGET_BACK) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_BACK))
             finger.tap()
             delay(400)
@@ -155,7 +181,10 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
             delay(700)
 
-            // 7. Tap the tag field.
+            // 7. Tap the tag field, scrolling it into view first.
+            finger.hide()
+            dialogScroll.scrollToTarget(targets, TARGET_TAG)
+            finger.show(targets.center(TARGET_TAG) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_TAG))
             finger.tap()
             delay(350)
@@ -183,6 +212,7 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         LibraryFrame(
             saved = saved,
+            listScroll = listScroll,
             targets = targets,
             modifier = Modifier.fillMaxSize()
         )
@@ -206,12 +236,14 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
                 frontFraction = frontFraction,
                 backFraction = backFraction,
                 tagFraction = tagFraction,
+                dialogScroll = dialogScroll,
                 paperName = R.string.demo_quick_capture_paper_name,
                 targets = targets,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
+                    .fillMaxHeight(0.94f)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
 
@@ -222,6 +254,7 @@ internal fun QuickCaptureDemo(active: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun LibraryFrame(
     saved: Boolean,
+    listScroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -270,21 +303,29 @@ private fun LibraryFrame(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
+                // The real library list (LazyColumn, 16dp content padding,
+                // 88dp bottom padding for the FAB) as a scroll viewport.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .weight(1f)
+                        .viewport(listScroll)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickCapturePaperCard(
                         paperName = R.string.demo_quick_capture_paper_name,
-                        paperMeta = R.string.demo_quick_capture_paper_meta,
+                        questions = FIRST_QUESTIONS,
+                        minutes = FIRST_MINUTES,
+                        negative = FIRST_NEGATIVE,
                         due = 3,
                         fresh = 2
                     )
                     QuickCapturePaperCard(
                         paperName = R.string.demo_quick_capture_paper_name_2,
-                        paperMeta = R.string.demo_quick_capture_paper_meta_2,
+                        questions = SECOND_QUESTIONS,
+                        minutes = SECOND_MINUTES,
+                        negative = SECOND_NEGATIVE,
                         due = 1,
                         fresh = 0
                     )
@@ -337,7 +378,9 @@ private fun LibraryFrame(
 @Composable
 private fun QuickCapturePaperCard(
     @StringRes paperName: Int,
-    @StringRes paperMeta: Int,
+    questions: Int,
+    minutes: Int,
+    negative: Double,
     due: Int,
     fresh: Int
 ) {
@@ -358,8 +401,26 @@ private fun QuickCapturePaperCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
+                    // The real card's summary line (questions · minutes ·
+                    // negative, zero terms dropped), never a category meta.
                     Text(
-                        stringResource(paperMeta),
+                        text = buildString {
+                            append(
+                                pluralStringResource(
+                                    R.plurals.r2_lib_questions_count,
+                                    questions,
+                                    questions
+                                )
+                            )
+                            if (minutes > 0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_minutes, minutes))
+                            }
+                            if (negative > 0.0) {
+                                append(" • ")
+                                append(stringResource(R.string.r2_lib_negative, negative))
+                            }
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -464,6 +525,17 @@ private fun QuickCapturePaperCard(
                         contentDescription = stringResource(R.string.edit_paper)
                     )
                 }
+                // Every real card ends with the overflow that opens Move
+                // up/down/Delete.
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.of_more_actions)
+                    )
+                }
             }
         }
     }
@@ -515,6 +587,7 @@ private fun QuickCaptureDialogFrame(
     frontFraction: Float,
     backFraction: Float,
     tagFraction: Float,
+    dialogScroll: DemoScroll,
     @StringRes paperName: Int,
     targets: DemoTargets,
     modifier: Modifier = Modifier
@@ -528,13 +601,17 @@ private fun QuickCaptureDialogFrame(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        // Height-bounded like the real dialog: the fields scroll in the
+        // bounded text slot (QuickCaptureDialog.kt:94) while Cancel/Save
+        // stay pinned below.
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
             Text(
                 text = stringResource(R.string.of_quick_capture_title),
                 style = MaterialTheme.typography.headlineSmall
             )
             Spacer(Modifier.height(16.dp))
 
+            Column(modifier = Modifier.weight(1f).viewport(dialogScroll)) {
             OutlinedTextField(
                 value = fullFront.substring(0, (fullFront.length * frontFraction).toInt()),
                 onValueChange = {},
@@ -578,10 +655,12 @@ private fun QuickCaptureDialogFrame(
 
             Spacer(Modifier.height(8.dp))
 
+            // With no category selected the real field is the editable
+            // new-category name box (readOnly only once a category is
+            // chosen, QuickCaptureDialog.kt:172) — the demo's state.
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
-                readOnly = true,
                 label = { Text(stringResource(R.string.of_quick_capture_category)) },
                 trailingIcon = {
                     IconButton(onClick = {}, modifier = Modifier.size(48.dp)) {
@@ -608,6 +687,7 @@ private fun QuickCaptureDialogFrame(
                 singleLine = true
             )
 
+            }
             Spacer(Modifier.height(16.dp))
 
             Row(

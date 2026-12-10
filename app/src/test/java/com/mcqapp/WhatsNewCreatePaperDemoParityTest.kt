@@ -161,6 +161,88 @@ class WhatsNewCreatePaperDemoParityTest {
         )
     }
 
+    /**
+     * CP-1/CP-2/CP-6: the empty new paper's card must be a real card in a
+     * zero state — no "0 min" term, no compact Add icon, no invented
+     * highlight container. Each pin fails on the old scene.
+     */
+    @Test
+    fun theEmptyPaperCardDropsZeroTermsTheAddIconAndTheHighlight() {
+        val scene = source("CreatePaperDemo.kt")
+        // Zero duration/negative terms are dropped from the summary entirely,
+        // as the real card does (LibraryPaperCard.kt:115-123).
+        assertTrue(
+            "the minutes term must render only when minutes > 0",
+            scene.contains("if (minutes > 0) {")
+        )
+        assertTrue(
+            "the negative term must render only when negative > 0",
+            scene.contains("if (negative > 0.0) {")
+        )
+        // The compact Add icon exists only on a paper with questions.
+        assertTrue(
+            "the Add icon must be gated on questions > 0",
+            scene.contains("if (questions > 0) {")
+        )
+        // No invented highlight colour on the created card.
+        assertFalse(
+            "the created card must not use the invented secondaryContainer highlight",
+            scene.contains("secondaryContainer")
+        )
+        // The dialog's description field grows from one line; no forced two
+        // lines. (The paper card's own description text legitimately caps
+        // at the real card's two lines, so the pin reads the field alone.)
+        val dialogDescriptionField = scene
+            .substringAfter("label = { Text(stringResource(R.string.description)) }")
+            .substringBefore("Spacer(Modifier.height(8.dp))")
+        assertFalse(
+            "the dialog description field must not force two lines",
+            dialogDescriptionField.contains("minLines") ||
+                dialogDescriptionField.contains("maxLines")
+        )
+    }
+
+    /**
+     * CP-3/CP-4/CR-1/CR-2: the library list scrolls in a bounded viewport
+     * with the real 16dp padding and opens with the daily-goal gauge, and the
+     * existing paper is the canonical General Science spec.
+     */
+    @Test
+    fun theLibraryListScrollsWithGaugeAndCanonicalCounts() {
+        val scene = source("CreatePaperDemo.kt")
+        assertTrue(
+            "the library list must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(listScroll)")
+        )
+        assertTrue(
+            "the list must open with the daily-goal gauge",
+            scene.contains("DailyGoalIndicator(SAMPLE_GOAL_PROGRESS)")
+        )
+        assertTrue(
+            "the list must use the real 16dp horizontal padding",
+            scene.contains("start = 16.dp, end = 16.dp")
+        )
+        assertFalse(
+            "the list must not keep the old 12dp horizontal padding",
+            scene.contains(".padding(horizontal = 12.dp, vertical = 10.dp)")
+        )
+        assertTrue(
+            "the existing paper must be the canonical 120 / 30 / 0.25 spec",
+            scene.contains("private const val EXISTING_QUESTIONS = 120") &&
+                scene.contains("private const val EXISTING_MINUTES = 30") &&
+                scene.contains("private const val EXISTING_NEGATIVE = 0.25")
+        )
+        assertTrue(
+            "the existing card must show its description line",
+            scene.contains("R.string.demo_create_paper_existing_description")
+        )
+        // The dialog's fields scroll in a bounded slot with Save pinned.
+        assertTrue(
+            "the dialog fields must scroll in a bounded viewport",
+            scene.contains(".viewport(dialogScroll)")
+        )
+    }
+
     @Test
     fun theDemoStringsArePairedOneForOne() {
         val en = stringNames(res("values/strings_demo_create_paper.xml"))

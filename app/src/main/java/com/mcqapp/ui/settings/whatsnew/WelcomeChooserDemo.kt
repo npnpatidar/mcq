@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
@@ -70,9 +72,38 @@ private const val TARGET_IMPORT = "welcome-import"
 
 private enum class WelcomeOption { NONE, CREATE, IMPORT, SAMPLE }
 
-/** The bundled sample paper's real counts. */
-private const val SAMPLE_QUESTIONS = 10
-private const val SAMPLE_MINUTES = 30
+/**
+ * The bundled sample paper exactly as the asset ships it
+ * (`assets/sample_paper.json`): its stored title and description are shown
+ * as-is in both locales, so they are drawable constants here, never
+ * localized demo strings. 66 question entries, 20 minutes, -0.25 negative
+ * marking — the real card therefore reads "66 questions • 20 min •
+ * -0.25 neg" under its description line.
+ */
+private const val SAMPLE_PAPER_TITLE = "Sample Bank — English + हिन्दी"
+private const val SAMPLE_DESCRIPTION =
+    "A showcase bank: MathML formulas and chemical equations, tables and " +
+        "pictures in the question, the options and the explanation, single " +
+        "and multiple correct answers, English and Hindi, reading passages " +
+        "shared by a group of questions, flashcards with text, table, " +
+        "formula and picture backs, plus deliberate edge cases."
+private const val SAMPLE_QUESTIONS = 66
+private const val SAMPLE_MINUTES = 20
+private const val SAMPLE_NEGATIVE = 0.25
+
+/**
+ * A real card of the bundled sample (q-sci-1, the asset's first Science
+ * card): a four-option multi-correct question, drawn with its stored
+ * English text as-is in both locales, as the app draws stored content.
+ */
+private const val SAMPLE_STUDY_QUESTION =
+    "Which two statements about the states of matter are correct?"
+private const val SAMPLE_STUDY_OPTION_A = "A gas has a fixed volume but no fixed shape."
+private const val SAMPLE_STUDY_OPTION_B =
+    "A liquid keeps its volume but takes the shape of its container."
+private const val SAMPLE_STUDY_OPTION_C = "A solid has both a fixed shape and a fixed volume."
+private const val SAMPLE_STUDY_OPTION_D =
+    "All three states are compressible to the same degree."
 
 /**
  * The first-run welcome chooser, played as a scene a script loops through.
@@ -125,6 +156,7 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
             dialogVisible = true
             highlighted = WelcomeOption.NONE
             sampleLoaded = false
+            studyOpen = false
             finger.hide()
             delay(900)
 
@@ -144,13 +176,17 @@ internal fun WelcomeChooserDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.moveTo(targets.center(TARGET_SAMPLE))
             highlighted = WelcomeOption.SAMPLE
             finger.tap()
-            delay(1200)
+            delay(600)
 
             // 4. The chooser closes and the sample paper loads into the
-            // library, ready to study.
+            // library, ready to study. In real life the chooser is marked
+            // shown and the study route queued in the same step, so the
+            // card in the library is at most a flash before Study opens
+            // (LibraryViewModel.kt:1292-1296); the demo keeps only a short
+            // load beat here.
             dialogVisible = false
             sampleLoaded = true
-            delay(1600)
+            delay(500)
 
             // 5. The app then leaves the library and opens the first card
             // of the loaded sample in Study.
@@ -248,7 +284,7 @@ private fun LibraryFirstRunFrame(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         SamplePaperCard()
@@ -323,7 +359,7 @@ private fun SampleStudyFrame(modifier: Modifier = Modifier) {
                     )
                 }
                 Text(
-                    text = stringResource(R.string.demo_welcome_chooser_sample_name),
+                    text = SAMPLE_PAPER_TITLE,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -349,30 +385,99 @@ private fun SampleStudyFrame(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.done_for_now))
                 }
             }
-            HorizontalDivider()
-
-            // The first card of the sample, as Study opens it.
-            Card(
+            // The header's second, always-present row: the session tally and
+            // minutes beside the dwell clock (StudyScreen.kt:1244-1380). A
+            // just-opened sitting has reviewed nothing and banked no dwell,
+            // so both read zero with the clock running in its neutral band.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.reviewed_this_session, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.heightIn(min = 20.dp)
+                    )
+                    Text(
+                        text = pluralStringResource(R.plurals.session_elapsed_minutes, 0, 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Timer,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = com.mcqapp.domain.Dwell.format(0),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.r2_study_clock_state,
+                            stringResource(R.string.r2_study_pause),
+                            stringResource(R.string.r2_study_band_neutral)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            HorizontalDivider()
+
+            // The sample card, as Study opens it. The question body scrolls
+            // on the real screen (StudyBody's weight(1f) scroll column), so
+            // the card sits in a height-bounded scroll viewport here.
+            val studyScroll = remember { DemoScroll() }
+            Column(
+                modifier = Modifier
                     .weight(1f)
-                    .padding(12.dp),
+                    .viewport(studyScroll)
+                    .padding(12.dp)
+            ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
+                    // A never-studied sample card is pulled as NEW, so the
+                    // card carries its reason label (StudyScreen.kt:1431-1461).
                     Text(
-                        text = stringResource(R.string.demo_welcome_chooser_study_question),
+                        text = stringResource(R.string.new_question),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = SAMPLE_STUDY_QUESTION,
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(12.dp))
-                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_a)
+                    SampleStudyOptionRow(text = SAMPLE_STUDY_OPTION_A)
                     Spacer(Modifier.height(8.dp))
-                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_b)
+                    SampleStudyOptionRow(text = SAMPLE_STUDY_OPTION_B)
                     Spacer(Modifier.height(8.dp))
-                    SampleStudyOptionRow(textRes = R.string.demo_welcome_chooser_study_option_c)
+                    SampleStudyOptionRow(text = SAMPLE_STUDY_OPTION_C)
+                    Spacer(Modifier.height(8.dp))
+                    SampleStudyOptionRow(text = SAMPLE_STUDY_OPTION_D)
                 }
+            }
             }
 
             // The pre-reveal footer: the guess toggle and the Check action.
@@ -409,21 +514,26 @@ private fun SampleStudyFrame(modifier: Modifier = Modifier) {
     }
 }
 
-/** One study option row, drawn like Study's: the mark and bodyLarge text. */
+/**
+ * One study option row, drawn like Study's: the mark and bodyLarge text at
+ * a 48dp minimum height. The sample card is multi-correct, so its
+ * unselected mark is a square, not Study's single-choice circle
+ * (StudyScreen.kt:1486-1496).
+ */
 @Composable
-private fun SampleStudyOptionRow(textRes: Int) {
+private fun SampleStudyOptionRow(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OptionMark(mark = "○", color = MaterialTheme.colorScheme.onSurface)
+        OptionMark(mark = "▢", color = MaterialTheme.colorScheme.onSurface)
         Text(
-            text = stringResource(textRes),
+            text = text,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
@@ -445,10 +555,18 @@ private fun SamplePaperCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.demo_welcome_chooser_sample_name),
+                        text = SAMPLE_PAPER_TITLE,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // The sample's stored description line, shown as the
+                    // real card shows it (at most two lines).
+                    Text(
+                        text = SAMPLE_DESCRIPTION,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
@@ -463,6 +581,8 @@ private fun SamplePaperCard() {
                             )
                             append(" • ")
                             append(stringResource(R.string.r2_lib_minutes, SAMPLE_MINUTES))
+                            append(" • ")
+                            append(stringResource(R.string.r2_lib_negative, SAMPLE_NEGATIVE))
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

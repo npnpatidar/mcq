@@ -294,18 +294,25 @@ class WhatsNewLibraryHomeDemoParityTest {
             scene.indexOf("menuOpen = true") >
                 scene.indexOf("finger.moveTo(targets.center(TARGET_MENU))")
         )
-        // Tap Import in the drawer -> the import screen opens, and the drawer
-        // closes first, like the real drawer's Import action does. Read from
-        // the tap's own position: the final frame also closes the drawer, so
-        // the first match in the file is not the one this tap answers with.
+        // Tap Import in the drawer -> the real action launches the system
+        // file picker (LibraryScreen.kt:352), which no scene draws: the
+        // drawer closes, the finger hides for the picker beat, and no
+        // import screen (whose every value comes from the picked file) is
+        // invented from the library paper's counts. Read from the tap's own
+        // position: the final frame also closes the drawer, so the first
+        // match in the file is not the one this tap answers with.
         val importTap = scene.indexOf("finger.moveTo(targets.center(TARGET_IMPORT))")
         assertTrue(
             "the drawer Import tap must close the drawer first",
             scene.indexOf("menuOpen = false", importTap) > importTap
         )
         assertTrue(
-            "the drawer Import tap must open the import screen",
-            scene.indexOf("phase = LibraryHomePhase.IMPORT") > importTap
+            "the drawer Import tap must hide the finger for the picker beat",
+            scene.indexOf("finger.hide()", importTap) > importTap
+        )
+        assertFalse(
+            "no import-screen phase may answer the drawer Import tap",
+            scene.contains("LibraryHomePhase.IMPORT") || scene.contains("ImportScreenFrame")
         )
         // No tap stays a pure highlight any more: after every tap in the
         // script the next statement is the state change that draws the real
@@ -435,28 +442,147 @@ class WhatsNewLibraryHomeDemoParityTest {
         )
     }
 
+    /**
+     * LH-1/LH-2: the drawer Import tap launches the real file-picker step
+     * and nothing else. The old scene skipped the picker and landed on a
+     * prefilled import form whose every value (title "General Science",
+     * 30 minutes, 0.25, the library card's own 24-question count) was
+     * invented — on the real screen each comes from the picked file
+     * (ImportScreen.kt:316-355). The picker itself is system UI no scene
+     * draws, so the tap's beat hides the finger instead.
+     */
     @Test
-    fun theImportFrameDrawsTheRealImportScreen() {
+    fun theDrawerImportLaunchesThePickerStepOnly() {
         val scene = source("LibraryHomeDemo.kt")
-        // The import screen the drawer's Import action opens: its title, the
-        // paper-details form and the import action with the real count header.
         assertTrue(
-            "the import frame must use the real import title",
+            "the drawer must keep the real Import action label",
             scene.contains("R.string.import_questions")
         )
-        assertTrue(
-            "the import frame must use the real paper-details form",
-            scene.contains("R.string.paper_details") &&
-                scene.contains("R.string.paper_title") &&
-                scene.contains("R.string.category_name_for_all_questions")
+        assertFalse(
+            "no prefilled import form may be drawn from library counts",
+            scene.contains("ImportScreenFrame") ||
+                scene.contains("demo_library_home_import_button_label") ||
+                scene.contains("demo_library_home_import_category")
         )
-        assertTrue(
-            "the import frame must read the real new-question count",
+        assertFalse(
+            "the import preview header must not be borrowed for the form",
             scene.contains("R.plurals.import_preview_new_count")
         )
+        val en = File("src/main/res/values/strings_demo_library_home.xml").readText()
+        assertFalse(
+            "the invented import-form demo strings must be gone",
+            en.contains("demo_library_home_import_category") ||
+                en.contains("demo_library_home_import_button_label")
+        )
         assertTrue(
-            "the import action must carry the count like the real button does",
-            scene.contains("R.plurals.demo_library_home_import_button_label")
+            "the spoken description must disclose the unshown picker",
+            en.contains("system file picker (not shown)")
+        )
+    }
+
+    /**
+     * LH-3/LH-4/LH-5/LH-6/LH-7/LH-8/CR-1/CR-2: the home list and drawer
+     * scroll, the Study header carries its stats row, the Browse search
+     * toggle is its own button with bodyMedium options and the row action
+     * row, the drawer paper row is titleSmall at the default drawer width,
+     * the New-paper description grows from one line, and the paper card is
+     * the canonical demo-paper spec. Each pin fails on the old scene.
+     */
+    @Test
+    fun theHomeDrawerStudyAndBrowseFramesAreRealAndScrollable() {
+        val scene = source("LibraryHomeDemo.kt")
+        // LH-6/CR-2: the home list scrolls with the real 16dp padding, and
+        // the script scrolls to Study/Browse before tapping them.
+        assertTrue(
+            "the home list must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(homeScroll)")
+        )
+        assertTrue(
+            "the script must scroll to Study and Browse before tapping",
+            scene.contains("homeScroll.scrollToTarget(targets, TARGET_STUDY)") &&
+                scene.contains("homeScroll.scrollToTarget(targets, TARGET_BROWSE)")
+        )
+        assertTrue(
+            "the home list must use the real 16dp horizontal padding",
+            scene.contains("start = 16.dp") && scene.contains("end = 16.dp")
+        )
+        assertFalse(
+            "the home list must not keep the old 12dp horizontal padding",
+            scene.contains("start = 12.dp")
+        )
+        // CR-1: the canonical General Science spec, with its description
+        // line and conditional summary terms.
+        assertTrue(
+            "the paper must be the canonical 120 / 30 / 0.25 spec",
+            scene.contains("private const val SAMPLE_QUESTIONS = 120") &&
+                scene.contains("private const val SAMPLE_MINUTES = 30") &&
+                scene.contains("private const val SAMPLE_NEGATIVE = 0.25")
+        )
+        assertTrue(
+            "the card must show the canonical description line",
+            scene.contains("R.string.demo_library_home_paper_description")
+        )
+        assertTrue(
+            "the summary terms must be conditional, as the real card drops zeros",
+            scene.contains("if (minutes > 0) {") && scene.contains("SAMPLE_NEGATIVE > 0.0")
+        )
+        assertTrue(
+            "the summary must use the real negative term",
+            scene.contains("R.string.r2_lib_negative, SAMPLE_NEGATIVE")
+        )
+        // LH-7: the drawer width is Material3's default cap, not 280dp, and
+        // its list scrolls with Import pinned.
+        assertTrue(
+            "the drawer must use the default capped width",
+            scene.contains("widthIn(max = 360.dp)")
+        )
+        assertFalse(
+            "the drawer must not keep the fixed 280dp width",
+            scene.contains(".width(280.dp)")
+        )
+        assertTrue(
+            "the drawer list must scroll in a viewport",
+            scene.contains(".viewport(drawerScroll)")
+        )
+        // LH-3: the Study header's stats/clock row.
+        assertTrue(
+            "the Study frame must draw the stats/clock row",
+            scene.contains("R.string.reviewed_this_session") &&
+                scene.contains("R.plurals.session_elapsed_minutes") &&
+                scene.contains("R.string.r2_study_clock_state")
+        )
+        // LH-4: the filter toggle is a separate IconButton beside the field;
+        // no trailing icon carries it.
+        assertTrue(
+            "the filter toggle must be its own IconButton",
+            scene.contains("IconButton(onClick = {})")
+        )
+        assertFalse(
+            "the filter toggle must not live in the field's trailing slot",
+            scene.contains("trailingIcon")
+        )
+        // LH-5: options are bodyMedium and the row carries its action row.
+        assertTrue(
+            "browse options must use bodyMedium",
+            scene.contains("style = MaterialTheme.typography.bodyMedium")
+        )
+        assertTrue(
+            "the browse row must carry its bottom action row",
+            scene.contains("R.string.move_up") &&
+                scene.contains("R.string.browse_move_to_position") &&
+                scene.contains("R.string.browse_add_bookmark") &&
+                scene.contains("R.string.delete_question")
+        )
+        // LH-8: the New-paper description field has no forced two lines.
+        // (The paper card's description text legitimately caps at the real
+        // card's two lines, so the pin reads the dialog field alone.)
+        val dialogDescriptionField = scene
+            .substringAfter("label = { Text(stringResource(R.string.description)) }")
+            .substringBefore("Spacer(Modifier.height(8.dp))")
+        assertFalse(
+            "the dialog description field must not force two lines",
+            dialogDescriptionField.contains("minLines") ||
+                dialogDescriptionField.contains("maxLines")
         )
     }
 

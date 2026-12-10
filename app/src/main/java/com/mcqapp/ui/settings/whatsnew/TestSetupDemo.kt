@@ -47,12 +47,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.Dwell
+import com.mcqapp.domain.Marks
 import com.mcqapp.domain.TestPlan
 import com.mcqapp.domain.TestType
 import com.mcqapp.ui.common.testTypeLabelRes
 import com.mcqapp.ui.common.testTypeLabelText
 import com.mcqapp.ui.library.examConditionLines
 import com.mcqapp.ui.library.groupedTestTypes
+import com.mcqapp.ui.test.questionProgressLabel
 import kotlinx.coroutines.delay
 
 /** The Balanced type chip. */
@@ -74,7 +77,12 @@ private const val TARGET_START = "test-setup-start"
  */
 private enum class SetupPane { CHOICES, CONDITIONS, TEST }
 
-/** The pool the sample paper offers: 120 questions cap the selectable lengths. */
+/**
+ * The pool the sample paper offers: 120 questions cap the selectable lengths.
+ * This is the one canonical demo-paper spec every Library demo that draws the
+ * "General Science" paper agrees on (see LibraryHomeDemo): 120 questions,
+ * 30 minutes, -0.25 negative marking.
+ */
 private const val POOL_QUESTIONS = 120
 
 /** The demo paper's sample settings, so the conditions read as the real ones. */
@@ -82,7 +90,7 @@ private const val STRICT_MODE = false
 private const val AUTO_ADVANCE = false
 private const val PRACTICE_MODE = false
 private const val SHUFFLE_QUESTIONS = false
-private const val NEGATIVE_MARKING = 0.0
+private const val NEGATIVE_MARKING = 0.25
 
 /**
  * The test setup screen, played as a scene a script loops through.
@@ -108,9 +116,15 @@ private const val NEGATIVE_MARKING = 0.0
 internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The setup sheet's one scrolling column (TestSetupSheet.kt:768-774), played
+    // here as two states of the same scroll region.
+    val sheetScroll = remember { DemoScroll() }
 
-    // The type: true = Random, false = Balanced (the mode the learner picks).
-    var randomSelected by remember { mutableStateOf(true) }
+    // The selected test type itself, exactly as the real sheet tracks it
+    // (`selected = type == candidate`, TestSetupSheet.kt:799): exactly one
+    // chip is ever lit. A boolean "is Random" also lit Blueprint once Balanced
+    // was picked, which is a state the real sheet can never show.
+    var selectedType by remember { mutableStateOf(TestType.RANDOM) }
     // The chosen question count, always one of the sheet's selectable lengths.
     var count by remember { mutableIntStateOf(TestPlan.DEFAULT_LENGTH) }
     // The minutes value; null means "use suggested".
@@ -128,7 +142,7 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
             // The explanatory frame: the setup is ready to start (Balanced, 50
             // questions, the suggested 50 minutes) with the Start action
             // visible under the conditions.
-            randomSelected = false
+            selectedType = TestType.BALANCED
             count = 50
             minutesOverride = null
             pane = SetupPane.CONDITIONS
@@ -136,41 +150,59 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
         },
         script = {
             // Reset so every loop starts on the choices half of the sheet.
-            randomSelected = true
+            selectedType = TestType.RANDOM
             count = TestPlan.DEFAULT_LENGTH
             minutesOverride = null
             pane = SetupPane.CHOICES
             finger.hide()
+            sheetScroll.state.scrollTo(0)
             delay(900)
 
             // 1. Pick the Balanced test type (mode).
             finger.show(targets.center(TARGET_TYPE_BALANCED) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_TYPE_BALANCED))
             finger.tap()
-            randomSelected = false
+            selectedType = TestType.BALANCED
             delay(900)
 
-            // 2. Pick 50 questions from the sheet's own length presets.
+            // 2. Pick 50 questions from the sheet's own length presets. The
+            // presets sit below the fold of the scrolling sheet, so scroll
+            // first and only then re-read the chip's centre.
+            finger.hide()
+            sheetScroll.scrollToTarget(targets, TARGET_COUNT_PRESET)
+            finger.show(targets.center(TARGET_COUNT_PRESET) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_COUNT_PRESET))
             finger.tap()
             count = 50
             minutesOverride = null
             delay(900)
 
-            // 3. Adjust the time.
+            // 3. Adjust the time, typing the digits one at a time into the
+            // editable minutes field, as the real field is typed.
+            finger.hide()
+            sheetScroll.scrollToTarget(targets, TARGET_MINUTES)
+            finger.show(targets.center(TARGET_MINUTES) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_MINUTES))
             finger.tap()
+            delay(400)
+            minutesOverride = "2"
+            delay(350)
             minutesOverride = "25"
             delay(900)
 
             // 4. The sheet's second half: the preview sentence and the exam
-            // conditions the run will use.
+            // conditions the run will use. The real sheet is one scroll column,
+            // so the second half starts at its top.
             finger.hide()
             pane = SetupPane.CONDITIONS
+            sheetScroll.state.scrollTo(0)
             delay(1200)
 
             // 5. Tap Start: the run begins on the test screen, with its real
             // top bar, the first question and its bottom row.
+            finger.hide()
+            sheetScroll.scrollToTarget(targets, TARGET_START)
+            finger.show(targets.center(TARGET_START) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_START))
             finger.tap()
             delay(250)
@@ -184,7 +216,8 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         SetupScreen(
             pane = pane,
-            randomSelected = randomSelected,
+            selectedType = selectedType,
+            sheetScroll = sheetScroll,
             count = count,
             minutesValue = minutesValue,
             suggestedMinutes = suggestedMinutes,
@@ -202,7 +235,8 @@ internal fun TestSetupDemo(active: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun SetupScreen(
     pane: SetupPane,
-    randomSelected: Boolean,
+    selectedType: TestType,
+    sheetScroll: DemoScroll,
     count: Int,
     minutesValue: String,
     suggestedMinutes: Int,
@@ -223,7 +257,9 @@ private fun SetupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                // The real sheet's own 24dp horizontal padding
+                // (TestSetupSheet.kt:772).
+                .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
             // The sheet's own header: the title in the real titleMedium style,
             // with the paper under it. The real sheet is a ModalBottomSheet
@@ -247,8 +283,12 @@ private fun SetupScreen(
             }
 
             when (pane) {
-                // The choices half of the sheet: type, length, time.
-                SetupPane.CHOICES -> {
+                // The choices half of the sheet: type, length, time. The real
+                // sheet is one verticalScroll column, so this half scrolls in
+                // a height-bounded viewport instead of being scaled down.
+                SetupPane.CHOICES -> Column(
+                    modifier = Modifier.weight(1f).viewport(sheetScroll)
+                ) {
                     // --- type ---
                     Text(
                         stringResource(R.string.test_setup_type),
@@ -268,7 +308,7 @@ private fun SetupScreen(
                     ) {
                         groupedTestTypes().mocks.forEach { candidate ->
                             FilterChip(
-                                selected = randomSelected == (candidate == TestType.RANDOM),
+                                selected = selectedType == candidate,
                                 onClick = {},
                                 label = { Text(stringResource(testTypeLabelRes(candidate))) },
                                 modifier = if (candidate == TestType.BALANCED) {
@@ -287,21 +327,27 @@ private fun SetupScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            stringResource(R.string.test_ux_practice_more),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        // The real toggle that expands the practice chips
+                        // (TestSetupSheet.kt:817-824); the script never taps
+                        // it, so the practice row stays empty on entry.
+                        TextButton(onClick = {}) {
+                            Text(stringResource(R.string.test_ux_practice_more))
+                        }
                     }
                     // The practice chips stay hidden until the row is expanded
                     // or one of them is the selected type, so the row is empty
                     // on entry — the real sheet shows no chip here.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     }
+                    // The selected type's own help line, as the real sheet
+                    // resolves it per type (TestSetupSheet.kt:845-864).
                     Text(
                         stringResource(
-                            if (randomSelected) R.string.test_setup_type_random_help
-                            else R.string.test_setup_type_balanced_help
+                            when (selectedType) {
+                                TestType.BALANCED -> R.string.test_setup_type_balanced_help
+                                TestType.BLUEPRINT -> R.string.test_setup_type_blueprint_help
+                                else -> R.string.test_setup_type_random_help
+                            }
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -398,12 +444,15 @@ private fun SetupScreen(
                 }
 
                 // The second half of the sheet: what the run will be, how it
-                // will be run, and the two actions.
-                SetupPane.CONDITIONS -> {
+                // will be run, and the two actions. The same scrolling column
+                // as the choices half, scrolled back to its top.
+                SetupPane.CONDITIONS -> Column(
+                    modifier = Modifier.weight(1f).viewport(sheetScroll)
+                ) {
                     // --- preview ---
                     Text(
                         buildString {
-                            append(testTypeLabelText(if (randomSelected) TestType.RANDOM else TestType.BALANCED))
+                            append(testTypeLabelText(selectedType))
                             append(" · ")
                             append(pluralStringResource(R.plurals.test_setup_count_label, count, count))
                             append(" · ")
@@ -470,10 +519,10 @@ private fun SetupScreen(
                 // screen. A faithful slice of the shipped screen — its top
                 // bar with Save & exit, the countdown and the flag and
                 // bookmark toggles, the question header, the first question
-                // with its options, and the bottom row with the position and
-                // the Next action (TestSessionScreen.kt:446-546, 817-880,
-                // 1030-1067).
-                SetupPane.TEST -> TestRunFrame(count)
+                // with its options, and the bottom row with the answered
+                // count and the Next action (TestSessionScreen.kt:446-546,
+                // 817-880, 1030-1067).
+                SetupPane.TEST -> TestRunFrame(count, minutesForStart)
             }
         }
     }
@@ -486,7 +535,10 @@ private fun SetupScreen(
  * copy, controls and icons are its own.
  */
 @Composable
-private fun TestRunFrame(count: Int, modifier: Modifier = Modifier) {
+private fun TestRunFrame(count: Int, minutes: Int, modifier: Modifier = Modifier) {
+    // The question body scrolls on the real screen; the bottom row is fixed
+    // below the scroll (TestSessionScreen.kt:806-813, 1006-1067).
+    val testScroll = remember { DemoScroll() }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxSize()
@@ -535,7 +587,9 @@ private fun TestRunFrame(count: Int, modifier: Modifier = Modifier) {
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.l_02d_02d).format(50, 0))
+                    // The run's clock is the setup's minutes (setup.minutes()),
+                    // here the 25 the script typed: 25:00, not a hardcoded 50.
+                    Text(stringResource(R.string.l_02d_02d).format(minutes, 0))
                 }
                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
@@ -554,27 +608,40 @@ private fun TestRunFrame(count: Int, modifier: Modifier = Modifier) {
             }
             HorizontalDivider()
 
+            // The scrolling question body: the question header and the card
+            // scroll together, as on the real screen.
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .weight(1f)
+                    .viewport(testScroll)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // The question header: which question this is and how many
-                // the run holds.
+                // The question header: progress · marks · dwell time here,
+                // composed with the real screen's own label helper
+                // (TestSessionScreen.kt:1334-1372). A just-opened card has
+                // banked no dwell yet, so the clock reads 0:00.
+                val demoMarks = 1.0
                 TextButton(
                     onClick = {},
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.question_progress_text, 1, count))
+                    Text(
+                        questionProgressLabel(
+                            question = stringResource(R.string.question_progress_text, 1, count),
+                            marks = stringResource(
+                                if (demoMarks == 1.0) R.string.marks_one else R.string.marks_many,
+                                Marks.format(demoMarks)
+                            ),
+                            here = stringResource(R.string.dwell_here, Dwell.format(0))
+                        )
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
 
                 // The first question, as the test card draws it: the stem
                 // and the option rows, all unanswered.
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
@@ -594,29 +661,30 @@ private fun TestRunFrame(count: Int, modifier: Modifier = Modifier) {
                     }
                 }
 
-                // The real bottom row: the answered count, the position, and
-                // the actions. Previous stays disabled on the first question,
-                // exactly as the real screen does.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(onClick = {}, enabled = false) {
-                        Text(stringResource(R.string.previous))
-                    }
-                    TextButton(onClick = {}) {
-                        Text(stringResource(R.string.answered_progress_text, 0, count))
-                    }
-                    Text(
-                        stringResource(R.string.position_progress_text, 1, count),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Button(onClick = {}) {
-                        Text(stringResource(R.string.next))
-                    }
+            }
+
+            // The real bottom row, fixed below the scroll: Previous, the
+            // answered-progress button, and Next. The middle slot is
+            // exclusive on the real screen (TestSessionScreen.kt:1022-1050):
+            // this run is non-strict, so it shows the answered-progress
+            // button only — the position text belongs to the strict and
+            // jump branches and can never appear beside it. Previous stays
+            // disabled on the first question, exactly as the real screen does.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(onClick = {}, enabled = false) {
+                    Text(stringResource(R.string.previous))
+                }
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.answered_progress_text, 0, count))
+                }
+                Button(onClick = {}) {
+                    Text(stringResource(R.string.next))
                 }
             }
         }

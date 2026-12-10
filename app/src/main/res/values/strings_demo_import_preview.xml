@@ -10,17 +10,15 @@
     <string name="demo_import_preview_title">Check a file before you import it</string>
 
     <!-- Plain-language copy for the import preview and report. -->
-    <string name="demo_import_preview_body">Start from the Library and open Import from the menu. Pick a file and you will see a preview before anything is added. The preview shows the paper details, counts, and badges such as new, duplicate, or flashcard, so you know what will happen. If the file is a large bank, the preview shows the first rows but the full file is imported. After you tap Import, a report shows what was added or skipped, with actions to study or test the new paper.</string>
+    <string name="demo_import_preview_body">Start from the Library and open Import from the menu. Pick a file and you will see a preview before anything is added. The preview shows the paper details, counts, and badges such as duplicate or flashcard, so you know what will happen. If the file is a large bank, the preview shows the first rows but the full file is imported. After you tap Import, a report shows what was added or skipped, with actions to study or test the new paper.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_import_preview_demo_description">Live demo: from the Library screen the menu opens, Import is tapped, and a file preview screen appears. The paper details come first, then the previewed rows with their question counts and badges. The finger taps Import and a completion report appears with its follow-up actions.</string>
+    <string name="demo_import_preview_demo_description">Live demo: from the Library screen the menu opens, Import is tapped, and the system file picker opens but is not shown. A file preview screen then appears for a large bank of 240 questions. The paper details come first, then the previewed rows with their question counts and badges. The finger taps Import and a completion report appears with its follow-up actions.</string>
 
     <!-- Sample papers shown on the Library screen. -->
     <string name="demo_import_preview_library_paper_name">General Science</string>
-    <string name="demo_import_preview_library_paper_meta">20 questions · 2 categories</string>
     <string name="demo_import_preview_library_paper_name_two">History basics</string>
-    <string name="demo_import_preview_library_paper_meta_two">15 questions · 1 category</string>
 
     <!-- Sample paper details shown in the preview. -->
     <string name="demo_import_preview_paper_name">Sample Bank</string>
@@ -29,25 +27,26 @@
 
     <!-- Sample questions shown in the preview rows. -->
     <string name="demo_import_preview_question_new">The diagram shows one molecule of water. How many atoms does it contain?</string>
-    <string name="demo_import_preview_option_new_a">3</string>
+    <!-- The sample asset's own water-molecule options, in its own order. -->
+    <string name="demo_import_preview_option_new_a">1</string>
     <string name="demo_import_preview_option_new_b">2</string>
-    <string name="demo_import_preview_option_new_c">4</string>
-    <string name="demo_import_preview_option_new_d">1</string>
+    <string name="demo_import_preview_option_new_c">3</string>
+    <string name="demo_import_preview_option_new_d">6</string>
     <string name="demo_import_preview_question_duplicate">What is the SI unit of force, and what is its symbol?</string>
     <string name="demo_import_preview_option_duplicate_a">Newton (N)</string>
     <string name="demo_import_preview_option_duplicate_b">Joule (J)</string>
     <string name="demo_import_preview_option_duplicate_c">Pascal (Pa)</string>
     <string name="demo_import_preview_option_duplicate_d">Watt (W)</string>
 
+    <!-- The back of the preview's flashcard duplicate row: its answer. -->
+    <string name="demo_import_preview_flashcard_back">Newton (N)</string>
+
     <!-- The Import button label shown in the scene. The real button's label is
-         built in Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418)
-         and carries the new-question count — "Import N new questions" — so this
-         demo string retypes that same shape. It is a plural because the real copy
-         has no string resource here: one new question reads "Import 1 new
-         question", never "Import 1 new questions". -->
-    <plurals name="demo_import_preview_button_label">
-        <item quantity="one">Import %1$d new question</item>
-        <item quantity="other">Import %1$d new questions</item>
-    </plurals>
+         built in Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418);
+         for this truncated large bank it reads "Import ${totalQuestionCount}
+         questions" — here "Import 240 questions" — so this demo string
+         retypes that same shape with no plural distinction, as the real
+         label has none. -->
+    <string name="demo_import_preview_button_label">Import %1$d questions</string>
     <string name="demo_import_preview_button_importing">Importing…</string>
 </resources>

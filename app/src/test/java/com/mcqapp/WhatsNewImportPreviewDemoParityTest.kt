@@ -77,56 +77,55 @@ class WhatsNewImportPreviewDemoParityTest {
         assertTrue("the scene must show the DUPLICATE badge", scene.contains("R.string.r2_import_badge_duplicate"))
     }
 
+    /**
+     * IP-1: one consistent truncated-bank state. The notice (20 of 240), the
+     * button ("Import 240 questions", the real truncated label shape from
+     * ImportViewModel.kt:414) and the report counts all describe the same
+     * file. The old scene combined the 240 notice with an "Import 1 new
+     * question" button, a combination the real screen can never show.
+     */
     @Test
-    fun theImportButtonLabelCarriesTheRealShapeAndACorrectPlural() {
+    fun theImportButtonLabelMatchesTheTruncatedBankNotice() {
         val scene = source()
-        // The real button's label is built in Kotlin (ImportViewModel.importButton(),
-        // ImportViewModel.kt:412-418) and carries the new-question count —
-        // "Import N new questions" — so the demo retypes that shape. It has no
-        // string resource to borrow, and the retyped copy once read "Import 1 new
-        // questions", which is wrong at one. The scene therefore draws it as a
-        // plural keyed on the previewed count.
         assertTrue(
-            "the button label must be the real count-inclusive shape",
-            scene.contains("R.plurals.demo_import_preview_button_label")
+            "the button label must be the real truncated shape with the total count",
+            scene.contains("R.string.demo_import_preview_button_label") &&
+                scene.contains("TOTAL_QUESTIONS")
         )
         assertFalse(
-            "the button label must not be a flat string",
-            scene.contains("R.string.demo_import_preview_button_label")
+            "the old new-question-count button label must not return",
+            scene.contains("R.plurals.demo_import_preview_button_label")
         )
-        // One call site per pane, each passing the previewed count twice
-        // (quantity, then the format argument).
-        val calls = Regex(
-            "pluralStringResource\\(\\s*R\\.plurals\\.demo_import_preview_button_label,\\s*" +
-                "PREVIEW_NEW_QUESTIONS,\\s*PREVIEW_NEW_QUESTIONS\\s*\\)"
-        ).findAll(scene).count()
-        assertEquals("both panes must offer the Import button", 2, calls)
-        // The count is the same one the pane's own new-count header shows.
-        assertTrue(
-            "the scene must declare the previewed new-question count",
-            scene.contains("private const val PREVIEW_NEW_QUESTIONS = 1")
-        )
-        // The plural must be correct at one and at more than one, in both
-        // locales: "Import 1 new question" and "Import N new questions".
-        val en = pluralBodies("src/main/res/values/strings_demo_import_preview.xml")
-        val hi = pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml")
-        val enBody = en.getValue("demo_import_preview_button_label")
-        val hiBody = hi.getValue("demo_import_preview_button_label")
-        assertTrue(
-            "the one form must read: Import 1 new question",
-            enBody.contains("quantity=\"one\">Import %1\$d new question<")
+        assertEquals(
+            "the one pinned Import button must draw the label once",
+            1,
+            Regex("""R\.string\.demo_import_preview_button_label,\s*TOTAL_QUESTIONS""")
+                .findAll(scene).count()
         )
         assertTrue(
-            "the other form must carry the count format argument",
-            enBody.contains("quantity=\"other\">Import %1\$d new questions<")
+            "the scene must declare the one consistent bank state",
+            scene.contains("private const val TOTAL_QUESTIONS = 240") &&
+                scene.contains("private const val PREVIEWED_QUESTIONS = 20") &&
+                scene.contains("private const val PREVIEW_NEW_QUESTIONS = 19")
         )
         assertTrue(
-            "the Hindi one form must read: 1 नया प्रश्न इम्पोर्ट करें",
-            hiBody.contains("quantity=\"one\">%1\$d नया प्रश्न इम्पोर्ट करें<")
+            "the notice must be drawn with the same previewed/total counts",
+            scene.contains("PREVIEWED_QUESTIONS") && scene.contains("TOTAL_QUESTIONS")
+        )
+        val en = File("src/main/res/values/strings_demo_import_preview.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_import_preview_hi.xml").readText()
+        assertTrue(
+            "the English label must read: Import %1\$d questions",
+            en.contains(">Import %1\$d questions<")
         )
         assertTrue(
-            "the Hindi other form must carry the count format argument",
-            hiBody.contains("quantity=\"other\">%1\$d नए प्रश्न इम्पोर्ट करें<")
+            "the Hindi label must carry the count format argument",
+            hi.contains(">%1\$d प्रश्न इम्पोर्ट करें<")
+        )
+        assertTrue(
+            "neither locale may keep the old plural button label",
+            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").isEmpty() &&
+                pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").isEmpty()
         )
     }
 
@@ -150,11 +149,18 @@ class WhatsNewImportPreviewDemoParityTest {
             "the script must play the rows pane after the form",
             scene.contains("pane = PreviewPane.ROWS")
         )
-        // Each pane draws its own Import action, so the button the finger taps
-        // is always inside the state that is on screen.
+        // The real screen pins one Import button below its list; the demo
+        // does the same, so the button the finger taps is always on screen
+        // whichever pane is showing.
+        assertEquals(
+            "one pinned Import action must serve both panes",
+            1,
+            """demoTarget\(targets, TARGET_IMPORT\)""".toRegex().findAll(scene).count()
+        )
+        // Each pane scrolls in its own height-bounded viewport (IP-8).
         assertTrue(
-            "both panes must offer the Import action",
-            """demoTarget\(targets, TARGET_IMPORT\)""".toRegex().findAll(scene).count() == 2
+            "both panes must scroll in DemoScroll viewports",
+            scene.contains(".viewport(formScroll)") && scene.contains(".viewport(rowsScroll)")
         )
     }
 
@@ -293,9 +299,7 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_body",
             "demo_import_preview_demo_description",
             "demo_import_preview_library_paper_name",
-            "demo_import_preview_library_paper_meta",
             "demo_import_preview_library_paper_name_two",
-            "demo_import_preview_library_paper_meta_two",
             "demo_import_preview_paper_name",
             "demo_import_preview_description",
             "demo_import_preview_category_name",
@@ -309,33 +313,144 @@ class WhatsNewImportPreviewDemoParityTest {
             "demo_import_preview_option_duplicate_b",
             "demo_import_preview_option_duplicate_c",
             "demo_import_preview_option_duplicate_d",
+            "demo_import_preview_flashcard_back",
+            "demo_import_preview_button_label",
             "demo_import_preview_button_importing"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)
-        // The button label is a plural, so its key parity is checked on the
-        // plural key set: one entry per locale, same name, one and other in
-        // both (pinned by theImportButtonLabelCarriesTheRealShapeAndACorrectPlural
-        // and by the shared everyPluralASceneShowsCarriesOneAndOtherInBothLocales).
-        assertEquals(
-            "English demo plurals must match the expected key set",
-            setOf("demo_import_preview_button_label"),
-            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").keys
+        // The truncated button label has no plural distinction (the real
+        // Kotlin-built label has none either), so neither locale may waste
+        // a plurals entry on it — pinned by
+        // theImportButtonLabelMatchesTheTruncatedBankNotice.
+        assertTrue(
+            "neither locale may declare demo plurals for the truncated label",
+            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").isEmpty() &&
+                pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").isEmpty()
         )
-        assertEquals(
-            "Hindi demo plurals must mirror the English keys one-for-one",
-            pluralBodies("src/main/res/values/strings_demo_import_preview.xml").keys,
-            pluralBodies("src/main/res/values-hi/strings_demo_import_preview_hi.xml").keys
-        )
-        // No unused demo string may remain: the removed flat label is gone in
-        // both locales.
+        // The invented category-count meta strings are gone in both locales
+        // (IP-7): card summaries are built from the real terms instead.
         assertFalse(
-            "en must not declare the removed flat button label",
-            en.contains("demo_import_preview_button_label")
+            "en must not declare the invented library paper metas",
+            en.contains("demo_import_preview_library_paper_meta") ||
+                en.contains("demo_import_preview_library_paper_meta_two")
         )
         assertFalse(
-            "hi must not declare the removed flat button label",
-            hi.contains("demo_import_preview_button_label")
+            "hi must not declare the invented library paper metas",
+            hi.contains("demo_import_preview_library_paper_meta") ||
+                hi.contains("demo_import_preview_library_paper_meta_two")
+        )
+    }
+
+    /**
+     * IP-2/IP-3/IP-4/IP-5/IP-6/IP-7/IP-9/IP-10/IP-11: the duplicate row is a
+     * true flashcard, the report counts and layout are the real dialog's,
+     * the picker beat is played, the entry cards use the real summary, the
+     * form fields keep their dropdowns and multiline description, the row
+     * label and tick match the real row, and the importing state shows its
+     * spinner and progress. Each pin fails on the old scene.
+     */
+    @Test
+    fun thePreviewRowsReportAndImportingStateAreConsistent() {
+        val scene = source()
+        // The FLASHCARD badge rides only on a zero-option row, whose back is
+        // drawn as its answer.
+        assertTrue(
+            "the duplicate row must be a zero-option flashcard",
+            scene.contains("options = emptyList()") &&
+                scene.contains("R.string.demo_import_preview_flashcard_back") &&
+                scene.contains("R.string.r2_import_answer_label")
+        )
+        // New rows carry no badge (IP-3's invented "new" badge stays gone).
+        assertTrue(
+            "the new row must carry no badges",
+            scene.contains("badges = emptyList()")
+        )
+        val body = File("src/main/res/values/strings_demo_import_preview.xml").readText()
+        assertFalse(
+            "the card copy must not invent a new badge",
+            body.contains("badges such as new")
+        )
+        // The report: whole-import counts led by the new-papers line, in a
+        // bounded scrolling slot under a headlineSmall title, with centred
+        // wrap-content actions and a centred OK.
+        assertTrue(
+            "the report must lead with the new-papers line",
+            scene.contains("R.plurals.followup_import_new_papers") &&
+                scene.contains("REPORT_NEW_PAPERS") &&
+                scene.contains("REPORT_NEW_QUESTIONS") &&
+                scene.contains("REPORT_DUPLICATE_QUESTIONS")
+        )
+        assertTrue(
+            "the report title must use headlineSmall",
+            scene.contains("style = MaterialTheme.typography.headlineSmall")
+        )
+        assertTrue(
+            "the report slot must be a bounded scrolling viewport",
+            scene.contains(".viewport(reportScroll)")
+        )
+        assertTrue(
+            "the report actions and OK must be centred, not full-width/end-aligned",
+            scene.contains("horizontalAlignment = Alignment.CenterHorizontally") &&
+                scene.contains("Modifier.align(Alignment.CenterHorizontally)")
+        )
+        assertFalse(
+            "the follow-up actions must not be full-width buttons",
+            scene.contains("TextButton(onClick = {}, modifier = Modifier.fillMaxWidth()) {\n                            Text(stringResource(actionRes))")
+        )
+        // The picker beat: after the drawer Import tap the finger hides
+        // before the preview opens.
+        val drawerTap = scene.indexOf("finger.moveTo(targets.center(TARGET_IMPORT_DRAWER))")
+        val pickerHide = scene.indexOf("finger.hide()", drawerTap)
+        val previewOpen = scene.indexOf("showPreview = true", drawerTap)
+        assertTrue(
+            "the drawer Import tap must hide the finger for the picker beat",
+            drawerTap > 0 && pickerHide > drawerTap && previewOpen > pickerHide
+        )
+        // Entry cards use the real summary terms, never a categories meta.
+        assertTrue(
+            "the entry cards must build the real summary line",
+            scene.contains("R.plurals.r2_lib_questions_count") &&
+                scene.contains("R.string.r2_lib_minutes, minutes") &&
+                scene.contains("R.string.r2_lib_negative, negative")
+        )
+        // Suggestion fields keep their dropdown trailing icons (title and
+        // category), and the description field is multi-line.
+        assertTrue(
+            "both suggestion fields must draw the dropdown trailing icon",
+            Regex("""Icons\.Default\.ArrowDropDown""").findAll(scene).count() >= 2
+        )
+        val descriptionHead = scene.substringAfter("R.string.description_optional")
+            .substringBefore("Spacer(Modifier.height(8.dp))")
+        assertFalse(
+            "the description field must not be singleLine",
+            descriptionHead.contains("singleLine = true")
+        )
+        // Row label lines and the correct tick match the real row.
+        assertTrue(
+            "the row label must allow three lines",
+            scene.contains("maxLines = 3")
+        )
+        assertFalse(
+            "the row label must not keep the old two-line cap",
+            scene.contains("maxLines = 2")
+        )
+        assertTrue(
+            "the correct tick must use the real verdict colour",
+            scene.contains("verdictColors().correctBorder")
+        )
+        // The importing state: in-button spinner plus progress bar and count.
+        assertTrue(
+            "the importing state must show its spinner and progress",
+            scene.contains("CircularProgressIndicator(") &&
+                scene.contains("LinearProgressIndicator(") &&
+                scene.contains("R.string.import_importing_progress")
+        )
+        // The library entry list scrolls with the real 16dp padding.
+        assertTrue(
+            "the library entry must scroll with 16dp padding",
+            scene.contains(".viewport(libraryScroll)") &&
+                scene.contains("start = 16.dp, end = 16.dp")
         )
     }
 }

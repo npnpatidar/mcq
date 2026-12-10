@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,8 +61,12 @@ import kotlinx.coroutines.delay
 /** The Export action on the paper card. */
 private const val TARGET_EXPORT = "export"
 
-/** The sample paper's real counts, for the card the export starts from. */
-private const val QUESTIONS = 24
+/**
+ * The sample paper's real counts, for the card the export starts from: the
+ * one canonical demo-paper spec every Library demo that draws the "General
+ * Science" paper agrees on (see LibraryHomeDemo).
+ */
+private const val QUESTIONS = 120
 private const val MINUTES = 30
 private const val NEGATIVE = 0.25
 
@@ -79,13 +84,16 @@ private const val TARGET_FORMAT_HTML = "format-html-quiz"
  * The export-paper feature, played as a scene a script loops through.
  *
  * From the main Library screen, a learner taps Export on a paper and picks a
- * format in the in-app chooser. The chooser shows each format's note
- * (including the content-only caveat where it applies) so the learner knows
- * what the export includes. A whole paper can be exported, or a selection of
- * its categories. This scene shows the whole-paper flow up to the choice: the
+ * format in the in-app chooser. The chooser shows all eight formats in their
+ * real order in a scrolling list (LibraryScreen.kt:955-958: the eight plus
+ * their caveats do not fit on a phone), each format's note — including the
+ * content-only caveat where it applies, in full — so the learner knows what
+ * the export includes. A whole paper can be exported, or a selection of its
+ * categories. This scene shows the whole-paper flow up to the choice: the
  * full Library screen with a paper card, tap Export, the format picker opens,
  * and a format is chosen. Saving runs from the real system picker, which this
- * scene never shows.
+ * scene never shows; the sharing-in-progress state (spinner row, disabled
+ * actions) is a disclosed slice this scene does not draw.
  *
  * The scene uses the same strings and format metadata the real export dialog
  * uses, drawn with the app's theme tokens so it reads in light and dark, at
@@ -98,43 +106,56 @@ private const val TARGET_FORMAT_HTML = "format-html-quiz"
 internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The library list and the chooser's format column: the two regions that
+    // scroll on the real screens.
+    val libraryScroll = remember { DemoScroll() }
+    val formatScroll = remember { DemoScroll() }
     var dialogOpen by remember { mutableStateOf(false) }
     var selectedFormat by remember { mutableStateOf(ExportFormat.JSON_INLINE) }
 
-    // A small, representative set: one format with a content-only caveat and
-    // two without, so the chooser reads like the real one without crowding the
-    // phone screen.
-    val formats = remember {
-        listOf(ExportFormat.JSON_INLINE, ExportFormat.HTML_QUIZ, ExportFormat.PDF)
-    }
+    // All eight real formats, in the real enum's order (ExportFormat.kt:29-96).
+    // The chooser's column scrolls, exactly as the real dialog's does.
+    val formats = remember { ExportFormat.entries.toList() }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: the chooser open with a chosen format and
-            // the Save/Share actions visible.
+            // the Save/Share actions visible, scrolled to the chosen row.
             dialogOpen = true
             selectedFormat = ExportFormat.PDF
+            delay(400)
+            formatScroll.scrollToTarget(targets, TARGET_FORMAT)
             finger.hide()
         },
         script = {
             dialogOpen = false
             selectedFormat = ExportFormat.JSON_INLINE
             finger.hide()
+            libraryScroll.state.scrollTo(0)
+            formatScroll.state.scrollTo(0)
             delay(700)
             // 1. On the Library screen, move to Export on the paper card.
+            libraryScroll.scrollToTarget(targets, TARGET_EXPORT)
             finger.show(targets.center(TARGET_EXPORT) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_EXPORT))
             finger.tap()
             // 2. The format picker opens.
             dialogOpen = true
             delay(900)
-            // 3. Pick a format to see its note.
+            // 3. Pick a format to see its note. The formats scroll, so scroll
+            // the row into view before re-reading its centre.
+            finger.hide()
+            formatScroll.scrollToTarget(targets, TARGET_FORMAT_HTML)
+            finger.show(targets.center(TARGET_FORMAT_HTML) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_FORMAT_HTML))
             finger.tap()
             selectedFormat = ExportFormat.HTML_QUIZ
             delay(900)
             // 4. Choose PDF.
+            finger.hide()
+            formatScroll.scrollToTarget(targets, TARGET_FORMAT)
+            finger.show(targets.center(TARGET_FORMAT) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_FORMAT))
             finger.tap()
             selectedFormat = ExportFormat.PDF
@@ -152,7 +173,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(64.dp)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -181,11 +202,19 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
             HorizontalDivider()
 
+            // The real library list is a LazyColumn with 16dp content
+            // padding; the card sits in its scroll viewport.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(libraryScroll)
+            ) {
             // Paper card, modelled on the real library card.
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
@@ -319,7 +348,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            }
 
             // Decorative FAB, like the Library's "New paper" action.
             Row(
@@ -341,17 +370,20 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
             )
+            // The chooser is height-bounded, as the real AlertDialog is: its
+            // format column scrolls inside while the actions stay pinned.
             Card(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
+                    .fillMaxHeight(0.94f)
                     .padding(horizontal = 16.dp, vertical = 24.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
                     Text(
                         text = stringResource(R.string.r2_lib_export_format_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -359,6 +391,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                     )
                     Spacer(Modifier.height(10.dp))
 
+                    Column(modifier = Modifier.weight(1f).viewport(formatScroll)) {
                     formats.forEach { format ->
                         val baseDescription = stringResource(format.descriptionRes)
                         val caveat = if (format.contentOnlyNoteRes != 0) {
@@ -384,7 +417,7 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                                 .clickable { selectedFormat = format }
                                 .semantics { selected = isSelected }
                                 .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = isSelected,
@@ -396,26 +429,32 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                                     text = stringResource(format.titleRes),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                                // Unbounded, as the real row's text is inside
+                                // its scroll column: the content-only caveat
+                                // must never be ellipsised away mid-sentence.
                                 Text(
                                     text = descriptionWithNote,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
 
+                    }
                     Spacer(Modifier.height(8.dp))
-                    // Save and Share in the confirm slot, Cancel in the dismiss
-                    // slot, exactly as the real export dialog orders them.
-                    // No system picker is shown in this demo, so the finger
-                    // never taps Save here.
+                    // One bottom row, exactly as the real AlertDialog lays its
+                    // slots out: Cancel (dismiss) beside Save to file and
+                    // Share (confirm), all wrap-content — never a full-width
+                    // Cancel stacked underneath. No system picker is shown in
+                    // this demo, so the finger never taps Save here.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
+                        TextButton(onClick = {}) {
+                            Text(stringResource(R.string.cancel))
+                        }
                         TextButton(
                             onClick = {}
                         ) {
@@ -424,12 +463,6 @@ internal fun ExportPaperDemo(active: Boolean, modifier: Modifier = Modifier) {
                         TextButton(onClick = {}) {
                             Text(stringResource(R.string.share_share))
                         }
-                    }
-                    TextButton(
-                        onClick = {},
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.cancel))
                     }
                 }
             }

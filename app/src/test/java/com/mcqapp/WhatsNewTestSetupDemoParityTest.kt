@@ -127,12 +127,19 @@ class WhatsNewTestSetupDemoParityTest {
             "the test frame must draw the real question header",
             scene.contains("R.string.question_progress_text")
         )
+        // The bottom row's middle slot is exclusive (TestSessionScreen.kt:
+        // 1022-1050): this run is non-strict, so the answered-progress button
+        // shows alone and the position text of the strict/jump branches must
+        // never be drawn beside it.
         assertTrue(
             "the test frame must draw the real bottom row",
             scene.contains("R.string.previous") &&
                 scene.contains("R.string.answered_progress_text") &&
-                scene.contains("R.string.position_progress_text") &&
                 scene.contains("R.string.next")
+        )
+        assertFalse(
+            "the non-strict bottom row must not also draw the position text",
+            scene.contains("R.string.position_progress_text")
         )
         // The parked frame stays on the sheet, ready to start.
         assertTrue(
@@ -262,6 +269,108 @@ class WhatsNewTestSetupDemoParityTest {
         assertTrue(
             "the script must then play the conditions half",
             scene.contains("pane = SetupPane.CONDITIONS")
+        )
+    }
+
+    /**
+     * TS-1/TS-2/TS-4: the chip selection, the run clock and the question
+     * header must be the real screen's combinations, not source-text
+     * coincidences. The old scene lit Blueprint beside Balanced, hardcoded
+     * a 50:00 clock against its own 25-minute start, and dropped the header's
+     * marks and dwell time; each pin here fails on that scene.
+     */
+    @Test
+    fun theTypeSelectionClockAndHeaderAreRealCombinations() {
+        val scene = source("TestSetupDemo.kt")
+        // Exactly one chip lit: the selected type compared to the candidate,
+        // as the real sheet does (TestSetupSheet.kt:799). The old boolean
+        // expression lit Blueprint together with Balanced.
+        assertTrue(
+            "a chip must be selected exactly when it is the selected type",
+            scene.contains("selected = selectedType == candidate")
+        )
+        assertFalse(
+            "the old two-chips-lit boolean selection must not return",
+            scene.contains("randomSelected == (candidate == TestType.RANDOM)")
+        )
+        assertTrue(
+            "the scene must track the selected TestType, not a boolean",
+            scene.contains("var selectedType by remember") &&
+                scene.contains("mutableStateOf(TestType.RANDOM)")
+        )
+        // The help line resolves per selected type, Blueprint included.
+        assertTrue(
+            "the help line must resolve per selected type",
+            scene.contains("TestType.BLUEPRINT -> R.string.test_setup_type_blueprint_help")
+        )
+        // The run clock is the setup's minutes, passed into the test frame.
+        assertTrue(
+            "the test frame must be told the start minutes",
+            scene.contains("TestRunFrame(count, minutesForStart)") &&
+                scene.contains("R.string.l_02d_02d).format(minutes, 0)")
+        )
+        assertFalse(
+            "the clock must not hardcode 50:00 against a 25-minute start",
+            scene.contains("format(50, 0)")
+        )
+        // The question header composes progress · marks · dwell here with
+        // the real screen's own helper.
+        assertTrue(
+            "the header must compose the full progress label",
+            scene.contains("questionProgressLabel(") &&
+                scene.contains("R.string.marks_one") &&
+                scene.contains("R.string.dwell_here")
+        )
+    }
+
+    /**
+     * TS-5/TS-6/TS-7/TS-8: the sheet scrolls like the real one, the minutes
+     * are typed digit by digit, "Practice more" is the real toggle button,
+     * and the sheet padding is the real 24dp.
+     */
+    @Test
+    fun theSheetScrollsTypesProgressivelyAndPadsLikeTheRealOne() {
+        val scene = source("TestSetupDemo.kt")
+        // Both sheet halves draw in the height-bounded scroll viewport.
+        assertEquals(
+            "both sheet halves must scroll in the DemoScroll viewport",
+            2,
+            Regex("""\.viewport\(sheetScroll\)""").findAll(scene).count()
+        )
+        // The finger scrolls to each below-fold target before re-reading it.
+        listOf("TARGET_COUNT_PRESET", "TARGET_MINUTES", "TARGET_START").forEach { target ->
+            assertTrue(
+                "the script must scroll to $target before tapping it",
+                scene.contains("sheetScroll.scrollToTarget(targets, $target)")
+            )
+        }
+        // The minutes field is typed progressively, digit by digit.
+        val firstDigit = scene.indexOf("minutesOverride = \"2\"")
+        val fullValue = scene.indexOf("minutesOverride = \"25\"")
+        assertTrue(
+            "the minutes must be typed progressively, not replaced by magic",
+            firstDigit > 0 && fullValue > firstDigit
+        )
+        // "Practice more" is a TextButton, the real toggle.
+        assertTrue(
+            "Practice more must be a TextButton",
+            scene.contains("TextButton(onClick = {}) {\n                            Text(stringResource(R.string.test_ux_practice_more))")
+        )
+        // The sheet's own horizontal padding.
+        assertTrue(
+            "the sheet must use the real 24dp horizontal padding",
+            scene.contains(".padding(horizontal = 24.dp, vertical = 8.dp)")
+        )
+        assertFalse(
+            "the sheet must not keep the old 14dp padding",
+            scene.contains(".padding(horizontal = 14.dp")
+        )
+        // The canonical demo paper: 120-question pool, -0.25 negative marking,
+        // shared with the other Library demos' General Science card.
+        assertTrue(
+            "the demo paper must be the canonical 120 / -0.25 spec",
+            scene.contains("private const val POOL_QUESTIONS = 120") &&
+                scene.contains("private const val NEGATIVE_MARKING = 0.25")
         )
     }
 

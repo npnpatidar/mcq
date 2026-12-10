@@ -53,7 +53,8 @@ class WhatsNewQuickCaptureDemoParityTest {
             "R.string.of_browse",
             "R.string.add_question",
             "R.string.add_category",
-            "R.string.edit_paper"
+            "R.string.edit_paper",
+            "R.string.of_more_actions"
         )
         val positions = rowLabels.map { scene.indexOf(it) }
         assertTrue(
@@ -62,7 +63,7 @@ class WhatsNewQuickCaptureDemoParityTest {
         )
         assertTrue(
             "paper-card action row must keep the shipped order " +
-                "Test < Export < Browse < Add < Add category < Edit: $rowLabels",
+                "Test < Export < Browse < Add < Add category < Edit < Overflow: $rowLabels",
             positions == positions.sorted()
         )
         // Add question is icon-only: named by its content description only,
@@ -155,6 +156,64 @@ class WhatsNewQuickCaptureDemoParityTest {
         assertTrue(scene.contains("fullTag.substring(0, (fullTag.length * tagFraction).toInt())"))
     }
 
+    /**
+     * QC-1/QC-3/QC-4/QC-5: the card meta is the real summary format, the
+     * empty category field is editable, both the library list and the dialog
+     * scroll, and the card copy no longer implies the back is required.
+     */
+    @Test
+    fun theCardsDialogAndCopyAreRealAndScrollable() {
+        val scene = source()
+        assertTrue(
+            "the card summary must use the real question plural",
+            scene.contains("R.plurals.r2_lib_questions_count")
+        )
+        assertTrue(
+            "the card summary must use the real minutes and negative terms",
+            scene.contains("R.string.r2_lib_minutes, minutes") &&
+                scene.contains("R.string.r2_lib_negative, negative")
+        )
+        assertFalse(
+            "no invented categories meta string may remain",
+            scene.contains("demo_quick_capture_paper_meta")
+        )
+        // The empty category field is editable: its field carries no
+        // readOnly = true (the demo's state has no category selected). The
+        // readOnly of the neighbouring paper field sits further above than
+        // this window, so the window isolates the category field's own head.
+        val categoryLabel = scene.indexOf("R.string.of_quick_capture_category")
+        val categoryHead = scene.substring((categoryLabel - 250).coerceAtLeast(0), categoryLabel)
+        assertFalse(
+            "the empty category field must be editable, not read-only",
+            categoryHead.contains("readOnly = true")
+        )
+        // Both regions scroll in DemoScroll viewports, and the script scrolls
+        // the back and tag fields into view before tapping them.
+        assertTrue(
+            "the library list must scroll in a viewport",
+            scene.contains(".viewport(listScroll)")
+        )
+        assertTrue(
+            "the dialog fields must scroll in a viewport",
+            scene.contains(".viewport(dialogScroll)")
+        )
+        assertTrue(
+            "the script must scroll to the back and tag fields before tapping",
+            scene.contains("dialogScroll.scrollToTarget(targets, TARGET_BACK)") &&
+                scene.contains("dialogScroll.scrollToTarget(targets, TARGET_TAG)")
+        )
+        // The library list uses the real 16dp content padding.
+        assertTrue(
+            "the list must use the real 16dp horizontal padding",
+            scene.contains("start = 16.dp, end = 16.dp")
+        )
+        val body = File("src/main/res/values/strings_demo_quick_capture.xml").readText()
+        assertTrue(
+            "the card copy must not imply the back field is required",
+            body.contains("a back too if you want")
+        )
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_quick_capture.xml")
@@ -164,9 +223,7 @@ class WhatsNewQuickCaptureDemoParityTest {
             "demo_quick_capture_body",
             "demo_quick_capture_demo_description",
             "demo_quick_capture_paper_name",
-            "demo_quick_capture_paper_meta",
             "demo_quick_capture_paper_name_2",
-            "demo_quick_capture_paper_meta_2",
             "demo_quick_capture_front_value",
             "demo_quick_capture_back_value",
             "demo_quick_capture_tag_value"

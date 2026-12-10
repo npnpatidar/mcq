@@ -47,8 +47,25 @@ class WhatsNewBackupRestoreDemoParityTest {
     fun theSectionListsEveryActionInTheCardCopy() {
         val scene = source()
         val body = File("src/main/res/values/strings_demo_backup_restore.xml").readText()
-        // The real section holds six actions. The scene shows three of them, so
-        // the card copy names all six in the real order.
+        // The real section holds six actions, and the scene now shows all of
+        // them in the real order; the card copy names them too.
+        val sceneActions = listOf(
+            "R.string.export_all_data_json",
+            "R.string.share_all_data",
+            "R.string.backup_full",
+            "R.string.share_backup",
+            "R.string.restore_backup),",
+            "R.string.export_logs"
+        )
+        val scenePositions = sceneActions.map { scene.indexOf(it) }
+        assertTrue(
+            "the scene must draw every section action: $sceneActions (positions $scenePositions)",
+            scenePositions.all { it >= 0 }
+        )
+        assertTrue(
+            "the scene actions must keep the real order Export all < Share all < Backup < Share backup < Restore < Export logs",
+            scenePositions == scenePositions.sorted()
+        )
         listOf(
             "Export all data",
             "Share all data",
@@ -108,7 +125,12 @@ class WhatsNewBackupRestoreDemoParityTest {
         )
         assertTrue(
             "Replace everything must be disabled until the manifest is read",
-            scene.contains("TextButton(\n                            onClick = {},\n                            enabled = previewReady\n                        )")
+            scene.contains("enabled = previewReady")
+        )
+        assertTrue(
+            "the gated action must sit in the AlertDialog confirm slot",
+            scene.indexOf("confirmButton = {") > 0 &&
+                scene.indexOf("confirmButton = {") < scene.indexOf("enabled = previewReady")
         )
         assertTrue(
             "the script must read the manifest before the final frame",
@@ -160,6 +182,75 @@ class WhatsNewBackupRestoreDemoParityTest {
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
         assertTrue("the scene must render the back-up-first guardrail", scene.contains("R.string.data_honesty_restore_backup_first"))
         assertTrue("the scene must render the manifest counts", scene.contains("R.string.data_honesty_restore_manifest"))
+    }
+
+    /**
+     * BR-1/BR-2/BR-3/BR-4/BR-5/BR-6/BR-7: the section starts expanded with
+     * every real action (help text untruncated, storage and PDF switches
+     * included) in a scrolling Settings page; Restore earns a picker beat
+     * before the confirmation; and the confirmation is the real AlertDialog
+     * with its slots in the real order. Each pin fails on the old scene.
+     */
+    @Test
+    fun theExpandedSectionAndRealDialogSlotsMatch() {
+        val scene = source()
+        // Both drawn sections start expanded, as Settings opens them; the
+        // old collapsed-then-tap-to-expand staging must not return.
+        assertTrue(
+            "the Appearance header must start expanded",
+            scene.contains("expanded = true")
+        )
+        assertFalse(
+            "the Backup section must not start collapsed behind a tap",
+            scene.contains("sectionExpanded = false") || scene.contains("sectionExpanded = true")
+        )
+        // Unbounded help descriptions, as the real section draws them.
+        assertFalse(
+            "the backup/restore help text must not be truncated to two lines",
+            scene.contains("maxLines = 2")
+        )
+        // The storage report and PDF switches are part of the section.
+        assertTrue(
+            "the section must show the storage report and PDF switches",
+            scene.contains("R.string.storage") &&
+                scene.contains("R.string.pdf_export") &&
+                scene.contains("R.string.two_column_layout") &&
+                scene.contains("R.string.refresh_answers_on_re_import") &&
+                scene.contains("SwitchSettingRow(")
+        )
+        // The Settings page scrolls, and the script scrolls to Restore.
+        assertTrue(
+            "the Settings page must scroll in a DemoScroll viewport",
+            scene.contains(".viewport(pageScroll)")
+        )
+        assertTrue(
+            "the script must scroll to Restore backup before tapping it",
+            scene.contains("pageScroll.scrollToTarget(targets, TARGET_RESTORE)")
+        )
+        // The confirmation is a real AlertDialog: confirm slot alone, then
+        // the dismiss column with the guardrail over Cancel.
+        assertTrue(
+            "the confirmation must be a real AlertDialog",
+            scene.contains("AlertDialog(")
+        )
+        assertTrue(
+            "the confirm slot must precede the dismiss column",
+            scene.indexOf("confirmButton = {") < scene.indexOf("dismissButton = {")
+        )
+        assertTrue(
+            "the back-up-first guardrail must stack over Cancel in the dismiss slot",
+            scene.indexOf("R.string.data_honesty_restore_backup_first") <
+                scene.lastIndexOf("R.string.cancel")
+        )
+        assertFalse(
+            "the old hand-laid-out guardrail alignment must not return",
+            scene.contains("modifier = Modifier.align(Alignment.Start)")
+        )
+        // The excerpt is disclosed where the scene draws it.
+        assertTrue(
+            "the scene must disclose that it is a Settings excerpt",
+            scene.contains("Excerpt of the real Settings screen")
+        )
     }
 
     @Test

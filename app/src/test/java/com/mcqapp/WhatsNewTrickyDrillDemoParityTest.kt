@@ -47,9 +47,12 @@ class WhatsNewTrickyDrillDemoParityTest {
             "the leech chip must use the real 'keep missing this one' string",
             scene.contains("R.string.you_keep_missing_this_one")
         )
-        assertTrue(
-            "the marked-tricky notice must use Study's real leech notice string",
-            scene.contains("R.string.study_polish_leech_notice")
+        // No leech notice anywhere: it belongs to the main flow's next card
+        // after an Again lapse crosses the threshold, never to this correct
+        // answer on an already-flagged drill card.
+        assertFalse(
+            "the scene must not draw the leech notice on the checked card",
+            scene.contains("study_polish_leech_notice") || scene.contains("LeechNoticeBlock")
         )
         // The pass ends on the real session summary and the one-pass note.
         assertTrue(
@@ -90,7 +93,11 @@ class WhatsNewTrickyDrillDemoParityTest {
         assertTrue("footer must use Check", scene.contains("R.string.check"))
         assertTrue("footer must use Next", scene.contains("R.string.next"))
         assertTrue(
-            "result must use the real verdict string",
+            "result must use the real visible verdict string",
+            scene.contains("R.string.correct")
+        )
+        assertFalse(
+            "result must not use the short spoken verdict string",
             scene.contains("R.string.r2_study_verdict_correct")
         )
         assertTrue(
@@ -154,9 +161,13 @@ class WhatsNewTrickyDrillDemoParityTest {
         assertTrue(scene.contains("Dwell.format(40L)"))
         assertTrue(scene.contains("R.string.study_again"))
         assertTrue(scene.contains("R.string.done"))
-        // No inner scroll roots: the scene reports its content height to the fit.
-        assertFalse("the drill body must not scroll", scene.contains("verticalScroll"))
-        assertFalse("the summary must not scroll", scene.contains("rememberScrollState"))
+        // Both bodies scroll through the kit viewport, bounded as the real
+        // Study body and summary are; no inline scroll state remains.
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains("val summaryScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
         // The scene says which study mode it draws.
         assertTrue(scene.contains("StudyViewModel.kt:701"))
         assertTrue(scene.contains("classic"))
@@ -177,6 +188,96 @@ class WhatsNewTrickyDrillDemoParityTest {
         )
     }
 
+    /**
+     * The summary is the real one-pass summary in the real order: back-only
+     * bar, counts, one-pass note, recall accuracy (100 for one remembered of
+     * one reviewed), then the time split.
+     */
+    @Test
+    fun theSummaryCarriesTheAccuracyLineAndTheBackBar() {
+        val scene = source()
+        val summary = scene.substringAfter("private fun TrickyDrillSummary(")
+        assertTrue(
+            "the summary must draw the back-only bar",
+            scene.contains("private fun BackOnlyBar(") && summary.contains("BackOnlyBar()")
+        )
+        val note = summary.indexOf("R.string.study_polish_drill_one_pass")
+        val accuracy = summary.indexOf("R.string.session_accuracy, 100")
+        val split = summary.indexOf("R.string.session_time_split")
+        assertTrue(
+            "accuracy must follow the drill note and precede the time split",
+            note >= 0 && accuracy > note && split > accuracy
+        )
+        assertTrue(
+            "the one-card drill must report 100% recall",
+            summary.contains("stringResource(R.string.session_accuracy, 100)")
+        )
+    }
+
+    /**
+     * The pre-check footer is the real Simplified shape (inert Guess row
+     * above Check), the clock semantics live on the column as the real
+     * header draws them, the next-in interval is computed for the named
+     * leech card state, and the description strings no longer claim a
+     * flagged-tricky notice after answering.
+     */
+    @Test
+    fun theFooterClockAndIntervalMatchTheRealFlow() {
+        val scene = source()
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+        assertTrue(scene.contains("Icons.Filled.Casino"))
+        // The script scrolls to the tapped option before re-reading it.
+        val scroll = scene.indexOf("scrollToTarget(targets, TARGET_OPTION_B)")
+        val tap = scene.indexOf("targets.center(TARGET_OPTION_B)", scroll)
+        assertTrue(
+            "the script must scroll to the option before tapping it",
+            scroll >= 0 && tap > scroll
+        )
+        // Clock semantics on the column; the icon itself carries none.
+        val icon = scene.substringAfter("Icons.Default.Timer").take(200)
+        assertTrue("the timer icon must carry no description", icon.contains("contentDescription = null"))
+        assertTrue(
+            "the column must carry the question-clock description",
+            scene.contains("val clockContentDescription = stringResource(R.string.question_clock)") &&
+                scene.contains("contentDescription = clockContentDescription")
+        )
+        assertTrue(
+            "the column state must name the running clock and band",
+            scene.contains("stringResource(R.string.clock_running)") &&
+                scene.contains("stateDescription = clockStateDescription")
+        )
+        // Type drift: clock line labelMedium, question regular.
+        val clockLine = scene.substringAfter("R.string.r2_study_clock_state").take(300)
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            clockLine.contains("MaterialTheme.typography.labelMedium")
+        )
+        val question = scene.substringAfter("demo_tricky_drill_card_question").take(220)
+        assertFalse("the question must not be SemiBold", question.contains("FontWeight.SemiBold"))
+        // The interval is computed for the named leech state, never invented.
+        assertTrue(scene.contains("Study.previewDelays("))
+        assertTrue(scene.contains("CardState(") && scene.contains("questionId = \"q-math-3\""))
+        assertTrue(scene.contains("IntervalFormat.format(demoGoodDelayMs)"))
+        assertFalse(
+            "no invented interval string may remain",
+            scene.contains("demo_tricky_drill_interval")
+        )
+        // The descriptions no longer teach the wrong-card notice.
+        val en = File("src/main/res/values/strings_demo_tricky_drill.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_tricky_drill_hi.xml").readText()
+        val enDescription = Regex("""<string name="demo_tricky_drill_demo_description">([^<]*)</string>""")
+            .find(en)?.groupValues?.get(1).orEmpty()
+        val hiDescription = Regex("""<string name="demo_tricky_drill_demo_description">([^<]*)</string>""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertFalse("the English description must not claim the notice", enDescription.contains("flagged as tricky"))
+        assertTrue("the English description must name the verdict", enDescription.contains("verdict is shown"))
+        assertFalse("the Hindi description must not claim the notice", hiDescription.contains("चिह्नित किया गया"))
+        assertTrue("the Hindi description must name the result", hiDescription.contains("नतीजा दिखता है"))
+        assertFalse("en must not declare the removed interval string", en.contains("demo_tricky_drill_interval"))
+        assertFalse("hi must not declare the removed interval string", hi.contains("demo_tricky_drill_interval"))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_tricky_drill.xml")
@@ -190,8 +291,7 @@ class WhatsNewTrickyDrillDemoParityTest {
             "demo_tricky_drill_option_a",
             "demo_tricky_drill_option_b",
             "demo_tricky_drill_option_c",
-            "demo_tricky_drill_option_d",
-            "demo_tricky_drill_interval"
+            "demo_tricky_drill_option_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

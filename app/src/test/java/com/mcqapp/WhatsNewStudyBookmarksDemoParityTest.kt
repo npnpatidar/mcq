@@ -133,9 +133,12 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "the Study action must come before the Select action",
             playIndex >= 0 && checklistIndex > playIndex
         )
+        // The Bookmarks phase's top bar is icon-only; the Study phase it
+        // lands on legitimately carries Study's own Done TextButton.
+        val bookmarksPhase = scene.substringBefore("private fun StudyBookmarksStudyPhase(")
         assertFalse(
-            "no top-bar action may be a text button",
-            scene.contains("TextButton(")
+            "no Bookmarks top-bar action may be a text button",
+            bookmarksPhase.contains("TextButton(")
         )
         assertFalse(
             "no top-bar action may be a no-op IconButton",
@@ -216,6 +219,59 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "Check must not be a tinted Surface with a label",
             scene.contains("primaryContainer")
         )
+        // All four options of q-sci-1, drawn on the card.
+        assertTrue(
+            "the Study card must draw option D",
+            scene.contains("R.string.demo_study_bookmarks_option_d")
+        )
+        val lastOption = scene.indexOf("demo_study_bookmarks_option_d")
+        val footerCheck = scene.indexOf("R.string.check")
+        assertTrue(
+            "Check must sit in the footer below the card, not inside it",
+            lastOption >= 0 && footerCheck > lastOption
+        )
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+    }
+
+    /**
+     * The Study-phase header is the full Study header (overflow, bookmark in
+     * its 48 dp box, Done for now, tally/clock stats row), and both phases'
+     * bodies scroll through DemoScroll viewports.
+     */
+    @Test
+    fun theStudyPhaseHeaderIsCompleteAndBothBodiesScroll() {
+        val scene = source()
+        val study = scene.substringAfter("private fun StudyBookmarksStudyPhase(")
+        assertTrue(
+            "the Study header must draw the overflow",
+            study.contains("Icons.Default.MoreVert") &&
+                study.contains("R.string.suspend_card_actions")
+        )
+        assertTrue(
+            "the Study header must draw Done for now",
+            study.contains("TextButton(onClick = {})") &&
+                study.contains("R.string.done_for_now")
+        )
+        assertTrue(
+            "the Study header must draw the tally/clock stats row",
+            study.contains("R.string.reviewed_this_session") &&
+                study.contains("R.string.r2_study_clock_state") &&
+                study.contains("Icons.Default.Timer")
+        )
+        val bookmark = study.substringAfter("Icons.Default.Bookmark,").take(300)
+        assertTrue(
+            "the bookmark must keep its filled primary state",
+            bookmark.contains("R.string.bookmark_question") &&
+                bookmark.contains("colorScheme.primary")
+        )
+        assertTrue(scene.contains("val bookmarksScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains("val studyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        val question = study.substringAfter("demo_study_bookmarks_card_question").take(220)
+        assertFalse("the question must not be SemiBold", question.contains("FontWeight.SemiBold"))
     }
 
     @Test
@@ -264,6 +320,7 @@ class WhatsNewStudyBookmarksDemoParityTest {
             "demo_study_bookmarks_option_a",
             "demo_study_bookmarks_option_b",
             "demo_study_bookmarks_option_c",
+            "demo_study_bookmarks_option_d",
             "demo_study_bookmarks_question_two"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)

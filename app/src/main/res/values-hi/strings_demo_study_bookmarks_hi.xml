@@ -26,6 +26,7 @@
     <string name="demo_study_bookmarks_option_a">गैस का आयतन निश्चित होता है, लेकिन आकार निश्चित नहीं होता।</string>
     <string name="demo_study_bookmarks_option_b">द्रव अपना आयतन बनाए रखता है, लेकिन अपने पात्र का आकार ले लेता है।</string>
     <string name="demo_study_bookmarks_option_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_study_bookmarks_option_d">तीनों अवस्थाएँ एक समान मात्रा में संपीड्य हैं।</string>
 
     <!-- दूसरा बुकमार्क किया गया प्रश्न, ताकि सूची एक ही प्रश्न को दो बार न दिखाए
          (उसी बंडल किए गए सैंपल पेपर से, q-math-3)। -->

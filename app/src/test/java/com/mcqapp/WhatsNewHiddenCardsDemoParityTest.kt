@@ -125,6 +125,62 @@ class WhatsNewHiddenCardsDemoParityTest {
         assertTrue(scene.contains("confirmDeleteOpen = true"))
     }
 
+    /**
+     * The Study card always carries the fixed Simplified footer below it
+     * (inert Guess row + Check), the question body and the dialog list are
+     * DemoScroll viewports, the dialog title wears the AlertDialog headline
+     * style, and the clock's second line is labelMedium like the real one.
+     * The script scrolls each dialog row into view before tapping it.
+     */
+    @Test
+    fun theCardCarriesTheFixedFooterAndBothRegionsScroll() {
+        val scene = scene()
+        // The footer the real Simplified mode draws below the card.
+        assertTrue(scene.contains("Icons.Filled.Casino"))
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+        assertTrue(scene.contains("R.string.check"))
+        val cardOptions = scene.indexOf("DemoOptionRow(option,")
+        val footerCheck = scene.indexOf("R.string.check")
+        assertTrue(
+            "the Check footer must sit below the question card",
+            cardOptions >= 0 && footerCheck > cardOptions
+        )
+        // Both scrolling regions go through the kit, bounded as the real
+        // screen bounds them; no inline scroll remains.
+        assertTrue(scene.contains("val cardScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains("val dialogScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(cardScroll)"))
+        assertTrue(scene.contains(".viewport(dialogScroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        // The script scrolls each tapped dialog row into view first.
+        val restoreScroll = scene.indexOf("scrollToTarget(targets, TARGET_RESTORE_QUESTION)")
+        val restoreTap = scene.indexOf("targets.center(TARGET_RESTORE_QUESTION)", restoreScroll)
+        assertTrue(
+            "the script must scroll to the restore row before re-reading it",
+            restoreScroll >= 0 && restoreTap > restoreScroll
+        )
+        val deleteScroll = scene.indexOf("scrollToTarget(targets, TARGET_DELETE_FLASHCARD)")
+        val deleteTap = scene.indexOf("targets.center(TARGET_DELETE_FLASHCARD)", deleteScroll)
+        assertTrue(
+            "the script must scroll to the delete row before re-reading it",
+            deleteScroll >= 0 && deleteTap > deleteScroll
+        )
+        // The dialog title wears the real AlertDialog title style.
+        val title = scene.substringAfter("R.string.suspend_dialog_title").take(240)
+        assertTrue(
+            "the dialog title must wear headlineSmall",
+            title.contains("MaterialTheme.typography.headlineSmall")
+        )
+        // The clock's second line is labelMedium, like the real header.
+        val clockLine = scene.substringAfter("R.string.r2_study_clock_state").take(300)
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            clockLine.contains("MaterialTheme.typography.labelMedium")
+        )
+    }
+
     @Test
     fun theDemoStringsArePairedOneForOne() {
         val en = stringNames("src/main/res/values/strings_demo_hidden_cards.xml")

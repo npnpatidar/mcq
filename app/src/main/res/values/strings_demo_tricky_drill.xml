@@ -15,7 +15,7 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_tricky_drill_demo_description">Live demo: a tricky cards drill on the study screen. A tricky card is answered, the app shows it is flagged as tricky, and the one pass ends with a short summary.</string>
+    <string name="demo_tricky_drill_demo_description">Live demo: a tricky cards drill on the study screen. A tricky card is answered, the verdict is shown, and the one pass ends with a short summary.</string>
 
     <!-- Paper title shown in the demo's study top bar. -->
     <string name="demo_tricky_drill_paper_title">General Science</string>
@@ -29,7 +29,4 @@
     <string name="demo_tricky_drill_option_b">65 km/h</string>
     <string name="demo_tricky_drill_option_c">70 km/h</string>
     <string name="demo_tricky_drill_option_d">75 km/h</string>
-
-    <!-- The "next in" interval shown on the result card after checking. -->
-    <string name="demo_tricky_drill_interval">4 days</string>
 </resources>

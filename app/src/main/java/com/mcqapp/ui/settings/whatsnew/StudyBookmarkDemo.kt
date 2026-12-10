@@ -66,11 +66,18 @@ private const val TARGET_BOOKMARK = "bookmark"
  * in light and dark, at every text size and in both languages. The stage it
  * sits in clears the semantics and carries the written description instead,
  * because an animation cannot be read.
+ *
+ * The footer drawn is Classic mode's Show answer (StudyScreen.kt:656-666):
+ * this scene is drawn in Classic mode, stated here rather than implied, so
+ * the footer is not mistaken for the default Simplified mode's Guess + Check.
+ * The question-card body is a [DemoScroll] viewport, the region that scrolls
+ * on the real screen; the header and the footer stay fixed.
  */
 @Composable
 internal fun StudyBookmarkDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val bodyScroll = remember { DemoScroll() }
     // The bookmark state of the question on screen. Study keeps this per
     // question; the scene only needs the one question it shows.
     var bookmarked by remember { mutableStateOf(false) }
@@ -81,12 +88,14 @@ internal fun StudyBookmarkDemo(active: Boolean, modifier: Modifier = Modifier) {
             // The explanatory frame: the saved state, so a parked stage shows
             // the main Study screen with the question already bookmarked.
             bookmarked = true
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
             // One pass. The state resets at the top so a restart is identical
             // to the first run.
             bookmarked = false
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             // Let the full Study screen settle before the finger moves.
             delay(1200)
@@ -107,7 +116,7 @@ internal fun StudyBookmarkDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             StudyHeader(bookmarked = bookmarked, targets = targets)
-            StudyQuestionCard(modifier = Modifier.weight(1f))
+            StudyQuestionCard(scroll = bodyScroll, modifier = Modifier.weight(1f))
             // The real Study screen keeps the main action reachable below the card.
             Button(
                 onClick = {},
@@ -276,14 +285,18 @@ private fun StudyHeader(
 
 /** The question card on screen (q-sci-1), faithful to the real Study question card. */
 @Composable
-private fun StudyQuestionCard(modifier: Modifier = Modifier) {
+private fun StudyQuestionCard(scroll: DemoScroll, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .viewport(scroll)
+                .padding(12.dp)
+        ) {
             Text(
                 text = stringResource(R.string.new_question),
                 style = MaterialTheme.typography.labelSmall,

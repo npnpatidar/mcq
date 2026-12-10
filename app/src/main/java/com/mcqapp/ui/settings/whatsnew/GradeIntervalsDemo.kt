@@ -63,8 +63,9 @@ private const val TARGET_GRADE_EASY = "grade-easy"
  * main Study screen. A learner sees the flashcard question, taps Show answer to
  * reveal the answer, then grades how well they recalled it. Each grade button
  * shows a small preview of when that choice would bring the card back. The real
- * previews change with your history; this demo uses fixed sample intervals to
- * show the idea.
+ * previews change with your history; this demo computes them once from a
+ * named new-card state via `Study.previewDelays` (the shared set in
+ * FlashcardRevealDemo) so both grade-row demos agree.
  *
  * The script starts on the unrevealed study screen, reveals the answer, then
  * moves to Good and taps it. Grading is a real write in the app
@@ -84,6 +85,9 @@ private const val TARGET_GRADE_EASY = "grade-easy"
 internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The card body scrolls like the real Study body; the grade footer below
+    // it stays fixed (StudyScreen.kt:639-683).
+    val bodyScroll = remember { DemoScroll() }
     var revealed by remember { mutableStateOf(false) }
     // How many cards the sitting has reviewed so far; grading writes the review
     // and pulls the next card, so the tally grows on the grade tap.
@@ -98,12 +102,14 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
             // the real header does here.
             revealed = true
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
             // Reset so every pass starts on the main study screen before reveal.
             revealed = false
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(800)
             // 1. Reveal the answer.
@@ -132,15 +138,15 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             DemoStudyTopBar(reviewed = reviewed)
-            // weight(1f), like the other study scenes: a fillMaxSize column
-            // inside a stacked Column measures past the stage and leaves its
-            // placement fragile under the fit.
+            // The scrolling card body (weight-bounded, like the real Study
+            // body); the Show answer / grade block is the fixed footer below
+            // it, exactly where Study keeps it.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .viewport(bodyScroll)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -151,9 +157,7 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.demo_grade_intervals_card_question),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
+                            style = MaterialTheme.typography.bodyLarge
                         )
                         if (revealed) {
                             // No divider, no invented label: the revealed card
@@ -162,22 +166,23 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = stringResource(R.string.r2_study_answer_heading),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = stringResource(R.string.demo_grade_intervals_card_answer),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis
+                                style = MaterialTheme.typography.bodyLarge
                             )
                         }
                     }
                 }
+            }
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
                 if (!revealed) {
                     Button(
                         onClick = {},
@@ -192,20 +197,26 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                         text = stringResource(R.string.how_well_did_you_recall_it),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // The previews come from the app's own interval formatter
-                        // (IntervalFormat.kt:32-46), so the scene can never show
-                        // a spelling the real grade row cannot produce.
+                        // The previews are the shared computed set for the named
+                        // demo card state (see demoGradePreviewDelays in
+                        // FlashcardRevealDemo), formatted by the app's own
+                        // interval formatter (IntervalFormat.kt:32-46).
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.AGAIN,
-                            preview = IntervalFormat.format(10 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.AGAIN)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_AGAIN)
                         )
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.HARD,
-                            preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.HARD)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_HARD)
@@ -215,14 +226,18 @@ internal fun GradeIntervalsDemo(active: Boolean, modifier: Modifier = Modifier) 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.GOOD,
-                            preview = IntervalFormat.format(5 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.GOOD)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_GOOD)
                         )
                         DemoGradeIntervalButton(
                             grade = ReviewGrade.EASY,
-                            preview = IntervalFormat.format(12 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.EASY)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_EASY)
@@ -250,116 +265,118 @@ private fun DemoStudyTopBar(reviewed: Int, modifier: Modifier = Modifier) {
         tonalElevation = 2.dp,
         modifier = modifier
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    // The real header shows the sitting's paper title, never
-                    // the generic mode name and never a card counter
-                    // (StudyScreen.kt:1116-1132).
-                    text = stringResource(R.string.demo_grade_intervals_paper_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // No second line: this is a whole-paper sitting, and Study
-                // renders no scope line for one.
-            }
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    // Named exactly as the real Study bar names its overflow
-                    // (StudyScreen.kt:1170), so a screen reader hears the
-                    // action instead of nothing.
-                    contentDescription = stringResource(R.string.suspend_card_actions)
-                )
-            }
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.bookmark_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = {}) {
-                Text(stringResource(R.string.done_for_now))
-            }
-        }
-
-        // The session stats row Study always renders: the reviewed tally over
-        // the sitting's minutes on the left, the clock on the right with its
-        // verb and dwell band on the second line. At 0 s the clock is neutral,
-        // so it wears onSurface, and the reading comes from the real clock
-        // formatter rather than a literal.
-        val clockColors = clockBandColors()
-        val dwellBand = Study.dwellBand(0L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
-        val clockColor = when (dwellBand) {
-            Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
-            Study.DwellBand.EASY -> clockColors.easy
-            Study.DwellBand.GOOD -> clockColors.good
-            Study.DwellBand.HARD -> clockColors.hard
-        }
-        val bandLabel = stringResource(studyDwellBandRes(dwellBand))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.reviewed_this_session, reviewed),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.session_elapsed_minutes, 0, 0
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = clockColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = Dwell.format(0L),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = clockColor
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back)
                     )
                 }
-                Text(
-                    text = stringResource(
-                        R.string.r2_study_clock_state,
-                        stringResource(R.string.r2_study_pause),
-                        bandLabel
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = clockColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        // The real header shows the sitting's paper title, never
+                        // the generic mode name and never a card counter
+                        // (StudyScreen.kt:1116-1132).
+                        text = stringResource(R.string.demo_grade_intervals_paper_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // No second line: this is a whole-paper sitting, and Study
+                    // renders no scope line for one.
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        // Named exactly as the real Study bar names its overflow
+                        // (StudyScreen.kt:1170), so a screen reader hears the
+                        // action instead of nothing.
+                        contentDescription = stringResource(R.string.suspend_card_actions)
+                    )
+                }
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {}) {
+                    Text(stringResource(R.string.done_for_now))
+                }
+            }
+
+            // The session stats row Study always renders: the reviewed tally over
+            // the sitting's minutes on the left, the clock on the right with its
+            // verb and dwell band on the second line. At 0 s the clock is neutral,
+            // so it wears onSurface, and the reading comes from the real clock
+            // formatter rather than a literal.
+            val clockColors = clockBandColors()
+            val dwellBand = Study.dwellBand(0L, Study.FAST_SECONDS, Study.SLOW_SECONDS)
+            val clockColor = when (dwellBand) {
+                Study.DwellBand.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+                Study.DwellBand.EASY -> clockColors.easy
+                Study.DwellBand.GOOD -> clockColors.good
+                Study.DwellBand.HARD -> clockColors.hard
+            }
+            val bandLabel = stringResource(studyDwellBandRes(dwellBand))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.reviewed_this_session, reviewed),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.session_elapsed_minutes, 0, 0
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = clockColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = Dwell.format(0L),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = clockColor
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.r2_study_clock_state,
+                            stringResource(R.string.r2_study_pause),
+                            bandLabel
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = clockColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

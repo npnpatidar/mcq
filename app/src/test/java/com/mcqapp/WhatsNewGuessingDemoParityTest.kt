@@ -179,6 +179,50 @@ class WhatsNewGuessingDemoParityTest {
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
     }
 
+    /**
+     * The option rows are Study's own rows (shared OptionMark in its 32 dp
+     * slot, 48 dp minimum height, bodyLarge text, no line caps), the overflow
+     * is named by the real card-actions string, the Guess row wears the real
+     * default text styles, the question is uncapped, and the body is a
+     * DemoScroll viewport the script scrolls before tapping each option.
+     */
+    @Test
+    fun theOptionRowsGuessRowAndBodyMatchStudy() {
+        val scene = demo()
+        assertTrue("option rows must use Study's shared OptionMark", scene.contains("OptionMark(mark = mark"))
+        assertTrue("option rows must keep Study's 48 dp minimum", scene.contains("heightIn(min = 48.dp)"))
+        assertFalse("the old 44 dp row height must be gone", scene.contains("heightIn(min = 44.dp)"))
+        assertFalse("the mark must not be a raw Text in a 28 dp slot", scene.contains("Modifier.width(28.dp)"))
+        assertTrue(
+            "the overflow must be named by the real card-actions string",
+            scene.contains("contentDescription = stringResource(R.string.suspend_card_actions)")
+        )
+        // The Guess row: default styles only, as StudyScreen draws it.
+        val guessRow = scene.substringAfter("R.string.guessing)").take(500)
+        assertFalse("the guess title must not wear labelMedium", guessRow.contains("labelMedium"))
+        assertFalse(
+            "the guess subtitle must not be recoloured",
+            guessRow.contains("colorScheme.onSurfaceVariant")
+        )
+        // The question carries no line cap: the real card scrolls uncapped.
+        val question = scene.substringAfter("R.string.demo_guessing_question").take(220)
+        assertFalse("the question must not be line-capped", question.contains("maxLines"))
+        assertFalse("option text must not be line-capped", scene.contains("maxLines = 2"))
+        // The scrolling body and the script's scroll-before-tap order.
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(bodyScroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        for (target in listOf("TARGET_OPT_B", "TARGET_OPT_C")) {
+            val scroll = scene.indexOf("scrollToTarget(targets, $target)")
+            val tap = scene.indexOf("targets.center($target)", scroll)
+            assertTrue(
+                "the script must scroll to $target before tapping it",
+                scroll >= 0 && tap > scroll
+            )
+        }
+    }
+
     @Test
     fun demoCopyNamesTheGuessingBehaviour() {
         val en = File("src/main/res/values/strings_demo_guessing.xml").readText()
@@ -187,7 +231,17 @@ class WhatsNewGuessingDemoParityTest {
         assertTrue(en.contains("marks it as Again"))
         assertTrue(en.contains("right guess"))
         assertTrue(en.contains("comes back sooner"))
-        assertTrue(hi.contains("Again"))
         assertTrue(hi.contains("सही अनुमान"))
+        // The Hindi copy names Check and Again in Hindi (जाँचें / फिर से), not
+        // in Latin: the real Hindi resources are check=जाँचें, grade_again=फिर से.
+        val hiBody = Regex("""<string name="demo_guessing_body">([^<]*)</string>""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertTrue("the Hindi body must say जाँचें", hiBody.contains("जाँचें"))
+        assertTrue("the Hindi body must say फिर से", hiBody.contains("फिर से"))
+        assertFalse("the Hindi body must not leave Check in Latin", hiBody.contains("Check"))
+        assertFalse("the Hindi body must not leave Again in Latin", hiBody.contains("Again"))
+        val hiDescription = Regex("""<string name="demo_guessing_demo_description">([^<]*)</string>""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertFalse("the Hindi description must not leave Again in Latin", hiDescription.contains("Again"))
     }
 }

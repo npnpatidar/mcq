@@ -46,6 +46,15 @@ class WhatsNewStudyScopeDemoParityTest {
             "the scene must show the Bookmarked scope",
             scene.contains("R.string.of_scope_bookmarks")
         )
+        // Once loaded, the real chip shows its count through name_count_line
+        // (StudyScopeDialog.kt:170-178); the plain label is only the
+        // not-yet-loaded state.
+        assertTrue(
+            "the Bookmarked chip must carry its count via name_count_line",
+            Regex(
+                """R\.string\.name_count_line,\s*stringResource\(R\.string\.of_scope_bookmarks\)"""
+            ).containsMatchIn(scene)
+        )
         // The real start action.
         assertTrue(
             "the scene must use the real Start studying action",
@@ -122,7 +131,21 @@ class WhatsNewStudyScopeDemoParityTest {
         assertTrue("the Start tap must close the picker", scene.contains("dialogOpen = false"))
         assertTrue(
             "the fresh sitting must flow into the stats row",
-            scene.contains("StudyStatsRow(freshSitting = tagScopeStarted)")
+            scene.contains("StudyStatsRow(freshSitting = freshSitting)")
+        )
+        // The stats row lives inside the header Surface's Column with the
+        // top row, as the real sticky header draws them together.
+        val bar = scene.substringAfter("private fun StudyTopBar(")
+            .substringBefore("private fun StudyStatsRow(")
+        assertTrue(
+            "the stats row must sit inside the header Surface",
+            bar.contains("Column(modifier = Modifier.fillMaxWidth())") &&
+                bar.contains("StudyStatsRow(freshSitting = freshSitting)")
+        )
+        assertTrue(
+            "Done for now must be the real TextButton",
+            bar.contains("TextButton(onClick = {})") &&
+                bar.contains("R.string.done_for_now")
         )
         // The fresh numbers: nothing reviewed and no time on the clock, and
         // the clock reading follows the fresh flag instead of a literal.
@@ -177,6 +200,69 @@ class WhatsNewStudyScopeDemoParityTest {
             "the top bar must take the fresh-sitting flag",
             scene.contains("StudyTopBar(targets = targets, freshSitting = tagScopeStarted)")
         )
+    }
+
+    /**
+     * The picker sits over a scrim, its choice list is a DemoScroll viewport
+     * inside a stage-bounded dialog (so the by-tag branch appearing cannot
+     * change the dialog's height), and its actions stay fixed below the
+     * list. The question body likewise scrolls, with the Guess row + Check
+     * in the fixed footer below the card. The overflow items all wear the
+     * default colour, none greyed as if disabled.
+     */
+    @Test
+    fun theDialogAndCardScrollWithFixedChrome() {
+        val scene = source("StudyScopeDemo.kt")
+        assertTrue(
+            "the picker must dim the screen behind it",
+            scene.contains("background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))")
+        )
+        assertTrue(scene.contains("val dialogScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(dialogScroll)"))
+        assertTrue(
+            "the dialog surface must be bounded to a fraction of the stage",
+            scene.contains(".fillMaxHeight(0.92f)")
+        )
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(scroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        // The script scrolls to the by-tag chip and the tag row before tapping.
+        val byTagScroll = scene.indexOf("scrollToTarget(targets, TARGET_BY_TAG)")
+        val byTagTap = scene.indexOf("targets.center(TARGET_BY_TAG)", byTagScroll)
+        assertTrue(
+            "the script must scroll to By tag before tapping it",
+            byTagScroll >= 0 && byTagTap > byTagScroll
+        )
+        val tagScroll = scene.indexOf("scrollToTarget(targets, \"study-scope-tag\")")
+        val tagTap = scene.indexOf("targets.center(\"study-scope-tag\")", tagScroll)
+        assertTrue(
+            "the script must scroll to the tag row before tapping it",
+            tagScroll >= 0 && tagTap > tagScroll
+        )
+        // The footer (Guess row + Check) sits below the card, not inside it.
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+        val lastOption = scene.indexOf("demo_study_scope_option_d")
+        val footerCheck = scene.indexOf("R.string.check")
+        assertTrue(
+            "Check must be drawn below the card's options",
+            lastOption >= 0 && footerCheck > lastOption
+        )
+        // No overflow item is greyed: the menu segment carries no variant tint.
+        val menu = scene.substringAfter("private fun StudyOverflowMenu(")
+        assertFalse(
+            "all four overflow items must wear the default colour",
+            menu.contains("onSurfaceVariant")
+        )
+        // Type drift: clock second line labelMedium, question regular.
+        val clockLine = scene.substringAfter("R.string.r2_study_clock_state").take(300)
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            clockLine.contains("MaterialTheme.typography.labelMedium")
+        )
+        val question = scene.substringAfter("demo_study_scope_card_question").take(220)
+        assertFalse("the question must not be SemiBold", question.contains("FontWeight.SemiBold"))
     }
 
     @Test

@@ -14,23 +14,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -115,16 +116,20 @@ private val DEMO_VESSELS =
  * Everything is drawn from the app's own composables and theme tokens. The
  * finger is theatre and never dispatches a touch; the script drives state.
  *
- * One cut is stated rather than hidden: the Study card on screen carries the
- * question and its options only. The scene's subject is the card actions and
- * the hidden list, so the card's footer is not drawn — Study's footer follows
- * the learner's mode setting, and classic mode shows Show answer plus the four
- * grade buttons (StudyScreen.kt:643-700, StudyViewModel.kt:701).
+ * The card on screen carries Study's fixed Simplified footer (an inert Guess
+ * row above Check), exactly as the default study mode draws it below the
+ * scrolling card (StudyScreen.kt:566-601, 876-931). The question body and
+ * the hidden list are the scene's two scrolling regions, each a [DemoScroll]
+ * viewport; the header, the footer and the dialog chrome stay fixed.
  */
 @Composable
 internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The question-card body (the region that scrolls on the real Study
+    // screen) and the hidden-cards dialog's list (its own capped region).
+    val cardScroll = remember { DemoScroll() }
+    val dialogScroll = remember { DemoScroll() }
 
     // The buried flashcard is already hidden when the pass starts, so the
     // count starts at 1 and the list already contains it — just like a real
@@ -160,10 +165,14 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             questionRowVisible = false
             flashcardRowVisible = true
             onScreen = DEMO_VESSELS
+            cardScroll.state.scrollTo(0)
+            dialogScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
             resetToStart()
+            cardScroll.state.scrollTo(0)
+            dialogScroll.state.scrollTo(0)
             finger.hide()
             delay(900)
 
@@ -198,7 +207,10 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(1800)
 
             // 5. Restore the suspended question: it leaves the list and the
-            // count drops, just like the real Unsuspend action.
+            // count drops, just like the real Unsuspend action. The row may
+            // sit below the dialog list's fold, so scroll it into view first
+            // and only then re-read its centre.
+            dialogScroll.scrollToTarget(targets, TARGET_RESTORE_QUESTION)
             finger.moveTo(targets.center(TARGET_RESTORE_QUESTION))
             finger.tap()
             questionRowVisible = false
@@ -206,7 +218,9 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(1500)
 
             // 6. Tap delete on the buried flashcard. The real app asks first,
-            // so the confirmation dialog appears.
+            // so the confirmation dialog appears. Scroll the row into view
+            // first, as above.
+            dialogScroll.scrollToTarget(targets, TARGET_DELETE_FLASHCARD)
             finger.moveTo(targets.center(TARGET_DELETE_FLASHCARD))
             finger.tap()
             confirmDeleteOpen = true
@@ -359,7 +373,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                                     stringResource(R.string.r2_study_pause),
                                     bandLabel
                                 ),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = clockColor,
                                 maxLines = 1
                             )
@@ -379,6 +393,7 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .viewport(cardScroll)
                         .padding(12.dp)
                 ) {
                     Text(
@@ -387,15 +402,40 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(Modifier.height(8.dp))
-                    // Trimmed for the fit: the card carries the question and its
-                    // four options only. The scene's subject is the card actions
-                    // and the hidden list, and the whole scene now reads at the
-                    // app's own text size instead of being scaled down — the
-                    // Check action adds a block this scene does not use.
                     onScreen.options.forEach { option ->
                         DemoOptionRow(option, multiCorrect = onScreen.multiCorrect)
                         Spacer(Modifier.height(6.dp))
                     }
+                }
+            }
+
+            // The fixed Simplified footer below the card, as Study draws it:
+            // the Guess row above Check (StudyScreen.kt:876-931). Inert here:
+            // the scene's subject is the card actions, not answering.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Casino,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.guessing))
+                        Text(
+                            stringResource(R.string.guessing_this_is_a_guess),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(checked = false, onCheckedChange = {})
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.check))
                 }
             }
         }
@@ -429,14 +469,13 @@ internal fun HiddenCardsDemo(active: Boolean, modifier: Modifier = Modifier) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.suspend_dialog_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.headlineSmall
                         )
                         Spacer(Modifier.height(8.dp))
                         Column(
                             modifier = Modifier
                                 .heightIn(max = 280.dp)
-                                .verticalScroll(rememberScrollState())
+                                .viewport(dialogScroll)
                         ) {
                             hiddenCards.forEach { card ->
                                 DemoHiddenRow(targets = targets, card = card)

@@ -44,6 +44,11 @@ class WhatsNewWhyThisCardDemoParityTest {
             "the tricky chip must use Study's you_keep_missing_this_one copy",
             scene.contains("R.string.you_keep_missing_this_one")
         )
+        // The relearning label is Study's own step copy for a lapsed card.
+        assertTrue(
+            "the relearning label must use Study's relearning copy",
+            scene.contains("R.string.study_polish_relearning_step")
+        )
         // The tricky chip carries the same warning glyph as Study's LeeChip.
         assertTrue(
             "the tricky chip must use the warning icon",
@@ -54,10 +59,13 @@ class WhatsNewWhyThisCardDemoParityTest {
     @Test
     fun theSceneCyclesTheRealStudyStringsForEveryReason() {
         val scene = source()
-        // The script cycles through all four reasons so the difference is visible.
+        // The script visits every reason Study draws: new, at risk, learning,
+        // relearning after a lapse, simply due (no label), and tricky.
         assertTrue("the scene must show the new reason", scene.contains("REASON_NEW"))
         assertTrue("the scene must show the at-risk reason", scene.contains("REASON_AT_RISK"))
         assertTrue("the scene must show the learning-step reason", scene.contains("REASON_LEARNING"))
+        assertTrue("the scene must show the relearning reason", scene.contains("REASON_RELEARNING"))
+        assertTrue("the scene must show the simply-due reason", scene.contains("REASON_DUE"))
         assertTrue("the scene must show the tricky reason", scene.contains("REASON_TRICKY"))
         // The learning label is the real one, resolved the way Study resolves it.
         assertTrue(
@@ -109,6 +117,56 @@ class WhatsNewWhyThisCardDemoParityTest {
         assertFalse("the clock must not read 0s", scene.contains("\"0s\""))
     }
 
+    /**
+     * The finger only points: the script never taps, because the real labels
+     * are non-clickable text fixed by the card's pull state. The target sits
+     * on the label box itself, each reason is shown on its own card, and the
+     * footer is the full Simplified Guess row + Check below a scrolling body.
+     */
+    @Test
+    fun theFingerPointsWithoutTappingOnDifferentCards() {
+        val scene = source()
+        assertFalse(
+            "the script must never tap the non-clickable reason label",
+            scene.contains("finger.tap()")
+        )
+        val cardFn = scene.indexOf("private fun QuestionReasonCard(")
+        val target = scene.indexOf("demoTarget(targets, TARGET_REASON)")
+        assertTrue(
+            "the reason target must sit on the label box inside the card",
+            cardFn >= 0 && target > cardFn
+        )
+        // A different sample card per reason, selected by the reason index.
+        assertTrue(scene.contains("WHY_CARDS[reason]"))
+        for (question in listOf(
+            "demo_why_this_card_risk_question",
+            "demo_why_this_card_learning_question",
+            "demo_why_this_card_relearning_question",
+            "demo_why_this_card_due_question",
+            "demo_why_this_card_tricky_question"
+        )) {
+            assertTrue("each reason needs its own card stem: $question", scene.contains(question))
+        }
+        // The fixed Simplified footer: Guess row above Check.
+        assertTrue(scene.contains("R.string.guessing"))
+        assertTrue(scene.contains("R.string.guessing_this_is_a_guess"))
+        assertTrue(scene.contains("Icons.Filled.Casino"))
+        assertTrue(scene.contains("R.string.check"))
+        // The card body scrolls through the kit viewport.
+        assertTrue(scene.contains("val bodyScroll = remember { DemoScroll() }"))
+        assertTrue(scene.contains(".viewport(bodyScroll)"))
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
+        // The copy states the vocabulary completely, in both locales.
+        val en = File("src/main/res/values/strings_demo_why_this_card.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_why_this_card_hi.xml").readText()
+        assertTrue(en.contains("Relearning after a lapse"))
+        assertTrue(en.contains("shows no label at all"))
+        assertTrue(en.contains("cannot be tapped"))
+        assertTrue(hi.contains("गलत होने के बाद फिर सीखना"))
+        assertTrue(hi.contains("लेबल टैप नहीं"))
+    }
+
     @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_why_this_card.xml")
@@ -124,7 +182,33 @@ class WhatsNewWhyThisCardDemoParityTest {
             "demo_why_this_card_option_a",
             "demo_why_this_card_option_b",
             "demo_why_this_card_option_c",
-            "demo_why_this_card_option_d"
+            "demo_why_this_card_option_d",
+            // One card per reason beyond the first: its stem and four options.
+            "demo_why_this_card_risk_question",
+            "demo_why_this_card_risk_option_a",
+            "demo_why_this_card_risk_option_b",
+            "demo_why_this_card_risk_option_c",
+            "demo_why_this_card_risk_option_d",
+            "demo_why_this_card_learning_question",
+            "demo_why_this_card_learning_option_a",
+            "demo_why_this_card_learning_option_b",
+            "demo_why_this_card_learning_option_c",
+            "demo_why_this_card_learning_option_d",
+            "demo_why_this_card_relearning_question",
+            "demo_why_this_card_relearning_option_a",
+            "demo_why_this_card_relearning_option_b",
+            "demo_why_this_card_relearning_option_c",
+            "demo_why_this_card_relearning_option_d",
+            "demo_why_this_card_due_question",
+            "demo_why_this_card_due_option_a",
+            "demo_why_this_card_due_option_b",
+            "demo_why_this_card_due_option_c",
+            "demo_why_this_card_due_option_d",
+            "demo_why_this_card_tricky_question",
+            "demo_why_this_card_tricky_option_a",
+            "demo_why_this_card_tricky_option_b",
+            "demo_why_this_card_tricky_option_c",
+            "demo_why_this_card_tricky_option_d"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

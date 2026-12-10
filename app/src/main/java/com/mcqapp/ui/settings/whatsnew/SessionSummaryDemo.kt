@@ -71,6 +71,13 @@ private const val TARGET_STUDY_AGAIN = "study-again"
  * taps "Done for now" and the summary screen appears. The final frame leaves
  * the summary visible so a parked stage still explains the feature.
  *
+ * The in-progress frame is drawn in Classic mode, stated here rather than
+ * implied: its footer is Classic's Show answer, not the default Simplified
+ * mode's Guess + Check. The finished frame carries the real summary's
+ * back-only top bar (the sitting header is replaced when finished,
+ * StudyScreen.kt:241-242) above a scrolling summary body, each a
+ * [DemoScroll] viewport bounded as the real screens bound theirs.
+ *
  * Everything is drawn with the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
  * stage it sits in clears the semantics and carries the written description
@@ -80,6 +87,8 @@ private const val TARGET_STUDY_AGAIN = "study-again"
 internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val progressScroll = remember { DemoScroll() }
+    val summaryScroll = remember { DemoScroll() }
     // Whether the learner has stopped the sitting and the summary is showing.
     var summaryShown by remember { mutableStateOf(false) }
 
@@ -89,12 +98,15 @@ internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) 
             // The explanatory frame: the summary is visible, so a parked stage
             // shows what the learner sees after stopping early.
             summaryShown = true
+            summaryScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
             // One pass. The state resets at the top so a restart is identical
             // to the first run.
             summaryShown = false
+            progressScroll.state.scrollTo(0)
+            summaryScroll.state.scrollTo(0)
             finger.hide()
             // Hold on the main Study screen so the in-session context is clear.
             delay(1100)
@@ -108,7 +120,9 @@ internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) 
             // Let the summary be read: counts, time split, and actions.
             delay(3200)
             // 2. Pause on the summary, then point to "Study again" so the way
-            // back into the same sitting is visible.
+            // back into the same sitting is visible. The button can sit below
+            // the summary's fold, so scroll it into view before pointing.
+            summaryScroll.scrollToTarget(targets, TARGET_STUDY_AGAIN)
             finger.moveTo(targets.center(TARGET_STUDY_AGAIN))
             delay(1700)
             finger.hide()
@@ -120,11 +134,13 @@ internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) 
         if (!summaryShown) {
             StudyInProgress(
                 targets = targets,
+                scroll = progressScroll,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
             SummaryFrame(
                 targets = targets,
+                scroll = summaryScroll,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -141,7 +157,11 @@ internal fun SessionSummaryDemo(active: Boolean, modifier: Modifier = Modifier) 
  * stops from.
  */
 @Composable
-private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier) {
+private fun StudyInProgress(
+    targets: DemoTargets,
+    scroll: DemoScroll,
+    modifier: Modifier = Modifier
+) {
     val clockColors = clockBandColors()
     // The reading on screen is 24 s: past the 6 s Easy cut and under the 60 s
     // Hard cut, so the band is Good and the clock wears that band's colour.
@@ -251,7 +271,7 @@ private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier)
                                 stringResource(R.string.r2_study_pause),
                                 bandLabel
                             ),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = clockColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -272,7 +292,11 @@ private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier)
                 containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .viewport(scroll)
+                    .padding(16.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.new_question),
                     style = MaterialTheme.typography.labelSmall,
@@ -281,8 +305,7 @@ private fun StudyInProgress(targets: DemoTargets, modifier: Modifier = Modifier)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.demo_session_summary_question),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(Modifier.height(14.dp))
                 DemoStudyOptionRow(textRes = R.string.demo_session_summary_option_a)
@@ -328,77 +351,117 @@ private fun DemoStudyOptionRow(textRes: Int, modifier: Modifier = Modifier) {
             text = stringResource(textRes),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
 /**
- * The summary shown after stopping early. It uses the real summary strings for
- * the title, counts, recall share, time split and actions. The recall share is
- * honest here: this sitting holds no self-graded card, so there is a
- * correctness score to report.
+ * The back-only bar the real Scaffold swaps in once finished
+ * (`showStudyHeader = false`, StudyScreen.kt:241-242, 1001-1015): a lone back
+ * arrow, no title. Drawn as a plain 48 dp box, a picture of the real
+ * IconButton.
  */
 @Composable
-private fun SummaryFrame(targets: DemoTargets, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun BackOnlyBar(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Text(
-            text = stringResource(R.string.session_complete),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.study_session_summary, 8, 2, 6),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        // The recall line: this sitting holds no self-graded card, so the
-        // summary reports the recall share exactly as StudyScreen.kt:1900-1907
-        // does — six remembered of eight reviewed.
-        Text(
-            text = stringResource(R.string.session_accuracy, 6 * 100 / 8),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        // The time split is formatted by the same clock formatter the real
-        // summary uses (StudyScreen.kt:1932-1939).
-        Text(
-            text = stringResource(
-                R.string.session_time_split,
-                Dwell.format(80L),
-                Dwell.format(40L),
-                Dwell.format(120L)
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(20.dp))
-        OutlinedButton(
-            onClick = {},
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .demoTarget(targets, TARGET_STUDY_AGAIN)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.study_again))
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = {},
-            modifier = Modifier.fillMaxWidth()
+    }
+}
+
+/**
+ * The summary shown after stopping early. It uses the real summary strings for
+ * the title, counts, recall share, time split and actions, with the real
+ * summary's paddings and spacers (StudyScreen.kt:1795-1919). The recall share
+ * is honest here: this sitting holds no self-graded card, so there is a
+ * correctness score to report. The body scrolls like the real summary,
+ * under the fixed back-only bar.
+ */
+@Composable
+private fun SummaryFrame(
+    targets: DemoTargets,
+    scroll: DemoScroll,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        BackOnlyBar()
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .viewport(scroll)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(stringResource(R.string.done))
+            Text(
+                text = stringResource(R.string.session_complete),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.study_session_summary, 8, 2, 6),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            // The recall line: this sitting holds no self-graded card, so the
+            // summary reports the recall share exactly as
+            // StudyScreen.kt:1900-1907 does — six remembered of eight reviewed.
+            Text(
+                text = stringResource(R.string.session_accuracy, 6 * 100 / 8),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            // The time split is formatted by the same clock formatter the real
+            // summary uses (StudyScreen.kt:1932-1939).
+            Text(
+                text = stringResource(
+                    R.string.session_time_split,
+                    Dwell.format(80L),
+                    Dwell.format(40L),
+                    Dwell.format(120L)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_STUDY_AGAIN)
+            ) {
+                Text(stringResource(R.string.study_again))
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.done))
+            }
         }
     }
 }

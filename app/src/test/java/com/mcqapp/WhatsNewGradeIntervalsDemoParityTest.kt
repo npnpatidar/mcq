@@ -72,6 +72,22 @@ class WhatsNewGradeIntervalsDemoParityTest {
         assertTrue("previews must come from IntervalFormat", scene.contains("IntervalFormat.format("))
         assertFalse("a preview must not carry a \"<\" prefix", scene.contains("\"<10m\""))
         assertFalse("previews must not be bare literals", scene.contains("preview = \"5d\""))
+        // The previews are the one shared computed set (Study.previewDelays for
+        // the named q-fc-table state, defined in FlashcardRevealDemo): no day
+        // literal of this demo's old 10m/2d/5d/12d set may remain, and every
+        // grade reads the shared delay the flashcard demo reads.
+        for (grade in listOf("AGAIN", "HARD", "GOOD", "EASY")) {
+            assertTrue(
+                "the $grade preview must read the shared computed delay",
+                scene.contains("demoGradePreviewDelays.getValue(ReviewGrade.$grade)")
+            )
+        }
+        for (literal in listOf(
+            "IntervalFormat.format(10 *", "IntervalFormat.format(2 *",
+            "IntervalFormat.format(5 *", "IntervalFormat.format(12 *"
+        )) {
+            assertFalse("no invented preview literal may remain: $literal", scene.contains(literal))
+        }
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_AGAIN)"))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_HARD)"))
         assertTrue("grade buttons must be demo targets", scene.contains("demoTarget(targets, TARGET_GRADE_GOOD)"))
@@ -212,6 +228,62 @@ class WhatsNewGradeIntervalsDemoParityTest {
             "the Hindi description must say the answer is not shown again",
             hi.contains("बिना उत्तर दिखाए")
         )
+    }
+
+    /**
+     * The header's two rows sit in one Column inside the Surface, as the real
+     * header draws them. Material3 Surface lays its content out in a Box, so
+     * two root Rows overlapped each other; the Column wrap is the fix, and
+     * the clock's second line wears labelMedium like the real one.
+     */
+    @Test
+    fun theHeaderRowsSitInOneColumnInsideTheSurface() {
+        val scene = source("GradeIntervalsDemo.kt")
+        val bar = scene.substringAfter("private fun DemoStudyTopBar(")
+            .substringBefore("private fun DemoGradeIntervalButton(")
+        val column = bar.indexOf("Column(modifier = Modifier.fillMaxWidth())")
+        val firstRow = bar.indexOf("Row(")
+        assertTrue("the header must wrap its rows in a Column", column >= 0)
+        assertTrue(
+            "the Column must open before the first header row",
+            column in 0 until firstRow
+        )
+        assertTrue(
+            "the stats row must still be drawn",
+            bar.contains("R.string.reviewed_this_session")
+        )
+        assertTrue(
+            "the clock second line must wear labelMedium",
+            bar.contains("MaterialTheme.typography.labelMedium")
+        )
+        assertFalse(
+            "no header line may wear labelSmall",
+            bar.contains("MaterialTheme.typography.labelSmall")
+        )
+    }
+
+    /**
+     * The revealed heading/answer wear the real styles, no stem or answer is
+     * line-capped, and the card body is a DemoScroll viewport with the grade
+     * block in the fixed footer below it, as the real layout draws them.
+     */
+    @Test
+    fun theRevealedCardUsesRealStylesAndTheFooterStaysFixed() {
+        val scene = source("GradeIntervalsDemo.kt")
+        val revealed = scene.substringAfter("R.string.r2_study_answer_heading")
+            .substringBefore("R.string.how_well_did_you_recall_it")
+        assertTrue("the answer must be bodyLarge", revealed.contains("MaterialTheme.typography.bodyLarge"))
+        assertFalse("the heading must not be bolded", revealed.contains("FontWeight.SemiBold"))
+        assertFalse("the heading must not be primary-coloured", revealed.contains("colorScheme.primary"))
+        assertFalse("the answer must not be the variant colour", revealed.contains("onSurfaceVariant"))
+        assertFalse("the question must not be line-capped", scene.contains("maxLines = 4"))
+        assertTrue(
+            "the card body must be a DemoScroll viewport",
+            scene.contains("val bodyScroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(bodyScroll)")
+        )
+        assertFalse("no inline scroll state may remain", scene.contains("rememberScrollState"))
+        assertFalse("scenes scroll only through the kit viewport", scene.contains(".verticalScroll("))
     }
 
     @Test

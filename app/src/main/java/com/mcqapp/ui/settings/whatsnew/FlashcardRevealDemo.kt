@@ -40,7 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.CardState
+import com.mcqapp.domain.DayBoundary
+import com.mcqapp.domain.FsrsScheduler
 import com.mcqapp.domain.ReviewGrade
+import com.mcqapp.domain.Study
 import com.mcqapp.util.IntervalFormat
 import com.mcqapp.ui.theme.gradePaletteFor
 import kotlinx.coroutines.delay
@@ -50,6 +54,28 @@ private const val TARGET_SHOW_ANSWER = "show-answer"
 
 /** The Good grade button the script taps after the answer is revealed. */
 private const val TARGET_GRADE_GOOD = "grade-good"
+
+/**
+ * The one preview set both grade-row demos draw: `Study.previewDelays` for a
+ * named new-card state at a fixed study-day boundary (2024-01-01 04:00 UTC,
+ * the default day-start hour), exactly as the real row reads its previews
+ * (StudyViewModel.kt:2141-2148). Fixing the instant and the zone makes the
+ * day-snapped delays the same in every locale and on every device, and the
+ * two demos (this one and GradeIntervalsDemo) can never disagree about what
+ * the same card on screen would come back as.
+ */
+internal val DEMO_GRADE_PREVIEW_NOW_MS: Long = 1_704_081_600_000L
+
+/** The demo card state both grade-row demos preview: q-fc-table, never studied. */
+internal val DEMO_GRADE_PREVIEW_CARD_STATE = CardState(questionId = "q-fc-table")
+
+/** The shared computed delays, keyed by grade, for that one named state. */
+internal val demoGradePreviewDelays: Map<ReviewGrade, Long> =
+    Study.previewDelays(
+        FsrsScheduler(zone = DayBoundary.utc()),
+        DEMO_GRADE_PREVIEW_CARD_STATE,
+        DEMO_GRADE_PREVIEW_NOW_MS
+    )
 
 /**
  * The flashcard / self-graded reveal of Study, played as a scene. A learner
@@ -69,6 +95,9 @@ private const val TARGET_GRADE_GOOD = "grade-good"
 internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    // The card body scrolls like the real Study body (a weight-bounded
+    // verticalScroll column); the footer below it stays fixed.
+    val bodyScroll = remember { DemoScroll() }
     var revealed by remember { mutableStateOf(false) }
     // How many cards the sitting has reviewed so far; grading writes the
     // review and pulls the next card, so the tally grows on that tap.
@@ -79,6 +108,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
         finalFrame = {
             revealed = true
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -86,6 +116,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
             // Study screen.
             revealed = false
             reviewed = 0
+            bodyScroll.state.scrollTo(0)
             finger.hide()
             delay(1100)
             // 1. Read the question, then reveal the answer.
@@ -119,6 +150,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .viewport(bodyScroll)
                     .padding(horizontal = 16.dp)
             ) {
                 Spacer(Modifier.height(12.dp))
@@ -137,9 +169,7 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.demo_flashcard_reveal_card_question),
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
+                            style = MaterialTheme.typography.bodyLarge
                         )
                         if (revealed) {
                             // No divider and no extra label: the revealed card
@@ -148,17 +178,12 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = stringResource(R.string.r2_study_answer_heading),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = stringResource(R.string.demo_flashcard_reveal_card_answer),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
+                                style = MaterialTheme.typography.bodyLarge
                             )
                         }
                     }
@@ -185,19 +210,24 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(8.dp))
-                    // The previews are formatter-shaped by construction: they come
-                    // from the same IntervalFormat the real grade row uses
-                    // (StudyScreen.kt:1742-1750), so the scene can never show a
-                    // spelling the app does not produce.
+                    // The previews are the shared computed set for the named
+                    // demo card state (see demoGradePreviewDelays above),
+                    // formatted by the same IntervalFormat the real grade row
+                    // uses (StudyScreen.kt:1742-1750): both grade-row demos
+                    // read that one set, so they agree by construction.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeButton(
                             grade = ReviewGrade.AGAIN,
-                            preview = IntervalFormat.format(10 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.AGAIN)
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                         DemoGradeButton(
                             grade = ReviewGrade.HARD,
-                            preview = IntervalFormat.format(2 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.HARD)
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -205,14 +235,18 @@ internal fun FlashcardRevealDemo(active: Boolean, modifier: Modifier = Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DemoGradeButton(
                             grade = ReviewGrade.GOOD,
-                            preview = IntervalFormat.format(4 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.GOOD)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .demoTarget(targets, TARGET_GRADE_GOOD)
                         )
                         DemoGradeButton(
                             grade = ReviewGrade.EASY,
-                            preview = IntervalFormat.format(7 * 24 * 60 * 60 * 1000L),
+                            preview = IntervalFormat.format(
+                                demoGradePreviewDelays.getValue(ReviewGrade.EASY)
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                     }

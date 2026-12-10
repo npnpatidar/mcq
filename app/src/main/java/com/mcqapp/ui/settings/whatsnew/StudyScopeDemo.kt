@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,12 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,12 +90,12 @@ private enum class DemoScopeChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
  * (StudyScreen.kt:1125-1137), so the scene draws it with the same name and the
  * sample tag the picker picked.
  *
- * The fresh screen carries the "By tag: <name>" scope label the real header
- * draws for a scoped sitting. The label is the Study header's own
- * `of_scope_tag` copy, which StudyViewModel resolves from the scope the sitting
- * was opened with (StudyViewModel.kt) and StudyScreen prints
- * (StudyScreen.kt:1125-1137), so the scene draws it with the same name and the
- * sample tag the picker picked.
+ * Two regions scroll, each a [DemoScroll] viewport bounded exactly as the
+ * real screen bounds it: the question-card body, and the picker's choice
+ * list. The picker dialog itself is bounded to a fraction of the stage, so
+ * its height never changes when the by-tag branch appears mid-script, and
+ * its Cancel/Start actions stay fixed below the scrolling list, as a real
+ * AlertDialog keeps its buttons fixed.
  *
  * Everything is drawn from the app's own composables and theme tokens, so the
  * scene reads in light and dark, at every text size and in both languages. The
@@ -105,6 +106,8 @@ private enum class DemoScopeChoice { WHOLE, TAG, MISTAKES, BOOKMARKS }
 internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val bodyScroll = remember { DemoScroll() }
+    val dialogScroll = remember { DemoScroll() }
     var menuOpen by remember { mutableStateOf(false) }
     var dialogOpen by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf(DemoScopeChoice.WHOLE) }
@@ -119,6 +122,8 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             menuOpen = false
             dialogOpen = false
             tagScopeStarted = true
+            bodyScroll.state.scrollTo(0)
+            dialogScroll.state.scrollTo(0)
             finger.hide()
         },
         script = {
@@ -128,6 +133,8 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             choice = DemoScopeChoice.WHOLE
             selectedTag = false
             tagScopeStarted = false
+            bodyScroll.state.scrollTo(0)
+            dialogScroll.state.scrollTo(0)
             finger.hide()
             delay(1200)
             // 1. Move to the overflow menu in the Study top bar and open it.
@@ -145,13 +152,17 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             menuOpen = false
             dialogOpen = true
             delay(1100)
-            // 3. Narrow the sitting to a tag.
+            // 3. Narrow the sitting to a tag. The chip can sit below the
+            // dialog list's fold, so scroll it into view before tapping.
+            dialogScroll.scrollToTarget(targets, TARGET_BY_TAG)
             finger.moveTo(targets.center(TARGET_BY_TAG))
             delay(150)
             finger.tap()
             choice = DemoScopeChoice.TAG
             delay(900)
-            // 4. Pick the sample tag, then start studying.
+            // 4. Pick the sample tag, then start studying. Scroll the tag
+            // row into view first, then re-read its centre.
+            dialogScroll.scrollToTarget(targets, "study-scope-tag")
             val tagCenter = targets.center("study-scope-tag")
             if (tagCenter != Offset.Zero) {
                 finger.moveTo(tagCenter)
@@ -182,8 +193,8 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
         // The main Study screen: top bar, stats, and the question card.
         Column(modifier = Modifier.fillMaxSize()) {
             StudyTopBar(targets = targets, freshSitting = tagScopeStarted)
-            StudyStatsRow(freshSitting = tagScopeStarted)
-            StudyQuestionCard(modifier = Modifier.weight(1f))
+            StudyQuestionCard(scroll = bodyScroll, modifier = Modifier.weight(1f))
+            StudyFooter()
         }
 
         if (menuOpen) {
@@ -196,10 +207,12 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
         }
 
         if (dialogOpen) {
+            // A real AlertDialog dims the window behind it; the scrim here
+            // does the same inside the stage (StudyScopeDialog.kt:90).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(10.dp),
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -207,16 +220,15 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     shape = MaterialTheme.shapes.extraLarge,
                     tonalElevation = 6.dp,
                     shadowElevation = 4.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp)
+                        .fillMaxHeight(0.92f)
                 ) {
                     Column(
                         modifier = Modifier
+                            .fillMaxHeight()
                             .padding(16.dp)
-                            // The real picker is a dialog the window bounds
-                            // (StudyScopeDialog.kt:94); inside the stage the
-                            // choice list carries its own bound.
-                            .heightIn(max = 400.dp)
-                            .verticalScroll(rememberScrollState())
                     ) {
                         Text(
                             stringResource(R.string.of_study_scope),
@@ -224,81 +236,96 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(12.dp))
-                        FilterChip(
-                            selected = choice == DemoScopeChoice.WHOLE,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    stringResource(R.string.of_scope_whole),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        FilterChip(
-                            selected = choice == DemoScopeChoice.MISTAKES,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    stringResource(R.string.of_scope_mistakes),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        FilterChip(
-                            selected = choice == DemoScopeChoice.TAG,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    stringResource(R.string.of_scope_tag_choice),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            modifier = Modifier.demoTarget(targets, TARGET_BY_TAG)
-                        )
-                        if (choice == DemoScopeChoice.TAG) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                stringResource(R.string.of_scope_pick_tag),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            // Only the by-tag branch of the real picker is drawn:
-                            // the mistakes-save button and the empty-tag message
-                            // are not part of this scene (StudyScopeDialog.kt:130-152).
+                        // The choice list is the picker's scrolling region
+                        // (StudyScopeDialog.kt:96 in the real AlertDialog).
+                        // The dialog surface is bounded to a fraction of the
+                        // stage, so this region's height never changes when
+                        // the by-tag branch appears mid-script.
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .viewport(dialogScroll)
+                        ) {
                             FilterChip(
-                                selected = selectedTag,
+                                selected = choice == DemoScopeChoice.WHOLE,
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        stringResource(R.string.of_scope_whole),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            FilterChip(
+                                selected = choice == DemoScopeChoice.MISTAKES,
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        stringResource(R.string.of_scope_mistakes),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            FilterChip(
+                                selected = choice == DemoScopeChoice.TAG,
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        stringResource(R.string.of_scope_tag_choice),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.demoTarget(targets, TARGET_BY_TAG)
+                            )
+                            if (choice == DemoScopeChoice.TAG) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stringResource(R.string.of_scope_pick_tag),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                // Only the by-tag branch of the real picker is drawn:
+                                // the mistakes-save button and the empty-tag message
+                                // are not part of this scene (StudyScopeDialog.kt:130-152).
+                                FilterChip(
+                                    selected = selectedTag,
+                                    onClick = {},
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                R.string.name_count_line,
+                                                stringResource(R.string.demo_study_scope_tag_name),
+                                                1
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier.demoTarget(targets, "study-scope-tag")
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            FilterChip(
+                                selected = choice == DemoScopeChoice.BOOKMARKS,
                                 onClick = {},
                                 label = {
                                     Text(
                                         stringResource(
                                             R.string.name_count_line,
-                                            stringResource(R.string.demo_study_scope_tag_name),
-                                            1
+                                            stringResource(R.string.of_scope_bookmarks),
+                                            2
                                         ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                },
-                                modifier = Modifier.demoTarget(targets, "study-scope-tag")
+                                }
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        FilterChip(
-                            selected = choice == DemoScopeChoice.BOOKMARKS,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    stringResource(R.string.of_scope_bookmarks),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
                         Spacer(Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -334,7 +361,6 @@ internal fun StudyScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                 }
             }
         }
-
         finger.Draw()
     }
 }
@@ -359,76 +385,79 @@ private fun StudyTopBar(
         tonalElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(
-                    stringResource(R.string.demo_study_scope_paper_name),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // The scope label for the by-tag sitting the Start tap opened:
-                // the Study header's own copy, with the sample tag the picker
-                // picked, and it stays absent before the tap because a
-                // whole-paper sitting prints no label.
-                if (freshSitting) {
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(
-                        stringResource(
-                            R.string.of_scope_tag,
-                            stringResource(R.string.demo_study_scope_tag_name)
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.demo_study_scope_paper_name),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    // The scope label for the by-tag sitting the Start tap opened:
+                    // the Study header's own copy, with the sample tag the picker
+                    // picked, and it stays absent before the tap because a
+                    // whole-paper sitting prints no label.
+                    if (freshSitting) {
+                        Text(
+                            stringResource(
+                                R.string.of_scope_tag,
+                                stringResource(R.string.demo_study_scope_tag_name)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .demoTarget(targets, TARGET_MENU),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.suspend_card_actions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.BookmarkBorder,
+                        contentDescription = stringResource(R.string.bookmark_question),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {}) {
+                    Text(
+                        stringResource(R.string.done_for_now),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .demoTarget(targets, TARGET_MENU),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.suspend_card_actions),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.BookmarkBorder,
-                    contentDescription = stringResource(R.string.bookmark_question),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                stringResource(R.string.done_for_now),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
+            StudyStatsRow(freshSitting = freshSitting)
         }
     }
 }
@@ -499,7 +528,7 @@ private fun StudyStatsRow(freshSitting: Boolean, modifier: Modifier = Modifier) 
                     stringResource(R.string.r2_study_pause),
                     bandLabel
                 ),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = clockColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -508,9 +537,14 @@ private fun StudyStatsRow(freshSitting: Boolean, modifier: Modifier = Modifier) 
     }
 }
 
-/** A genuine-looking Study question card with options and a Show answer button. */
+/**
+ * A genuine-looking Study question card with options. The card body is the
+ * region that scrolls on the real screen (StudyScreen.kt:566-572), so it is
+ * a [DemoScroll] viewport bounded by the card's weight; the footer lives
+ * below the card, not inside it.
+ */
 @Composable
-private fun StudyQuestionCard(modifier: Modifier = Modifier) {
+private fun StudyQuestionCard(scroll: DemoScroll, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -519,17 +553,14 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        // No inner scroll: the card holds the question, its four options and
-        // the Check action, which is content the whole stage can show at once.
-        // The fit measures this card's full height and scales the scene to
-        // the stage, so nothing is cut (WhatsNewScreen.kt, FittedDemo).
         Column(
-            modifier = Modifier.padding(14.dp)
+            modifier = Modifier
+                .viewport(scroll)
+                .padding(14.dp)
         ) {
             Text(
                 stringResource(R.string.demo_study_scope_card_question),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.bodyLarge
             )
             Spacer(Modifier.height(8.dp))
             // This is Study's own multi-correct sample question, so its rows
@@ -541,12 +572,41 @@ private fun StudyQuestionCard(modifier: Modifier = Modifier) {
             DemoOptionRow(textRes = R.string.demo_study_scope_option_c)
             Spacer(Modifier.height(8.dp))
             DemoOptionRow(textRes = R.string.demo_study_scope_option_d)
-            Spacer(Modifier.height(10.dp))
-            // The real footer for an unanswered MCQ in simplified mode is a
-            // filled Check button (StudyScreen.kt:905-923).
-            Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.check))
+        }
+    }
+}
+
+/**
+ * The fixed Simplified footer below the card: the inert Guess row above the
+ * filled Check button (StudyScreen.kt:876-931), exactly as the real footer
+ * draws them outside the scrolling card.
+ */
+@Composable
+private fun StudyFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.Casino,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.guessing))
+                Text(
+                    stringResource(R.string.guessing_this_is_a_guess),
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
+            Switch(checked = false, onCheckedChange = {})
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.check))
         }
     }
 }
@@ -605,19 +665,16 @@ private fun StudyOverflowMenu(targets: DemoTargets, modifier: Modifier = Modifie
             Text(
                 stringResource(R.string.suspend_action_bury),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
             Text(
                 stringResource(R.string.suspend_action_suspend),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
             Text(
                 stringResource(R.string.suspend_action_open_list),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }

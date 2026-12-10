@@ -12,10 +12,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mcqapp.ui.navigation.McqNavHost
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,9 +33,9 @@ import org.junit.runner.RunWith
  *
  * Assertions stay off the animation: the demo loops forever, so nothing here
  * depends on a frame, a step or a timing. What is pinned is the wiring (the
- * row opens the page), the copy (title, version, body) and the accessibility
+ * row opens the page), the copy (title, version, body), the accessibility
  * seam — the stage exposes the written description, because the animation
- * itself cannot be read.
+ * itself cannot be read — and the one fixed stage size every demo shares.
  */
 @RunWith(AndroidJUnit4::class)
 class WhatsNewUiTest {
@@ -86,6 +89,11 @@ class WhatsNewUiTest {
     private val hiddenCardsStageTag = "whats_new_demo_stage_hidden_cards"
     private val hiddenCardsVersionTag = "whats_new_version_hidden_cards"
 
+    // The next card in the Study section: its tag is built the same way from
+    // its registry id, and its (much shorter) body is what used to leave its
+    // stage a different height from the hidden-cards stage.
+    private val studyCheckStageTag = "whats_new_demo_stage_study_check"
+
     @Test
     fun theSettingsRowOpensTheWhatsNewPage() {
         openSettings()
@@ -120,6 +128,46 @@ class WhatsNewUiTest {
             "unknown demo stage tag must not exist",
             compose.onAllNodesWithTag("whats_new_demo_stage_does_not_exist")
                 .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    /**
+     * Every demo stage is the same size. The stage height is computed once
+     * per screen and plumbed to every card, so two cards whose title and body
+     * texts differ in length — hidden cards' long body against study check's
+     * short one — still get stages of identical width and height. The stage
+     * top legitimately differs (it sits below texts of different heights);
+     * the size is what must not.
+     *
+     * Regression: the stage used to take whatever height the card's texts
+     * left of the pager, so these two stages differed in height by roughly
+     * the difference between their bodies, and this test failed.
+     */
+    @Test
+    fun everyDemoStageHasTheSameSize() {
+        openSettings()
+        openWhatsNew()
+        val firstStage = compose.onNodeWithTag(hiddenCardsStageTag)
+        firstStage.assertIsDisplayed()
+        val firstSize = firstStage.fetchSemanticsNode().size
+
+        // Page sideways to the Study section's next demo.
+        compose.onNodeWithTag(hiddenCardsStageTag).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        waitForTag(studyCheckStageTag)
+        val secondStage = compose.onNodeWithTag(studyCheckStageTag)
+        secondStage.assertIsDisplayed()
+        val secondSize = secondStage.fetchSemanticsNode().size
+
+        assertEquals(
+            "every demo stage must have the same width",
+            firstSize.width,
+            secondSize.width
+        )
+        assertEquals(
+            "every demo stage must have the same height",
+            firstSize.height,
+            secondSize.height
         )
     }
 

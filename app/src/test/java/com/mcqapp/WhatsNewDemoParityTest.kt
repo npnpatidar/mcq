@@ -174,9 +174,43 @@ class WhatsNewDemoParityTest {
     @Test
     fun theStageFitsTheWholeDemoInsideItsBounds() {
         val screen = source("WhatsNewScreen.kt")
-        // The stage delegates to the fit-to-stage wrapper; the stage itself
-        // keeps the clip, background, tag and spoken description it had.
-        assertTrue("the stage must fit the demo inside its bounds", screen.contains("FittedDemo(card)"))
+        // One stage height for every demo: computed exactly once, at the
+        // viewport, before any card is composed, and plumbed unchanged to
+        // every section and page. No card, scene or text height contributes
+        // to it, so no card can shrink or grow another card's stage.
+        assertEquals(
+            "the stage height must be computed exactly once, at the screen",
+            1,
+            countOf(screen, "val demoStageHeight")
+        )
+        assertTrue(
+            "the stage height must be one clamped fraction of the viewport height",
+            screen.contains("val demoStageHeight = (maxHeight * 0.52f).coerceIn(260.dp, 480.dp)")
+        )
+        assertEquals(
+            "the stage height must be plumbed unchanged from section to page",
+            2,
+            countOf(screen, "demoStageHeight: Dp")
+        )
+        assertTrue(
+            "the screen must hand the one stage height down to every section and page",
+            screen.contains("demoStageHeight = demoStageHeight")
+        )
+        // The stage box itself: the fixed height replaces the old weight
+        // leftover (whatever the card's badge, title and body left of the
+        // pager), while the clip, tag and spoken description stay exactly
+        // where they were — the TalkBack seam is unchanged.
+        assertTrue(
+            "the stage must take the fixed height",
+            screen.contains(".height(demoStageHeight)")
+        )
+        val page = screen
+            .substringAfter("private fun DemoPage(")
+            .substringBefore("private fun FixedSizeDemo(")
+        assertFalse(
+            "the stage must not take whatever height the card texts leave over",
+            page.contains(".weight(1f)")
+        )
         assertTrue(
             "the stage must keep its rounded clip",
             screen.contains(".clip(RoundedCornerShape(16.dp))")
@@ -185,100 +219,65 @@ class WhatsNewDemoParityTest {
             "the stage must keep its demo tag",
             screen.contains(".testTag(whatsNewDemoStageTag(card.id))")
         )
-        // The demo is passed the stage's size as before, measured at the
-        // stage's width with the finite height it reports intrinsically at
-        // that width, so fillMaxSize roots and weighted sections report
-        // their natural height. The bound must stay finite: a scrollable
-        // scene's own node throws when measured with an unbounded max
-        // height (the device crash this replaces), even though the scroll
-        // modifier itself measures its content unbounded. A zero or
-        // unbounded-sentinel intrinsic falls back to the stage height.
         assertTrue(
-            "the fit must still hand the demo the stage size",
+            "the stage must delegate to the one fixed-size wrapper",
+            screen.contains("FixedSizeDemo(card)")
+        )
+        assertTrue(
+            "the wrapper must still hand the demo the stage size",
             screen.contains("card.demo(true, Modifier.fillMaxSize())")
         )
+        // Exact measurement: the scene is measured with the stage's own size
+        // as both the minimum and the maximum on each axis and placed at the
+        // origin. No intrinsic query (a scrolling scene's full scroll height
+        // must never size the stage), no graphics layer, no scaling on
+        // either axis — so a demo's drawn width cannot change between steps
+        // and its text always reads at the app's own size. The exact height
+        // is finite, which a scrollable measured as a child requires.
+        val fit = screen.substringAfter("private fun FixedSizeDemo(")
         assertTrue(
-            "the fit must measure width bounded by the stage",
-            screen.contains("maxWidth = stageWidth")
+            "the scene must be measured with exact stage constraints",
+            fit.contains("Constraints(stageWidth, stageWidth, stageHeight, stageHeight)")
         )
         assertTrue(
-            "the fit must ask the scene for its intrinsic height at the stage width",
-            screen.contains("measurable.maxIntrinsicHeight(stageWidth)")
+            "the scene must be placed at the stage origin",
+            fit.contains("placeable.place(0, 0)")
         )
-        assertTrue(
-            "the fit must reject a zero or unbounded-sentinel intrinsic height",
-            screen.contains("intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE -> intrinsicHeight")
-        )
-        assertTrue(
-            "the fit must fall back to the stage height",
-            screen.contains("else -> stageHeight")
-        )
-        assertTrue(
-            "the fit must measure with the finite intrinsic height",
-            screen.contains("maxHeight = measuredHeight")
-        )
-        // The height contract, as the owner ruled it: the measure bound is the
-        // scene's own finite intrinsic height, with no cap at the stage height,
-        // and the scale below then shrinks the whole scene to fit the stage —
-        // the whole scene is visible and nothing is clipped. A scene that
-        // scrolls hands the intrinsic query its whole scroll height
-        // (Modifier.verticalScroll forwards its intrinsic measurements to its
-        // content), so a scrolling scene shrinks with everything else and its
-        // content is trimmed to read at a reasonable scale. The scale is
-        // pinned below to never go above 1, so the fit only ever shrinks.
         assertFalse(
-            "the fit must not cap the measured height at the stage height",
-            screen.contains(".coerceAtMost(stageHeight)")
+            "the fit must not ask the scene for an intrinsic height",
+            screen.contains("maxIntrinsicHeight")
+        )
+        assertFalse(
+            "the fit must not place the scene with a graphics layer",
+            screen.contains("placeWithLayer")
+        )
+        assertFalse(
+            "the fit must not scale the scene on either axis",
+            screen.contains("scaleX") || screen.contains("scaleY")
+        )
+        assertFalse(
+            "the fit must not scale the scene down to fit the stage",
+            screen.contains("minOf(1f, widthScale, heightScale)")
         )
         assertFalse(
             "the fit must never measure with an unbounded height",
             screen.contains("Constraints.Infinity")
         )
-        // Scale is the stage-to-scene ratio on each axis, never above 1, and
-        // zero stage or scene sizes fall back to no scaling instead of
-        // dividing by zero.
-        assertTrue(
-            "the fit must guard zero widths",
-            screen.contains("stageWidth > 0 && childWidth > 0")
-        )
-        assertTrue(
-            "the fit must guard zero heights",
-            screen.contains("stageHeight > 0 && childHeight > 0")
-        )
-        assertTrue(
-            "the fit must scale by the width ratio",
-            screen.contains("stageWidth.toFloat() / childWidth")
-        )
-        assertTrue(
-            "the fit must scale by the height ratio",
-            screen.contains("stageHeight.toFloat() / childHeight")
-        )
-        assertTrue(
-            "the fit must never scale the demo up",
-            screen.contains("minOf(1f, widthScale, heightScale)")
-        )
-        // The scene is placed at the stage's top-start corner and scaled
-        // about that same corner, so its top-left stays put.
-        assertTrue(
-            "the fit must place the demo with a layer at the origin",
-            screen.contains("placeWithLayer(0, 0)")
-        )
-        assertTrue(
-            "the fit must scale the layer on both axes",
-            screen.contains("scaleX = scale") && screen.contains("scaleY = scale")
-        )
-        assertTrue(
-            "the fit must scale about the top-start corner",
-            screen.contains("transformOrigin = TransformOrigin(0f, 0f)")
-        )
     }
 
+    /**
+     * There is no stage scale left to undo. The fixed stage measures every
+     * scene at its exact size with no graphics layer, so [DemoTargets.center]
+     * returns the stored centre directly; the scroll half of the kit is
+     * [DemoScroll], whose viewport scrolls with scene-owned state and whose
+     * `scrollToTarget` is driven before a script re-reads a below-fold
+     * target's centre.
+     */
     @Test
-    fun theFingerTargetsUndoTheStageScale() {
+    fun theFingerTargetsReturnTheStoredCentreWithoutUndoingAnyScale() {
         val kit = source("DemoKit.kt")
-        // demoRoot captures the scene root's effective scale: its bounds in
-        // root coordinates (post-scale) over its layout size. The public
-        // demoRoot/demoTarget signatures the demos call stay unchanged.
+        // The public signatures every scene calls stay unchanged, so all 52
+        // scenes compile untouched.
         assertTrue(
             "demoRoot must keep its signature",
             kit.contains("internal fun Modifier.demoRoot(targets: DemoTargets): Modifier")
@@ -287,34 +286,74 @@ class WhatsNewDemoParityTest {
             "demoTarget must keep its signature",
             kit.contains("internal fun Modifier.demoTarget(targets: DemoTargets, name: String): Modifier")
         )
-        assertTrue(
-            "demoRoot must read the root's layout size",
-            kit.contains("coordinates.size.width") && kit.contains("coordinates.size.height")
+        // No scale is captured, stored or divided by anywhere in the kit.
+        assertFalse(
+            "the kit must not capture a root scale",
+            kit.contains("rootScale")
         )
         assertTrue(
-            "demoRoot must divide scaled bounds by layout size",
-            kit.contains("rootBounds.width / coordinates.size.width") &&
-                kit.contains("rootBounds.height / coordinates.size.height")
+            "center must return the stored centre directly",
+            kit.contains("if (centre != null) return centre")
+        )
+        assertFalse(
+            "center must not divide the stored centre by any scale",
+            kit.contains("centre.x /") || kit.contains("centre.y /")
         )
         assertTrue(
-            "demoRoot must guard zero sizes",
-            kit.contains("coordinates.size.width > 0 && rootBounds.width > 0f") &&
-                kit.contains("coordinates.size.height > 0 && rootBounds.height > 0f")
-        )
-        // The scale defaults to unscaled, is recorded with the root, and
-        // center() divides by it so the finger (drawn inside the scene, in
-        // local coordinates) lands on the part it points at.
-        assertTrue(
-            "targets must default to an unscaled root",
-            kit.contains("private var rootScale by mutableStateOf(Offset(1f, 1f))")
+            "rootAt must record only the root's top-left",
+            kit.contains("internal fun rootAt(topLeft: Offset)")
         )
         assertTrue(
-            "rootAt must record the root scale",
-            kit.contains("internal fun rootAt(topLeft: Offset, scale: Offset)")
+            "demoRoot must hand the root's top-left to the targets",
+            kit.contains("targets.rootAt(coordinates.boundsInRoot().topLeft)")
+        )
+        // The opt-in scroll half of the kit: a scene owns one DemoScroll, its
+        // viewport modifier scrolls with that state and tracks the viewport
+        // in root coordinates, and scrollToTarget drives the state to a
+        // target's root bounds, coerced into the scrollable range.
+        assertTrue(
+            "the kit must offer the scene-owned DemoScroll",
+            kit.contains("internal class DemoScroll")
         )
         assertTrue(
-            "center must undo the root scale",
-            kit.contains("centre.x / rootScale.x") && kit.contains("centre.y / rootScale.y")
+            "DemoScroll must own its scroll state",
+            kit.contains("val state = ScrollState(0)")
+        )
+        assertTrue(
+            "DemoScroll must track its viewport in root coordinates",
+            kit.contains("internal var viewportBoundsInRoot by mutableStateOf(Rect.Zero)")
+        )
+        assertTrue(
+            "targets must expose a part's bounds in root coordinates for scrolling",
+            kit.contains("fun boundsInRoot(name: String): Rect?")
+        )
+        assertTrue(
+            "the kit must offer the viewport modifier",
+            kit.contains("internal fun Modifier.viewport(scroll: DemoScroll): Modifier")
+        )
+        assertTrue(
+            "the viewport must track its bounds in root coordinates",
+            kit.contains("scroll.viewportBoundsInRoot = it.boundsInRoot()")
+        )
+        assertTrue(
+            "the viewport must scroll with the scene-owned state",
+            kit.contains(".verticalScroll(scroll.state)")
+        )
+        assertTrue(
+            "DemoScroll must scroll to a named target",
+            kit.contains("suspend fun scrollToTarget(targets: DemoTargets, name: String)")
+        )
+        assertTrue(
+            "scrollToTarget must read the target in root coordinates",
+            kit.contains("targets.boundsInRoot(name)")
+        )
+        assertTrue(
+            "scrollToTarget must coerce its destination into the scrollable range",
+            kit.contains(".coerceIn(0, state.maxValue)")
+        )
+        assertTrue(
+            "scrollToTarget must animate the scroll state to its destination",
+            kit.contains("state.animateScrollTo(destination)")
         )
     }
 
@@ -325,7 +364,11 @@ class WhatsNewDemoParityTest {
         assertTrue("screen must page demos horizontally within a section", screen.contains("HorizontalPager"))
         assertTrue("screen must group by demoSections()", screen.contains("demoSections()"))
         assertTrue("screen must size sections to the viewport height", screen.contains("height(sectionHeight)"))
-        assertTrue("stage must fill remaining space for full-screen feel", screen.contains(".weight(1f)"))
+        // The stage is height-fixed (its height never depends on the card);
+        // the pager still fills the section's remaining height, which is the
+        // one weight left on this screen.
+        assertTrue("stage must take the one fixed stage height", screen.contains(".height(demoStageHeight)"))
+        assertTrue("pager must fill the section's remaining space", screen.contains(".weight(1f)"))
     }
 
     // ---- Registry integrity -------------------------------------------------
@@ -595,9 +638,9 @@ class WhatsNewDemoParityTest {
         val scenes = sceneFiles()
         assertEquals("52 scene files are expected", 52, scenes.size)
         val screen = source("WhatsNewScreen.kt")
-        // One fit path: every registered scene is measured through FittedDemo,
-        // so the stage's height contract applies to each of the 52.
-        assertTrue("the stage must fit each demo through one wrapper", screen.contains("FittedDemo(card)"))
+        // One fit path: every registered scene is measured through FixedSizeDemo,
+        // so the fixed-stage contract applies to each of the 52.
+        assertTrue("the stage must fit each demo through one wrapper", screen.contains("FixedSizeDemo(card)"))
         scenes.forEach { file ->
             val text = file.readText()
             assertEquals(
@@ -705,104 +748,87 @@ class WhatsNewDemoParityTest {
     }
 
     /**
-     * The height contract, both sides of the same rule: the fit measures a
-     * scene at the scene's own finite intrinsic height and scales the whole
-     * scene to the stage, so nothing is clipped — and a scene that scrolls an
-     * inner block hands that intrinsic query the block's full scroll height
-     * (`Modifier.verticalScroll` forwards its intrinsic measurements to its
-     * content), which is why a scrolling scene's content is trimmed.
+     * The fixed-stage contract, scaffold side only.
      *
-     * Two claims are pinned, and both are checked against the code that has to
-     * carry them instead of against the file as a whole — a bound token left
-     * anywhere else in a file proves nothing:
+     * The stage wrapper measures the scene with exact constraints and places
+     * it at the origin: no intrinsic query, no measured-height fallback, no
+     * graphics layer and no scale on either axis, so a scrolling scene can
+     * no longer shrink the stage or itself — inside a finite exact height a
+     * scroll node is legal and measures its own content unbounded, as usual.
+     * The kit half is [DemoScroll]: its viewport modifier scrolls with the
+     * scene-owned state and tracks the viewport's bounds in root coordinates
+     * for `scrollToTarget`.
      *
-     * 1. The bound itself is read from `FittedDemo`'s own body: the intrinsic
-     *    query at the stage width, the zero and unbounded-sentinel rejection,
-     *    the stage-height fallback, the bound handed to `measure`, no cap at
-     *    the stage height, no unbounded constraint, and a scale that never
-     *    goes above 1.
-     * 2. Each `verticalScroll(` site keeps a height bound on that node's own
-     *    modifier chain, so a scrolling scene shows the top of a bounded list
-     *    rather than an unbounded one.
-     *
-     * The check is a source-level proxy — no Compose measurement is possible
+     * The per-scene half — that every `verticalScroll(` site in a scene goes
+     * through `DemoScroll` and its script scrolls before tapping — is
+     * deferred to the per-demo parity tests, which own each scene's scroll
+     * region; this shared guard pins only the scaffold claims above. The
+     * check is a source-level proxy — no Compose measurement is possible
      * here (the unit-test classpath has no `androidx.compose.ui.test`, and
-     * Robolectric cannot run on this ARM64 host), so a rendered height stays a
-     * CI/device question. Scenes that cut their content to fit, as the brief
-     * prefers, simply drop out of this list.
+     * Robolectric cannot run on this ARM64 host), so a rendered height stays
+     * a CI/device question.
      */
     @Test
     fun aSceneThatScrollsDrawsAHeightBoundedViewport() {
         val screen = source("WhatsNewScreen.kt")
-        // Claim 1: the bound lives in the fit's own body, and nowhere else in
-        // the file has to be read to find it. `FittedDemo` is the last function
-        // in the file, so this region is its body and its trailing content.
-        val fit = screen.substringAfter("private fun FittedDemo(")
+        val kit = source("DemoKit.kt")
+        // The wrapper's own body: exact constraints, placed at the origin,
+        // and none of the old fit machinery anywhere in the file.
+        val fit = screen.substringAfter("private fun FixedSizeDemo(")
         assertTrue(
-            "the fit must ask the scene for its intrinsic height at the stage width",
-            fit.contains("measurable.maxIntrinsicHeight(stageWidth)")
+            "the scene must be measured with exact stage constraints",
+            fit.contains("Constraints(stageWidth, stageWidth, stageHeight, stageHeight)")
         )
         assertTrue(
-            "the fit must reject a zero or unbounded-sentinel intrinsic height",
-            fit.contains("intrinsicHeight > 0 && intrinsicHeight < Int.MAX_VALUE")
-        )
-        assertTrue(
-            "the fit must fall back to the stage height",
-            fit.contains("else -> stageHeight")
-        )
-        assertTrue(
-            "the fit must measure with the scene's own finite height",
-            fit.contains("maxHeight = measuredHeight")
+            "the scene must be placed at the stage origin without a layer",
+            fit.contains("placeable.place(0, 0)")
         )
         assertFalse(
-            "the fit must not cap the measure bound at the stage height",
-            fit.contains(".coerceAtMost(stageHeight)")
+            "the fit must not ask the scene for an intrinsic height",
+            fit.contains("maxIntrinsicHeight")
+        )
+        assertFalse(
+            "the fit must not measure a fallback height for the scene",
+            fit.contains("measuredHeight")
+        )
+        assertFalse(
+            "the fit must not place the scene with a graphics layer",
+            fit.contains("placeWithLayer")
+        )
+        assertFalse(
+            "the fit must not scale the scene on either axis",
+            fit.contains("scaleX") || fit.contains("scaleY")
+        )
+        assertFalse(
+            "the fit must not scale the scene down to fit the stage",
+            fit.contains("minOf(1f, widthScale, heightScale)")
         )
         assertFalse(
             "the fit must never measure with an unbounded height",
             fit.contains("Constraints.Infinity")
         )
+        // The kit side: the viewport scrolls with the scene-owned state and
+        // tracks where that viewport sits in root coordinates.
         assertTrue(
-            "the fit must scale the whole scene to the stage",
-            fit.contains("minOf(1f, widthScale, heightScale)")
+            "DemoScroll must own its scroll state",
+            kit.contains("val state = ScrollState(0)")
         )
-        // Claim 2: the bound sits on the scrolling node's own chain, found by
-        // walking back from each scroll site to the chain's start.
-        val bounds = listOf(
-            "weight(",
-            ".heightIn(",
-            ".height(",
-            ".sizeIn(",
-            ".requiredHeightIn(",
+        assertTrue(
+            "the viewport must be offered as a modifier over a DemoScroll",
+            kit.contains("internal fun Modifier.viewport(scroll: DemoScroll): Modifier")
         )
-        sceneFiles()
-            .filter { it.readText().contains("verticalScroll(") }
-            .forEach { file ->
-                val text = file.readText()
-                Regex("verticalScroll\\(").findAll(text).forEach { match ->
-                    val site = match.range.first
-                    // Generous, because a comment on the chain can sit between
-                    // the chain's start and the scroll site; the window still
-                    // ends at the site, so only that node's chain is read.
-                    val windowStart = (site - 600).coerceAtLeast(0)
-                    val chainStart = windowStart +
-                        text.substring(windowStart, site).lastIndexOf("Modifier")
-                    assertTrue(
-                        "${file.name} scrolls a node whose modifier chain does not start in view",
-                        chainStart >= 0
-                    )
-                    // A little way past the site too: the bound can sit before
-                    // or after the scroll on the same chain.
-                    val node = text.substring(
-                        chainStart,
-                        (site + 140).coerceAtMost(text.length)
-                    )
-                    assertTrue(
-                        "${file.name} scrolls an inner block without bounding its height",
-                        bounds.any { node.contains(it) }
-                    )
-                }
-            }
+        assertTrue(
+            "the viewport must track its bounds in root coordinates",
+            kit.contains("scroll.viewportBoundsInRoot = it.boundsInRoot()")
+        )
+        assertTrue(
+            "the viewport must scroll with the scene-owned state",
+            kit.contains(".verticalScroll(scroll.state)")
+        )
+        assertTrue(
+            "DemoScroll must scroll to a named target before the finger re-reads it",
+            kit.contains("suspend fun scrollToTarget(targets: DemoTargets, name: String)")
+        )
     }
 
     // ---- Cross-screen copy ---------------------------------------------------

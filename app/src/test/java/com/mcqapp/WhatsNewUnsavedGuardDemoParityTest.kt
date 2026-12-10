@@ -110,6 +110,24 @@ class WhatsNewUnsavedGuardDemoParityTest {
         assertFalse(scene.contains("demo_unsaved_guard_move_block_up"))
         assertFalse(scene.contains("demo_unsaved_guard_move_block_down"))
         assertFalse(scene.contains("demo_unsaved_guard_remove_block"))
+        // And from the string files, in both locales: the old
+        // "Move block %1$d down" <string> was a PluralsCandidate, and the
+        // real move_block_down_named string above replaces it, so no
+        // demo-local mirror may return to either file.
+        val en = File("src/main/res/values/strings_demo_unsaved_guard.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_unsaved_guard_hi.xml").readText()
+        assertFalse(
+            "the English file must not redeclare the demo move-block mirrors",
+            en.contains("demo_unsaved_guard_move_block_down") ||
+                en.contains("demo_unsaved_guard_move_block_up") ||
+                en.contains("demo_unsaved_guard_block_label")
+        )
+        assertFalse(
+            "the Hindi file must not redeclare the demo move-block mirrors",
+            hi.contains("demo_unsaved_guard_move_block_down") ||
+                hi.contains("demo_unsaved_guard_move_block_up") ||
+                hi.contains("demo_unsaved_guard_block_label")
+        )
         // Delete stays an icon with the real string as its accessible name.
         assertTrue(
             "the delete action must name itself with the real string",

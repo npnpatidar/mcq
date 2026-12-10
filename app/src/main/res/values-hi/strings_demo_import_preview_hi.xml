@@ -31,10 +31,6 @@
     <string name="demo_import_preview_option_new_c">3</string>
     <string name="demo_import_preview_option_new_d">6</string>
     <string name="demo_import_preview_question_duplicate">बल की SI इकाई क्या है, और इसका प्रतीक क्या है?</string>
-    <string name="demo_import_preview_option_duplicate_a">न्यूटन (N)</string>
-    <string name="demo_import_preview_option_duplicate_b">जूल (J)</string>
-    <string name="demo_import_preview_option_duplicate_c">पास्कल (Pa)</string>
-    <string name="demo_import_preview_option_duplicate_d">वाट (W)</string>
 
     <!-- पूर्वावलोकन की फ़्लैशकार्ड डुप्लिकेट पंक्ति का पीछा: उसका उत्तर। -->
     <string name="demo_import_preview_flashcard_back">न्यूटन (N)</string>
@@ -42,8 +38,11 @@
     <!-- डेमो में दिखाए गए इम्पोर्ट बटन का लेबल। असली बटन का लेबल Kotlin में
          बनता है (ImportViewModel.importButton(), ImportViewModel.kt:412-418);
          इस कटी हुई बड़ी बैंक के लिए वह “240 प्रश्न इम्पोर्ट करें” पढ़ता है,
-         इसलिए यह डेमो स्ट्रिंग उसी रूप को दोहराती है, बिना बहुवचन-भेद के,
-         जैसा असली लेबल में है। -->
-    <string name="demo_import_preview_button_label">%1$d प्रश्न इम्पोर्ट करें</string>
+         इसलिए यह डेमो बहुवचन उसी रूप को मात्रा-चयन से दोहराता है: 240 पर
+         “other” रूप पुरानी स्ट्रिंग जैसा ही पढ़ता है। -->
+    <plurals name="demo_import_preview_button_label">
+        <item quantity="one">%1$d प्रश्न इम्पोर्ट करें</item>
+        <item quantity="other">%1$d प्रश्न इम्पोर्ट करें</item>
+    </plurals>
     <string name="demo_import_preview_button_importing">इम्पोर्ट हो रहा है…</string>
 </resources>

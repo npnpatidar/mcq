@@ -213,6 +213,24 @@ class WhatsNewCardTypeSwitchDemoParityTest {
         assertFalse(scene.contains("demo_card_type_switch_move_block_down"))
         assertFalse(scene.contains("demo_card_type_switch_remove_block"))
         assertFalse(scene.contains("demo_card_type_switch_save_blocked_back"))
+        // And from the string files, in both locales: the old
+        // "Move block %1$d down" <string> was a PluralsCandidate, and the
+        // real move_block_down_named string above replaces it, so no
+        // demo-local mirror may return to either file.
+        val en = File("src/main/res/values/strings_demo_card_type_switch.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_card_type_switch_hi.xml").readText()
+        assertFalse(
+            "the English file must not redeclare the demo move-block mirrors",
+            en.contains("demo_card_type_switch_move_block_down") ||
+                en.contains("demo_card_type_switch_move_block_up") ||
+                en.contains("demo_card_type_switch_block_label")
+        )
+        assertFalse(
+            "the Hindi file must not redeclare the demo move-block mirrors",
+            hi.contains("demo_card_type_switch_move_block_down") ||
+                hi.contains("demo_card_type_switch_move_block_up") ||
+                hi.contains("demo_card_type_switch_block_label")
+        )
     }
 
     @Test

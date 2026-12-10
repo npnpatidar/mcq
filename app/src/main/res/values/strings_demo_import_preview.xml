@@ -33,10 +33,6 @@
     <string name="demo_import_preview_option_new_c">3</string>
     <string name="demo_import_preview_option_new_d">6</string>
     <string name="demo_import_preview_question_duplicate">What is the SI unit of force, and what is its symbol?</string>
-    <string name="demo_import_preview_option_duplicate_a">Newton (N)</string>
-    <string name="demo_import_preview_option_duplicate_b">Joule (J)</string>
-    <string name="demo_import_preview_option_duplicate_c">Pascal (Pa)</string>
-    <string name="demo_import_preview_option_duplicate_d">Watt (W)</string>
 
     <!-- The back of the preview's flashcard duplicate row: its answer. -->
     <string name="demo_import_preview_flashcard_back">Newton (N)</string>
@@ -44,9 +40,12 @@
     <!-- The Import button label shown in the scene. The real button's label is
          built in Kotlin (ImportViewModel.importButton(), ImportViewModel.kt:412-418);
          for this truncated large bank it reads "Import ${totalQuestionCount}
-         questions" — here "Import 240 questions" — so this demo string
-         retypes that same shape with no plural distinction, as the real
-         label has none. -->
-    <string name="demo_import_preview_button_label">Import %1$d questions</string>
+         questions" — here "Import 240 questions" — so this demo plurals
+         retypes that same shape through quantity selection: at the drawn
+         count of 240 the "other" item reads exactly as the old <string> did. -->
+    <plurals name="demo_import_preview_button_label">
+        <item quantity="one">Import %1$d question</item>
+        <item quantity="other">Import %1$d questions</item>
+    </plurals>
     <string name="demo_import_preview_button_importing">Importing…</string>
 </resources>

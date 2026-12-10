@@ -652,8 +652,8 @@ private fun QuestionRow(
     index: Int,
     full: Boolean,
     targets: DemoTargets,
-    targetName: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    targetName: String? = null
 ) {
     Card(
         modifier = modifier.then(

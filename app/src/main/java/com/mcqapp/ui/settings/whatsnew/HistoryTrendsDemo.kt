@@ -571,8 +571,8 @@ private fun SectionLabel(label: String) {
 private fun DestinationCue(
     questionRes: Int,
     lineRes: Int,
-    scopeRes: Int? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scopeRes: Int? = null
 ) {
     Column(
         modifier = modifier

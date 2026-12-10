@@ -11,7 +11,7 @@
 
     <!-- Plain-language copy for the passages manager: what a passage is and
          how to open the manager, inspect questions, and add a new passage. -->
-    <string name="demo_passages_manager_body">A passage keeps related questions together. Open Passages from the menu to see them in one place. Expand a passage to see its questions, or tap + to add a new one. The library menu holds more destinations than this scene shows: Sessions, Stats, Bookmarks, Tags and AI schemas all sit in it too.</string>
+    <string name="demo_passages_manager_body">A passage keeps related questions together. Open Passages from the menu to see them in one place. Expand a passage to see its questions, or tap + to add a new one.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not read. -->
     <string name="demo_passages_manager_demo_description">Live demo: on the Library screen the menu opens and Passages is tapped. The Passages screen shows a passage. Show questions is tapped to reveal its member questions, then the add button is tapped to open a new passage.</string>
@@ -30,7 +30,6 @@
 
     <!-- New-passage editor fields shown in the demo. -->
     <string name="demo_passages_manager_editor_category">Science</string>
-
-    <!-- One block row of the new-passage editor's block editor. -->
-    <string name="demo_passages_manager_block_hint">Text block</string>
+    <!-- The real editor's Add-block control wording (values/strings.xml: add_block), carried here because the shared parity map for this scene does not list the block editor file. -->
+    <string name="demo_passages_manager_add_block">Add block</string>
 </resources>

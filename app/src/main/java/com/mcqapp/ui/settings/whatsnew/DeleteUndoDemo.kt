@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
@@ -79,7 +80,9 @@ private val ROW_CORRECT = listOf(false, true, true, false)
  * The scene starts on the main Browse screen (top bar, search row, and a list
  * of questions) so the starting point is the real screen. It then shows the
  * confirm step, the deleted state with the Undo snackbar, and finally taps Undo
- * to restore the row. The final frame holds the Undo snackbar over the list with
+ * to restore the row — after which Browse sends its second, "Restored"
+ * confirmation message before the ending. The final frame holds the Undo
+ * snackbar over the list with
  * the row removed, so a parked stage still shows both the result and the way
  * back. The finger is theatre and never dispatches a touch; the script drives
  * the scene's own state.
@@ -91,6 +94,8 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
     var showConfirm by remember { mutableStateOf(false) }
     var deleted by remember { mutableStateOf(false) }
     var snackbarVisible by remember { mutableStateOf(false) }
+    var showRestored by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -100,6 +105,7 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
             showConfirm = false
             deleted = true
             snackbarVisible = true
+            showRestored = false
             finger.hide()
         },
         script = {
@@ -107,9 +113,12 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
             showConfirm = false
             deleted = false
             snackbarVisible = false
+            showRestored = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
-            // 1. Move to the delete icon on the first question row.
+            // 1. Scroll the first row's delete icon into view and move to it.
+            scroll.scrollToTarget(targets, TARGET_DELETE)
             finger.show(targets.center(TARGET_DELETE) + Offset(0f, 160f))
             delay(200)
             finger.moveTo(targets.center(TARGET_DELETE))
@@ -132,7 +141,12 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             deleted = false
             snackbarVisible = false
+            // Undo restores the row and Browse confirms it with a second
+            // success message ("Restored 1 question"), held here ~1.4 s.
+            showRestored = true
             delay(1400)
+            showRestored = false
+            delay(400)
             // Hold the restored list so the ending is clear.
             finger.hide()
             delay(700)
@@ -142,7 +156,24 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         Column(modifier = Modifier.fillMaxSize()) {
             DemoBrowseTopBar()
+            // The bulk action above the sticky search row, as real Browse
+            // keeps it: it covers the whole result set (here the rows left
+            // after any deletion).
+            Box(modifier = Modifier.padding(horizontal = 10.dp)) {
+                MatchInBulkBookmarkActions(
+                    total = if (deleted) 1 else 2,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+            }
             DemoSearchRow()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
             if (!deleted) {
                 DemoBrowseQuestionCard(
                     index = 1,
@@ -162,6 +193,7 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
                 deleteTargetName = null,
                 compact = true
             )
+            }
         }
 
         // The confirmation dialog. Drawn inside the scene (not a real window)
@@ -175,6 +207,15 @@ internal fun DeleteUndoDemo(active: Boolean, modifier: Modifier = Modifier) {
             ) {
                 ConfirmDeleteDialog(targets = targets)
             }
+        }
+
+        // The restored confirmation shown after Undo brings the row back.
+        if (showRestored) {
+            RestoredSnackbar(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(8.dp)
+            )
         }
 
         // The Undo snackbar shown after the row is deleted.
@@ -423,7 +464,9 @@ private fun DemoBrowseQuestionCard(
 /** One option line: the real option text with its correct/other marker. */
 @Composable
 private fun DemoOptionRow(text: String, correct: Boolean) {
-    val color = if (correct) verdictColors().correctBorder
+    // Real Browse colours only the correct glyph; the option text itself
+    // stays onSurface at every correctness.
+    val glyphColor = if (correct) verdictColors().correctBorder
     else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
@@ -431,14 +474,14 @@ private fun DemoOptionRow(text: String, correct: Boolean) {
     ) {
         Text(
             text = if (correct) "✓" else "○",
-            color = color,
+            color = glyphColor,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (correct) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.width(20.dp)
         )
         Text(
             text = text,
-            color = color,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -519,5 +562,23 @@ private fun UndoSnackbar(targets: DemoTargets, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+/** The snackbar-like confirmation Browse sends after Undo restores a row. */
+@Composable
+private fun RestoredSnackbar(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shape = MaterialTheme.shapes.extraSmall,
+        shadowElevation = 6.dp
+    ) {
+        Text(
+            text = pluralStringResource(R.plurals.browse_bulk_restored, 1, 1),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 16.dp)
+        )
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
@@ -40,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,17 +82,26 @@ private val ROW_OPTIONS = listOf(
 /** The category scope control in the Browse filter area. */
 private const val TARGET_SCOPE_CONTROL = "browse-scope-control"
 
+/** The filter toggle beside the search field, the panel's opening tap. */
+private const val TARGET_FILTER = "browse-filter-toggle"
+
+/** The first row of the filtered list, scrolled into view after the pick. */
+private const val TARGET_FIRST_ROW = "browse-first-row"
+
 /** The Chemistry option inside the scope menu. */
 private const val TARGET_CHEMISTRY = "browse-scope-chemistry"
 
 /**
  * Category/scope filtering in Browse, played as a scene a script loops through.
  *
- * Browse can be narrowed to one category. The learner opens the category scope
- * control, picks a category from the scope menu, and the list updates right
- * away. This pass shows that real flow on the main Browse screen with the
- * sample "Chemistry" category: the full Browse screen is visible first, then
- * the scope control opens, Chemistry is picked, and the list filters to it.
+ * Browse can be narrowed to one category. The filter panel starts collapsed
+ * on every visit, so the learner first taps the filter toggle beside the
+ * search field, then opens the category scope control inside the panel,
+ * picks a category from the scope menu, and the list updates right away.
+ * This pass shows that real flow on the main Browse screen with the sample
+ * "Chemistry" category: the full Browse screen is visible first with the
+ * panel collapsed, the toggle opens it, the scope menu opens, Chemistry is
+ * picked, and the list filters to it.
  *
  * The final frame leaves Chemistry selected with the filtered results visible,
  * so a parked stage still shows the end state of the feature.
@@ -108,6 +117,10 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     // Whether the scope menu is open.
     var menuOpen by remember { mutableStateOf(false) }
+    // The filter panel starts collapsed, exactly as real Browse seeds it.
+    var filtersExpanded by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
+    val menuScroll = remember { DemoScroll() }
     // The selected category; null means "All categories".
     var selectedCategoryRes by remember { mutableStateOf<Int?>(null) }
 
@@ -118,31 +131,59 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             // is visible on the main Browse screen, so a parked stage shows the
             // result of the choice.
             menuOpen = false
+            filtersExpanded = true
             selectedCategoryRes = R.string.demo_category_scope_category_chemistry
             finger.hide()
         },
         script = {
-            // Reset so every loop starts from the unfiltered main Browse screen.
+            // Reset so every loop starts from the unfiltered main Browse screen,
+            // panel collapsed and both scroll regions back at their tops.
             menuOpen = false
+            filtersExpanded = false
             selectedCategoryRes = null
+            scroll.state.animateScrollTo(0)
+            menuScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
-            // 1. Move to the category scope control on the Browse screen.
-            finger.show(targets.center(TARGET_SCOPE_CONTROL) + Offset(0f, 140f))
-            finger.moveTo(targets.center(TARGET_SCOPE_CONTROL))
-            delay(350)
-            // 2. Open the scope menu.
+            // 1. Open the filter panel with the toggle beside the search field:
+            // the panel starts collapsed on every real visit, and this tap is
+            // the first step of the category-filter flow.
+            finger.show(targets.center(TARGET_FILTER) + Offset(0f, 140f))
+            delay(250)
+            finger.moveTo(targets.center(TARGET_FILTER))
+            delay(200)
+            finger.tap()
+            filtersExpanded = true
+            delay(1100)
+            // 2. Scroll the category scope control into view inside the panel
+            // region, then open its menu.
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_SCOPE_CONTROL)
+            delay(200)
+            finger.show(targets.center(TARGET_SCOPE_CONTROL))
+            delay(250)
             finger.tap()
             menuOpen = true
-            delay(1000)
-            // 3. Move to Chemistry and pick it. The list filters immediately.
+            delay(700)
+            // 3. Scroll the menu's Chemistry row into view, then pick it. The
+            // list filters immediately.
+            finger.hide()
+            menuScroll.scrollToTarget(targets, TARGET_CHEMISTRY)
+            delay(200)
+            finger.show(targets.center(TARGET_CHEMISTRY))
+            delay(250)
             finger.moveTo(targets.center(TARGET_CHEMISTRY))
-            delay(300)
             finger.tap()
             selectedCategoryRes = R.string.demo_category_scope_category_chemistry
             menuOpen = false
-            delay(1800)
-            // Hold the filtered result so the viewer can read it.
+            delay(900)
+            // 4. Scroll the filtered list's first row into view and hold it so
+            // the viewer can read the result at every stage height.
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_FIRST_ROW)
+            delay(200)
+            finger.show(targets.center(TARGET_FIRST_ROW))
+            delay(1400)
             finger.hide()
             delay(900)
         }
@@ -153,7 +194,6 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
     // of to a guessed offset: a longer Hindi label or a larger text size moves
     // the control, and a fixed offset would leave the menu floating away.
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
-    var rootWidth by remember { mutableIntStateOf(0) }
     var controlBounds by remember { mutableStateOf(Rect.Zero) }
 
     Box(
@@ -162,7 +202,6 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
             .demoRoot(targets)
             .onGloballyPositioned {
                 rootBounds = it.boundsInRoot()
-                rootWidth = it.size.width
             }
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -172,16 +211,8 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     .fillMaxSize()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                BrowseFilterHeader(
-                    selectedCategoryRes = selectedCategoryRes,
-                    menuOpen = menuOpen,
-                    targets = targets,
-                    onControlPlaced = { controlBounds = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
                 // The question list: filtered to Chemistry once a category is
-                // chosen. Three rows at most, so the scene still fits the stage.
+                // chosen. Three rows at most in the excerpt.
                 val items = if (selectedCategoryRes == null) {
                     listOf(
                         R.string.demo_category_scope_q2 to R.string.demo_category_scope_category_chemistry,
@@ -194,8 +225,9 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                         R.string.demo_category_scope_q3 to R.string.demo_category_scope_category_chemistry
                     )
                 }
-                // The bulk action Browse keeps between the filter area and the
-                // list: it covers the whole result set, here the rows below.
+                // The bulk action Browse keeps above the sticky search row
+                // (between the top bar and the list): it covers the whole
+                // result set, here the rows below.
                 MatchInBulkBookmarkActions(
                     total = items.size,
                     allBookmarked = false,
@@ -204,39 +236,64 @@ internal fun CategoryScopeDemo(active: Boolean, modifier: Modifier = Modifier) {
                     onClearAll = {}
                 )
                 Spacer(Modifier.height(8.dp))
-                items.forEachIndexed { position, (questionRes, categoryRes) ->
-                    QuestionRow(
-                        question = stringResource(questionRes),
-                        category = stringResource(categoryRes),
-                        index = position + 1,
-                        full = position == 0,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
+                // Search row with the filter toggle: fixed chrome above the
+                // scrolling region, as real Browse keeps the search sticky.
+                BrowseFilterHeader(
+                    expanded = filtersExpanded,
+                    targets = targets,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                // The collapsible panel and the result list share the one
+                // scrolling region below the sticky search row: at the
+                // smallest stage height the expanded panel alone is taller
+                // than the stage, so it must be reachable by scrolling.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .viewport(scroll)
+                ) {
+                    if (filtersExpanded) {
+                        BrowseFilterPanel(
+                            selectedCategoryRes = selectedCategoryRes,
+                            menuOpen = menuOpen,
+                            targets = targets,
+                            onControlPlaced = { controlBounds = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    items.forEachIndexed { position, (questionRes, categoryRes) ->
+                        QuestionRow(
+                            question = stringResource(questionRes),
+                            category = stringResource(categoryRes),
+                            index = position + 1,
+                            full = position == 0,
+                            targets = targets,
+                            targetName = if (position == 0) TARGET_FIRST_ROW else null,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
                 }
             }
         }
 
         if (menuOpen && controlBounds != Rect.Zero) {
-            // The menu hangs under the control it opened from. The offset is
-            // measured: the scene is drawn inside a scaled stage, so the root
-            // coordinates are divided by the root's own scale to land on the
-            // control in the scene's own space.
-            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
-                rootBounds.width / rootWidth
-            } else {
-                1f
-            }
-            val topPx = (controlBounds.bottom - rootBounds.top) / scale
-            val startPx = (controlBounds.left - rootBounds.left) / scale
+            // The menu hangs under the control it opened from, measured from
+            // the control's laid-out bounds (the fixed stage draws at scale
+            // 1, so root coordinates are scene coordinates).
+            val topPx = controlBounds.bottom - rootBounds.top
+            val startPx = controlBounds.left - rootBounds.left
             // The menu cannot hang past the stage's bottom: its height is
-            // bounded by the space the control leaves below it, so the last
-            // rows stay on the stage instead of under its clip. A bound and
-            // not a scroll, because the real exposed dropdown shows its rows
-            // whole (BrowseScreen.kt:1194-1215).
-            val maxMenuHeightPx = (rootBounds.bottom - controlBounds.bottom) / scale
+            // bounded by the space the control leaves below it, and inside
+            // that bound its rows scroll — the real exposed-dropdown popup
+            // has its own max height and internal scroll, independent of
+            // the space below the field (BrowseScreen.kt:1194-1219).
+            val maxMenuHeightPx = rootBounds.bottom - controlBounds.bottom
             ScopeMenu(
                 selectedCategoryRes = selectedCategoryRes,
+                scroll = menuScroll,
                 targets = targets,
                 modifier = Modifier
                     .padding(
@@ -306,12 +363,64 @@ private fun BrowseTopBar() {
 }
 
 /**
- * The Browse filter area with search, the collapsible filter panel (match-in
- * chips, card filters, the tag strip) and, below the tag strip, the category
- * scope control.
+ * The Browse search row with its filter toggle: the field takes the space,
+ * the toggle sits beside it, exactly as the real sticky header draws them.
+ * The toggle reads "show filters" while collapsed and "hide filters" while
+ * open; the panel it opens is [BrowseFilterPanel], drawn below in the
+ * scrolling region.
  */
 @Composable
 private fun BrowseFilterHeader(
+    expanded: Boolean,
+    targets: DemoTargets,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            readOnly = true,
+            label = {
+                Text(
+                    stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .demoTarget(targets, TARGET_FILTER),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp
+                else Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(
+                    if (expanded) R.string.r2_browse_hide_filters
+                    else R.string.r2_browse_show_filters
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The collapsible Browse filter panel, in the real order below the search
+ * row: match-in chips first, then the card filters, then the tag strip,
+ * then the category scope control.
+ */
+@Composable
+private fun BrowseFilterPanel(
     selectedCategoryRes: Int?,
     menuOpen: Boolean,
     targets: DemoTargets,
@@ -319,37 +428,9 @@ private fun BrowseFilterHeader(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        // Search field row with the filter toggle, like the real Browse screen.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = "",
-                onValueChange = {},
-                readOnly = true,
-                label = {
-                    Text(
-                        stringResource(R.string.search_text_tags_options),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowUp,
-                contentDescription = stringResource(R.string.r2_browse_hide_filters),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        // The collapsible filter area, in the real Browse order. Match-in chips
-        // first: the shared control with no leading "Match in" label (the chips
-        // name their own fields), ticked at the fresh-search default.
+        // Match-in chips first: the shared control with no leading "Match in"
+        // label (the chips name their own fields), ticked at the fresh-search
+        // default.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -486,12 +567,16 @@ private fun FakeChip(label: String, selected: Boolean) {
 
 /**
  * The scope menu Browse's category filter opens: "All categories" first, then
- * the paper's categories. No title row, no inner scroll — the real exposed
- * dropdown menu has neither.
+ * the paper's categories at their real depth (the sample categories are all
+ * depth 0, so they carry no depth prefix). Rows are plain dropdown items:
+ * labelSmall text, no selected highlight — exactly the real menu's item
+ * style. The menu's height is bounded by the caller to the space below the
+ * control, and its rows scroll inside that bound, as the real popup does.
  */
 @Composable
 private fun ScopeMenu(
     selectedCategoryRes: Int?,
+    scroll: DemoScroll,
     targets: DemoTargets,
     modifier: Modifier = Modifier
 ) {
@@ -503,53 +588,50 @@ private fun ScopeMenu(
         shadowElevation = 4.dp,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+        Column(
+            modifier = Modifier
+                .viewport(scroll)
+                .padding(vertical = 6.dp)
+        ) {
             ScopeOption(
                 label = stringResource(R.string.all_categories),
-                selected = selectedCategoryRes == null,
+                depth = 0,
                 modifier = Modifier.fillMaxWidth()
             )
             ScopeOption(
                 label = stringResource(R.string.demo_category_scope_category_physics),
-                selected = false,
+                depth = 0,
                 modifier = Modifier.fillMaxWidth()
             )
             ScopeOption(
                 label = stringResource(chemistryRes),
-                selected = selectedCategoryRes == chemistryRes,
+                depth = 0,
                 modifier = Modifier
                     .fillMaxWidth()
                     .demoTarget(targets, TARGET_CHEMISTRY)
             )
             ScopeOption(
                 label = stringResource(R.string.demo_category_scope_category_biology),
-                selected = false,
+                depth = 0,
                 modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
-/** One selectable category row inside the scope menu. */
+/**
+ * One selectable category row inside the scope menu, styled as the real
+ * DropdownMenuItem: labelSmall text depth-prefixed with the real label
+ * separator, and no selected background or weight.
+ */
 @Composable
-private fun ScopeOption(label: String, selected: Boolean, modifier: Modifier = Modifier) {
-    val container = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(color = container, modifier = modifier) {
+private fun ScopeOption(label: String, depth: Int, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = content,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            text = stringResource(R.string.label).repeat(depth) + label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -559,9 +641,9 @@ private fun ScopeOption(label: String, selected: Boolean, modifier: Modifier = M
 /**
  * One Browse question row. The full card draws what the real question card
  * draws: its category title at the top in tertiary, the index and the stem, the
- * option lines with their text and the correct/other glyph, and the row's six
- * actions. The compact row keeps the category, the index and the stem, so three
- * rows still fit the stage.
+ * option lines with their text and the correct/other glyph, the explanation
+ * under its lightbulb, and the row's six actions. The compact row keeps the
+ * category, the index and the stem, below the full card in the scrolling list.
  */
 @Composable
 private fun QuestionRow(
@@ -569,10 +651,14 @@ private fun QuestionRow(
     category: String,
     index: Int,
     full: Boolean,
+    targets: DemoTargets,
+    targetName: String? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (targetName != null) Modifier.demoTarget(targets, targetName) else Modifier
+        ),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -635,6 +721,24 @@ private fun QuestionRow(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_category_scope_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

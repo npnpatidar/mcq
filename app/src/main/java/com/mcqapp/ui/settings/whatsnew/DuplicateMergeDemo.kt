@@ -2,8 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,8 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
-import com.mcqapp.domain.MatchField
-import com.mcqapp.ui.common.MatchInFilterChips
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import kotlinx.coroutines.delay
 
 /** The icon-only button that opens the duplicate finder (the real top-bar action in Browse). */
@@ -62,25 +59,26 @@ private const val TARGET_KEEPER_TWO = "keeper-two"
 /** The merge action the script points to (no merge is performed). */
 private const val TARGET_MERGE = "merge-action"
 
-/** The filter toggle beside the Browse search field. */
-private const val TARGET_FILTER_TOGGLE = "filter-toggle"
-
 /**
  * The duplicate finder in Browse, played as a scene a script loops through.
  *
  * It starts on the main Browse screen so the learner sees where the feature
  * lives: the icon-only Duplicates button (CopyAll icon, content description
  * duplicates_title, no visible label) in the Browse top bar. Tapping that icon
- * opens the duplicate finder, which checks the paper for exact duplicate
- * questions. When duplicates are found, each group shows the copies side by
- * side and the learner chooses which copy to keep. The kept card keeps its
- * study schedule and review history; the learner can then merge the other
- * copies' history into it or delete the other copies. Nothing is removed until
- * an action is chosen.
+ * opens the duplicate finder, which checks the whole library for exact
+ * duplicate questions (findDuplicateGroups reads every question hash in the
+ * library, called with no paper argument, so a group can span papers). When
+ * duplicates are found, each group shows the copies side by side and the
+ * learner chooses which copy to keep. The kept card keeps its study
+ * schedule and review history; review history from copies in the same paper
+ * is merged into it, while copies in other papers are deleted without their
+ * history being folded in. Nothing is removed until an action is chosen.
  *
- * The scene shows that real flow: Browse -> tap the Duplicates icon -> the
- * group appears -> the learner picks the second copy as keeper -> the
- * merge-history action is pointed out. No merge or delete is performed. The
+ * The scene shows that real flow: Browse -> tap the Duplicates icon (the
+ * filter panel is never opened for this; Duplicates always sits in the top
+ * bar) -> the group appears -> the learner picks the second copy as keeper
+ * -> the merge-history action is pointed out. No merge or delete is
+ * performed. The
  * final frame leaves the dialog open with the guardrail visible so a parked
  * stage explains the feature clearly.
  *
@@ -96,8 +94,8 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
     var showDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var keeper by remember { mutableIntStateOf(1) }
-    // Browse's filter panel starts collapsed, exactly as its state does.
-    var filtersExpanded by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
+    val dialogScroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -107,26 +105,20 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             showDialog = true
             loading = false
             keeper = 2
-            filtersExpanded = false
             finger.hide()
         },
         script = {
-            // Reset so every pass starts on the main Browse screen.
+            // Reset so every pass starts on the main Browse screen, panel
+            // collapsed and both scroll regions back at their tops.
             showDialog = false
             loading = false
             keeper = 1
-            filtersExpanded = false
+            scroll.state.animateScrollTo(0)
+            dialogScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
-            // 1. Open the filter panel beside the search field, the way Browse
-            //    opens it: the chips live inside it, not beside the field.
-            finger.show(targets.center(TARGET_FILTER_TOGGLE) + Offset(0f, 120f))
-            delay(250)
-            finger.moveTo(targets.center(TARGET_FILTER_TOGGLE))
-            finger.tap()
-            filtersExpanded = true
-            delay(900)
-            // 2. Point at the icon-only Duplicates button in the Browse top bar.
+            // 1. Point at the icon-only Duplicates button in the Browse top
+            // bar — always there, no filter panel needs opening for it.
             finger.show(targets.center(TARGET_FIND_DUPLICATES) + Offset(0f, 140f))
             delay(300)
             // 2. Move to it and tap to open the duplicate finder.
@@ -138,13 +130,18 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             // 3. The finder finishes checking and shows the duplicate group.
             loading = false
             delay(1200)
-            // 4. Pick the second copy as the keeper.
+            // 4. Scroll the keeper chips into view and pick the second copy.
+            dialogScroll.scrollToTarget(targets, TARGET_KEEPER_TWO)
+            delay(200)
             finger.moveTo(targets.center(TARGET_KEEPER_TWO))
             finger.tap()
             keeper = 2
             delay(1200)
-            // 5. Point to the merge action (history will go into the kept copy).
-            //    The action is highlighted by the finger but never performed.
+            // 5. Scroll to the merge action and point at it (history will go
+            // into the kept copy). The action is highlighted by the finger
+            // but never performed.
+            dialogScroll.scrollToTarget(targets, TARGET_MERGE)
+            delay(200)
             finger.moveTo(targets.center(TARGET_MERGE))
             delay(1800)
             finger.hide()
@@ -155,7 +152,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         BrowseFrame(
             targets = targets,
-            filtersExpanded = filtersExpanded,
+            scroll = scroll,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -168,6 +165,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
             )
             DuplicateDialogFrame(
                 targets = targets,
+                dialogScroll = dialogScroll,
                 loading = loading,
                 keeper = keeper,
                 modifier = Modifier
@@ -191,7 +189,7 @@ internal fun DuplicateMergeDemo(active: Boolean, modifier: Modifier = Modifier) 
 @Composable
 private fun BrowseFrame(
     targets: DemoTargets,
-    filtersExpanded: Boolean,
+    scroll: DemoScroll,
     modifier: Modifier = Modifier
 ) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
@@ -254,6 +252,20 @@ private fun BrowseFrame(
             }
             HorizontalDivider()
 
+            // The bulk action above the sticky search row, as real Browse
+            // keeps it: it covers the whole result set, here the three rows.
+            Box(modifier = Modifier.padding(horizontal = 12.dp)) {
+                MatchInBulkBookmarkActions(
+                    total = 3,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             // Search field + filter toggle, like Browse's sticky controls.
             Row(
                 modifier = Modifier
@@ -286,44 +298,27 @@ private fun BrowseFrame(
                 Spacer(Modifier.width(8.dp))
                 // The filter toggle: it opens the panel the chips live in.
                 Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .demoTarget(targets, TARGET_FILTER_TOGGLE),
+                    modifier = Modifier.size(40.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (filtersExpanded) Icons.Default.KeyboardArrowUp
-                        else Icons.Default.KeyboardArrowDown,
-                        contentDescription = stringResource(
-                            if (filtersExpanded) R.string.r2_browse_hide_filters
-                            else R.string.r2_browse_show_filters
-                        ),
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.r2_browse_show_filters),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // The collapsible filter panel: the match-in chips live inside it,
-            // as they do on Browse, and are not drawn while it is collapsed.
-            if (filtersExpanded) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MatchInFilterChips(
-                        selected = MatchField.Default,
-                        onToggle = {},
-                        onSelectAll = {}
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-
-            // Question rows. Two share the same text to make the duplicate
-            // situation visible in the list before the finder is opened.
+            // Question rows scroll in the list viewport under the fixed
+            // top bar, bulk action and search row. Two share the same text
+            // to make the duplicate situation visible in the list before
+            // the finder is opened.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(scroll)
+                    .padding(top = 8.dp)
+            ) {
             BrowseQuestionRow(
                 index = 1,
                 questionRes = R.string.demo_duplicate_merge_question_preview
@@ -336,6 +331,7 @@ private fun BrowseFrame(
                 index = 3,
                 questionRes = R.string.demo_duplicate_merge_question_preview
             )
+            }
         }
     }
 }
@@ -379,18 +375,21 @@ private fun BrowseQuestionRow(index: Int, @StringRes questionRes: Int) {
 @Composable
 private fun DuplicateDialogFrame(
     targets: DemoTargets,
+    dialogScroll: DemoScroll,
     loading: Boolean,
     keeper: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().fillMaxHeight(0.88f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
-        // No inner scroll: a two-copy group fits without one, and a scroll here
-        // would hand the stage the full content height.
-        Column(modifier = Modifier.padding(16.dp)) {
+        // The dialog body scrolls inside its bounded height (the real
+        // duplicates dialog is a verticalScroll column): at the smallest
+        // stage a two-copy group is taller than the dialog, and the keeper
+        // chips and merge action must stay reachable by scrolling to them.
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -407,6 +406,11 @@ private fun DuplicateDialogFrame(
 
             Spacer(Modifier.height(12.dp))
 
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(dialogScroll)
+            ) {
             if (loading) {
                 // The finder shows its spinner and nothing else: no "Loading"
                 // word is drawn beside it.
@@ -428,10 +432,15 @@ private fun DuplicateDialogFrame(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                // Side-by-side labels, mirroring the real compare columns.
+                // Side-by-side labels, mirroring the real compare columns:
+                // each column is labelled Original exactly when it holds the
+                // keeper, so picking copy 2 swaps the headers.
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(R.string.duplicates_column_original),
+                        text = stringResource(
+                            if (keeper == 1) R.string.duplicates_column_original
+                            else R.string.duplicates_column_copy
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -439,7 +448,10 @@ private fun DuplicateDialogFrame(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.duplicates_column_copy),
+                        text = stringResource(
+                            if (keeper == 2) R.string.duplicates_column_original
+                            else R.string.duplicates_column_copy
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -507,6 +519,7 @@ private fun DuplicateDialogFrame(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = {}) { Text(stringResource(R.string.duplicates_done)) }
                 }
+            }
             }
         }
     }

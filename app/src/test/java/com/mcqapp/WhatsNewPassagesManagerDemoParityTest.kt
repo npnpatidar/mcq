@@ -151,11 +151,31 @@ class WhatsNewPassagesManagerDemoParityTest {
             scene.contains("R.string.show_categories") &&
                 scene.contains("R.string.manage")
         )
-        // The drawer subset is stated in the copy rather than hidden.
+        // The drawer now draws all nine destinations in the real order, so
+        // the old subset acknowledgement in the copy is gone.
         val en = File("src/main/res/values/strings_demo_passages_manager.xml").readText()
-        assertTrue(
-            "the copy must say the menu holds more than the scene shows",
+        assertFalse(
+            "the copy must not claim the menu holds more than the scene shows",
             en.contains("more destinations than this scene shows")
+        )
+        val drawerOrder = listOf(
+            "history", "sessions", "stats", "bookmarks", "tags_screen_title",
+            "search", "passages", "settings", "ai_schemas"
+        ).map { scene.indexOf("stringResource(R.string.$it)") }
+        assertTrue(
+            "all nine drawer destinations must appear in the real order",
+            drawerOrder.all { it >= 0 } &&
+                drawerOrder.zipWithNext().all { (a, b) -> a < b }
+        )
+        // Zero minutes / zero negative marking are omitted from the summary,
+        // never drawn as zero segments.
+        assertTrue(
+            "the summary must omit zero minutes and zero negative segments",
+            scene.contains("if (minutes > 0)") && scene.contains("if (negative > 0)")
+        )
+        assertFalse(
+            "no scene card may carry a zero negative segment",
+            scene.contains("negative = \"0\"")
         )
     }
 
@@ -192,9 +212,21 @@ class WhatsNewPassagesManagerDemoParityTest {
             "the editor's category field must be an exposed dropdown",
             scene.contains("ExposedDropdownMenuBox(")
         )
+        // The picker is seeded with the first category and has no trailing
+        // icon: it reads that category's title, never the placeholder.
+        val picker = scene.substringAfter("private fun CategoryPickerField()")
+            .substringBefore("private fun NewPassageEditorFrame")
         assertTrue(
-            "the category picker must read the real empty-state string",
-            scene.contains("R.string.select_category")
+            "the category picker must read the seeded first category",
+            picker.contains("R.string.demo_passages_manager_editor_category")
+        )
+        assertFalse(
+            "the category picker must not read the select-category placeholder",
+            picker.contains("R.string.select_category")
+        )
+        assertFalse(
+            "the category picker must not draw a trailing icon",
+            picker.contains("TrailingIcon")
         )
         assertTrue(
             "the editor must offer the real picture picker",
@@ -207,6 +239,79 @@ class WhatsNewPassagesManagerDemoParityTest {
         assertFalse(
             "the editor must not be a single hint box",
             scene.contains("demo_passages_manager_editor_hint")
+        )
+        // A new form opens empty: the passage-image label and wrap-content
+        // Pick above the block editor, the Add-block control, no invented
+        // block rows, and a preview rendering the form's (empty) elements.
+        val editor = scene.substringAfter("private fun NewPassageEditorFrame")
+        assertTrue(
+            "the editor must draw the passage-image label above Pick",
+            editor.contains("R.string.passage_image") &&
+                editor.indexOf("R.string.passage_image") < editor.indexOf("R.string.pick")
+        )
+        assertTrue(
+            "the editor must offer the real Add-block control",
+            editor.contains("R.string.demo_passages_manager_add_block")
+        )
+        assertFalse(
+            "the editor must not invent labelled block rows",
+            scene.contains("demo_passages_manager_block_hint")
+        )
+        assertFalse(
+            "the empty form's preview must not show sample passage text",
+            editor.contains("demo_passages_manager_passage_preview")
+        )
+    }
+
+    @Test
+    fun theDrawerListAndEditorScrollInViewports() {
+        val scene = source("PassagesManagerDemo.kt")
+        // The drawer list, the passages list and the editor body are each
+        // scrolling viewports under fixed chrome; the script scrolls to the
+        // Passages drawer row and to Show-questions before tapping them.
+        assertTrue(
+            "the scene must own DemoScrolls for its scrolling regions",
+            scene.contains("val drawerScroll = remember { DemoScroll() }") &&
+                scene.contains("val listScroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "at least the drawer, list and editor bodies must scroll in viewports",
+            scene.split(".viewport(").size - 1 >= 3
+        )
+        val script = scene.substringAfter("script = {")
+        val drawerAt = script.indexOf("drawerScroll.scrollToTarget(targets, TARGET_PASSAGES_DRAWER)")
+        val showAt = script.indexOf("listScroll.scrollToTarget(targets, TARGET_SHOW_QUESTIONS)")
+        assertTrue(
+            "the script must scroll to the Passages row before tapping it",
+            drawerAt >= 0 &&
+                script.indexOf("targets.center(TARGET_PASSAGES_DRAWER)", drawerAt) > drawerAt
+        )
+        assertTrue(
+            "the script must scroll to Show-questions before tapping it",
+            showAt > drawerAt &&
+                script.indexOf("targets.center(TARGET_SHOW_QUESTIONS)", showAt) > showAt
+        )
+    }
+
+    @Test
+    fun theAddBlockWordingMatchesTheRealEditor() {
+        // The real Add-block control (BlockListEditor) reads add_block; the
+        // demo carries the same wording in its own string file because the
+        // shared cross-screen map for this scene does not list the block
+        // editor file. Pin the two wordings together so they cannot drift.
+        val en = File("src/main/res/values/strings_demo_passages_manager.xml").readText()
+        val real = File("src/main/res/values/strings.xml").readText()
+        val demoWord = Regex("""name="demo_passages_manager_add_block">([^<]*)<""")
+            .find(en)?.groupValues?.get(1)
+        val realWord = Regex("""name="add_block">([^<]*)<""").find(real)?.groupValues?.get(1)
+        assertEquals(
+            "the demo Add-block wording must match the real add_block copy",
+            realWord,
+            demoWord
+        )
+        assertFalse(
+            "the invented block hint string must not come back",
+            en.contains("demo_passages_manager_block_hint")
         )
     }
 

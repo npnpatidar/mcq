@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.data.export.ExportFormat
 import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
@@ -119,15 +122,16 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
     var selectedSecond by remember { mutableStateOf(false) }
     var dialogOpen by remember { mutableStateOf(false) }
     var selectedFormat by remember { mutableStateOf(ExportFormat.JSON_INLINE) }
+    val scroll = remember { DemoScroll() }
+    val formatScroll = remember { DemoScroll() }
 
     val selectedCount = listOf(selectedFirst, selectedSecond).count { it }
 
-    // A small, representative set: one format with a content-only caveat and
-    // others without, so the chooser reads like the real one without crowding
-    // the screen.
-    val formats = remember {
-        listOf(ExportFormat.JSON_INLINE, ExportFormat.PDF, ExportFormat.HTML_QUIZ)
-    }
+    // Every format the real chooser offers, in the real enum's entry order
+    // (JSON_INLINE, ZIP, HTML, HTML_QUIZ, PDF, PDF_ANSWER_KEY, APKG, DOCX):
+    // the chooser list scrolls (below) so the later formats stay reachable,
+    // exactly as the real dialog's verticalScroll column keeps them so.
+    val formats = remember { ExportFormat.entries }
 
     DemoLoop(
         active = active,
@@ -139,6 +143,7 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
             selectedSecond = true
             dialogOpen = true
             selectedFormat = ExportFormat.PDF
+            formatScroll.scrollToTarget(targets, TARGET_FORMAT)
             finger.hide()
         },
         script = {
@@ -148,6 +153,8 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
             selectedSecond = false
             dialogOpen = false
             selectedFormat = ExportFormat.JSON_INLINE
+            scroll.state.animateScrollTo(0)
+            formatScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
 
@@ -159,13 +166,17 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
             selectionMode = true
             delay(800)
 
-            // 2. Select the first question.
+            // 2. Scroll the first row's checkbox into view and select it.
+            // Only the Checkbox toggles selection in real Browse, so the
+            // finger target is the checkbox itself, never the whole card.
+            scroll.scrollToTarget(targets, TARGET_ROW_ONE)
             finger.moveTo(targets.center(TARGET_ROW_ONE))
             finger.tap()
             selectedFirst = true
             delay(700)
 
-            // 3. Select the second question.
+            // 3. Scroll the second row's checkbox into view and select it.
+            scroll.scrollToTarget(targets, TARGET_ROW_TWO)
             finger.moveTo(targets.center(TARGET_ROW_TWO))
             finger.tap()
             selectedSecond = true
@@ -180,8 +191,13 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
             dialogOpen = true
             delay(900)
 
-            // 6. Pick a format.
-            finger.moveTo(targets.center(TARGET_FORMAT))
+            // 6. Scroll the PDF row (fifth in the real order) into view
+            // inside the chooser's scrolling format list, then pick it.
+            finger.hide()
+            formatScroll.scrollToTarget(targets, TARGET_FORMAT)
+            delay(200)
+            finger.show(targets.center(TARGET_FORMAT))
+            delay(250)
             finger.tap()
             selectedFormat = ExportFormat.PDF
             delay(900)
@@ -205,12 +221,25 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                 BrowseTopBar(targets = targets)
             }
 
+            // The bulk action above the sticky search row, as real Browse
+            // keeps it: it covers the whole result set, here the two rows.
+            Box(modifier = Modifier.padding(horizontal = 12.dp)) {
+                MatchInBulkBookmarkActions(
+                    total = 2,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+            }
+
             // Search row, like the real Browse screen keeps above the list.
             BrowseSearchRow(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(scroll)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -249,15 +278,17 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
+                    .fillMaxHeight(0.88f)
                     .padding(horizontal = 10.dp, vertical = 12.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
             ) {
-                // No inner scroll: three format rows fit without one, and a
-                // scroll here would hand the stage the full content height.
-                Column(modifier = Modifier.padding(16.dp)) {
+                // Title fixed, format list in a height-bounded scrolling
+                // column (every format reachable, as in the real dialog's
+                // verticalScroll), and the Save/Share actions fixed below.
+                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     Text(
                         text = pluralStringResource(
                             R.plurals.export_n_selected,
@@ -269,42 +300,49 @@ internal fun ExportShareDemo(active: Boolean, modifier: Modifier = Modifier) {
                     )
                     Spacer(Modifier.height(10.dp))
 
-                    formats.forEach { format ->
-                        val baseDescription = stringResource(format.descriptionRes)
-                        val caveat = if (format.contentOnlyNoteRes != 0) {
-                            stringResource(format.contentOnlyNoteRes)
-                        } else {
-                            ""
-                        }
-                        val descriptionWithNote = format.descriptionWithCaveat { id ->
-                            if (id == format.contentOnlyNoteRes) caveat else baseDescription
-                        }
-                        val rowModifier = if (format == ExportFormat.PDF) {
-                            Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT)
-                        } else {
-                            Modifier.fillMaxWidth()
-                        }
-                        Row(
-                            modifier = rowModifier.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            RadioButton(
-                                selected = selectedFormat == format,
-                                onClick = null
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(format.titleRes),
-                                    style = MaterialTheme.typography.bodyMedium
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .viewport(formatScroll)
+                    ) {
+                        formats.forEach { format ->
+                            val baseDescription = stringResource(format.descriptionRes)
+                            val caveat = if (format.contentOnlyNoteRes != 0) {
+                                stringResource(format.contentOnlyNoteRes)
+                            } else {
+                                ""
+                            }
+                            val descriptionWithNote = format.descriptionWithCaveat { id ->
+                                if (id == format.contentOnlyNoteRes) caveat else baseDescription
+                            }
+                            val rowModifier = if (format == ExportFormat.PDF) {
+                                Modifier.fillMaxWidth().demoTarget(targets, TARGET_FORMAT)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            }
+                            Row(
+                                modifier = rowModifier.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                RadioButton(
+                                    selected = selectedFormat == format,
+                                    onClick = null
                                 )
-                                Text(
-                                    text = descriptionWithNote,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(format.titleRes),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    // Uncapped, as the real dialog draws it: the
+                                    // content-only caveat rides in this text and
+                                    // a line cap would ellipsise exactly it away.
+                                    Text(
+                                        text = descriptionWithNote,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -532,9 +570,7 @@ private fun DemoQuestionCard(
     compact: Boolean = false
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .demoTarget(targets, targetName),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -552,10 +588,12 @@ private fun DemoQuestionCard(
                 if (selectionMode) {
                     // The real row's Checkbox, at its own size: a shrunken one
                     // is a control the platform has to expand for the learner.
+                    // Only the checkbox toggles selection in real Browse (the
+                    // card has no click of its own), so only it is the target.
                     Checkbox(
                         checked = selected,
                         onCheckedChange = null,
-                        modifier = Modifier.padding(end = 4.dp)
+                        modifier = Modifier.padding(end = 4.dp).demoTarget(targets, targetName)
                     )
                 } else {
                     Text(
@@ -600,18 +638,40 @@ private fun DemoQuestionCard(
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                // The row's six actions, in Browse's own order.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
-                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
-                    DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
-                    DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
-                    DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
-                    DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
+                // The explanation the real card draws under its lightbulb.
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        Icons.Default.Lightbulb,
+                        contentDescription = stringResource(R.string.explanation),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.demo_export_share_explanation),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // The row's six actions, in Browse's own order, hidden in
+                // selection mode exactly as real Browse hides them.
+                if (!selectionMode) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        DrawnRowAction(Icons.Default.KeyboardArrowUp, R.string.move_up)
+                        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.move_down)
+                        DrawnRowAction(Icons.Default.Edit, R.string.edit_question)
+                        DrawnRowAction(Icons.Default.KeyboardArrowDown, R.string.browse_move_to_position)
+                        DrawnRowAction(Icons.Default.BookmarkBorder, R.string.browse_add_bookmark)
+                        DrawnRowAction(Icons.Default.Delete, R.string.delete_question)
+                    }
                 }
             }
         }

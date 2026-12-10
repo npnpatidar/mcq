@@ -24,11 +24,12 @@
          (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
     <string name="demo_match_in_fields_card_question">Which two statements about the states of matter are correct?</string>
 
-    <!-- The flashcard whose answer matched the search. Its answer holds the
-         searched term and no other field does, which is the only case where
-         the real row draws the answer snippet. -->
+    <!-- The flashcard whose answer matched the search. The value stored here
+         is the window QuestionSearch.backSnippet returns for that answer (at
+         most 60 characters around the match, with a trailing ellipsis), not
+         the whole back: the real row never prints the whole back text. -->
     <string name="demo_match_in_fields_flashcard_question">Name the change in which a solid turns straight into a gas.</string>
-    <string name="demo_match_in_fields_flashcard_answer">Sublimation — the states-of-matter change that skips the liquid phase.</string>
+    <string name="demo_match_in_fields_flashcard_answer">Sublimation — the states-of-matter change that skips the liq…</string>
 
     <!-- Paper name shown under the sample result, matching the bundled sample. -->
     <string name="demo_match_in_fields_paper">Science — Class 9</string>

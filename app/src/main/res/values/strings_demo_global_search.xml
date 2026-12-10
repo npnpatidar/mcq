@@ -35,4 +35,6 @@
     <string name="demo_global_search_opt_b">2</string>
     <string name="demo_global_search_opt_c">3</string>
     <string name="demo_global_search_opt_d">6</string>
+    <!-- Explanation of the focused question (sample_paper.json: q-sci-2). -->
+    <string name="demo_global_search_explanation">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
 </resources>

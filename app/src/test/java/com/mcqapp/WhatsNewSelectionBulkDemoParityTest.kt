@@ -171,6 +171,53 @@ class WhatsNewSelectionBulkDemoParityTest {
             "the action row must be hidden while selecting",
             card.contains("if (!selectionMode)")
         )
+        // In normal mode the card draws the real six actions through the
+        // shared drawing, start-aligned — never three end-aligned icons.
+        assertTrue(
+            "normal mode must draw the shared six row actions",
+            card.contains("DrawnRowActions()")
+        )
+        assertFalse(
+            "the action row must not be end-aligned",
+            card.contains("Arrangement.End")
+        )
+        assertFalse(
+            "the action icons must not be the shrunken 18 dp stand-ins",
+            card.contains("Modifier.size(18.dp)")
+        )
+        // Only the Checkbox toggles selection in real Browse (the card has
+        // no click), so only the checkbox carries the finger target.
+        assertTrue(
+            "the checkbox itself must be the finger target",
+            card.contains("modifier = Modifier.demoTarget(targets, targetName)")
+        )
+        assertFalse(
+            "the stem row must not carry the finger target",
+            card.contains(".fillMaxWidth()\n                    .demoTarget(targets, targetName)")
+        )
+        // The card starts with the real category header row and draws each
+        // row's explanation under its lightbulb.
+        assertTrue(
+            "the card must draw its category header",
+            card.contains("R.string.demo_selection_bulk_category") &&
+                card.contains("MaterialTheme.colorScheme.tertiary")
+        )
+        assertTrue(
+            "each card must draw its own explanation",
+            scene.contains("explanationRes = EXPLANATION_ONE") &&
+                scene.contains("explanationRes = EXPLANATION_TWO") &&
+                card.contains("Icons.Default.Lightbulb")
+        )
+        // Only the correct glyph is coloured; the option text stays onSurface.
+        val optionRow = scene.substringAfter("private fun DemoOptionRow(")
+        assertTrue(
+            "only the glyph must take the verdict colour",
+            optionRow.contains("color = glyphColor")
+        )
+        assertFalse(
+            "the option label must not take the verdict colour",
+            optionRow.contains("color = color")
+        )
         // The checkbox is the real one at its own size, not a 36 dp stand-in.
         assertFalse(
             "the checkbox must not be drawn below its own size",
@@ -212,6 +259,17 @@ class WhatsNewSelectionBulkDemoParityTest {
         assertTrue(
             "the menu must be placed from the button's measured bounds",
             scene.contains("overflowBounds.bottom - rootBounds.top")
+        )
+        // The menu is end-aligned and width-bounded so its longest label
+        // cannot run past the stage's right clip, and it carries no dead
+        // scale arithmetic (the fixed stage draws at scale 1).
+        assertTrue(
+            "the menu must be width-bounded",
+            scene.contains("widthIn(max = 272.dp)")
+        )
+        assertFalse(
+            "the menu placement must not divide by a root scale",
+            scene.contains("rootWidth") || scene.contains("/ scale")
         )
     }
 
@@ -259,6 +317,33 @@ class WhatsNewSelectionBulkDemoParityTest {
     }
 
     @Test
+    fun theBulkActionSitsAboveTheSearchAndTheCardsScroll() {
+        val scene = source()
+        // Real Browse keeps the bulk action above the sticky search row.
+        assertTrue(
+            "the bulk action must sit above the search row",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("DemoSearchRow()")
+        )
+        // The cards sit in the list's DemoScroll viewport, and the script
+        // scrolls each checkbox into view before tapping it.
+        assertTrue(
+            "the scene must own a DemoScroll for its card list",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {")
+        val oneAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_ONE)")
+        val twoAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_ROW_TWO)")
+        assertTrue(
+            "the script must scroll to each checkbox before tapping it",
+            oneAt >= 0 && twoAt > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_ONE)", oneAt) > oneAt &&
+                script.indexOf("targets.center(TARGET_ROW_TWO)", twoAt) > twoAt
+        )
+    }
+
+    @Test
     fun theDemoStringsHaveOneToOneEnHiKeyParity() {
         val en = stringNames("src/main/res/values/strings_demo_selection_bulk.xml")
         val hi = stringNames("src/main/res/values-hi/strings_demo_selection_bulk_hi.xml")
@@ -276,7 +361,10 @@ class WhatsNewSelectionBulkDemoParityTest {
             "demo_selection_bulk_q2_a",
             "demo_selection_bulk_q2_b",
             "demo_selection_bulk_q2_c",
-            "demo_selection_bulk_q2_d"
+            "demo_selection_bulk_q2_d",
+            "demo_selection_bulk_category",
+            "demo_selection_bulk_explanation_q1",
+            "demo_selection_bulk_explanation_q2"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

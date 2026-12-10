@@ -132,6 +132,103 @@ class WhatsNewMovePositionDemoParityTest {
     }
 
     @Test
+    fun thePositionFieldOpensPrefilledAndApplyConfirmsTheLanding() {
+        val scene = source("MovePositionDemo.kt")
+        val script = scene.substringAfter("script = {")
+        // Real Browse pre-fills the dialog with the question's current
+        // 1-based position (BrowseScreen's move-to-position handler), so the
+        // dialog opens showing "3" for this last row — never empty — and the
+        // script then replaces it with "1".
+        assertFalse(
+            "the dialog must never open with an empty position field",
+            scene.contains("positionText = \"\"")
+        )
+        val openAt = script.indexOf("showDialog = true")
+        val prefillAt = script.indexOf("positionText = \"3\"", openAt)
+        val replaceAt = script.indexOf("positionText = \"1\"")
+        assertTrue(
+            "the dialog must open pre-filled with the current position",
+            openAt >= 0 && prefillAt > openAt && replaceAt > prefillAt
+        )
+        // Apply confirms the actual landing position with the real string
+        // (requests clamp to the reachable range), shown after the reorder.
+        assertTrue(
+            "Apply must confirm the landing position with Browse's own string",
+            scene.contains("R.string.browse_moved_to_position, 1")
+        )
+        val movedAt = script.indexOf("showMoved = true")
+        assertTrue(
+            "the moved confirmation must follow the reorder",
+            movedAt > script.indexOf("rows = MOVED_ORDER")
+        )
+    }
+
+    @Test
+    fun theRunEdgesDisableOutwardArrowsAndLaterMembersAreLabelled() {
+        val scene = source("MovePositionDemo.kt")
+        // A passage member at its run edge cannot move outwards: the first
+        // member's up arrow and the last member's down arrow are drawn
+        // disabled, through the shared row action's enabled state.
+        assertTrue(
+            "edge members must disable their outward arrow",
+            scene.contains("canMoveUp = index > 0") &&
+                scene.contains("canMoveDown = index < rows.lastIndex") &&
+                scene.contains("enabled = canMoveUp") &&
+                scene.contains("enabled = canMoveDown")
+        )
+        val shared = source("BrowseSearchDemo.kt")
+        assertTrue(
+            "the shared row action must grey a disabled arrow",
+            shared.contains("enabled: Boolean = true") &&
+                shared.contains("onSurfaceVariant.copy(alpha = 0.38f)")
+        )
+        // Later members carry the real In-passage label; only the first
+        // member sits under the header.
+        assertTrue(
+            "later members must carry the in-passage label",
+            scene.contains("R.string.in_passage_label") &&
+                scene.contains("if (index > 0)")
+        )
+        // The header body is uncapped, at the title row's own inset.
+        val header = scene.substringAfter("private fun PassageHeader()")
+            .substringBefore("private fun PassageHeaderAction(")
+        assertFalse(
+            "the passage body must not be capped at two lines",
+            header.contains("maxLines = 2")
+        )
+    }
+
+    @Test
+    fun theBulkTogglesAndScrollingFollowRealBrowse() {
+        val scene = source("MovePositionDemo.kt")
+        // The bulk action sits above the sticky search row, whose field
+        // carries the filter toggle beside it.
+        assertTrue(
+            "the bulk action must sit above the search row",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("BrowseSearchField()")
+        )
+        assertTrue(
+            "the search row must draw the filter toggle",
+            scene.contains("R.string.r2_browse_show_filters")
+        )
+        // The passage group sits in the list's scroll viewport, and the
+        // script scrolls to the move action before tapping it.
+        assertTrue(
+            "the scene must own a DemoScroll for its list region",
+            scene.contains("val scroll = remember { DemoScroll() }") &&
+                scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {")
+        val scrollAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_MOVE_TO_POSITION)")
+        assertTrue(
+            "the script must scroll to the move action before tapping it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_MOVE_TO_POSITION)", scrollAt) > scrollAt
+        )
+    }
+
+    @Test
     fun englishAndHindiStringKeysMatchOneToOne() {
         val en = stringKeys("src/main/res/values/strings_demo_move_position.xml")
         val hi = stringKeys("src/main/res/values-hi/strings_demo_move_position_hi.xml")

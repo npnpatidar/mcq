@@ -32,4 +32,7 @@
     <string name="demo_selection_bulk_q2_b">2</string>
     <string name="demo_selection_bulk_q2_c">3</string>
     <string name="demo_selection_bulk_q2_d">6</string>
+    <string name="demo_selection_bulk_category">विज्ञान</string>
+    <string name="demo_selection_bulk_explanation_q1">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
+    <string name="demo_selection_bulk_explanation_q2">पानी के एक अणु में एक ऑक्सीजन परमाणु और दो हाइड्रोजन परमाणु होते हैं — कुल तीन परमाणु।</string>
 </resources>

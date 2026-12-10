@@ -290,8 +290,20 @@ class WhatsNewBrowseSearchDemoParityTest {
             "the correct-option glyph must use the app's verdict colour",
             row.contains("verdictColors().correctBorder")
         )
-        // Two rows on the stage: the second is the compact row, so the scene
-        // does not shrink below the readable size.
+        // The full card draws the explanation under its lightbulb, with each
+        // row's own sample explanation (q-sci-1, q-sci-2).
+        assertTrue(
+            "the full card must draw the explanation lightbulb",
+            scene.contains("Icons.Default.Lightbulb")
+        )
+        assertTrue(
+            "each row must carry its own explanation",
+            scene.contains("R.string.demo_browse_search_explanation_q1") &&
+                scene.contains("R.string.demo_browse_search_explanation_q2") &&
+                scene.contains("result.explanationRes")
+        )
+        // Two rows on the stage: the second is the compact row, below the
+        // full card in the scrolling list.
         assertTrue(
             "the second row must be the compact row",
             scene.contains("compact = position > 0")
@@ -301,8 +313,9 @@ class WhatsNewBrowseSearchDemoParityTest {
     @Test
     fun theSceneDrawsTheBulkBookmarkActionAboveTheList() {
         val scene = source()
-        // Browse keeps the bulk action between the controls and the list, so a
-        // learner can bookmark the whole result set at once.
+        // Browse keeps the bulk action above the sticky search row (between
+        // the top bar and the search field), so a learner can bookmark the
+        // whole result set at once.
         assertTrue(
             "the scene must draw the shared bulk bookmark action",
             scene.contains("MatchInBulkBookmarkActions(")
@@ -315,6 +328,11 @@ class WhatsNewBrowseSearchDemoParityTest {
         assertTrue(
             "the bulk action must sit above the question rows",
             list.contains("DrawnQuestionRow(")
+        )
+        assertTrue(
+            "the bulk action must sit above the search row (real Browse order)",
+            scene.indexOf("MatchInBulkBookmarkActions(") <
+                scene.indexOf("DrawnSearchField(")
         )
     }
 
@@ -357,7 +375,16 @@ class WhatsNewBrowseSearchDemoParityTest {
         val scene = source()
         // The initial state is the normal Browse screen: full list, filters
         // tucked away, no query typed yet.
-        assertTrue("the scene must draw a Browse top bar title", scene.contains("R.string.browse_title"))
+        assertTrue(
+            "the scene must draw the paper's own top bar title",
+            scene.contains("R.string.demo_browse_search_paper_title")
+        )
+        val topBar = scene.substringAfter("private fun DrawnBrowseTopBar()")
+            .substringBefore("private fun DrawnSearchField(")
+        assertFalse(
+            "the top bar must not title itself with the generic fallback string",
+            topBar.contains("R.string.browse_title")
+        )
         assertTrue("the scene must draw a back action", scene.contains("R.string.back"))
         assertTrue("the script must start with filters collapsed", scene.contains("filtersExpanded = false"))
         assertTrue("the script must start with an empty query", scene.contains("query = \"\""))
@@ -391,6 +418,93 @@ class WhatsNewBrowseSearchDemoParityTest {
     }
 
     @Test
+    fun theListCommitsTheQueryOnlyAfterTheRealDebounce() {
+        val scene = source()
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        // Browse commits typed text to the list query after delay(300): the
+        // field text changes per keystroke, the committed query (which the
+        // visible list and the bulk count follow) only after the wait, for
+        // both typing and clearing.
+        assertTrue(
+            "the visible list must follow the committed query, not the field text",
+            scene.contains("val visible = if (committedQuery.isBlank())")
+        )
+        assertFalse(
+            "the visible list must not follow the raw field text at once",
+            scene.contains("val visible = if (query.isBlank())")
+        )
+        assertTrue(
+            "typing must commit after the 300 ms debounce",
+            script.contains("delay(300)") &&
+                script.indexOf("committedQuery = query") > script.indexOf("DEMO_QUERY.substring(0, i)")
+        )
+        assertTrue(
+            "clearing must commit after the debounce too",
+            script.contains("committedQuery = \"\"")
+        )
+    }
+
+    @Test
+    fun theNarrowedRowHidesItsMoveArrows() {
+        val scene = source()
+        // With a committed query, real Browse disables question moves, so the
+        // arrows are not drawn at all on the narrowed row.
+        assertTrue(
+            "the row must hide its move arrows while a query is committed",
+            scene.contains("showMoveArrows = committedQuery.isBlank()")
+        )
+        assertTrue(
+            "the shared row actions must omit both arrows when asked",
+            scene.contains("includeMoveArrows = showMoveArrows") &&
+                scene.contains("if (includeMoveArrows)")
+        )
+    }
+
+    @Test
+    fun theCategoryMenuListsARealCategoryTitle() {
+        val scene = source()
+        val menu = scene.substringAfter("ExposedDropdownMenu(expanded = expanded")
+        // The menu's second item is a sample category title (depth 0), never
+        // the literal field label "Category".
+        assertTrue(
+            "the menu must list the sample category title",
+            menu.contains("R.string.demo_browse_search_category_science")
+        )
+        assertFalse(
+            "the menu must not list the literal Category label as an item",
+            menu.contains("Text(stringResource(R.string.category))")
+        )
+    }
+
+    @Test
+    fun thePanelAndResultsScrollInOneViewport() {
+        val scene = source()
+        // The result list is the real scrolling region: the scene owns a
+        // DemoScroll, the panel and rows sit in its viewport under the fixed
+        // search row, and the script scrolls to the first row before pointing
+        // at it.
+        assertTrue(
+            "the scene must own a DemoScroll for its list region",
+            scene.contains("val scroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "the panel and rows must sit in the scroll viewport",
+            scene.contains(".viewport(scroll)")
+        )
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        val scrollAt = script.indexOf("scroll.scrollToTarget(targets, TARGET_FIRST_ROW)")
+        assertTrue(
+            "the script must scroll to the first row before pointing at it",
+            scrollAt >= 0 &&
+                script.indexOf("targets.center(TARGET_FIRST_ROW)", scrollAt) > scrollAt
+        )
+        assertTrue(
+            "the script must reset the list scroll at the top of each pass",
+            script.contains("scroll.state.animateScrollTo(0)")
+        )
+    }
+
+    @Test
     fun theDemoStringsArePairedOneForOne() {
         val en = stringNames(values("values/strings_demo_browse_search.xml"))
         val hi = stringNames(values("values-hi/strings_demo_browse_search_hi.xml"))
@@ -401,6 +515,9 @@ class WhatsNewBrowseSearchDemoParityTest {
             "demo_browse_search_card_other",
             "demo_browse_search_category_science",
             "demo_browse_search_demo_description",
+            "demo_browse_search_explanation_q1",
+            "demo_browse_search_explanation_q2",
+            "demo_browse_search_paper_title",
             "demo_browse_search_q1_a",
             "demo_browse_search_q1_b",
             "demo_browse_search_q1_c",

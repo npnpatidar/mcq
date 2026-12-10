@@ -46,4 +46,10 @@
     <string name="demo_browse_search_q2_b">2</string>
     <string name="demo_browse_search_q2_c">3</string>
     <string name="demo_browse_search_q2_d">6</string>
+    <!-- Paper title the real Browse top bar shows (browse_title is only its fallback). -->
+    <string name="demo_browse_search_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- Explanations of the two sample rows (sample_paper.json: q-sci-1, q-sci-2), drawn by the real card under a lightbulb. -->
+    <string name="demo_browse_search_explanation_q1">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
+    <string name="demo_browse_search_explanation_q2">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
 </resources>

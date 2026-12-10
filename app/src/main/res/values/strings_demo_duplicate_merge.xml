@@ -13,7 +13,7 @@
          duplicates, choosing which copy to keep, and that the kept card keeps
          its schedule and review history. Notes that nothing is removed until
          you choose an action. -->
-    <string name="demo_duplicate_merge_body">Browse can check a paper for exact duplicate questions. If it finds any, you see each group and choose which copy to keep. The card you keep keeps its study schedule and review history. You can then merge the other copies\' history into it, or delete the other copies. Nothing is removed until you choose an action.</string>
+    <string name="demo_duplicate_merge_body">Browse can check your whole library for exact duplicate questions. If it finds any, you see each group and choose which copy to keep; a group can span papers. The card you keep keeps its study schedule and review history, and review history from copies in the same paper is merged into it. Copies in other papers are removed without their history being folded in. Nothing is removed until you choose an action.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. Names the real flow (tap the icon-only Duplicates icon in Browse,

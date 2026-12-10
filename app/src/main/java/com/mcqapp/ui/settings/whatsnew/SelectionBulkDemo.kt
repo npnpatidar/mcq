@@ -9,19 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Card
@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.ui.common.MatchInBulkBookmarkActions
 import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
 
@@ -76,6 +76,12 @@ private val ROW_ONE_OPTIONS = listOf(
 
 /** A liquid and a solid are the correct statements of the first row. */
 private val ROW_ONE_CORRECT = listOf(false, true, true, false)
+
+/** The explanation of the first row (q-sci-1), drawn under its lightbulb. */
+private val EXPLANATION_ONE = R.string.demo_selection_bulk_explanation_q1
+
+/** The explanation of the second row (q-sci-2), drawn under its lightbulb. */
+private val EXPLANATION_TWO = R.string.demo_selection_bulk_explanation_q2
 
 /** The option lines of the second row, drawn with their text. */
 private val ROW_TWO_OPTIONS = listOf(
@@ -114,6 +120,8 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
     var selectedOne by remember { mutableStateOf(false) }
     var selectedTwo by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
+    val menuScroll = remember { DemoScroll() }
 
     val selectedCount = listOf(selectedOne, selectedTwo).count { it }
 
@@ -134,6 +142,8 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
             selectedOne = false
             selectedTwo = false
             menuOpen = false
+            scroll.state.animateScrollTo(0)
+            menuScroll.state.animateScrollTo(0)
             finger.hide()
             // Hold the normal Browse screen so the starting point is clear.
             delay(1100)
@@ -143,12 +153,16 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.tap()
             selectionMode = true
             delay(1000)
-            // 2. Pick the first question.
+            // 2. Scroll the first row's checkbox into view and pick it. Only
+            // the Checkbox toggles a selection on the real screen, so the
+            // finger target is the checkbox itself, never the row or stem.
+            scroll.scrollToTarget(targets, TARGET_ROW_ONE)
             finger.moveTo(targets.center(TARGET_ROW_ONE))
             finger.tap()
             selectedOne = true
             delay(800)
-            // 3. Pick the second question.
+            // 3. Scroll the second row's checkbox into view and pick it.
+            scroll.scrollToTarget(targets, TARGET_ROW_TWO)
             finger.moveTo(targets.center(TARGET_ROW_TWO))
             finger.tap()
             selectedTwo = true
@@ -167,7 +181,6 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
     // so the bulk menu hangs under the button that opened it instead of being
     // pinned by a guessed offset.
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
-    var rootWidth by remember { mutableIntStateOf(0) }
     var overflowBounds by remember { mutableStateOf(Rect.Zero) }
 
     Box(
@@ -176,7 +189,6 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
             .demoRoot(targets)
             .onGloballyPositioned {
                 rootBounds = it.boundsInRoot()
-                rootWidth = it.size.width
             }
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -186,55 +198,86 @@ internal fun SelectionBulkDemo(active: Boolean, modifier: Modifier = Modifier) {
                 targets = targets,
                 onOverflowPlaced = { overflowBounds = it }
             )
+            // The bulk action above the sticky search row, as real Browse
+            // keeps it: it covers the whole result set, here the two rows.
+            Box(modifier = Modifier.padding(horizontal = 10.dp)) {
+                MatchInBulkBookmarkActions(
+                    total = 2,
+                    allBookmarked = false,
+                    busy = false,
+                    onBookmarkAll = {},
+                    onClearAll = {}
+                )
+            }
             DemoSearchRow()
-            DemoBrowseQuestionCard(
-                targets = targets,
-                targetName = TARGET_ROW_ONE,
-                index = 1,
-                selectionMode = selectionMode,
-                selected = selectedOne,
-                textRes = R.string.demo_selection_bulk_question_one,
-                optionTexts = ROW_ONE_OPTIONS,
-                optionCorrect = ROW_ONE_CORRECT
-            )
-            DemoBrowseQuestionCard(
-                targets = targets,
-                targetName = TARGET_ROW_TWO,
-                index = 2,
-                selectionMode = selectionMode,
-                selected = selectedTwo,
-                textRes = R.string.demo_selection_bulk_question_two,
-                optionTexts = ROW_TWO_OPTIONS,
-                optionCorrect = ROW_TWO_CORRECT
-            )
+            // The question list scrolls under the fixed top bar, bulk action
+            // and search row, as the real Browse LazyColumn does.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .viewport(scroll)
+            ) {
+                DemoBrowseQuestionCard(
+                    targets = targets,
+                    targetName = TARGET_ROW_ONE,
+                    index = 1,
+                    selectionMode = selectionMode,
+                    selected = selectedOne,
+                    textRes = R.string.demo_selection_bulk_question_one,
+                    explanationRes = EXPLANATION_ONE,
+                    optionTexts = ROW_ONE_OPTIONS,
+                    optionCorrect = ROW_ONE_CORRECT
+                )
+                DemoBrowseQuestionCard(
+                    targets = targets,
+                    targetName = TARGET_ROW_TWO,
+                    index = 2,
+                    selectionMode = selectionMode,
+                    selected = selectedTwo,
+                    textRes = R.string.demo_selection_bulk_question_two,
+                    explanationRes = EXPLANATION_TWO,
+                    optionTexts = ROW_TWO_OPTIONS,
+                    optionCorrect = ROW_TWO_CORRECT
+                )
+            }
         }
 
-        // The bulk-action overflow menu, drawn where Browse opens it: under the
-        // overflow button that opened it, measured rather than pinned.
+        // The bulk-action overflow menu, drawn where Browse opens it: under
+        // the overflow button, end-aligned to the stage's right edge and
+        // width-bounded, so the longest Hindi label can never run past the
+        // stage clip the way a content-sized card anchored at the button's
+        // left edge could. Its height is bounded to the space below the
+        // button and its rows scroll inside that bound, as the real popup
+        // menu does.
         if (menuOpen && overflowBounds != Rect.Zero) {
-            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
-                rootBounds.width / rootWidth
-            } else {
-                1f
-            }
-            val topPx = (overflowBounds.bottom - rootBounds.top) / scale
-            val startPx = (overflowBounds.left - rootBounds.left) / scale
-            Card(
+            val topPx = overflowBounds.bottom - rootBounds.top
+            val maxMenuHeightPx = (rootBounds.bottom - overflowBounds.bottom).coerceAtLeast(0f)
+            Box(
                 modifier = Modifier
+                    .align(Alignment.TopEnd)
                     .padding(
-                        start = with(LocalDensity.current) { startPx.toDp() },
-                        top = with(LocalDensity.current) { topPx.toDp() }
-                    ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        top = with(LocalDensity.current) { topPx.toDp() },
+                        end = 8.dp
+                    )
             ) {
-                Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    DemoBulkMenuItem(R.string.browse_select_range)
-                    DemoBulkMenuItem(R.string.browse_invert_selection)
-                    DemoBulkMenuItem(R.string.browse_bulk_bookmark)
-                    DemoBulkMenuItem(R.string.r2_browse_add_tag)
-                    DemoBulkMenuItem(R.string.browse_bulk_duplicate)
-                    DemoBulkMenuItem(R.string.browse_bulk_assign_passage)
-                    DemoBulkMenuItem(R.string.browse_bulk_unassign_passage)
+                Card(
+                    modifier = Modifier.widthIn(max = 272.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = with(LocalDensity.current) { maxMenuHeightPx.toDp() })
+                            .viewport(menuScroll)
+                            .padding(vertical = 4.dp)
+                    ) {
+                        DemoBulkMenuItem(R.string.browse_select_range)
+                        DemoBulkMenuItem(R.string.browse_invert_selection)
+                        DemoBulkMenuItem(R.string.browse_bulk_bookmark)
+                        DemoBulkMenuItem(R.string.r2_browse_add_tag)
+                        DemoBulkMenuItem(R.string.browse_bulk_duplicate)
+                        DemoBulkMenuItem(R.string.browse_bulk_assign_passage)
+                        DemoBulkMenuItem(R.string.browse_bulk_unassign_passage)
+                    }
                 }
             }
         }
@@ -407,6 +450,7 @@ private fun DemoBrowseQuestionCard(
     selectionMode: Boolean,
     selected: Boolean,
     @StringRes textRes: Int,
+    @StringRes explanationRes: Int,
     optionTexts: List<Int>,
     optionCorrect: List<Boolean>
 ) {
@@ -418,18 +462,29 @@ private fun DemoBrowseQuestionCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            // The category/match header row the real card starts with.
+            Text(
+                text = stringResource(R.string.demo_selection_bulk_category),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .demoTarget(targets, targetName),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
                 if (selectionMode) {
                     // The real row's Checkbox, at its own size: a shrunken one
                     // is a control the platform has to expand for the learner.
+                    // Only the checkbox toggles selection in real Browse (the
+                    // card itself has no click), so only the checkbox is the
+                    // finger's target — never the stem row around it.
                     Checkbox(
                         checked = selected,
-                        onCheckedChange = null
+                        onCheckedChange = null,
+                        modifier = Modifier.demoTarget(targets, targetName)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                 } else {
@@ -454,36 +509,34 @@ private fun DemoBrowseQuestionCard(
                 )
             }
 
+            // The explanation the real card draws under its lightbulb, in
+            // normal and selection mode alike.
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Icon(
+                    Icons.Default.Lightbulb,
+                    contentDescription = stringResource(R.string.explanation),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(explanationRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             // The row's action row is hidden while selecting, exactly as Browse
             // hides it: a checkbox row is not the place to act on one question.
+            // In normal mode it draws the real six actions, start-aligned in
+            // Browse's own order, through the shared row-actions drawing.
             if (!selectionMode) {
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.BookmarkBorder,
-                        contentDescription = stringResource(R.string.browse_add_bookmark),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.edit_question),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete_question),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                DrawnRowActions()
             }
         }
     }
@@ -492,21 +545,23 @@ private fun DemoBrowseQuestionCard(
 /** One option line: the real option text with its correct/other marker. */
 @Composable
 private fun DemoOptionRow(label: String, correct: Boolean) {
-    val color = if (correct) verdictColors().correctBorder else MaterialTheme.colorScheme.onSurface
+    // Real Browse colours only the correct glyph; the option text itself
+    // stays onSurface at every correctness.
+    val glyphColor = if (correct) verdictColors().correctBorder else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier.padding(start = 28.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = if (correct) "✓" else "○",
-            color = color,
+            color = glyphColor,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (correct) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.width(20.dp)
         )
         Text(
             text = label,
-            color = color,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -522,6 +577,8 @@ private fun DemoBulkMenuItem(@StringRes label: Int) {
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
     )
 }

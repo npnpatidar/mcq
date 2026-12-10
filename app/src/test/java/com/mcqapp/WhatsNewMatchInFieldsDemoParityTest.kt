@@ -133,13 +133,16 @@ class WhatsNewMatchInFieldsDemoParityTest {
     @Test
     fun theSceneHasNoInnerScrollAndNoExtraEdges() {
         val scene = source()
-        // The real Search screen keeps its list as the only vertical scrollable.
-        // An inner scroll here would hand the stage the full content height and
-        // shrink the scene below the readable size, and it adds a second
-        // scroll region the real screen does not have.
-        assertFalse(
-            "the scene body must not wrap itself in a vertical scroll",
-            scene.contains("verticalScroll(")
+        // The real Search screen keeps its list as the only vertical
+        // scrollable, below the fixed field/chips/bulk/scope chrome. The
+        // scene mirrors that: results sit in the one DemoScroll viewport.
+        assertTrue(
+            "the scene must own a DemoScroll for its results region",
+            scene.contains("val scroll = remember { DemoScroll() }")
+        )
+        assertTrue(
+            "the results must sit in the scroll viewport",
+            scene.contains(".viewport(scroll)")
         )
         // No nested rounded surface and no divider inside the stage's own
         // rounded box: two nested edges are not on the real screen.
@@ -197,9 +200,14 @@ class WhatsNewMatchInFieldsDemoParityTest {
             scene.contains("R.string.demo_match_in_fields_result")
         )
         // Each hit is drawn for the field it matched in, so unticking a field
-        // removes that row rather than relabelling it.
+        // removes that row rather than relabelling it — and only once the
+        // debounced request has committed that tick set.
         assertTrue(
-            "a hit must appear only when its own field is ticked",
+            "a hit must appear only when its own field is committed",
+            scene.contains("DEMO_HITS.filter { it.kind in committed }")
+        )
+        assertFalse(
+            "hits must not follow the raw chip ticks at once",
             scene.contains("DEMO_HITS.filter { it.kind in selected }")
         )
     }
@@ -217,6 +225,61 @@ class WhatsNewMatchInFieldsDemoParityTest {
         assertTrue(
             "final frame must hide the finger",
             scene.contains("finger.hide()")
+        )
+    }
+
+    @Test
+    fun chipTapsDebounceWithTheRealSearchingLine() {
+        val scene = source()
+        val script = scene.substringAfter("script = {").substringBefore("Box(modifier")
+        // Real Search debounces the whole request by 300 ms and shows
+        // "Searching…" meanwhile: each tap sets the chips at once, marks the
+        // search debouncing, waits delay(300), and only then commits.
+        assertTrue(
+            "the scene must show the real searching line while debouncing",
+            scene.contains("R.string.searching")
+        )
+        assertTrue(
+            "each tap must mark the search debouncing before committing",
+            script.contains("searching = true") &&
+                script.indexOf("searching = true") <
+                    script.indexOf("committed = MatchField.All")
+        )
+        assertTrue(
+            "the commit must wait out the 300 ms debounce",
+            script.contains("delay(300)")
+        )
+        assertTrue(
+            "the results must render the searching line in place of the hits",
+            scene.contains("if (searching)")
+        )
+    }
+
+    @Test
+    fun theAnswerSnippetIsTheRealSixtyCharacterWindow() {
+        // QuestionSearch.backSnippet returns at most 60 characters around the
+        // match with ellipses at the cut ends, never the whole back. The demo
+        // string stores that window (60 chars + the trailing ellipsis) in
+        // both locales, around the searched term.
+        val en = File("src/main/res/values/strings_demo_match_in_fields.xml").readText()
+        val hi = File("src/main/res/values-hi/strings_demo_match_in_fields_hi.xml").readText()
+        val enAnswer = Regex("""name="demo_match_in_fields_flashcard_answer">([^<]*)<""")
+            .find(en)?.groupValues?.get(1).orEmpty()
+        val hiAnswer = Regex("""name="demo_match_in_fields_flashcard_answer">([^<]*)<""")
+            .find(hi)?.groupValues?.get(1).orEmpty()
+        assertTrue(
+            "the stored English snippet must be the 60-char window plus ellipsis",
+            enAnswer.length <= 61 && enAnswer.endsWith("…") &&
+                enAnswer.contains("states-of-matter")
+        )
+        assertTrue(
+            "the stored Hindi snippet must be the same window, not the whole back",
+            hiAnswer.length <= 62 && hiAnswer.endsWith("…") &&
+                hiAnswer.contains("states-of-matter")
+        )
+        assertFalse(
+            "the stored snippet must not be the whole back text",
+            enAnswer.contains("liquid phase.")
         )
     }
 

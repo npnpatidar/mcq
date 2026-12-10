@@ -36,15 +36,19 @@ class WhatsNewUnsavedGuardDemoParityTest {
         assertTrue(scene.contains("R.string.save"))
         assertTrue(scene.contains("R.string.cancel"))
         assertTrue(scene.contains("R.string.discard"))
-        // A draft that cannot be saved keeps Save blocked and adds the real
-        // invalid-draft line, so the dialog shows both.
-        assertTrue(
-            "the dialog must show the real invalid-draft line",
+        // This form can save: both options are filled and a correct tick is
+        // not part of canSave, so the real dialog shows only its message and
+        // an enabled Save — no invalid-draft line, no blocked Save.
+        assertFalse(
+            "the dialog must not show the invalid-draft line for a savable form",
             scene.contains("R.string.unsaved_changes_invalid")
         )
-        assertTrue(
-            "the dialog must block Save on an invalid draft",
-            scene.contains("TextButton(onClick = {}, enabled = false)")
+        // Scoped to the dialog itself: the top bar's Prev button is rightly
+        // disabled at 1/3 and carries the same literal.
+        val dialog = scene.substringAfter("private fun UnsavedChangesDialogCard")
+        assertFalse(
+            "the dialog must not block Save for a savable form",
+            dialog.contains("enabled = false")
         )
     }
 
@@ -94,22 +98,32 @@ class WhatsNewUnsavedGuardDemoParityTest {
             "the delete action must not carry a visible text label",
             scene.contains("Text(stringResource(R.string.delete_question))")
         )
-        // The question cannot be saved yet, so Save is blocked and the editor
-        // says why.
+        // No answer is ticked, so the warning line shows — but it does not
+        // block Save: the form's Save button carries no disabled gate.
         assertTrue(
             "the editor must show the no-answer warning",
             scene.contains("R.string.no_correct_answer_warning")
         )
-        assertTrue("the editor must block Save", scene.contains("enabled = false"))
+        assertTrue(
+            "the form must rely on the filled options, not a tick",
+            scene.contains("is not required to save")
+        )
+        // Option rows are the real header + Text field, never the invented
+        // tinted strip with keyboard-arrow icons.
+        assertTrue(scene.contains("Icons.Default.ArrowUpward"))
+        assertTrue(scene.contains("Icons.Default.ArrowDownward"))
+        assertFalse(scene.contains("surfaceContainerLow"))
+        assertFalse(scene.contains("KeyboardArrowUp"))
+        // The card-type chips wrap in a FlowRow, as the real picker does.
+        assertTrue(scene.contains("FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp))"))
     }
 
     @Test
     fun theSceneFitsTheStage() {
         val scene = source("UnsavedGuardDemo.kt")
-        // A scrolling scene hands FittedDemo its full content height, so the
-        // scene must not scroll: it is cut to the top bar, the question, the
-        // card-type chips, the options and the save row.
-        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        // The trimmed editor body scrolls in its own DemoScroll viewport,
+        // inside the fixed stage; the top bar and the dialog stay fixed.
+        assertTrue("the editor body must scroll", scene.contains(".viewport(scroll)"))
         // The preview section is cut from this scene.
         assertFalse("the scene must not draw a preview section", scene.contains("R.string.preview"))
         // A disabled row action is drawn dimmed, as the real editor's are.
@@ -136,7 +150,12 @@ class WhatsNewUnsavedGuardDemoParityTest {
             "demo_unsaved_guard_demo_description",
             "demo_unsaved_guard_question_text",
             "demo_unsaved_guard_option_a",
-            "demo_unsaved_guard_option_b"
+            "demo_unsaved_guard_option_b",
+            "demo_unsaved_guard_block_label",
+            "demo_unsaved_guard_text",
+            "demo_unsaved_guard_move_block_up",
+            "demo_unsaved_guard_move_block_down",
+            "demo_unsaved_guard_remove_block"
         )
         assertEquals(expected, en)
         assertEquals(expected, hi)

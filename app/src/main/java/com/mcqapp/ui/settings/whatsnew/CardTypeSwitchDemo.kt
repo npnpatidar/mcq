@@ -2,7 +2,6 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -24,6 +21,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CopyAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -32,7 +30,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +86,8 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
     var showEditor by remember { mutableStateOf(false) }
     var isFlashcard by remember { mutableStateOf(false) }
     var showDialog by remember { mutableStateOf(false) }
+    val browseScroll = remember { DemoScroll() }
+    val editorScroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -107,6 +105,8 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
             showEditor = false
             isFlashcard = false
             showDialog = false
+            browseScroll.state.animateScrollTo(0)
+            editorScroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
             // 1. On the Browse list, tap the question to open it in the editor.
@@ -118,6 +118,7 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
             finger.hide()
             delay(1000)
             // 2. In the editor, tap the Flashcard type chip.
+            editorScroll.scrollToTarget(targets, TARGET_FLASHCARD)
             finger.show(targets.center(TARGET_FLASHCARD) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_FLASHCARD))
             finger.tap()
@@ -137,11 +138,12 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
         if (!showEditor) {
-            DrawnBrowseScreen(targets = targets)
+            DrawnBrowseScreen(targets = targets, scroll = browseScroll)
         } else {
             DrawnEditorScreen(
                 isFlashcard = isFlashcard,
-                targets = targets
+                targets = targets,
+                scroll = editorScroll
             )
         }
 
@@ -162,48 +164,57 @@ internal fun CardTypeSwitchDemo(active: Boolean, modifier: Modifier = Modifier) 
 
 /** A drawn stand-in for the paper Browse screen: top bar, search row, and question list. */
 @Composable
-private fun DrawnBrowseScreen(targets: DemoTargets) {
+private fun DrawnBrowseScreen(targets: DemoTargets, scroll: DemoScroll) {
     Column(modifier = Modifier.fillMaxSize()) {
         DrawnBrowseTopBar()
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            DrawnBrowseSearchRow()
-            Spacer(Modifier.height(10.dp))
-            DrawnBrowseQuestionRow(
-                index = 1,
-                questionRes = R.string.demo_card_type_switch_question,
-                optionResList = listOf(
-                    R.string.demo_card_type_switch_option_one,
-                    R.string.demo_card_type_switch_option_two
-                ),
-                modifier = Modifier.demoTarget(targets, TARGET_ROW)
-            )
-            Spacer(Modifier.height(8.dp))
-            DrawnBrowseQuestionRow(
-                index = 2,
-                questionRes = R.string.demo_card_type_switch_other_question,
-                optionResList = listOf(
-                    R.string.demo_card_type_switch_other_option_one,
-                    R.string.demo_card_type_switch_other_option_two
-                ),
+        Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                DrawnBrowseSearchRow()
+            }
+            // The question list scrolls in its own viewport, as Browse does;
+            // the search row stays fixed above it.
+            Column(
                 modifier = Modifier
-            )
-            Spacer(Modifier.height(8.dp))
-            // A third row keeps the Browse phase near the editor phase's
-            // height, so the fit scales the two phases by nearly the same
-            // amount when the question opens.
-            DrawnBrowseQuestionRow(
-                index = 3,
-                questionRes = R.string.demo_card_type_switch_third_question,
-                optionResList = listOf(
-                    R.string.demo_card_type_switch_third_option_one,
-                    R.string.demo_card_type_switch_third_option_two
-                ),
-                modifier = Modifier
-            )
+                    .fillMaxSize()
+                    .viewport(scroll)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                DrawnBrowseQuestionRow(
+                    index = 1,
+                    questionRes = R.string.demo_card_type_switch_question,
+                    optionResList = listOf(
+                        R.string.demo_card_type_switch_option_one,
+                        R.string.demo_card_type_switch_option_two
+                    ),
+                    correctPos = 1,
+                    modifier = Modifier.demoTarget(targets, TARGET_ROW)
+                )
+                Spacer(Modifier.height(8.dp))
+                DrawnBrowseQuestionRow(
+                    index = 2,
+                    questionRes = R.string.demo_card_type_switch_other_question,
+                    optionResList = listOf(
+                        R.string.demo_card_type_switch_other_option_one,
+                        R.string.demo_card_type_switch_other_option_two
+                    ),
+                    correctPos = 1,
+                    modifier = Modifier
+                )
+                Spacer(Modifier.height(8.dp))
+                DrawnBrowseQuestionRow(
+                    index = 3,
+                    questionRes = R.string.demo_card_type_switch_third_question,
+                    optionResList = listOf(
+                        R.string.demo_card_type_switch_third_option_one,
+                        R.string.demo_card_type_switch_third_option_two
+                    ),
+                    correctPos = 0,
+                    modifier = Modifier
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }
@@ -262,28 +273,30 @@ private fun DrawnBrowseTopBar() {
 /** A drawn stand-in for Browse's search row: field plus the filter toggle. */
 @Composable
 private fun DrawnBrowseSearchRow() {
-    val shape = RoundedCornerShape(4.dp)
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(52.dp)
-                .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.search_text_tags_options),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        OutlinedTextField(
+            value = "",
+            onValueChange = {},
+            readOnly = true,
+            label = {
+                Text(
+                    text = stringResource(R.string.search_text_tags_options),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            trailingIcon = {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.clear_search)
+                )
+            },
+            singleLine = true,
+            enabled = false,
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(8.dp))
-        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 contentDescription = stringResource(R.string.r2_browse_show_filters),
@@ -293,12 +306,16 @@ private fun DrawnBrowseSearchRow() {
     }
 }
 
-/** A compact question row like the real Browse list: index, text, and options. */
+/**
+ * A compact question row like the real Browse list card: the editor index,
+ * the question at titleSmall, then one ✓/○ row per option.
+ */
 @Composable
 private fun DrawnBrowseQuestionRow(
     index: Int,
     @StringRes questionRes: Int,
     optionResList: List<Int>,
+    correctPos: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -306,41 +323,33 @@ private fun DrawnBrowseQuestionRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    text = index.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = stringResource(R.string.editor_index, index),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(questionRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.height(6.dp))
-                optionResList.forEachIndexed { optionIndex, textRes ->
-                    val label = ('A' + optionIndex).toString()
+            }
+            Spacer(Modifier.height(8.dp))
+            optionResList.forEachIndexed { optionPos, textRes ->
+                val isCorrect = optionPos == correctPos
+                Row(modifier = Modifier.padding(vertical = 2.dp)) {
                     Text(
-                        text = "$label. ${stringResource(textRes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = if (isCorrect) "✓" else "○",
+                        fontWeight = if (isCorrect) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.width(20.dp)
+                    )
+                    Text(
+                        text = stringResource(textRes),
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -354,29 +363,38 @@ private fun DrawnBrowseQuestionRow(
 @Composable
 private fun DrawnEditorScreen(
     isFlashcard: Boolean,
-    targets: DemoTargets
+    targets: DemoTargets,
+    scroll: DemoScroll
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
             DrawnEditorTopBar()
-            // No inner scroll: the form is trimmed to content the whole stage
-            // shows at once, and the fit measures this column's full height and
-            // scales the scene to the stage, so nothing is cut
-            // (WhatsNewScreen.kt, FittedDemo).
+            // The form scrolls in its own viewport, as the real editor's
+            // column does; the top bar stays fixed above it.
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .viewport(scroll)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                // "Question" is a section heading; the field below belongs to
+                // a Block 1 (Text) block and is labelled "Text", as the real
+                // block list draws it.
+                Text(
+                    text = stringResource(R.string.question),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                DrawnBlockHeader(blockNumber = 1)
                 OutlinedTextField(
                     value = stringResource(R.string.demo_card_type_switch_question),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(stringResource(R.string.question)) },
+                    label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodySmall,
-                    minLines = 2,
-                    maxLines = 3
+                    minLines = 2
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -407,11 +425,11 @@ private fun DrawnEditorScreen(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    // Trimmed for the fit: the options list is compacted to the
-                    // first option row and the hint line is cut. The scene's
-                    // subject is the type switch and the cleared options, and
-                    // the whole scene now reads at the app's own text size
-                    // instead of being scaled down.
+                    Text(
+                        text = stringResource(R.string.tick_the_correct_answer_s),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Spacer(Modifier.height(4.dp))
                     DrawnOptionRow(
                         label = "A",
@@ -421,52 +439,96 @@ private fun DrawnEditorScreen(
                         canMoveDown = true,
                         canRemove = false
                     )
-                } else {
-                    // The switch clears the options; the back is the card's
-                    // answer and it starts empty, exactly as the editor leaves
-                    // it. It is never pre-filled with a cleared option's text.
-                    HorizontalDivider()
                     Spacer(Modifier.height(8.dp))
+                    DrawnOptionRow(
+                        label = "B",
+                        text = stringResource(R.string.demo_card_type_switch_option_two),
+                        correct = true,
+                        canMoveUp = true,
+                        canMoveDown = false,
+                        canRemove = false
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = {}) {
+                        Text(stringResource(R.string.add_option))
+                    }
+                }
+
+                // Difficulty and marks are stacked full-width controls, in
+                // that order, before the answer section: difficulty is an
+                // exposed dropdown (trailing arrow), marks a plain typed
+                // field with no arrow.
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = stringResource(R.string.r2_editor_difficulty_medium),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.difficulty)) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = null
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = "1",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.marks_default_1)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+
+                // The explanation/"Answer" block list comes after difficulty
+                // and marks, as on the real screen. For a flashcard its
+                // heading names the back; the switch clears the options and
+                // the back starts empty, exactly as the editor leaves it —
+                // never pre-filled with a cleared option's text.
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(
+                        if (isFlashcard) R.string.r2_editor_flashcard_back else R.string.explanation
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                DrawnBlockHeader(blockNumber = 1)
+                OutlinedTextField(
+                    value = "",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    minLines = 1
+                )
+
+                Spacer(Modifier.height(12.dp))
+                // After the switch the back is empty, and a flashcard cannot
+                // save without one: Save is disabled with the real hint. The
+                // MCQ form above (filled question and options) can save.
+                if (isFlashcard) {
                     Text(
-                        text = stringResource(R.string.r2_editor_flashcard_back),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        text = stringResource(R.string.demo_card_type_switch_save_blocked_back),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = "",
-                        onValueChange = {},
-                        readOnly = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodySmall,
-                        minLines = 1,
-                        maxLines = 2
-                    )
+                    Spacer(Modifier.height(8.dp))
                 }
-
-                // The real editor keeps difficulty and marks on the same form
-                // as the card-type picker, before the save row.
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DrawnEditorField(
-                        label = stringResource(R.string.difficulty),
-                        value = stringResource(R.string.r2_editor_difficulty_medium),
-                        modifier = Modifier.weight(1f)
-                    )
-                    DrawnEditorField(
-                        label = stringResource(R.string.marks_default_1),
-                        value = "1",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
                 // Save and Delete both live in the bottom row, as in the real
                 // editor: the delete is an icon whose accessible name comes
                 // from the real string.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {},
+                        enabled = !isFlashcard,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null)
@@ -518,17 +580,13 @@ private fun DrawnEditorTopBar() {
                 maxLines = 1
             )
             Spacer(Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.prev),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.next),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
+            // At 1/3 Prev has nowhere to go, so the real button is disabled.
+            TextButton(onClick = {}, enabled = false) {
+                Text(stringResource(R.string.prev))
+            }
+            TextButton(onClick = {}) {
+                Text(stringResource(R.string.next))
+            }
             Spacer(Modifier.width(8.dp))
         }
     }
@@ -587,55 +645,43 @@ private fun DrawnOptionRow(
             value = text,
             onValueChange = {},
             readOnly = true,
+            label = { Text(stringResource(R.string.demo_card_type_switch_text)) },
             modifier = Modifier.fillMaxWidth(),
             textStyle = MaterialTheme.typography.bodySmall,
-            minLines = 1,
-            maxLines = 2
+            minLines = 1
         )
     }
 }
 
-/**
- * A compact read-only field that looks like the editor's dropdown/text fields:
- * a label and a value with a trailing arrow, both drawn with the real tokens.
- */
+/** A Block N (Text) header with the real move/delete actions, dimmed when inert. */
 @Composable
-private fun DrawnEditorField(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier) {
+private fun DrawnBlockHeader(blockNumber: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            text = stringResource(
+                R.string.demo_card_type_switch_block_label, blockNumber, stringResource(R.string.demo_card_type_switch_text)
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.height(2.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(4.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
-                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        Icon(
+            imageVector = Icons.Default.ArrowUpward,
+            contentDescription = stringResource(R.string.demo_card_type_switch_move_block_up, blockNumber),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+            modifier = Modifier.padding(6.dp).size(18.dp)
+        )
+        Icon(
+            imageVector = Icons.Default.ArrowDownward,
+            contentDescription = stringResource(R.string.demo_card_type_switch_move_block_down, blockNumber),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+            modifier = Modifier.padding(6.dp).size(18.dp)
+        )
+        Icon(
+            imageVector = Icons.Default.Delete,
+            contentDescription = stringResource(R.string.demo_card_type_switch_remove_block, blockNumber),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(6.dp).size(18.dp)
+        )
     }
 }
 

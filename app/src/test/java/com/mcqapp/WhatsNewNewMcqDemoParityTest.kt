@@ -14,9 +14,11 @@ import java.io.File
  * structural pins that redraw to the real editor. These read the source instead
  * and anchor on the real strings the editor uses for its title, the question
  * and options labels, the correct-answer prompt, and the Save action. They also
- * pin the two fidelity fixes the review found: Save leaves the editor (no
- * "Saved" bar stays on the editor) and Browse's normal top bar carries no
- * overflow action. The string files are checked for one-for-one en/hi key
+ * pin the fidelity fixes the review found: Save leaves the editor (no
+ * "Saved" bar stays on the editor), Browse's normal top bar carries Add,
+ * Duplicates and Select in the real order, Save stays disabled until the
+ * form can save, and a new question's ticks flip independently from the
+ * seeded A-ticked state. The string files are checked for one-for-one en/hi key
  * parity so the demo never ships a missing translation.
  */
 class WhatsNewNewMcqDemoParityTest {
@@ -97,29 +99,68 @@ class WhatsNewNewMcqDemoParityTest {
         // visible on the Browse phase rather than on a bar over the editor.
         assertTrue(
             "the Browse phase must render the saved question",
-            scene.contains("BrowseListPhase(targets = targets, saved = saved)")
+            scene.contains("BrowseListPhase(targets = targets, saved = saved, scroll = browseScroll)")
         )
     }
 
     @Test
-    fun theBrowseTopBarCarriesNoOverflowAction() {
+    fun theBrowseTopBarCarriesAddDuplicatesAndSelect() {
         val scene = source()
-        // Browse's normal (non-selection) top bar is back, title and Add only;
-        // the MoreVert overflow appears in selection mode.
+        // Browse's normal (non-selection) top bar is Add, Duplicates, Select
+        // in that order; the MoreVert overflow appears only in selection mode.
         assertFalse(
             "the Browse top bar must not draw an overflow action",
             scene.contains("Icons.Default.MoreVert")
         )
+        assertTrue(scene.contains("Icons.Default.CopyAll"))
+        assertTrue(scene.contains("R.string.duplicates_title"))
+        assertTrue(scene.contains("Icons.Default.Checklist"))
+        assertTrue(scene.contains("R.string.select"))
+        val add = scene.indexOf("Icons.Default.Add")
+        val duplicates = scene.indexOf("Icons.Default.CopyAll")
+        val select = scene.indexOf("Icons.Default.Checklist")
+        assertTrue("Add must come before Duplicates", add in 0 until duplicates)
+        assertTrue("Duplicates must come before Select", duplicates in 0 until select)
+        // The search field carries no leading icon; the filter toggle names
+        // itself with the real show-filters string.
+        assertFalse("the search field must not draw a leading icon", scene.contains("leadingIcon"))
+        assertTrue(scene.contains("R.string.r2_browse_show_filters"))
+        assertTrue(scene.contains("R.string.clear_search"))
+        // Browse rows use the real index string and glyph option rows.
+        assertTrue(scene.contains("R.string.editor_index"))
     }
 
     @Test
-    fun theEditorStaysInsideTheStageHeight() {
+    fun saveWaitsForContentAndTicksFlipIndependently() {
         val scene = source()
-        // The editor phase hands FittedDemo its intrinsic height, so a tall
-        // form shrinks the whole scene below the readable line. The scene is cut
-        // to the question, two options, the Add-option action and Save, and it
-        // does not scroll: a scroll would hand the fit the full content height.
-        assertFalse("the editor phase must not scroll", scene.contains("verticalScroll"))
+        // canSave needs the question and both options filled; Save is gated on
+        // it, so an empty new form cannot be saved.
+        assertTrue(
+            "Save must be gated on the filled form",
+            scene.contains("val canSave = questionFraction >= 1f && optionAFraction >= 1f && optionBFraction >= 1f")
+        )
+        assertTrue("Save must use the gate", scene.contains("enabled = canSave"))
+        // A new question seeds A ticked; the script unticks A, then ticks B.
+        assertTrue("the script must start with A ticked", scene.contains("correctA = true"))
+        assertTrue("the script must untick A", scene.contains("correctA = false"))
+        assertTrue("the script must tick B", scene.contains("correctB = true"))
+        assertTrue(scene.contains("TARGET_CORRECT_A"))
+        // Option fields are full-width under their headers, never indented.
+        assertFalse("the option field must not be indented", scene.contains("padding(start = 48.dp)"))
+        // Add option is wrap-content, as the real action is.
+        assertFalse(
+            "Add option must not stretch full-width",
+            scene.contains("OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth())")
+        )
+    }
+
+    @Test
+    fun theEditorScrollsInsideTheStageHeight() {
+        val scene = source()
+        // The editor body and the Browse list scroll in DemoScroll viewports;
+        // the script scrolls to a below-fold part before re-reading its centre.
+        assertTrue("the editor body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue("the script must scroll to targets", scene.contains("scrollToTarget(targets, TARGET_SAVE)"))
         assertFalse("the editor phase must not draw a marks field", scene.contains("marks_default_1"))
         // Two options only: no third option target and no third option field.
         assertFalse("the scene must not draw a third option", scene.contains("TARGET_OPTION_C"))

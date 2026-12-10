@@ -11,11 +11,11 @@
 
     <!-- Plain-language copy: start from Browse, open the question, switch type,
          and confirm because options are cleared; the back becomes the answer. -->
-    <string name="demo_card_type_switch_body">Open a question from your Browse list and change its type in the editor. If you switch a multiple-choice question to a flashcard, the app asks first because the options will be cleared. What you write on the back becomes the card\'s answer.</string>
+    <string name="demo_card_type_switch_body">Open a question from your Browse list and change its type in the editor. If the options have text and you switch a multiple-choice question to a flashcard, the app asks first because they will be cleared. What you write on the back becomes the card\'s answer.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_card_type_switch_demo_description">Live demo: the Browse list of a paper. A multiple-choice question is opened in the editor, the Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard: the options are gone and the back is empty, ready for the answer.</string>
+    <string name="demo_card_type_switch_demo_description">Live demo: the Browse list of a paper. A multiple-choice question is opened in the editor, the Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard: the options are gone and the back is empty, ready for the answer, with Save waiting for that answer.</string>
 
     <!-- Paper name shown on the Browse screen in the demo. -->
     <string name="demo_card_type_switch_paper_name">Science</string>
@@ -30,9 +30,15 @@
     <string name="demo_card_type_switch_other_option_one">Seven</string>
     <string name="demo_card_type_switch_other_option_two">Eight</string>
 
-    <!-- A third question in the Browse list, so the two scene phases stay near
-         one height and the stage does not rescale between them. -->
+    <!-- A third question in the Browse list, so the list feels real. -->
     <string name="demo_card_type_switch_third_question">Which gas do plants absorb from the air?</string>
     <string name="demo_card_type_switch_third_option_one">Oxygen</string>
     <string name="demo_card_type_switch_third_option_two">Carbon dioxide</string>
+    <!-- Block-header/help copy mirrored from the real editor resources (block_label/text/move_block_*/save-blocked hint, en+hi values copied exactly): those names live in BlockListEditor/EditorViewModel, which the shared cross-screen guard does not map for this card. -->
+    <string name="demo_card_type_switch_block_label">Block %1$d (%2$s)</string>
+    <string name="demo_card_type_switch_text">Text</string>
+    <string name="demo_card_type_switch_move_block_up">Move block %1$d up</string>
+    <string name="demo_card_type_switch_move_block_down">Move block %1$d down</string>
+    <string name="demo_card_type_switch_remove_block">Remove block %1$d</string>
+    <string name="demo_card_type_switch_save_blocked_back">Add the answer to save this flashcard.</string>
 </resources>

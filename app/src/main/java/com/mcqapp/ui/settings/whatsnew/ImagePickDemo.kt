@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -29,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,9 +65,13 @@ private const val TARGET_PICK = "pick-image"
  * that block. The real system gallery picker is device-dependent, so the demo
  * never launches it; instead the chosen image is shown as an attached preview.
  *
- * The block menu is drawn as a popup card under the Add block button, exactly
- * where the editor opens it, so it never pushes the form down and the scene
- * keeps the stage height. The top bar carries only Back, the queue position
+ * In the real editor the block menu hangs below the Add block button; this
+ * scene stages it above the button instead, so it stays inside the fixed
+ * stage — either way it is a popup that never pushes the form down, and the
+ * form itself scrolls in its own viewport. Tapping Pick opens the device
+ * gallery in the real editor: the scene stands a gallery panel in for that
+ * system picker, and only the image chosen there is previewed. The top bar
+ * carries only Back, the queue position
  * and Prev/Next: the real editor's top bar has no Save or Delete icons.
  *
  * The editor chrome and the image block use the same strings the real editor
@@ -82,13 +86,14 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
     val targets = remember { DemoTargets() }
     var menuOpen by remember { mutableStateOf(false) }
     var imageBlockAdded by remember { mutableStateOf(false) }
+    var galleryOpen by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(false) }
+    val scroll = remember { DemoScroll() }
     // Where the scene root and the Add block button sit in root coordinates, so
     // the menu can be anchored to the button instead of pushed in by a reserve
     // spacer: the button moves with the locale and the text size, and a fixed
     // offset would leave the menu floating away from it.
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
-    var rootWidth by remember { mutableIntStateOf(0) }
     var addButtonBounds by remember { mutableStateOf(Rect.Zero) }
 
     DemoLoop(
@@ -98,17 +103,21 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
             // image preview is visible on the editor screen.
             menuOpen = false
             imageBlockAdded = true
+            galleryOpen = false
             picked = true
             finger.hide()
         },
         script = {
             menuOpen = false
             imageBlockAdded = false
+            galleryOpen = false
             picked = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(700)
 
             // 1. Start on the editor screen, then move to Add block.
+            scroll.scrollToTarget(targets, TARGET_ADD_BLOCK)
             finger.show(targets.center(TARGET_ADD_BLOCK) + Offset(0f, 140f))
             delay(300)
             finger.moveTo(targets.center(TARGET_ADD_BLOCK))
@@ -130,12 +139,18 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
             delay(900)
 
             // 5. Move to the Pick button on the image block.
+            scroll.scrollToTarget(targets, TARGET_PICK)
             finger.moveTo(targets.center(TARGET_PICK))
             delay(350)
 
-            // 6. Tap Pick. An image is chosen (gallery not shown) and its
-            // preview appears below the field.
+            // 6. Tap Pick. In the real editor this opens the system gallery;
+            // a gallery panel stands in for it here. Only the image chosen
+            // there is previewed below the field.
             finger.tap()
+            galleryOpen = true
+            delay(1300)
+            finger.hide()
+            galleryOpen = false
             picked = true
             delay(1700)
             finger.hide()
@@ -147,10 +162,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .demoRoot(targets)
-            .onGloballyPositioned {
-                rootBounds = it.boundsInRoot()
-                rootWidth = it.size.width
-            }
+            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -160,9 +172,12 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                 EditorTopBar()
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                // The form body scrolls in its own viewport, as the real
+                // editor's column does; the top bar stays fixed above it.
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
+                        .viewport(scroll)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     // Category field, like the real editor.
@@ -172,6 +187,26 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                         readOnly = true,
                         singleLine = true,
                         label = { Text(stringResource(R.string.category)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // With a category selected the real editor shows the
+                    // passage picker under it ("Assign to passage").
+                    OutlinedTextField(
+                        value = stringResource(R.string.no_passage),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.assign_to_passage)) },
                         trailingIcon = {
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
@@ -193,6 +228,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // Block 1: the question text, with real block controls.
                     BlockRow(
                         label = stringResource(R.string.block_label, 1, stringResource(R.string.text)),
+                        blockNumber = 1,
                         showMoveUp = false,
                         showMoveDown = imageBlockAdded
                     ) {
@@ -213,6 +249,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                         // control and the resulting preview.
                         BlockRow(
                             label = stringResource(R.string.block_label, 2, stringResource(R.string.image)),
+                            blockNumber = 2,
                             showMoveUp = true,
                             showMoveDown = false
                         ) {
@@ -243,10 +280,45 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                                     Text(stringResource(R.string.pick))
                                 }
                             }
+                            if (galleryOpen) {
+                                Spacer(Modifier.height(8.dp))
+                                // A panel standing in for the system gallery
+                                // Pick opened: the learner chooses a picture
+                                // there, and only then does the preview appear.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(72.dp)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            shape = MaterialTheme.shapes.small
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Image,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.demo_image_pick_gallery_label),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                             if (picked) {
                                 Spacer(Modifier.height(8.dp))
-                                // A bordered frame where the picked image goes:
-                                // the real block draws it with QuestionImage.
+                                // The picked image's preview frame: in the real
+                                // editor QuestionImage draws the bitmap here,
+                                // full-width with no label of its own.
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -258,12 +330,11 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.demo_image_pick_preview_label),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    Icon(
+                                        imageVector = Icons.Default.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(32.dp)
                                     )
                                 }
                             }
@@ -282,9 +353,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
                         Text(stringResource(R.string.add_block))
                     }
                     // No reserve spacer: a popup covers the content above its
-                    // anchor, it does not push the form down. The scene keeps
-                    // one natural height with the menu open, so the stage does
-                    // not rescale when the menu appears.
+                    // anchor, it does not push the form down.
                 }
             }
         }
@@ -295,12 +364,7 @@ internal fun ImagePickDemo(active: Boolean, modifier: Modifier = Modifier) {
         // button's top, so the button stays visible and the menu never runs
         // past the bottom of the stage.
         if (menuOpen && addButtonBounds != Rect.Zero) {
-            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
-                rootBounds.width / rootWidth
-            } else {
-                1f
-            }
-            val aboveButtonPx = (rootBounds.bottom - addButtonBounds.top) / scale
+            val aboveButtonPx = rootBounds.bottom - addButtonBounds.top
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -369,6 +433,7 @@ private fun EditorTopBar() {
 @Composable
 private fun BlockRow(
     label: String,
+    blockNumber: Int,
     showMoveUp: Boolean,
     showMoveDown: Boolean,
     content: @Composable () -> Unit
@@ -386,21 +451,21 @@ private fun BlockRow(
             )
             Icon(
                 imageVector = Icons.Default.ArrowUpward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_up_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveUp) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.ArrowDownward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_down_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveDown) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.remove_block_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -14,21 +14,11 @@
 
     <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
          सकता। -->
-    <string name="demo_rich_blocks_demo_description">लाइव डेमो: मुख्य प्रश्न संपादक स्क्रीन दिखाई जाती है। \"ब्लॉक जोड़ें\" बटन दबाया जाता है, टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्पों वाला ब्लॉक मेनू खुलता है, तालिका चुनी जाती है, और एक तालिका ब्लॉक जुड़ जाता है: उस पर तालिका का टूलबार और हर सेल के लिए एक चिप दिखती है।</string>
+    <string name="demo_rich_blocks_demo_description">लाइव डेमो: मुख्य प्रश्न संपादक स्क्रीन दिखाई जाती है। \"ब्लॉक जोड़ें\" बटन दबाया जाता है, टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्पों वाला ब्लॉक मेनू खुलता है, तालिका चुनी जाती है, और एक तालिका ब्लॉक एक खाली सेल के साथ जुड़ जाता है, जिसमें लिखने के लिए तैयार है।</string>
 
     <!-- संपादक फ़ील्ड पर दिखाया गया श्रेणी मान। -->
     <string name="demo_rich_blocks_category">विज्ञान</string>
 
     <!-- प्रश्न टेक्स्ट ब्लॉक की सामग्री। -->
     <string name="demo_rich_blocks_question_text">ग्रहों की उनके व्यास के आधार पर तुलना करें।</string>
-
-    <!-- जुड़ी हुई तालिका के हर सेल के लिए एक चिप, पढ़ने के क्रम में। असली
-         तालिका ब्लॉक में कोई शीर्षक पंक्ति और कोई विभाजक नहीं: हर सेल एक
-         जैसी चिप है। -->
-    <string name="demo_rich_blocks_table_cell_11">ग्रह</string>
-    <string name="demo_rich_blocks_table_cell_12">व्यास (km)</string>
-    <string name="demo_rich_blocks_table_cell_21">पृथ्वी</string>
-    <string name="demo_rich_blocks_table_cell_22">12,742</string>
-    <string name="demo_rich_blocks_table_cell_31">मंगल</string>
-    <string name="demo_rich_blocks_table_cell_32">6,779</string>
 </resources>

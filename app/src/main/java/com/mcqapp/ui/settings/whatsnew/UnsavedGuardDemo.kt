@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,13 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,25 +58,26 @@ private const val TARGET_DIALOG = "dialog-card"
  * The unsaved-changes guard in the question editor, played as a scene.
  *
  * The learner is on the main question editor screen and has changed the
- * question. The change leaves the question with no answer marked correct, so
- * Save is blocked. Tapping Back does not throw the work away: the editor asks
- * whether to save the changes, discard them, or cancel and keep editing — and
- * a question that still has a problem keeps Save blocked, with the dialog
- * saying why. This scene starts on the edited editor screen, points to the
- * changed question, taps Back, and brings up the real Save / Discard / Cancel
- * dialog. The final frame leaves the dialog open so the choices stay readable
- * at rest.
+ * question. No answer is marked correct in this form, but that does not block
+ * Save: the real save gate needs a filled question and filled options, not a
+ * tick, so Save stays enabled and the dialog offers it. Tapping Back does not
+ * throw the work away: the editor asks whether to save the changes, discard
+ * them, or cancel and keep editing. This scene starts on the edited editor
+ * screen, points to the changed question, taps Back, and brings up the real
+ * Save / Discard / Cancel dialog. The final frame leaves the dialog open so
+ * the choices stay readable at rest. The editor body is trimmed to the parts
+ * shown and scrolls in its own viewport, as the real form scrolls.
  *
  * The dialog uses the same strings the real editor uses
  * ([R.string.unsaved_changes_title], [R.string.unsaved_changes_message],
- * [R.string.unsaved_changes_invalid], [R.string.save], [R.string.cancel],
- * [R.string.discard]). The finger is theatre and never dispatches a touch; the
- * script drives the scene's own state.
+ * [R.string.save], [R.string.cancel], [R.string.discard]). The finger is
+ * theatre and never dispatches a touch; the script drives the scene's state.
  */
 @Composable
 internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
+    val scroll = remember { DemoScroll() }
     var showLeaveDialog by remember { mutableStateOf(false) }
 
     DemoLoop(
@@ -126,18 +126,48 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
+                    .viewport(scroll)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 SectionLabel(textRes = R.string.question)
                 Spacer(Modifier.height(4.dp))
-                // The edited question text. This is the change that makes the
-                // editor dirty; the finger points at it, because the real form
-                // carries no extra hint under the field.
+                // The question is a block list, like the real editor: a
+                // Block 1 (Text) header, then the edited field labelled
+                // "Text". The edit makes the editor dirty; the finger points
+                // at it, because the real form carries no extra hint.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            R.string.demo_unsaved_guard_block_label, 1, stringResource(R.string.demo_unsaved_guard_text)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ArrowUpward,
+                        contentDescription = stringResource(R.string.demo_unsaved_guard_move_block_up, 1),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                        modifier = Modifier.padding(6.dp).size(18.dp)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ArrowDownward,
+                        contentDescription = stringResource(R.string.demo_unsaved_guard_move_block_down, 1),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                        modifier = Modifier.padding(6.dp).size(18.dp)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.demo_unsaved_guard_remove_block, 1),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(6.dp).size(18.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = stringResource(R.string.demo_unsaved_guard_question_text),
                     onValueChange = {},
                     readOnly = true,
+                    label = { Text(stringResource(R.string.demo_unsaved_guard_text)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .demoTarget(targets, TARGET_QUESTION),
@@ -148,7 +178,9 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(12.dp))
                 SectionLabel(textRes = R.string.r2_editor_card_type)
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A FlowRow, as the real picker is: at a large text size the
+                // two labels no longer fit side by side and a Row would clip.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = true,
                         onClick = {},
@@ -184,8 +216,9 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
                     canMoveUp = true,
                     canMoveDown = false
                 )
-                // The edit left the question with no answer marked correct, so
-                // the real editor says so in an error line and blocks Save.
+                // No answer is ticked, so the real editor shows its warning
+                // line — but a tick is not part of the save gate: this form
+                // has a filled question and filled options, so it can save.
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.no_correct_answer_warning),
@@ -197,8 +230,8 @@ internal fun UnsavedGuardDemo(active: Boolean, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {},
-                        // Save is blocked while the question cannot be saved.
-                        enabled = false,
+                        // Enabled: both options are filled, and a correct tick
+                        // is not required to save (EditorViewModel.canSave).
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -296,9 +329,11 @@ private fun SectionLabel(@StringRes textRes: Int) {
 }
 
 /**
- * One option row, mirroring the editor: the correct-answer tick, the option
- * label, its text and the row actions. The real editor disables the first row's
- * move-up and the last row's move-down, so a disabled action is drawn dimmed.
+ * One option row, mirroring the real OptionEditorRow: a header row (the
+ * correct-answer tick, the "Option A/B" label and the move actions), then the
+ * option's own block list — a full-width field labelled "Text" below the
+ * header. The real editor disables the first row's move-up and the last row's
+ * move-down, so a disabled action is drawn dimmed.
  */
 @Composable
 private fun OptionRow(
@@ -308,49 +343,54 @@ private fun OptionRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(start = 2.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(
-            text = stringResource(textRes),
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = checked, onCheckedChange = null)
+            Text(
+                text = stringResource(R.string.option_label, label),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.ArrowUpward,
+                contentDescription = stringResource(R.string.move_option_up_named, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (canMoveUp) 1f else 0.38f
+                ),
+                modifier = Modifier.padding(6.dp).size(20.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.ArrowDownward,
+                contentDescription = stringResource(R.string.move_option_down_named, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (canMoveDown) 1f else 0.38f
+                ),
+                modifier = Modifier.padding(6.dp).size(20.dp)
+            )
+            // A row of two options cannot be removed, so the real editor draws
+            // no delete action for it.
+        }
+        OutlinedTextField(
+            value = stringResource(textRes),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.demo_unsaved_guard_text)) },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = MaterialTheme.typography.bodySmall
         )
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowUp,
-            contentDescription = stringResource(R.string.move_option_up_named, label),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                alpha = if (canMoveUp) 1f else 0.38f
-            ),
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = stringResource(R.string.move_option_down_named, label),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                alpha = if (canMoveDown) 1f else 0.38f
-            ),
-            modifier = Modifier.size(18.dp)
-        )
-        // A row of two options cannot be removed, so the real editor draws no
-        // delete action for it.
     }
 }
 
 /**
  * The unsaved-changes dialog, mirroring the real editor dialog. It uses the
  * real Save / Discard / Cancel strings and the same button layout (Save as
- * confirm; Cancel and Discard together as dismiss actions). A draft that cannot
- * be saved keeps Save blocked and adds the real invalid-draft line.
+ * confirm; Cancel and Discard together as dismiss actions). This form can be
+ * saved — the options are filled and no tick is required — so the dialog
+ * shows only its message and an enabled Save, with no invalid-draft line.
  */
 @Composable
 private fun UnsavedChangesDialogCard(modifier: Modifier = Modifier) {
@@ -374,14 +414,6 @@ private fun UnsavedChangesDialogCard(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(4.dp))
-            // The question cannot be saved yet, so the real dialog says so and
-            // keeps Save blocked.
-            Text(
-                text = stringResource(R.string.unsaved_changes_invalid),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -394,7 +426,7 @@ private fun UnsavedChangesDialogCard(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.discard))
                 }
                 Spacer(Modifier.width(4.dp))
-                TextButton(onClick = {}, enabled = false) {
+                TextButton(onClick = {}) {
                     Text(stringResource(R.string.save))
                 }
             }

@@ -12,7 +12,7 @@ import java.io.File
  * The scene is a hand-drawn stand-in for the real editor top bar and question,
  * so these pin it to the real queue controls and position string, and to the
  * scripted move-to-next behaviour. They also pin the fidelity fixes the review
- * found: the scene fits the stage (no scroll), the passage/difficulty fields
+ * found: the editor body scrolls in its viewport, the passage/difficulty fields
  * that drifted are gone, the option label is drawn as the real row draws it,
  * the Add option action is enabled, and the card copy uses the counter's own
  * shape (2/5). Resource key parity is checked so the en/hi pair stays 1:1.
@@ -45,9 +45,10 @@ class WhatsNewEditorQueueDemoParityTest {
     @Test
     fun theSceneFitsTheStageWithTheQueueControlsInContext() {
         val scene = demo()
-        // The scene is cut to the parts that carry the feature, so its natural
-        // height stays near the stage height.
-        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        // The editor body scrolls in its own DemoScroll viewport, as the real
+        // form scrolls; the queue top bar stays fixed above it.
+        assertTrue("the editor body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue("the script must scroll to targets", scene.contains("scrollToTarget(targets, TARGET_QUESTION)"))
         assertTrue("must show question label", scene.contains("R.string.question"))
         assertTrue("must show options section", scene.contains("R.string.options"))
         assertTrue("must show correct-answer hint", scene.contains("R.string.tick_the_correct_answer_s"))
@@ -94,6 +95,21 @@ class WhatsNewEditorQueueDemoParityTest {
         // Final frame shows the next question.
         assertTrue("final frame must show the next question", scene.contains("finalFrame"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+        // The three real move outcomes are all played: a clean Next just moves
+        // (no save, no snackbar), a dirty invalid Next is refused with the
+        // real blocked-move line, and only the corrected form saves on Next.
+        assertTrue("a blocked move must show the real message", scene.contains("R.string.demo_editor_queue_move_invalid"))
+        assertTrue("the script must clear the question to make it invalid", scene.contains("questionBlanked = true"))
+        assertTrue("the script must show the blocked message", scene.contains("moveError = true"))
+        assertTrue("the script must correct the question", scene.contains("questionEdited = true"))
+        // Question 3/5's ticked answer is option B, and B reads "7".
+        assertTrue("q3 must tick option B", scene.contains("2 -> 1 // 7 continents (option B)"))
+        val enStrings = File("src/main/res/values/strings_demo_editor_queue.xml").readText()
+        assertTrue(
+            "q3 option B must read 7, the ticked answer",
+            enStrings.contains("demo_editor_queue_q3_opt_b\">7<")
+        )
+        assertFalse("the unlabelled field box must be gone", scene.contains("OutlinedFieldBox"))
     }
 
     @Test
@@ -132,11 +148,14 @@ class WhatsNewEditorQueueDemoParityTest {
             "demo_editor_queue_q2_opt_a",
             "demo_editor_queue_q2_opt_b",
             "demo_editor_queue_question_three",
+            "demo_editor_queue_q3_question_edited",
             "demo_editor_queue_q3_opt_a",
             "demo_editor_queue_q3_opt_b",
             "demo_editor_queue_question_four",
             "demo_editor_queue_q4_opt_a",
-            "demo_editor_queue_q4_opt_b"
+            "demo_editor_queue_q4_opt_b",
+            "demo_editor_queue_text",
+            "demo_editor_queue_move_invalid"
         )
         assertEquals("demo string key set must match the known keys", required, en)
     }

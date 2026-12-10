@@ -12,9 +12,10 @@ import java.io.File
  * The scene redraws the editor's image-insert flow out of its own composables,
  * so nothing structural pins that redraw to what actually ships. These read the
  * source instead and anchor on the real editor strings the editor chrome and
- * image block use, and on the fidelity fixes the review found: the scene fits
- * the stage, the top bar has no Save/Delete icons, the menu is a popup under the
- * button, and the field holds a data-URI value after a pick. The string files
+ * image block use, and on the fidelity fixes the review found: the form scrolls
+ * in its viewport, the top bar has no Save/Delete icons, the menu is a staged
+ * popup above the button, Pick opens a gallery panel before any preview, and
+ * the field holds a data-URI value after a pick. The string files
  * are also checked for one-for-one en/hi key parity so the demo never ships a
  * missing translation.
  */
@@ -61,7 +62,16 @@ class WhatsNewImagePickDemoParityTest {
         assertTrue("final frame must attach the image block", scene.contains("imageBlockAdded = true"))
         assertTrue("final frame must show the picked image", scene.contains("picked = true"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
-        assertTrue("the scene must render the preview placeholder label", scene.contains("R.string.demo_image_pick_preview_label"))
+        // The preview frame draws an unlabelled image glyph, as the real
+        // drawn bitmap does — no invented preview label text.
+        assertFalse("the preview must not carry a text label", scene.contains("demo_image_pick_preview_label"))
+        assertTrue("the preview must draw the image glyph", scene.contains("Icons.Default.Image"))
+        // Between the Pick tap and the preview, a gallery panel stands in
+        // for the system picker the real editor opens.
+        val script = scene.substringAfter("script = {")
+        val pickStep = script.substringAfter("TARGET_PICK").substringBefore("picked = true")
+        assertTrue("the gallery must open on the Pick tap", pickStep.contains("galleryOpen = true"))
+        assertTrue("the gallery must close before the preview", pickStep.contains("galleryOpen = false"))
     }
 
     @Test
@@ -99,6 +109,7 @@ class WhatsNewImagePickDemoParityTest {
             en.contains("data:image/png;base64,")
         )
         assertFalse("the picked value must not be a file name", en.contains("cell-diagram.jpg"))
+        assertFalse("the picked value must not end in a taught-wrong ellipsis", en.contains("AAAANSUhEUg…"))
         assertTrue(
             "the scene must read the shared string for the field value",
             scene.contains("R.string.demo_image_pick_sample_name")
@@ -108,12 +119,15 @@ class WhatsNewImagePickDemoParityTest {
     @Test
     fun theSceneFitsTheStageWithTheMenuAsAPopup() {
         val scene = source()
-        // A scrolling scene hands FittedDemo its full content height, so the
-        // scene must not scroll; the menu is a popup card anchored to the Add
-        // block button by measured bounds, so it covers the content above the
-        // button instead of pushing the form down, and the scene keeps one
-        // natural height with the menu open.
-        assertFalse("the scene must not scroll", scene.contains("verticalScroll"))
+        // The form body scrolls in its own DemoScroll viewport inside the
+        // fixed stage; the menu is a popup card anchored to the Add block
+        // button by measured bounds (staged above it so it stays on stage),
+        // so it covers content instead of pushing the form down.
+        assertTrue("the form body must scroll", scene.contains(".viewport(scroll)"))
+        assertTrue("the script must scroll to targets", scene.contains("scrollToTarget(targets, TARGET_PICK)"))
+        assertTrue(scene.contains("R.string.assign_to_passage"))
+        assertTrue(scene.contains("R.string.no_passage"))
+        assertFalse("the dead local scale math must be gone", scene.contains("rootWidth"))
         assertFalse(
             "the scene must not reserve room with a fixed spacer",
             scene.contains("BLOCK_MENU_RESERVE")
@@ -151,7 +165,7 @@ class WhatsNewImagePickDemoParityTest {
             "demo_image_pick_question_text",
             "demo_image_pick_category",
             "demo_image_pick_sample_name",
-            "demo_image_pick_preview_label"
+            "demo_image_pick_gallery_label"
         )
         assertEquals("English demo strings must match the expected key set", expected, en)
         assertEquals("Hindi demo strings must mirror the English keys one-for-one", en, hi)

@@ -15,20 +15,11 @@
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted: it shows the table toolbar and one chip for every cell.</string>
+    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted with one empty cell, ready to type in.</string>
 
     <!-- Category value shown on the editor field. -->
     <string name="demo_rich_blocks_category">Science</string>
 
     <!-- The question text block's contents. -->
     <string name="demo_rich_blocks_question_text">Compare the planets by their diameter.</string>
-
-    <!-- One chip per cell of the inserted table, in reading order. A real table
-         block has no header row and no dividers: every cell is the same chip. -->
-    <string name="demo_rich_blocks_table_cell_11">Planet</string>
-    <string name="demo_rich_blocks_table_cell_12">Diameter (km)</string>
-    <string name="demo_rich_blocks_table_cell_21">Earth</string>
-    <string name="demo_rich_blocks_table_cell_22">12,742</string>
-    <string name="demo_rich_blocks_table_cell_31">Mars</string>
-    <string name="demo_rich_blocks_table_cell_32">6,779</string>
 </resources>

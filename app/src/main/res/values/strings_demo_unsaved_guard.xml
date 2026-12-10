@@ -12,11 +12,11 @@
     <!-- Plain-language copy: what happens on Back with unsaved edits, the
          three choices, that a question which still has a problem keeps Save
          blocked, and that a save already in progress blocks leaving. -->
-    <string name="demo_unsaved_guard_body">If you change a question and tap Back, the app asks what to do before leaving. You can save your changes, discard them, or cancel and keep editing. If the question still has a problem — for example no answer is marked correct — Save stays blocked and the dialog says so. If a save is already in progress, the app waits and does not leave until it is safe.</string>
+    <string name="demo_unsaved_guard_body">If you change a question and tap Back, the app asks what to do before leaving. You can save your changes, discard them, or cancel and keep editing. If the question still has a problem — for example an option left blank — Save stays blocked and the dialog says so. If a save is already in progress, the app waits and does not leave until it is safe. This scene shows part of the editor form, not the whole form.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_unsaved_guard_demo_description">Live demo: on the main question editor screen, a question is changed and no answer is marked correct, so Save is blocked. Back is tapped, and a dialog asks to save, discard, or cancel the unsaved changes.</string>
+    <string name="demo_unsaved_guard_demo_description">Live demo: on the main question editor screen, a question is changed and no answer is marked correct — that alone does not block Save, because the question and options are filled. Back is tapped, and a dialog asks to save, discard, or cancel the unsaved changes.</string>
 
     <!-- The edited question text shown in the demo scene. -->
     <string name="demo_unsaved_guard_question_text">What is the boiling point of water at sea level?</string>
@@ -26,4 +26,10 @@
 
     <!-- Second option shown in the editor. -->
     <string name="demo_unsaved_guard_option_b">90 °C</string>
+    <!-- Block-header copy mirrored from the real editor resources (block_label/text/move_block_*, en+hi values copied exactly): those names live in BlockListEditor, which the shared guard does not map for this card. -->
+    <string name="demo_unsaved_guard_block_label">Block %1$d (%2$s)</string>
+    <string name="demo_unsaved_guard_text">Text</string>
+    <string name="demo_unsaved_guard_move_block_up">Move block %1$d up</string>
+    <string name="demo_unsaved_guard_move_block_down">Move block %1$d down</string>
+    <string name="demo_unsaved_guard_remove_block">Remove block %1$d</string>
 </resources>

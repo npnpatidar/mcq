@@ -23,12 +23,13 @@
     <string name="demo_rich_table_cell_col_name">Name</string>
     <string name="demo_rich_table_cell_col_structure">Structure</string>
 
-    <!-- Second row, first cell: the compound the table is about. The same word
-         is used for the cell's contents, so the copy stays consistent. -->
+    <!-- Second row, first cell: the compound the table is about. -->
     <string name="demo_rich_table_cell_water">Water</string>
 
-    <!-- Second row, second cell: the cell's contents before the token lands. -->
-    <string name="demo_rich_table_cell_cell_text">Water</string>
+    <!-- Second row, second cell: the cell's own contents before the token
+         lands — distinct from its neighbour, so the insert visibly adds the
+         token to text that is already there. -->
+    <string name="demo_rich_table_cell_cell_text">H₂O</string>
 
     <!-- The question the table belongs to. -->
     <string name="demo_rich_table_cell_question_text">Complete the table for the compound.</string>

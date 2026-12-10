@@ -1,6 +1,5 @@
 package com.mcqapp.ui.settings.whatsnew
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +32,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,10 +69,11 @@ private const val TARGET_TABLE_BLOCK = "table-block"
  * shows the inserted table block in the editor. The final frame holds the
  * editor with the table block visible so the outcome is readable at rest.
  *
- * The block menu is drawn as a popup card under the Add block button, exactly
- * where the editor opens it, so it never pushes the form down and the scene
- * keeps the stage height. The table block is drawn as the editor draws it: a
- * row/column toolbar and one chip per cell, with no header row and no dividers.
+ * In the real editor the block menu hangs below the Add block button; this
+ * scene stages it above the button instead, so it stays inside the fixed
+ * stage — either way it is a popup that never pushes the form down, and the
+ * form itself scrolls in its own viewport. Choosing Table inserts exactly
+ * what the real editor inserts: a 1×1 table with one empty cell.
  *
  * No WebView is used; the editor chrome and the table are drawn with the app's
  * theme tokens. The finger is theatre and never dispatches a touch; the script
@@ -90,8 +90,8 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
     // spacer: the button moves with the locale and the text size, and a fixed
     // offset would leave the menu floating away from it.
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
-    var rootWidth by remember { mutableIntStateOf(0) }
     var addButtonBounds by remember { mutableStateOf(Rect.Zero) }
+    val scroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
@@ -105,9 +105,11 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
         script = {
             menuOpen = false
             tableAdded = false
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(700)
             // 1. Start on the editor screen, then move to the Add block button.
+            scroll.scrollToTarget(targets, TARGET_ADD_BLOCK)
             finger.show(targets.center(TARGET_ADD_BLOCK) + Offset(0f, 140f))
             delay(300)
             finger.moveTo(targets.center(TARGET_ADD_BLOCK))
@@ -125,6 +127,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
             tableAdded = true
             delay(900)
             // 5. Point at the inserted table block so the result is clear.
+            scroll.scrollToTarget(targets, TARGET_TABLE_BLOCK)
             finger.moveTo(targets.center(TARGET_TABLE_BLOCK))
             delay(1400)
             finger.hide()
@@ -136,10 +139,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .demoRoot(targets)
-            .onGloballyPositioned {
-                rootBounds = it.boundsInRoot()
-                rootWidth = it.size.width
-            }
+            .onGloballyPositioned { rootBounds = it.boundsInRoot() }
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -149,9 +149,12 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                 EditorTopBar()
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                // The form body scrolls in its own viewport, as the real
+                // editor's column does; the top bar stays fixed above it.
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
+                        .viewport(scroll)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     // Category field, like the real editor: an exposed
@@ -162,6 +165,26 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                         readOnly = true,
                         singleLine = true,
                         label = { Text(stringResource(R.string.category)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // With a category selected the real editor shows the
+                    // passage picker under it ("Assign to passage").
+                    OutlinedTextField(
+                        value = stringResource(R.string.no_passage),
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.assign_to_passage)) },
                         trailingIcon = {
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
@@ -183,6 +206,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                     // Block 1: the question text, with real block controls.
                     BlockRow(
                         label = stringResource(R.string.block_label, 1, stringResource(R.string.text)),
+                        blockNumber = 1,
                         showMoveUp = false,
                         showMoveDown = true
                     ) {
@@ -201,6 +225,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                         Spacer(Modifier.height(8.dp))
                         BlockRow(
                             label = stringResource(R.string.block_label, 2, stringResource(R.string.table)),
+                            blockNumber = 2,
                             showMoveUp = true,
                             showMoveDown = false,
                             modifier = Modifier.demoTarget(targets, TARGET_TABLE_BLOCK)
@@ -221,9 +246,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
                         Text(stringResource(R.string.add_block))
                     }
                     // No reserve spacer: a popup covers the content above its
-                    // anchor, it does not push the form down. The scene keeps
-                    // one natural height with the menu open, so the stage does
-                    // not rescale when the menu appears.
+                    // anchor, it does not push the form down.
                 }
             }
         }
@@ -234,12 +257,7 @@ internal fun RichBlocksDemo(active: Boolean, modifier: Modifier = Modifier) {
         // button's top, so the button stays visible and the menu never runs
         // past the bottom of the stage.
         if (menuOpen && addButtonBounds != Rect.Zero) {
-            val scale = if (rootWidth > 0 && rootBounds.width > 0f) {
-                rootBounds.width / rootWidth
-            } else {
-                1f
-            }
-            val aboveButtonPx = (rootBounds.bottom - addButtonBounds.top) / scale
+            val aboveButtonPx = rootBounds.bottom - addButtonBounds.top
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -309,6 +327,7 @@ private fun EditorTopBar() {
 @Composable
 private fun BlockRow(
     label: String,
+    blockNumber: Int,
     showMoveUp: Boolean,
     showMoveDown: Boolean,
     modifier: Modifier = Modifier,
@@ -327,21 +346,21 @@ private fun BlockRow(
             )
             Icon(
                 imageVector = Icons.Default.ArrowUpward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_up_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveUp) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.ArrowDownward,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.move_block_down_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = if (showMoveDown) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.remove_block_named, blockNumber),
                 modifier = Modifier.padding(6.dp).size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -389,9 +408,10 @@ private fun MenuOptionRow(label: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The inserted table block, drawn as the editor draws it: a compact toolbar
- * (dimensions plus add-row, remove-row, add-column and remove-column) and one
- * chip per cell. A real table block has no header row and no rendered table.
+ * The inserted table block, exactly as the real editor inserts it: a 1×1
+ * table whose only cell is empty. The toolbar shows the dimensions and the
+ * four row/column actions (remove-row/remove-column inert at 1×1, as the
+ * real toolbar disables them), and the single chip reads "Empty cell".
  */
 @Composable
 private fun InsertedTableBlock() {
@@ -401,7 +421,7 @@ private fun InsertedTableBlock() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.table_dimensions, 3, 2),
+                text = stringResource(R.string.table_dimensions, 1, 1),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -412,7 +432,8 @@ private fun InsertedTableBlock() {
             )
             TableToolbarIcon(
                 imageVector = Icons.Default.PlaylistRemove,
-                description = stringResource(R.string.table_remove_row_named, 3, 2)
+                description = stringResource(R.string.table_remove_row_named, 1, 2),
+                alpha = 0.38f
             )
             TableToolbarIcon(
                 imageVector = Icons.Default.AddBox,
@@ -420,26 +441,16 @@ private fun InsertedTableBlock() {
             )
             TableToolbarIcon(
                 imageVector = Icons.Default.IndeterminateCheckBox,
-                description = stringResource(R.string.table_remove_column_named, 2, 2)
+                description = stringResource(R.string.table_remove_column_named, 1, 2),
+                alpha = 0.38f
             )
         }
         Spacer(Modifier.height(4.dp))
-        TableCellRow(
+        TableCellChip(
             row = 1,
-            leftRes = R.string.demo_rich_blocks_table_cell_11,
-            rightRes = R.string.demo_rich_blocks_table_cell_12
-        )
-        Spacer(Modifier.height(4.dp))
-        TableCellRow(
-            row = 2,
-            leftRes = R.string.demo_rich_blocks_table_cell_21,
-            rightRes = R.string.demo_rich_blocks_table_cell_22
-        )
-        Spacer(Modifier.height(4.dp))
-        TableCellRow(
-            row = 3,
-            leftRes = R.string.demo_rich_blocks_table_cell_31,
-            rightRes = R.string.demo_rich_blocks_table_cell_32
+            col = 1,
+            label = stringResource(R.string.table_cell_empty),
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -447,31 +458,16 @@ private fun InsertedTableBlock() {
 /**
  * One table toolbar icon, drawn at the real control's 48 dp touch target. The
  * script drives the block's state, so the icon carries no click; its name is
- * the real string, exactly as the editor's own action is.
+ * the real string, exactly as the editor's own action is. An inert action
+ * (removing the only row/column) is drawn dimmed.
  */
 @Composable
-private fun TableToolbarIcon(imageVector: ImageVector, description: String) {
+private fun TableToolbarIcon(imageVector: ImageVector, description: String, alpha: Float = 1f) {
     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Icon(imageVector = imageVector, contentDescription = description)
-    }
-}
-
-/** One row of the chip grid: two cells, each the same chip. */
-@Composable
-private fun TableCellRow(row: Int, @StringRes leftRes: Int, @StringRes rightRes: Int) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TableCellChip(
-            row = row,
-            col = 1,
-            label = stringResource(leftRes),
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(Modifier.width(4.dp))
-        TableCellChip(
-            row = row,
-            col = 2,
-            label = stringResource(rightRes),
-            modifier = Modifier.weight(1f)
+        Icon(
+            imageVector = imageVector,
+            contentDescription = description,
+            modifier = Modifier.alpha(alpha)
         )
     }
 }

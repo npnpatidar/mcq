@@ -177,16 +177,17 @@ class WhatsNewDemoParityTest {
         // One stage height for every demo: computed exactly once, at the
         // viewport, before any card is composed, and plumbed unchanged to
         // every section and page. It is the viewport height minus the
-        // section chrome, the tallest card's measured badge/title texts
-        // (measured with a TextMeasurer over every card in the current
-        // locale, at the page content width) and BODY_RESERVE — the named
-        // 56 dp visible slice (about two visible body lines) reserved for
-        // the body below the stage, whose longer texts scroll in their
-        // bounded area instead of being measured into the stage height —
-        // clamped to 280–1200 dp, so the
-        // stage fills the screen instead of a fraction of the viewport that
-        // long-body cards then squeezed, and no card's texts can shrink its
-        // own or another card's stage.
+        // section chrome, the tallest card's measured compact strip (badge
+        // pill, version and single-line title in one row, measured with a
+        // TextMeasurer over every card in the current locale, at the page
+        // content width, taking first-line heights) and BODY_STRIP_HEIGHT
+        // — the named fixed 48 dp strip (about two visible body lines) for
+        // the body below the stage, whose longer texts scroll in that
+        // strip instead of being measured into the stage height — and
+        // DemoPage's two remaining 10 dp gaps, clamped to 280–1400 dp, so
+        // the stage fills the screen instead of a fraction of the viewport
+        // that long-body cards then squeezed, and no card's texts can
+        // shrink its own or another card's stage.
         assertEquals(
             "the stage height must be computed exactly once, at the screen",
             1,
@@ -197,26 +198,43 @@ class WhatsNewDemoParityTest {
             screen.contains("(maxHeight * 0.52f)")
         )
         assertTrue(
-            "every card's badge/title texts must be measured with a TextMeasurer",
+            "every card's compact-strip texts must be measured with a TextMeasurer",
             screen.contains("rememberTextMeasurer()")
         )
         assertTrue(
-            "the tallest card's badge/title texts must be measured before the stage height",
-            screen.contains("var worstBadgeTitleHeight = 0.dp") &&
-                screen.indexOf("var worstBadgeTitleHeight = 0.dp") <
+            "the tallest card's compact strip must be measured before the stage height",
+            screen.contains("var worstCompactStripHeight = 0.dp") &&
+                screen.indexOf("var worstCompactStripHeight = 0.dp") <
                 screen.indexOf("val demoStageHeight")
         )
         assertFalse(
             "the old worst-texts name must be gone",
             screen.contains("worstTextsHeight")
         )
+        assertFalse(
+            "the old badge/title height must be gone",
+            screen.contains("worstBadgeTitleHeight")
+        )
         assertTrue(
-            "the body reserve must be a named 56 dp constant",
-            screen.contains("val BODY_RESERVE = 56.dp")
+            "compact-strip first-line heights must be measured from line 0",
+            screen.contains("result.getLineBottom(0)") &&
+                screen.contains("result.lineCount == 0")
+        )
+        assertTrue(
+            "the strip title width must be measured in what pill and version leave",
+            screen.contains("versionResult.size.width")
+        )
+        assertTrue(
+            "the body strip must be a named fixed 48 dp constant",
+            screen.contains("val BODY_STRIP_HEIGHT = 48.dp")
         )
         assertFalse(
-            "the old 120 dp body reserve must be gone",
-            screen.contains("val BODY_RESERVE = 120.dp")
+            "the old body reserve name must be gone",
+            screen.contains("BODY_RESERVE")
+        )
+        assertFalse(
+            "the old 56 dp body reserve must be gone",
+            screen.contains("56.dp")
         )
         assertFalse(
             "the body text must not be measured into the stage height",
@@ -226,7 +244,8 @@ class WhatsNewDemoParityTest {
         assertFalse(
             "the old clamps must be gone",
             screen.contains(".coerceIn(180.dp, 480.dp)") ||
-                screen.contains(".coerceIn(240.dp, 960.dp)")
+                screen.contains(".coerceIn(240.dp, 960.dp)") ||
+                screen.contains(".coerceIn(280.dp, 1200.dp)")
         )
         assertTrue(
             "the section chrome must be reserved before the stage height",
@@ -235,10 +254,11 @@ class WhatsNewDemoParityTest {
                 screen.indexOf("val demoStageHeight")
         )
         assertTrue(
-            "the stage height must be the viewport minus chrome, worst badge/title and the body reserve, clamped",
+            "the stage height must be the viewport minus chrome, worst compact strip, " +
+                "the body strip and the two 10 dp gaps, clamped",
             screen.contains(
                 "val demoStageHeight = (maxHeight - sectionChromeHeight - " +
-                    "worstBadgeTitleHeight - BODY_RESERVE).coerceIn(280.dp, 1200.dp)"
+                    "worstCompactStripHeight - BODY_STRIP_HEIGHT - 20.dp).coerceIn(280.dp, 1400.dp)"
             )
         )
         assertEquals(
@@ -256,12 +276,14 @@ class WhatsNewDemoParityTest {
         // where they were — the TalkBack seam is unchanged. Defence in
         // depth: the card body (screen chrome below the stage, not a demo
         // scene, so the kit-only-scroll pin scoped to *Demo.kt files does
-        // not govern it) now sits in a weight(1f) scroll box below the
+        // not govern it) now sits in a fixed-height scroll strip below the
         // stage, so the unweighted stage is measured at its full height
         // first and a long body scrolls instead of squeezing it; if the
-        // pager somehow cannot fit stage, badge/title and the body reserve
-        // together, the weighted body area absorbs the shortfall, never
-        // the stage.
+        // pager somehow cannot fit strip, stage and body strip together
+        // below about a 440 dp viewport, the overflow clips at the pager
+        // bottom, never the stage being squeezed. The title shares the
+        // badge/version strip row as a weighted single-line text, and the
+        // pager dots sit inside the section header row, not below the pager.
         assertTrue(
             "the stage must take the fixed height",
             screen.contains(".height(demoStageHeight)")
@@ -269,17 +291,51 @@ class WhatsNewDemoParityTest {
         val page = screen
             .substringAfter("private fun DemoPage(")
             .substringBefore("private fun FixedSizeDemo(")
-        val bodyWeightIndex = page.indexOf(".weight(1f)")
         val stageHeightIndex = page.indexOf(".height(demoStageHeight)")
+        val bodyStripHeightIndex = page.indexOf(".height(BODY_STRIP_HEIGHT)")
         val bodyScrollIndex = page.indexOf(".verticalScroll(rememberScrollState())")
         assertTrue(
-            "the card body must be bounded in a weight area below the stage",
-            stageHeightIndex >= 0 && bodyWeightIndex > stageHeightIndex
+            "the strip title must be single-line with ellipsis in the strip row",
+            page.contains("maxLines = 1") &&
+                page.contains("overflow = TextOverflow.Ellipsis") &&
+                page.indexOf("maxLines = 1") < stageHeightIndex &&
+                page.indexOf("stringResource(card.titleRes)") < stageHeightIndex
         )
         assertTrue(
-            "the bounded body area below the stage must scroll with a plain scroll state",
-            bodyScrollIndex > stageHeightIndex &&
+            "the version must keep its tag in the strip row",
+            page.contains("Modifier.testTag(whatsNewVersionTag(card.id))")
+        )
+        assertTrue(
+            "the card body must sit in a fixed-height strip below the stage",
+            stageHeightIndex >= 0 && bodyStripHeightIndex > stageHeightIndex
+        )
+        assertTrue(
+            "the fixed body strip below the stage must scroll with a plain scroll state",
+            bodyScrollIndex > bodyStripHeightIndex &&
                 page.indexOf("stringResource(card.bodyRes)") > stageHeightIndex
+        )
+        val bodyBoxStart = page.lastIndexOf("Box(", bodyStripHeightIndex)
+        assertTrue("the body strip must be a box in DemoPage", bodyBoxStart >= 0)
+        assertFalse(
+            "the body strip must be fixed-height, not a weight child",
+            page.substring(bodyBoxStart, bodyScrollIndex).contains(".weight(")
+        )
+        assertFalse(
+            "the trailing spacer below the body must be gone",
+            page.contains("Spacer(")
+        )
+        val section = screen
+            .substringAfter("private fun DemoCategorySection(")
+            .substringBefore("private fun PagerDots(")
+        val dotsIndex = section.indexOf("PagerDots(")
+        val pagerIndex = section.indexOf("HorizontalPager(")
+        assertTrue(
+            "the pager dots must sit in the header row above the pager",
+            dotsIndex >= 0 && pagerIndex > dotsIndex
+        )
+        assertFalse(
+            "there must be no standalone dots row below the pager",
+            section.substringAfter("HorizontalPager(").contains("PagerDots(")
         )
         val stageBoxStart = page.lastIndexOf("Box(", stageHeightIndex)
         assertTrue("the stage must be a box in DemoPage", stageBoxStart >= 0)
@@ -442,9 +498,10 @@ class WhatsNewDemoParityTest {
         assertTrue("screen must size sections to the viewport height", screen.contains("height(sectionHeight)"))
         // The stage is height-fixed (its height never depends on the card);
         // the pager still fills the section's remaining height, and the
-        // card body takes the weighted leftover below the stage.
+        // card body sits in its own fixed-height strip below the stage.
         assertTrue("stage must take the one fixed stage height", screen.contains(".height(demoStageHeight)"))
         assertTrue("pager must fill the section's remaining space", screen.contains(".weight(1f)"))
+        assertTrue("body strip must take its fixed height", screen.contains(".height(BODY_STRIP_HEIGHT)"))
     }
 
     // ---- Registry integrity -------------------------------------------------

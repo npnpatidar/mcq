@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,12 +56,12 @@ internal const val WHATS_NEW_PAGE_TAG = "whats_new_page"
 internal const val WHATS_NEW_TITLE_TAG = "whats_new_title"
 
 /**
- * The visible slice reserved for the card body below the stage when the one
- * stage height is computed: about two visible body lines. Longer body texts
- * scroll within their bounded area below the stage instead of shrinking the
- * stage — the accepted tradeoff for giving the stage nearly the whole screen.
+ * The fixed height of the card body strip below the stage: about two visible
+ * body lines; longer copy scrolls in the strip. It is a fixed-height child,
+ * never a weighted leftover, so it cannot shrink — and cannot squeeze the
+ * stage — on any card.
  */
-private val BODY_RESERVE = 56.dp
+private val BODY_STRIP_HEIGHT = 48.dp
 
 /** Stable test tag for a demo card's stage. */
 internal fun whatsNewDemoStageTag(cardId: String): String = "whats_new_demo_stage_$cardId"
@@ -81,12 +81,19 @@ internal fun whatsNewVersionTag(cardId: String): String = "whats_new_version_$ca
  * demos inside a section. Each section fills the viewport height, and inside
  * it every demo plays in the one fixed stage — a single height computed once
  * per screen as the viewport height minus the section chrome, the tallest
- * card's badge/title texts and [BODY_RESERVE], clamped to 280–1200 dp, and
- * plumbed to every card, measured exactly with no scaling — so the stage
- * fills the screen and reads like a genuine app screen rather than a small
- * preview strip, and no card can shrink or grow another card's stage. The
- * card body sits in a bounded scroll area below the stage, so longer texts
- * scroll there instead of the stage shrinking: the stage is never squeezed.
+ * card's compact one-row strip (badge pill, version and single-line title
+ * side by side), the fixed [BODY_STRIP_HEIGHT] body strip and the two 10 dp
+ * gaps DemoPage leaves between its strip, stage and body, clamped to
+ * 280–1400 dp, and plumbed to every card, measured exactly with no scaling
+ * — so the stage fills the screen and reads like a genuine app screen
+ * rather than a small preview strip, and no card can shrink or grow another
+ * card's stage. The card body sits in its fixed-height scroll strip below
+ * the stage, so longer texts scroll there instead of the stage shrinking:
+ * the stage is never squeezed. Fixed-height children cannot squeeze, so
+ * below about a 440 dp viewport — where the 280 dp floor binds — the fixed
+ * strip, stage and body strip together overflow the pager and clip at its
+ * bottom; that cosmetic floor case is accepted rather than reintroducing
+ * per-card variance in the stage height.
  *
  * The page is stateless — there is nothing to load, and each demo is a scene
  * the composable plays itself — so it takes only the way back, like the other
@@ -132,24 +139,28 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
             val sectionHeight = maxHeight
             // The one stage height for every demo, computed once per screen
             // before any card is composed, from the measured worst case: every
-            // card's badge row and title are measured at the page content
-            // width (the viewport width minus the section's 16 dp horizontal
-            // padding on each side) in the current locale and text styles, and
-            // the tallest total wins. The body text is not measured: only
-            // BODY_RESERVE (56 dp, about two visible body lines below the
-            // stage) is reserved for it, and longer texts scroll within their
-            // bounded area there. The stage then gets whatever viewport height
-            // the section chrome, those tallest badge/title texts and
-            // BODY_RESERVE leave, clamped to 280–1200 dp, so the stage fills
-            // the screen instead of shrinking per card to whatever that card's
-            // texts left over.
+            // card's compact strip — badge pill, version and single-line title
+            // side by side in one row — is measured at the page content width
+            // (the viewport width minus the section's 16 dp horizontal
+            // padding on each side) in the current locale and text styles,
+            // and the tallest one-row strip wins. The body text is not
+            // measured: only the fixed BODY_STRIP_HEIGHT (48 dp, about two
+            // visible body lines below the stage) is reserved for it, and
+            // longer texts scroll within that fixed strip. The stage then
+            // gets whatever viewport height the section chrome, that tallest
+            // compact strip, BODY_STRIP_HEIGHT and DemoPage's two remaining
+            // 10 dp gaps (strip–stage, stage–body; 20 dp in the formula)
+            // leave, clamped to 280–1400 dp, so the stage fills the screen
+            // instead of shrinking per card to whatever that card's texts
+            // left over.
             //
-            // The 280 dp floor only binds on tiny viewports, where badge/title
-            // plus the floored stage still fit the pager and the weighted body
-            // area below the stage absorbs the shortfall first (shrinking and
-            // scrolling, see DemoPage) rather than this height being squeezed;
-            // the same holds if the pager somehow cannot fit stage,
-            // badge/title and the body reserve together in normal conditions.
+            // The 280 dp floor only binds below about a 440 dp viewport.
+            // There the unweighted strip and stage still fit, and the body
+            // strip stays at its fixed 48 dp: fixed-height children cannot
+            // squeeze, so if the pager cannot fit strip, floored stage and
+            // body strip together, the overflow clips at the pager bottom —
+            // accepted for that tiny-viewport case rather than reintroducing
+            // per-card variance in the stage height.
             val density = LocalDensity.current
             val textMeasurer = rememberTextMeasurer()
             fun measureText(text: String, style: TextStyle, maxWidthPx: Int) =
@@ -160,6 +171,13 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                 )
             fun heightDp(result: TextLayoutResult): Dp =
                 with(density) { result.size.height.toDp() }
+            // First-line height of a measured text: the bottom of line 0, so a
+            // text that wraps measures as the one line the compact strip
+            // shows, not as its full wrapped height. Falls back to the full
+            // height when there is no line to take the bottom of.
+            fun firstLineHeightDp(result: TextLayoutResult): Dp =
+                if (result.lineCount == 0) heightDp(result)
+                else with(density) { result.getLineBottom(0).toDp() }
             val pageContentWidthPx =
                 with(density) { (maxWidth - 32.dp).roundToPx() }.coerceAtLeast(0)
             val badgeStyle = MaterialTheme.typography.labelSmall
@@ -174,29 +192,38 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
             val badgePillHeight = heightDp(badgeResult) + 4.dp
             val badgePillWidthPx =
                 badgeResult.size.width + with(density) { 16.dp.roundToPx() }
-            var worstBadgeTitleHeight = 0.dp
+            var worstCompactStripHeight = 0.dp
             for (section in sections) {
                 for (card in section.demos) {
-                    // The version shares the badge row (8 dp gap after the
-                    // pill), so it is measured in what is left of the width.
+                    // The version shares the strip row (8 dp gap after the
+                    // pill), so it is measured in what is left of the width,
+                    // and only its first line counts: the strip is one row.
                     val versionMaxWidthPx = pageContentWidthPx - badgePillWidthPx -
                         with(density) { 8.dp.roundToPx() }
-                    val versionHeight = heightDp(
-                        measureText(
-                            stringResource(R.string.version, card.versionLabel),
-                            versionStyle,
-                            versionMaxWidthPx
-                        )
+                    val versionResult = measureText(
+                        stringResource(R.string.version, card.versionLabel),
+                        versionStyle,
+                        versionMaxWidthPx
                     )
-                    val badgeRowHeight = maxOf(badgePillHeight, versionHeight)
-                    val titleHeight = heightDp(
-                        measureText(stringResource(card.titleRes), cardTitleStyle, pageContentWidthPx)
+                    val versionFirstLineHeight = firstLineHeightDp(versionResult)
+                    // The title's available width is what the pill, the
+                    // version and the strip's two 8 dp gaps leave of the
+                    // page content width; only its first line counts, as the
+                    // strip title is single-line with ellipsis.
+                    val titleMaxWidthPx = pageContentWidthPx - badgePillWidthPx -
+                        versionResult.size.width - with(density) { 16.dp.roundToPx() }
+                    val titleResult = measureText(
+                        stringResource(card.titleRes),
+                        cardTitleStyle,
+                        titleMaxWidthPx
                     )
-                    // 40 dp is DemoPage's four 10 dp gaps (badge–title,
-                    // title–stage, stage–body, body–spacer); 2 dp its spacer.
-                    val badgeTitleHeight = badgeRowHeight + titleHeight + 40.dp + 2.dp
-                    if (badgeTitleHeight > worstBadgeTitleHeight) {
-                        worstBadgeTitleHeight = badgeTitleHeight
+                    val titleFirstLineHeight = firstLineHeightDp(titleResult)
+                    // One-row strip height, plus the 10 dp gap DemoPage
+                    // leaves between the strip and the stage below it.
+                    val compactStripHeight =
+                        maxOf(badgePillHeight, versionFirstLineHeight, titleFirstLineHeight) + 10.dp
+                    if (compactStripHeight > worstCompactStripHeight) {
+                        worstCompactStripHeight = compactStripHeight
                     }
                 }
             }
@@ -211,13 +238,16 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
                 )
                 if (headerHeight > worstHeaderHeight) worstHeaderHeight = headerHeight
             }
-            // Section chrome from DemoCategorySection's own constants: 8 dp
-            // vertical padding top and bottom, two 8 dp spacedBy gaps
-            // (header–pager and pager–dots; the worst case, with dots) and
-            // the dots row itself (2 dp top padding + the 8 dp largest dot),
-            // plus the measured header row.
-            val sectionChromeHeight = 16.dp + 16.dp + worstHeaderHeight + 10.dp
-            val demoStageHeight = (maxHeight - sectionChromeHeight - worstBadgeTitleHeight - BODY_RESERVE).coerceIn(280.dp, 1200.dp)
+            // Section chrome from DemoCategorySection's own constants: 16 dp
+            // of vertical padding (8 dp top and bottom), the one 8 dp
+            // spacedBy gap between the header row and the pager (the page
+            // count and dots now sit inside that header row, so there is no
+            // second gap and no row below the pager), plus the measured
+            // header row.
+            val sectionChromeHeight = 16.dp + 8.dp + worstHeaderHeight
+            // The trailing 20 dp is DemoPage's two remaining spacedBy(10.dp)
+            // gaps (strip–stage, stage–body).
+            val demoStageHeight = (maxHeight - sectionChromeHeight - worstCompactStripHeight - BODY_STRIP_HEIGHT - 20.dp).coerceIn(280.dp, 1400.dp)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 12.dp)
@@ -257,12 +287,24 @@ private fun DemoCategorySection(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
+            // The page count and the dots share the header row's right side,
+            // so the section column is only this row and the pager — one
+            // 8 dp gap, no row below the pager.
             if (section.demos.size > 1) {
-                Text(
-                    text = "${pagerState.currentPage + 1}/${section.demos.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${pagerState.currentPage + 1}/${section.demos.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    PagerDots(
+                        count = section.demos.size,
+                        selectedIndex = pagerState.currentPage
+                    )
+                }
             }
         }
         HorizontalPager(
@@ -276,15 +318,6 @@ private fun DemoCategorySection(
                 card = section.demos[page],
                 demoStageHeight = demoStageHeight,
                 modifier = Modifier.fillMaxSize()
-            )
-        }
-        if (section.demos.size > 1) {
-            PagerDots(
-                count = section.demos.size,
-                selectedIndex = pagerState.currentPage,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
             )
         }
     }
@@ -347,19 +380,26 @@ private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag(whatsNewVersionTag(card.id))
             )
+            // The card title shares the strip row, single-line with ellipsis
+            // in the width the pill and version leave, so the strip costs
+            // one row instead of a badge row plus a title row.
+            Text(
+                text = stringResource(card.titleRes),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
         }
-        Text(
-            stringResource(card.titleRes),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
         // The stage is unweighted, so it is measured at its full fixed height
         // first and can never be squeezed by the body below it. The formula
-        // in WhatsNewScreen reserves the badge/title height above and
-        // BODY_RESERVE for the body, so the pager height suffices for all of
-        // them in normal conditions; if it somehow does not, the weighted
-        // body area below absorbs the shortfall (shrinking and scrolling),
-        // never the stage.
+        // in WhatsNewScreen reserves the compact strip height above and
+        // BODY_STRIP_HEIGHT for the body, so the pager height suffices for
+        // all of them in normal conditions. Fixed-height children cannot
+        // squeeze: below about a 440 dp viewport, where the 280 dp floor
+        // binds, strip, stage and body strip together overflow the pager
+        // and clip at its bottom — never the stage being squeezed.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -371,16 +411,15 @@ private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier 
         ) {
             FixedSizeDemo(card)
         }
-        // The body gets whatever height the fixed items above it leave (the
-        // weight), inside a plain scroll box below the stage: this is screen
-        // chrome below the stage, not a demo scene, so the kit's DemoScroll
-        // (pinned to the *Demo.kt scene files) does not apply. Longer texts
-        // scroll within this bounded area, whose visible slice in normal
-        // conditions is BODY_RESERVE.
+        // The body sits in a fixed-height scroll strip below the stage:
+        // this is screen chrome below the stage, not a demo scene, so the
+        // kit's DemoScroll (pinned to the *Demo.kt scene files) does not
+        // apply. Longer texts scroll within the strip, whose visible slice
+        // is BODY_STRIP_HEIGHT on every card.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .height(BODY_STRIP_HEIGHT)
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
@@ -389,7 +428,6 @@ private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier 
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
     }
 }
 
@@ -410,15 +448,18 @@ private fun DemoPage(card: DemoCardDef, demoStageHeight: Dp, modifier: Modifier 
  *
  * 1. **One stage size for every demo.** The height is the single
  *    `demoStageHeight` computed once per screen in `WhatsNewScreen` — the
- *    viewport height minus the section chrome, the tallest card's
- *    badge/title texts and `BODY_RESERVE`, clamped to 280–1200 dp — and
- *    plumbed through the section to every page, so the stage fills the
- *    screen; the width is the pager page's `fillMaxWidth`. No scene
- *    contributes to either, and in `DemoPage` the stage is unweighted with
- *    the card body in a bounded scroll area below it, so no card's texts
- *    can squeeze it either: the body below the stage scrolls in its
- *    bounded area and absorbs any shortfall, and the stage is never
- *    squeezed.
+ *    viewport height minus the section chrome, the tallest card's compact
+ *    one-row strip (badge pill, version and single-line title), the fixed
+ *    `BODY_STRIP_HEIGHT` body strip and DemoPage's two remaining 10 dp
+ *    gaps, clamped to 280–1400 dp — and plumbed through the section to
+ *    every page, so the stage fills the screen; the width is the pager
+ *    page's `fillMaxWidth`. No scene contributes to either, and in
+ *    `DemoPage` the stage is unweighted with the card body in a
+ *    fixed-height scroll strip below it, so no card's texts can squeeze
+ *    it either: the body below the stage scrolls in its strip. Fixed-height
+ *    children cannot squeeze, so below about a 440 dp viewport — where the
+ *    280 dp floor binds — strip, stage and body strip together overflow
+ *    the pager and clip at its bottom; the stage is never squeezed.
  * 2. **Content taller than the stage scrolls inside the scene, opt-in per
  *    region.** A scene wraps exactly the region that scrolls on the real
  *    screen in the kit's scroll viewport (`Modifier.viewport(scroll)` in

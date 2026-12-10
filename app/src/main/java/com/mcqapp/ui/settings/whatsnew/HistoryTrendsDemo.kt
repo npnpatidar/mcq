@@ -1,16 +1,16 @@
 package com.mcqapp.ui.settings.whatsnew
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,13 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,120 +41,199 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.ReportFamily
+import com.mcqapp.domain.TestSnapshot
 import com.mcqapp.domain.TestType
+import com.mcqapp.domain.UnfinishedTest
+import com.mcqapp.ui.common.UnfinishedTestCard
 import com.mcqapp.ui.common.familyLabel
 import com.mcqapp.ui.common.testTypeLabel
 import com.mcqapp.ui.history.formatPercent
 import com.mcqapp.ui.theme.verdictColors
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 
-/** The trend card the script highlights first. */
+/** The unfinished-test card's Resume action, tapped first. */
+private const val TARGET_RESUME = "history-resume"
+
+/** The trend card the script highlights. */
 private const val TARGET_TREND = "trend"
 
 /** The weakest row the script taps to open Study scoped to that category. */
 private const val TARGET_WEAKEST = "weakest"
 
+/** The hardest row the script taps to start a mistakes retest. */
+private const val TARGET_HARDEST = "hardest"
+
+/** The attempt row the script taps to reopen its result. */
+private const val TARGET_ATTEMPT = "attempt"
+
+/** The sample saved test on the card, like the real History list's first item. */
+private val SAMPLE_UNFINISHED_TEST = UnfinishedTest(
+    snapshot = TestSnapshot(
+        paperId = "demo-history-trends",
+        categoryIds = emptyList(),
+        testType = TestType.RANDOM.name,
+        requestedCount = 10
+    ),
+    answeredCount = 4
+)
+
+/** The sample attempt's finish instant, formatted per locale like the real row. */
+private val SAMPLE_ATTEMPT_MILLIS: Long = Calendar.getInstance().apply {
+    set(2026, Calendar.DECEMBER, 5)
+    set(Calendar.HOUR_OF_DAY, 10)
+    set(Calendar.MINUTE, 30)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+/** Which screen the scene shows: History, or a destination a tap opens. */
+private enum class HistoryPhase { HISTORY, RESUMED, STUDY, MISTAKES, RESULTS }
+
 /**
- * History insights: trends, weakest categories, hardest questions, and resuming
- * from an attempt — played as a small scene.
+ * History resume, weak spots and trends, played as a scene in the real list's
+ * order: the unfinished-test card first, then trends, weakest categories,
+ * hardest questions and attempts. Every promised action is played — Resume
+ * reopens the test, a weakest tap opens Study scoped to that category, a
+ * hardest tap starts a mistakes retest, and an attempt tap reopens its
+ * result — each as a header-and-sample-card stand-in for the destination
+ * screen, then back to the list. The list scrolls in its own DemoScroll
+ * region and the script scrolls each acted-on row into view before tapping.
  *
- * The History screen groups progress by trend, surfaces the weakest categories
- * and hardest questions, and lets you act on them: tap an attempt to open it
- * again, tap a weakest row to study just that category, and tap a hardest row
- * to retest a mistakes pool (not the one exact question). The scene starts on
- * the main History screen showing the trends and history list, highlights a
- * trend, scrolls down to the weakest/hardest rows, then taps the weakest row and
- * shows the Study screen it opens, scoped to that category.
- *
- * Drawn from the app's own composables and theme tokens so it reads in light and
- * dark, at every text size and in both languages. The stage that hosts it
+ * Drawn from the app's own composables and theme tokens so it reads in light
+ * and dark, at every text size and in both languages. The stage that hosts it
  * carries the written description instead, because an animation cannot be read.
  */
 @Composable
 internal fun HistoryTrendsDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
-    var showStudyScope by remember { mutableStateOf(false) }
-    // 0 = top (trends visible), 1 = trend highlighted, 2 = scrolled to weakest/hardest.
-    var scrollStep by remember { mutableIntStateOf(0) }
+    val scroll = remember { DemoScroll() }
+    var phase by remember { mutableStateOf(HistoryPhase.HISTORY) }
     var trendHighlighted by remember { mutableStateOf(false) }
-
-    val scrollOffset by animateDpAsState(
-        targetValue = when (scrollStep) {
-            0, 1 -> 0.dp
-            2 -> (-170).dp
-            else -> (-250).dp
-        },
-        label = "history-scroll"
-    )
 
     DemoLoop(
         active = active,
         finalFrame = {
-            // The explanatory frame: the weakest row was opened as a scoped study.
-            showStudyScope = true
+            // The explanatory frame: the weakest row opened as a scoped study.
+            phase = HistoryPhase.STUDY
             trendHighlighted = false
-            scrollStep = 0
+            scroll.state.animateScrollTo(0)
             finger.hide()
         },
         script = {
             // Reset to the main History screen so every pass starts the same way.
-            showStudyScope = false
+            phase = HistoryPhase.HISTORY
             trendHighlighted = false
-            scrollStep = 0
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
 
-            // 1. Move to the trend card and highlight it. The real trend card
+            // 1. Resume the unfinished test at the top of the list.
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_RESUME)
+            delay(250)
+            finger.show(targets.center(TARGET_RESUME) + Offset(0f, 120f))
+            finger.moveTo(targets.center(TARGET_RESUME))
+            delay(350)
+            finger.tap()
+            phase = HistoryPhase.RESUMED
+            delay(2000)
+            phase = HistoryPhase.HISTORY
+            delay(500)
+
+            // 2. Move to the trend card and highlight it. The real trend card
             // has no tap, so the scene only marks it.
+            scroll.scrollToTarget(targets, TARGET_TREND)
+            delay(250)
             finger.show(targets.center(TARGET_TREND) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_TREND))
             trendHighlighted = true
             delay(1200)
 
-            // 2. Scroll down to reveal weakest categories and hardest questions.
+            // 3. Scroll to the weakest category row and tap it.
             finger.hide()
-            scrollStep = 2
-            delay(900)
-
-            // 3. Move to the weakest category row.
+            scroll.scrollToTarget(targets, TARGET_WEAKEST)
+            delay(250)
             finger.show(targets.center(TARGET_WEAKEST) + Offset(0f, 120f))
             finger.moveTo(targets.center(TARGET_WEAKEST))
             delay(350)
-
-            // 4. Tap the weakest category row to study it.
             finger.tap()
-            showStudyScope = true
-            delay(2600)
+            phase = HistoryPhase.STUDY
+            delay(2200)
+            phase = HistoryPhase.HISTORY
+            delay(500)
+
+            // 4. Scroll to the hardest question row and tap it.
             finger.hide()
-            delay(700)
+            scroll.scrollToTarget(targets, TARGET_HARDEST)
+            delay(250)
+            finger.show(targets.center(TARGET_HARDEST) + Offset(0f, 120f))
+            finger.moveTo(targets.center(TARGET_HARDEST))
+            delay(350)
+            finger.tap()
+            phase = HistoryPhase.MISTAKES
+            delay(2200)
+            phase = HistoryPhase.HISTORY
+            delay(500)
+
+            // 5. Scroll to the attempt row and tap it to reopen its result.
+            finger.hide()
+            scroll.scrollToTarget(targets, TARGET_ATTEMPT)
+            delay(250)
+            finger.show(targets.center(TARGET_ATTEMPT) + Offset(0f, 120f))
+            finger.moveTo(targets.center(TARGET_ATTEMPT))
+            delay(350)
+            finger.tap()
+            phase = HistoryPhase.RESULTS
+            delay(2200)
+            phase = HistoryPhase.HISTORY
+            delay(600)
+            finger.hide()
+            delay(500)
         }
     )
 
     Box(modifier = modifier.fillMaxSize().demoRoot(targets)) {
-        if (showStudyScope) {
-            StudyScopedCue(Modifier.fillMaxSize())
-        } else {
-            HistoryOverview(
+        when (phase) {
+            HistoryPhase.HISTORY -> HistoryOverview(
                 targets = targets,
-                scrollOffset = scrollOffset,
+                scroll = scroll,
                 trendHighlighted = trendHighlighted,
                 modifier = Modifier.fillMaxSize()
             )
+            HistoryPhase.RESUMED -> DestinationCue(
+                questionRes = R.string.demo_history_trends_hardest_question,
+                lineRes = R.string.demo_history_trends_resumed_line,
+                modifier = Modifier.fillMaxSize()
+            )
+            HistoryPhase.STUDY -> DestinationCue(
+                scopeRes = R.string.demo_history_trends_study_scope,
+                questionRes = R.string.demo_history_trends_study_card_question,
+                lineRes = R.string.demo_history_trends_study_cue,
+                modifier = Modifier.fillMaxSize()
+            )
+            HistoryPhase.MISTAKES -> DestinationCue(
+                questionRes = R.string.demo_history_trends_hardest_question,
+                lineRes = R.string.demo_history_trends_mistakes_line,
+                modifier = Modifier.fillMaxSize()
+            )
+            HistoryPhase.RESULTS -> ResultsCue(Modifier.fillMaxSize())
         }
         finger.Draw()
     }
 }
 
-/** The main History view: trends, weakest categories, hardest questions, attempts. */
+/** The main History view: unfinished test, trends, weakest, hardest, attempts. */
 @Composable
 private fun HistoryOverview(
     targets: DemoTargets,
-    scrollOffset: Dp,
+    scroll: DemoScroll,
     trendHighlighted: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -190,16 +268,30 @@ private fun HistoryOverview(
                 )
             }
         }
-        HorizontalDivider()
 
-        // Scrollable-feeling content (offset simulates scrolling).
+        // The real list, in its own scroll region.
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .offset(y = scrollOffset)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .viewport(scroll)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // The unfinished-test card, the real first item. The invisible
+            // strip over its right end registers the Resume button as the
+            // finger's target; the card itself carries no modifier slot.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                UnfinishedTestCard(saved = SAMPLE_UNFINISHED_TEST, onResume = {})
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(112.dp)
+                        .fillMaxHeight()
+                        .demoTarget(targets, TARGET_RESUME)
+                )
+            }
+
             SectionLabel(label = stringResource(R.string.trends))
             TrendCardDemo(
                 highlighted = trendHighlighted,
@@ -216,10 +308,18 @@ private fun HistoryOverview(
             )
 
             SectionLabel(label = stringResource(R.string.hardest_questions))
-            HardestRowDemo()
+            HardestRowDemo(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_HARDEST)
+            )
 
             SectionLabel(label = stringResource(R.string.attempts))
-            AttemptRowDemo()
+            AttemptRowDemo(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .demoTarget(targets, TARGET_ATTEMPT)
+            )
         }
     }
 }
@@ -241,25 +341,21 @@ private fun TrendCardDemo(highlighted: Boolean, modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.demo_history_trends_trend_title),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = familyLabel(ReportFamily.MOCK) + " · " + testTypeLabel(TestType.RANDOM) +
                         " · " + pluralStringResource(R.plurals.test_setup_pool_questions, 10, 10) +
                         " · " + stringResource(R.string.stats_trend_scope_whole),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -318,7 +414,7 @@ private fun WeakestRowDemo(modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.demo_history_trends_weakest_category),
                 style = MaterialTheme.typography.bodyMedium,
@@ -368,7 +464,7 @@ private fun HardestRowDemo(modifier: Modifier = Modifier) {
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.demo_history_trends_hardest_question),
                 style = MaterialTheme.typography.bodyMedium,
@@ -393,6 +489,12 @@ private fun HardestRowDemo(modifier: Modifier = Modifier) {
 @Composable
 private fun AttemptRowDemo(modifier: Modifier = Modifier) {
     val openLabel = stringResource(R.string.r2_res_open_attempt)
+    val attemptTitle = stringResource(R.string.demo_history_trends_attempt_title)
+    val configuration = LocalConfiguration.current
+    val attemptDate = remember(configuration) {
+        SimpleDateFormat("dd MMM yyyy, HH:mm", configuration.locales[0])
+            .format(Date(SAMPLE_ATTEMPT_MILLIS))
+    }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -400,7 +502,11 @@ private fun AttemptRowDemo(modifier: Modifier = Modifier) {
                 onClickLabel = openLabel,
                 role = Role.Button,
                 onClick = {}
-            ),
+            )
+            .semantics {
+                contentDescription = openLabel
+                stateDescription = attemptTitle
+            },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -408,15 +514,13 @@ private fun AttemptRowDemo(modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.demo_history_trends_attempt_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = attemptTitle,
+                    style = MaterialTheme.typography.titleSmall
                 )
                 Text(
                     text = familyLabel(ReportFamily.PRACTICE) + " · " +
@@ -425,7 +529,7 @@ private fun AttemptRowDemo(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.tertiary
                 )
                 Text(
-                    text = stringResource(R.string.demo_history_trends_attempt_date),
+                    text = attemptDate,
                     style = MaterialTheme.typography.labelSmall
                 )
             }
@@ -454,99 +558,119 @@ private fun AttemptRowDemo(modifier: Modifier = Modifier) {
 private fun SectionLabel(label: String) {
     Text(
         text = label,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.SemiBold
+        style = MaterialTheme.typography.titleSmall
     )
 }
 
-/** The result of tapping a weakest row: the Study screen, opened scoped to that category. */
+/**
+ * A destination a tap opens, drawn as the real header shape plus one sample
+ * card: the paper title in the title slot, and on Study the scoped category
+ * under it. The card body carries the explanatory line; no banner card.
+ */
 @Composable
-private fun StudyScopedCue(modifier: Modifier = Modifier) {
+private fun DestinationCue(
+    questionRes: Int,
+    lineRes: Int,
+    scopeRes: Int? = null,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = modifier.padding(8.dp),
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        DestinationHeader(scopeRes = scopeRes)
+        Surface(
+            tonalElevation = 1.dp,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth()
         ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(questionRes),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(lineRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** The reopened attempt result: its score and the real correct-count line. */
+@Composable
+private fun ResultsCue(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        DestinationHeader()
+        Surface(
+            tonalElevation = 1.dp,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = formatPercent(72.0),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.history_correct_line, 18, 25),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The destination header: a back affordance, the paper title in the title
+ * slot, and — on the scoped Study screen — the category name under it, which
+ * is the Study header's own shape (paper title, scope label beneath).
+ */
+@Composable
+private fun DestinationHeader(scopeRes: Int? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                tint = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.width(8.dp))
-            // The real Study header's title column: the paper title and the
-            // scope label under it (StudyScreen.kt:1104-1140). Study's top bar
-            // carries no "Study" title — R.string.study is the Library paper
-            // card's action label — so the paper title takes the title slot and
-            // the scoped category name sits under it, exactly as a Study screen
-            // opened on one category reads.
-            Column(modifier = Modifier.weight(1f)) {
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.demo_history_trends_study_paper),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (scopeRes != null) {
                 Text(
-                    text = stringResource(R.string.demo_history_trends_study_paper),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.demo_history_trends_study_scope),
+                    text = stringResource(scopeRes),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.QueryStats,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_study_scope),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.demo_history_trends_study_cue),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-            }
-        }
-
-        Surface(
-            tonalElevation = 1.dp,
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Text(
-                text = stringResource(R.string.demo_history_trends_hardest_question),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(10.dp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,41 +34,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.FsrsOptimizer
+import com.mcqapp.domain.SchedulerConfig
 import kotlinx.coroutines.delay
 
 /** The "Restore defaults" action in the FSRS area. */
 private const val TARGET_RESTORE_DEFAULTS = "restore-defaults"
+/** The correctness-only switch row, the mid-scroll landmark. */
+private const val TARGET_CORRECTNESS = "fsrs-correctness"
 /** Fixed anchor (outside the scrolled content) for scroll-gesture positioning. */
 private const val TARGET_SCENE_CENTER = "scene-center"
-
-/**
- * The visible height of the settings content. The whole Settings screen is far
- * longer than the What's-new stage, so the scene shows it through a fixed
- * viewport and scrolls the FSRS area into view — the same reading a learner
- * gets by scrolling the real screen.
- *
- * `Modifier.height` clamps to the bound it is measured with (`SizeNode.measure`
- * constrains the target into the incoming constraints, and the modifier is
- * built with `enforceIncoming = true` in Compose Foundation 1.12.1), so on a
- * stage that leaves less than this, the viewport is that smaller height. The
- * constant is a ceiling, not a promise.
- */
-private const val SETTINGS_VIEWPORT = 420
 
 /** The review count the scene's fitted result is built on: above the real gate. */
 private const val DEMO_FIT_POINTS = 1240
@@ -105,21 +90,21 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     var dialogOpen by remember { mutableStateOf(false) }
-    var scrollDp by remember { mutableFloatStateOf(0f) }
+    val scroll = remember { DemoScroll() }
 
     DemoLoop(
         active = active,
         finalFrame = {
             // The explanatory frame: scrolled to the FSRS area with the confirmation
             // open and the guardrail visible.
-            scrollDp = 540f
+            scroll.scrollToTarget(targets, TARGET_RESTORE_DEFAULTS)
             dialogOpen = true
             finger.hide()
         },
         script = {
             // Reset: main Settings screen at the top.
             dialogOpen = false
-            scrollDp = 0f
+            scroll.state.animateScrollTo(0)
             finger.hide()
             delay(900)
 
@@ -130,23 +115,18 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
 
             // 2. Scroll down to reveal the Study section controls.
             finger.moveTo(mid + Offset(0f, 40f), 450)
-            scrollDp = 200f
+            scroll.scrollToTarget(targets, TARGET_CORRECTNESS)
             delay(600)
 
             // 3. Scroll further down to the FSRS / study-algorithm area.
             finger.moveTo(mid + Offset(0f, -60f), 450)
-            scrollDp = 380f
-            delay(500)
-            // 4. Nudge into view so the restore action is clearly visible.
-            scrollDp = 540f
+            scroll.scrollToTarget(targets, TARGET_RESTORE_DEFAULTS)
             delay(600)
 
-            // 5. Tap Restore defaults in the FSRS area.
+            // 4. Tap Restore defaults in the FSRS area.
             finger.moveTo(targets.center(TARGET_RESTORE_DEFAULTS))
             delay(150)
             finger.tap()
-
-            // 6. The confirmation opens, warning that fitted weights are discarded.
             dialogOpen = true
             delay(2400)
 
@@ -186,21 +166,16 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                 )
             }
 
-            // Scrollable settings content, shown through the fixed viewport (the
-            // scroll itself is driven by the script).
-            Box(
+            // The settings list scrolls in its own region under the top bar;
+            // the script drives the scroll.
+            Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .height(SETTINGS_VIEWPORT.dp)
-                    .clipToBounds()
+                    .viewport(scroll)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .offset { IntOffset(0, -scrollDp.dp.roundToPx()) }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
                     // Collapsed sections above Study, so this reads as the main Settings screen.
                     CollapsedSectionCard(titleRes = R.string.settings_section_appearance)
                     CollapsedSectionCard(titleRes = R.string.settings_section_tests)
@@ -235,8 +210,7 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             }
                             Text(
                                 text = stringResource(R.string.fsrs_scheduling_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall
                             )
 
                             Spacer(Modifier.height(8.dp))
@@ -264,8 +238,6 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             DailyGoalCountRow()
 
                             Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(Modifier.height(8.dp))
 
                             // Study tuning controls (nitty-gritty) above the FSRS area.
                             Text(
@@ -285,8 +257,7 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             )
                             Text(
                                 text = stringResource(R.string.target_retention_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall
                             )
 
                             Spacer(Modifier.height(8.dp))
@@ -310,8 +281,7 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = stringResource(R.string.ranking_mode_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall
                             )
 
                             Spacer(Modifier.height(8.dp))
@@ -324,11 +294,31 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                             DemoSwitchRow(
                                 label = stringResource(R.string.grade_correctness_only),
                                 help = stringResource(R.string.grade_correctness_only_help),
-                                checked = false
+                                checked = false,
+                                modifier = Modifier.demoTarget(targets, TARGET_CORRECTNESS)
                             )
 
+                            // With correctness-only grading off (as shown), the
+                            // real section draws the two response-time cut rows
+                            // and their help before the optimizer: mandatory
+                            // Easy/Hard thresholds at the domain defaults.
                             Spacer(Modifier.height(8.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            ThresholdRow(
+                                labelRes = R.string.easy_answer_threshold,
+                                helpRes = R.string.easy_answer_threshold_help,
+                                value = SchedulerConfig().fastSeconds.toString()
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            ThresholdRow(
+                                labelRes = R.string.hard_answer_threshold,
+                                helpRes = R.string.hard_answer_threshold_help,
+                                value = SchedulerConfig().slowSeconds.toString()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.response_time_thresholds_help),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                             Spacer(Modifier.height(8.dp))
 
                             // FSRS optimise / restore-defaults area (the guardrail lives here).
@@ -345,8 +335,7 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
                                     R.string.optimize_fsrs_parameters_help,
                                     FsrsOptimizer.MIN_REVIEWS
                                 ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(Modifier.height(6.dp))
                             Button(
@@ -405,7 +394,6 @@ internal fun FsrsResetGuardDemo(active: Boolean, modifier: Modifier = Modifier) 
 
                     // A collapsed section below, reinforcing the main-screen context.
                     CollapsedSectionCard(titleRes = R.string.settings_section_backup_data)
-                }
             }
         }
 
@@ -507,17 +495,21 @@ private fun SectionHeader(@StringRes titleRes: Int, expanded: Boolean) {
 
 /** A static switch row, mirroring the real settings switch row look. Help text renders in full, as on the real row. */
 @Composable
-private fun DemoSwitchRow(label: String, help: String, checked: Boolean) {
+private fun DemoSwitchRow(
+    label: String,
+    help: String,
+    checked: Boolean,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
                 help,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -537,8 +529,7 @@ private fun DailyGoalCountRow() {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
                 stringResource(R.string.daily_goal_count_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall
             )
         }
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -553,6 +544,52 @@ private fun DailyGoalCountRow() {
             onValueChange = {},
             readOnly = true,
             singleLine = true,
+            modifier = Modifier.width(88.dp)
+        )
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = stringResource(R.string.increase_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * One Easy/Hard response-time cut row, drawn like the real number row: label
+ * and help, steppers around an 88 dp field carrying the seconds suffix.
+ */
+@Composable
+private fun ThresholdRow(
+    @StringRes labelRes: Int,
+    @StringRes helpRes: Int,
+    value: String
+) {
+    val label = stringResource(labelRes)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(helpRes),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Default.Remove,
+                contentDescription = stringResource(R.string.decrease_label, label),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            singleLine = true,
+            suffix = { Text("s") },
             modifier = Modifier.width(88.dp)
         )
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {

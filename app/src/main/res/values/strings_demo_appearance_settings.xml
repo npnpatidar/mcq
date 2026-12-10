@@ -12,9 +12,9 @@
     <!-- Plain-language copy for appearance settings: theme mode, colour theme,
          and app language. Settings opens with its sections already open, and the
          stage shows the top of the Appearance section. -->
-    <string name="demo_appearance_settings_body">Make the app comfortable to read. Settings opens with its sections already open, so the Appearance card is there straight away: choose Light, Dark, or System theme, pick a colour theme from the app\'s own list, and change the app language. The stage shows that list as a card under the picker, where the app opens it as a dropdown menu. Your choices apply across the app, and the language rows follow the language you pick. The stage shows the top of the section; text size, privacy and feedback sit below it.</string>
+    <string name="demo_appearance_settings_body">Make the app comfortable to read. Settings opens with its sections already open, so the Appearance card is there straight away: choose Light, Dark, or System theme, pick a colour theme from the app\'s own list, and change the app language. The stage shows that list as a card under the picker, where the app opens it as a dropdown menu. Your choices apply across the app. Changing the language restarts the app in that language, so every row — headings, help text and all — reads in it. If you import your own colour themes, they appear in this list too. The stage shows the top of the section; text size, privacy and feedback sit below it.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_appearance_settings_demo_description">Live demo: on the Settings screen, the Appearance section is already open. Dark mode is selected, the theme list opens under the picker field (the app opens it as a dropdown menu) and Nord is chosen, and the app language is switched to Hindi, so the language rows read in Hindi.</string>
+    <string name="demo_appearance_settings_demo_description">Live demo: on the Settings screen, the Appearance section is already open. Dark mode is selected, the theme list opens under the picker field (the app opens it as a dropdown menu) and Nord is chosen, and the app language is switched to Hindi, so the whole Settings screen restarts in Hindi and every row reads in it.</string>
 </resources>

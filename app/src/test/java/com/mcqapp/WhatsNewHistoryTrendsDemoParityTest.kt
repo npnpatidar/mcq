@@ -65,23 +65,36 @@ class WhatsNewHistoryTrendsDemoParityTest {
         // Study's top bar has no "Study" title, so the Library paper card's
         // action label (R.string.study, LibraryPaperCard.kt:305) never appears
         // on this frame.
-        val cue = scene.substringAfter("private fun StudyScopedCue(")
+        val cue = scene.substringAfter("private fun DestinationCue(")
         assertFalse(
             "the Study cue must not title the screen with the Library button label",
-            cue.contains("R.string.study")
+            cue.contains("R.string.study\"") || cue.contains("R.string.study)")
         )
         assertTrue(
-            "the Study cue title slot must hold the paper title",
-            cue.contains("R.string.demo_history_trends_study_paper")
+            "the destination header title slot must hold the paper title",
+            scene.contains("R.string.demo_history_trends_study_paper")
         )
         assertTrue(
             "the Study cue must carry the scoped category name as its scope label",
-            cue.contains("R.string.demo_history_trends_study_scope")
+            scene.contains("R.string.demo_history_trends_study_scope")
         )
         // The scoped category the cue names is the weakest row's own category.
         assertTrue(
             "the scoped category must be the weakest row's category",
             scene.contains("R.string.demo_history_trends_weakest_category")
+        )
+        // No invented banner card: the cue is header + sample card, and the
+        // sample card is a question from the weakest category, not the
+        // hardest row's question.
+        val studyCall = scene.substringAfter("HistoryPhase.STUDY ->")
+            .substringBefore("HistoryPhase.MISTAKES")
+        assertTrue(
+            "the Study card must show a weakest-category question",
+            studyCall.contains("R.string.demo_history_trends_study_card_question")
+        )
+        assertFalse(
+            "the Study cue must not draw a banner card",
+            studyCall.contains("secondaryContainer")
         )
     }
 
@@ -183,24 +196,89 @@ class WhatsNewHistoryTrendsDemoParityTest {
             "section headers must not use the old labelMedium style",
             scene.contains("style = MaterialTheme.typography.labelMedium")
         )
+        // Real headers take the default colour, the real top bar has no
+        // divider under it, and the list/card padding is the real 16 dp.
+        val label = codeOnly(scene).substringAfter("private fun SectionLabel(")
+            .substringBefore("private fun DestinationCue(")
+        assertFalse(
+            "section headers must not be tinted primary",
+            label.contains("colorScheme.primary")
+        )
+        assertFalse(
+            "the scene must not invent a divider under the top bar",
+            codeOnly(scene).contains("HorizontalDivider")
+        )
+        assertTrue(
+            "the list and cards must use the real 16 dp padding",
+            scene.contains(".padding(16.dp)")
+        )
     }
 
     @Test
-    fun theSceneScriptsTapWeakestToOpenStudyScopedCue() {
+    fun theAttemptDateIsFormattedPerLocaleAndCarriesRealSemantics() {
+        val scene = codeOnly(demo())
+        // The real row formats its instant with the configuration locale and
+        // speaks the attempt title as its state description.
+        assertTrue(
+            "the attempt date must be formatted with SimpleDateFormat",
+            scene.contains("SimpleDateFormat(")
+        )
+        assertTrue(
+            "the attempt date must use the configuration locale",
+            scene.contains("locales[0]")
+        )
+        assertFalse(
+            "the scene must not draw a hard-coded date string",
+            scene.contains("R.string.demo_history_trends_attempt_date")
+        )
+        assertTrue(
+            "the attempt row must carry the real row semantics",
+            scene.contains("stateDescription = attemptTitle")
+        )
+        // The trend meta wraps like the real row, with no two-line cap.
+        val trend = scene.substringAfter("private fun TrendCardDemo(")
+            .substringBefore("private fun WeakestRowDemo(")
+        assertFalse(
+            "the trend meta must not be capped at two lines",
+            trend.contains("maxLines = 2")
+        )
+    }
+
+    @Test
+    fun theSceneScriptsResumeWeakestHardestAndAttemptTaps() {
         val scene = demo()
         assertTrue("scene must be a DemoLoop", scene.contains("DemoLoop("))
-        assertTrue("final frame must show the scoped study cue", scene.contains("showStudyScope = true"))
+        assertTrue("final frame must show the scoped study cue", scene.contains("phase = HistoryPhase.STUDY"))
         assertTrue("final frame must hide the finger", scene.contains("finger.hide()"))
+        // Every promised action is played: resume, weakest, hardest, attempt.
+        assertTrue(scene.contains("demoTarget(targets, TARGET_RESUME)"))
+        assertTrue("the script must tap Resume", scene.contains("phase = HistoryPhase.RESUMED"))
+        assertTrue(
+            "the unfinished card must be the real card",
+            scene.contains("UnfinishedTestCard(")
+        )
         // The finger lands on the weakest row.
         assertTrue(scene.contains("demoTarget(targets, TARGET_WEAKEST)"))
+        // The hardest row and the attempt row are finger targets too.
+        assertTrue(scene.contains("demoTarget(targets, TARGET_HARDEST)"))
+        assertTrue(scene.contains("demoTarget(targets, TARGET_ATTEMPT)"))
+        assertTrue("the script must open the mistakes retest", scene.contains("phase = HistoryPhase.MISTAKES"))
+        assertTrue("the script must reopen the attempt result", scene.contains("phase = HistoryPhase.RESULTS"))
         // The result explains the scoped study.
         assertTrue(scene.contains("R.string.demo_history_trends_study_cue"))
         // The trend is marked, never tapped.
         assertTrue("trend must be a demo target", scene.contains("demoTarget(targets, TARGET_TREND)"))
         assertTrue("trend must be highlighted", scene.contains("trendHighlighted = true"))
-        // Scrolls down to reveal weaker areas.
-        assertTrue("scene must simulate scroll", scene.contains("scrollStep"))
-        assertTrue("scene must animate scroll offset", scene.contains("animateDpAsState"))
+        // The list scrolls in a DemoScroll viewport; the script scrolls each
+        // acted-on row into view before the finger points at it.
+        assertTrue("the list must use a DemoScroll viewport", scene.contains(".viewport(scroll)"))
+        listOf("TARGET_RESUME", "TARGET_TREND", "TARGET_WEAKEST", "TARGET_HARDEST", "TARGET_ATTEMPT")
+            .forEach { target ->
+                assertTrue(
+                    "the script must scroll $target into view first",
+                    scene.contains("scrollToTarget(targets, $target)")
+                )
+            }
         // Shows the history/attempts list too.
         assertTrue("attempts section must use real attempts label", scene.contains("R.string.attempts"))
     }
@@ -220,10 +298,12 @@ class WhatsNewHistoryTrendsDemoParityTest {
             "demo_history_trends_weakest_paper",
             "demo_history_trends_hardest_question",
             "demo_history_trends_attempt_title",
-            "demo_history_trends_attempt_date",
             "demo_history_trends_study_scope",
             "demo_history_trends_study_paper",
-            "demo_history_trends_study_cue"
+            "demo_history_trends_study_cue",
+            "demo_history_trends_study_card_question",
+            "demo_history_trends_resumed_line",
+            "demo_history_trends_mistakes_line"
         )
         assertTrue("missing required demo string keys: ${required - en}", en.containsAll(required))
         // The row copy that the real screen owns must not have a demo stand-in.
@@ -251,6 +331,11 @@ class WhatsNewHistoryTrendsDemoParityTest {
         assertTrue(en.contains("study just that category"))
         assertTrue(en.contains("mistakes pool"))
         assertTrue(en.contains("not that one exact question"))
+        // The gated rows and the one-row-per-list cut are stated in the copy.
+        assertTrue(en.contains("still exist"))
+        assertTrue(en.contains("the demo shows one row of each"))
+        assertTrue(hi.contains("अभी मौजूद हो"))
+        assertTrue(hi.contains("एक-एक पंक्ति"))
         assertTrue(hi.contains("प्रयास"))
         assertTrue(hi.contains("रुझान"))
         assertTrue(hi.contains("सबसे कमज़ोर श्रेणियाँ"))

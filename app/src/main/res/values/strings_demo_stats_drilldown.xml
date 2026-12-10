@@ -12,11 +12,11 @@
     <!-- Plain-language copy: the screen opens on Overview, pick a scope, switch
          tabs, tap a category row to open the card behind it, and see the details.
          The stage shows one card per tab, so the copy says the tabs hold more. -->
-    <string name="demo_stats_drilldown_body">Statistics opens on the Overview tab, where the honest headline sits with today\u2019s numbers. Pick one paper, switch to the Progress or the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show. Each tab holds more cards than the stage shows.</string>
+    <string name="demo_stats_drilldown_body">Statistics opens on the Overview tab, where the honest headline sits with today\u2019s numbers. Pick one paper, switch to the Progress or the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show. In Retention the category card sits below the trend and calibration cards, so the demo scrolls down to it. Each tab holds more cards than the stage shows.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Overview tab, the Progress tab is selected, a paper is selected, the Retention tab shows category rows, a weak category row is tapped, and the details for that card appear.</string>
+    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Overview tab, the tab row scrolls sideways to reveal the Progress tab and it is selected, a paper is selected, the Retention tab shows its trend and calibration cards first, the list scrolls down to the category rows, a weak category row is tapped, and the details for that card appear.</string>
 
     <!-- The paper name shown on the scope chip in the scene. -->
     <string name="demo_stats_drilldown_paper_name">Science \u2014 Class 6</string>
@@ -32,4 +32,7 @@
 
     <!-- The sample question shown in the card details sheet. -->
     <string name="demo_stats_drilldown_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- Caption under the one history row the sheet draws. -->
+    <string name="demo_stats_drilldown_one_review_shown">One review shown — the sheet lists them all in the app.</string>
 </resources>

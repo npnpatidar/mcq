@@ -15,11 +15,11 @@
          the goal rows of the Study section and stops there, because the
          scheduling controls below the goal would push the scene past the
          height the stage fits at a readable size. -->
-    <string name="demo_daily_goal_body">On the Statistics screen (Overview tab) you can see how many reviews you’ve done today against a goal you set, like 20 / 25 reviews today. When you reach the goal the bar fills up, and you can change the target in Settings any time. It is only a report — you can keep studying past the goal. In the demo, Settings shows the goal rows of the Study section and nothing below them: the scheduling controls under the goal are not drawn.</string>
+    <string name="demo_daily_goal_body">On the Statistics screen (Overview tab) you can see how many reviews you’ve done today against a goal you set, like 20 / 25 reviews today. The goal is off until you turn it on in Settings; turning it on shows the count row. When you reach the goal the bar fills up, and you can change the target in Settings any time — tap +/− or type a number. It is only a report — you can keep studying past the goal. The Overview list continues below the Today card in the app. In the demo, Appearance and Tests are shown shut as stand-ins (the real Settings opens every section), and Settings shows the goal rows of the Study section and nothing below them: the scheduling controls under the goal are not drawn.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_daily_goal_demo_description">Live demo: the Statistics screen shows today’s daily goal progress on the Overview tab, the review count rises until the goal is reached, then Settings opens and the daily goal target is adjusted before returning to the Statistics screen. Settings shows the goal rows of the Study section and nothing below them: the scheduling controls under the goal are not drawn.</string>
+    <string name="demo_daily_goal_demo_description">Live demo: the Statistics screen shows today’s daily goal progress on the Overview tab, the review count rises until the goal is reached, the Overview list scrolls to show the Today card, then Settings opens and the daily goal target is adjusted before returning to the Statistics screen. Appearance and Tests are shown shut as stand-ins; the real Settings opens every section. Settings shows the goal rows of the Study section and nothing below them: the scheduling controls under the goal are not drawn.</string>
 
     <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
     <string name="demo_daily_goal_paper_name">General studies</string>

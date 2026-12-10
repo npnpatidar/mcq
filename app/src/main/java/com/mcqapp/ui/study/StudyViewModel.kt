@@ -1668,6 +1668,7 @@ class StudyViewModel(
      * way Next would write it, before the summary claims the tally.
      */
     fun stop() {
+        Logger.i("DIAG", "study stop called")
         // Set before the state flip: an in-flight grade checks this after its
         // persist and refuses to serve a new card, which used to reopen the
         // session the learner just ended (consolidated_bugs.md I4). Also the
@@ -1806,6 +1807,7 @@ class StudyViewModel(
                 }
             )
         }
+        Logger.i("DIAG", "study finished: ${_state.value.finished}")
     }
 
     /**

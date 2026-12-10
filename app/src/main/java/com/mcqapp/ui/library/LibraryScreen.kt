@@ -180,6 +180,13 @@ fun LibraryScreen(
         }
     }
     val isLoadingSample by viewModel.isLoadingSample.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        Logger.i(
+            "DIAG",
+            "LibraryScreen composed: papers=${papers.size} isLoading=$isLoadingSample"
+        )
+        onDispose { Logger.i("DIAG", "LibraryScreen disposed") }
+    }
     // Genuine-first-run chooser. The ViewModel answers from the install marker,
     // the live paper list and a persisted "answered" flag, so this dialog can
     // never offer to load a sample over someone's existing bank.
@@ -293,6 +300,10 @@ fun LibraryScreen(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
+            DisposableEffect(Unit) {
+                Logger.i("DIAG", "drawerContent composed: papers=${papers.size}")
+                onDispose { }
+            }
             ModalDrawerSheet {
                 DrawerContent(
                     papers = papers,
@@ -353,6 +364,12 @@ fun LibraryScreen(
                     onStartStudy = { paperId, categoryIds ->
                         scope.launch { drawerState.close() }
                         Logger.i("LIB", "Drawer study: paperId=$paperId, categories=${categoryIds.size}")
+                        Logger.i(
+                            "DIAG",
+                            "drawer study navigate: paperId=$paperId categories=${categoryIds.size} " +
+                                "drawer=current=${drawerState.currentValue}," +
+                                "target=${drawerState.targetValue},isOpen=${drawerState.isOpen}"
+                        )
                         navController.navigate(
                             com.mcqapp.ui.navigation.studyRoute(paperId, categoryIds)
                         )
@@ -370,7 +387,21 @@ fun LibraryScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.mcq_app)) },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        IconButton(onClick = {
+                            Logger.i(
+                                "DIAG",
+                                "hamburger tap: current=${drawerState.currentValue} " +
+                                    "target=${drawerState.targetValue} isOpen=${drawerState.isOpen}"
+                            )
+                            scope.launch {
+                                drawerState.open()
+                                Logger.i(
+                                    "DIAG",
+                                    "hamburger tap after open: current=${drawerState.currentValue} " +
+                                        "target=${drawerState.targetValue} isOpen=${drawerState.isOpen}"
+                                )
+                            }
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.open_menu))
                         }
                     },

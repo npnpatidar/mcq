@@ -260,8 +260,8 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
-            // The version label for the feature: a literal shipped version for
-            // released features, or the current build for unreleased demos.
+            // The version label for the feature: every card carries the current
+            // build's version, so it always matches the running app.
             Text(
                 stringResource(R.string.version, card.versionLabel),
                 style = MaterialTheme.typography.labelMedium,

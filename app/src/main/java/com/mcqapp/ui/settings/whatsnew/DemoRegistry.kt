@@ -30,8 +30,8 @@ internal data class DemoSection(
  * can be added in parallel without editing shared chrome or other demos.
  *
  * [id] is a stable slug used for test tags (`whats_new_demo_stage_<id>`).
- * [versionLabel] is the version label shown on the card; use a literal shipped
- * version for released features, or [BuildConfig.VERSION_NAME] for unreleased demos.
+ * [versionLabel] is the version label shown on the card; every card uses
+ * [BuildConfig.VERSION_NAME], so the label always matches the running app.
  */
 internal data class DemoCardDef(
     val id: String,
@@ -125,7 +125,7 @@ internal fun demoCards(): List<DemoCardDef> = listOf(
         titleRes = R.string.demo_hidden_cards_title,
         bodyRes = R.string.demo_hidden_cards_body,
         demoDescriptionRes = R.string.demo_hidden_cards_demo_description,
-        versionLabel = "0.0.82",
+        versionLabel = BuildConfig.VERSION_NAME,
         demo = { active, modifier -> HiddenCardsDemo(active = active, modifier = modifier) },
     ),
     DemoCardDef(

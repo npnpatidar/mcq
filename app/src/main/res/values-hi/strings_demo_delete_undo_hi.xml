@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: per-row delete with Undo (Batch 4). Hindi copy, names and
+   format specifiers paired one-for-one with values/strings_demo_delete_undo.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_delete_undo_title">सवाल हटाएँ, Undo के साथ</string>
+
+    <!-- सरल भाषा में व्याख्या: ब्राउज़ सूची से शुरू; हटाना एक टैप में नहीं होता,
+         पहले पुष्टि होती है, फिर पंक्ति हटती है और नीचे Undo का विकल्प मिलता है। -->
+    <string name="demo_delete_undo_body">ब्राउज़ सूची पर, सवाल एक टैप में नहीं हटता। सवाल की पंक्ति पर हटाने वाले आइकन पर टैप करें, फिर पुष्टि करें। सवाल हट जाता है, और नीचे एक संदेश दिखता है जिसमें उसे वापस लाने के लिए Undo बटन होता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_delete_undo_demo_description">सजीव डेमो: ब्राउज़ स्क्रीन पर सवालों की सूची दिख रही है। एक सवाल की पंक्ति पर हटाने वाले आइकन पर टैप करने पर हटाने की पुष्टि पूछी जाती है, Delete पर टैप करने पर सवाल गायब हो जाता है और नीचे Undo बटन वाला संदेश दिखता है, फिर Undo पर टैप करने से सवाल वापस आ जाता है।</string>
+
+    <!-- डेमो हेडर में दिखने वाला छोटा पेपर शीर्षक। -->
+    <string name="demo_delete_undo_paper_title">विज्ञान</string>
+
+    <!-- डेमो के अपने नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json)
+         से लिए गए। -->
+    <string name="demo_delete_undo_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_delete_undo_card_question_two">चित्र में पानी के एक अणु को दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- सवाल की पंक्ति के नीचे दिखने वाली छोटी व्याख्या, असली ब्राउज़ जैसा रूप
+         देने के लिए। -->
+    <string name="demo_delete_undo_explanation">गैस अपने बर्तन को भरने के लिए फैलती है; ठोस अपना आकार बनाए रखता है।</string>
+
+    <!-- असली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है
+         (sample_paper.json: cat-science)। -->
+    <string name="demo_delete_undo_category">विज्ञान</string>
+
+    <!-- दूसरी पंक्ति की अपनी व्याख्या: असली कार्ड हर प्रश्न की अपनी पृष्ठभाग
+         दिखाता है, एक ही साझी पंक्ति नहीं। -->
+    <string name="demo_delete_undo_explanation_two">पानी के हर अणु में तीन परमाणु होते हैं, इसलिए उत्तर तीन है।</string>
+
+    <!-- पहली पंक्ति के विकल्प-पंक्तियाँ, जो असली कार्ड की तरह अपने पाठ के साथ
+         दिखाई जाती हैं। तरल और ठोस के कथन सही हैं। -->
+    <string name="demo_delete_undo_opt_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_delete_undo_opt_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_delete_undo_opt_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_delete_undo_opt_d">तीनों अवस्थाएँ समान मात्रा में संपीड़ित हो सकती हैं।</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: card type switch MCQ to Flashcard (confirm). Per-demo
+   strings live in their own file so demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos. Every name is
+   paired one-for-one in values-hi/strings_demo_card_type_switch_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_card_type_switch_title">Turn a question into a flashcard</string>
+
+    <!-- Plain-language copy: start from Browse, open the question, switch type,
+         and confirm because options are cleared; the back becomes the answer. -->
+    <string name="demo_card_type_switch_body">Open a question from your Browse list and change its type in the editor. If the options have text and you switch a multiple-choice question to a flashcard, the app asks first because they will be cleared. What you write on the back becomes the card\'s answer.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_card_type_switch_demo_description">Live demo: the Browse list of a paper. A multiple-choice question is opened in the editor, the Flashcard type is tapped, a confirmation asks before clearing the options, Switch is tapped, and the question becomes a flashcard: the options are gone and the back is empty, ready for the answer, with Save waiting for that answer.</string>
+
+    <!-- Paper name shown on the Browse screen in the demo. -->
+    <string name="demo_card_type_switch_paper_name">Science</string>
+
+    <!-- Sample question and options shown in the Browse list and editor. -->
+    <string name="demo_card_type_switch_question">Which planet is known as the Red Planet?</string>
+    <string name="demo_card_type_switch_option_one">Venus</string>
+    <string name="demo_card_type_switch_option_two">Mars</string>
+
+    <!-- A second question in the Browse list so the list feels real. -->
+    <string name="demo_card_type_switch_other_question">How many planets are in the Solar System?</string>
+    <string name="demo_card_type_switch_other_option_one">Seven</string>
+    <string name="demo_card_type_switch_other_option_two">Eight</string>
+
+    <!-- A third question in the Browse list, so the list feels real. -->
+    <string name="demo_card_type_switch_third_question">Which gas do plants absorb from the air?</string>
+    <string name="demo_card_type_switch_third_option_one">Oxygen</string>
+    <string name="demo_card_type_switch_third_option_two">Carbon dioxide</string>
+</resources>

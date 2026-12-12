@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new: the page Settings opens, which explains release features and
+   plays a live demo of each. Copy for each demo card lives in its own
+   strings_demo_*.xml file so demos can be added in parallel without touching
+   this shared chrome catalog.
+   Every name is paired one-for-one in values-hi/strings_hi_whats_new.xml.
+-->
+<resources>
+    <!-- The Settings row that opens the page. -->
+    <string name="whats_new_settings_label">What\'s new</string>
+    <string name="whats_new_settings_help">What the latest release added, shown with a live demo of the feature.</string>
+    <string name="whats_new_open">Open the demo</string>
+
+    <!-- The page itself. Its own title, and the "new" pill beside the version. -->
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_badge">New</string>
+    <!-- Spoken label for a demo card's title: tapping the title opens the popup with that demo's description. -->
+    <string name="whats_new_show_description">Show description</string>
+    <!-- Category section titles on the What\'s new page. -->
+    <string name="whats_new_category_study">Study</string>
+    <string name="whats_new_category_browse">Browse</string>
+    <string name="whats_new_category_library">Library</string>
+    <string name="whats_new_category_editor">Editor</string>
+    <string name="whats_new_category_test">Test</string>
+    <string name="whats_new_category_progress_settings">Progress &amp; settings</string>
+</resources>

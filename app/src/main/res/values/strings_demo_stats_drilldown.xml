@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: Stats scope, tabs and card drill-down. Per-demo strings live
+   in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_stats_drilldown_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_stats_drilldown_title">Drill into your stats</string>
+
+    <!-- Plain-language copy: the screen opens on Overview, pick a scope, switch
+         tabs, tap a category row to open the card behind it, and see the details.
+         The stage shows one card per tab, so the copy says the tabs hold more. -->
+    <string name="demo_stats_drilldown_body">Statistics opens on the Overview tab, where the honest headline sits with today\u2019s numbers. Pick one paper, switch to the Progress or the Retention tab, then tap a category row to open the card behind it. The details show that card\u2019s memory and review history, and each section appears only when there is data to show. In Retention the category card sits below the trend and calibration cards, so the demo scrolls down to it. Each tab holds more cards than the stage shows.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_stats_drilldown_demo_description">Live demo: the Statistics screen opens on the Overview tab, the tab row scrolls sideways to reveal the Progress tab and it is selected, a paper is selected, the Retention tab shows its trend and calibration cards first, the list scrolls down to the category rows, a weak category row is tapped, and the details for that card appear.</string>
+
+    <!-- The paper name shown on the scope chip in the scene. -->
+    <string name="demo_stats_drilldown_paper_name">Science \u2014 Class 6</string>
+
+    <!-- A stronger category row in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_strong">Living things</string>
+
+    <!-- The weak category row the finger taps in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_weak">Matter and materials</string>
+
+    <!-- Another category row in the Retention preview. -->
+    <string name="demo_stats_drilldown_category_mid">Earth and space</string>
+
+    <!-- The sample question shown in the card details sheet. -->
+    <string name="demo_stats_drilldown_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- Caption under the one history row the sheet draws. -->
+    <string name="demo_stats_drilldown_one_review_shown">One review shown — the sheet lists them all in the app.</string>
+
+    <!-- The Again KPI delta, formatted like the real Progress tab's signed
+         points (ProgressSection.signedPoints: "+N pts"). There is no real
+         resource for that abbreviation — the localised points resource
+         (stats_honest_headline_points) reads "points" in English — so this
+         demo carries its own format and the parity test pins it to the real
+         sources. Rendering "+2" through it keeps the drawn "+2 pts". -->
+    <string name="demo_stats_drilldown_again_delta">%1$s pts</string>
+</resources>

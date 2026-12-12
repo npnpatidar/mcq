@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: result review through the real filter chips. Hindi copy,
+   names and format specifiers paired one-for-one with
+   values/strings_demo_result_review.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_result_review_title">अपने टेस्ट के जवाब देखें</string>
+
+    <!-- सरल भाषा में विवरण: परिणाम स्क्रीन पर जवाब देखने के असली फ़िल्टर चिप मिलते
+         हैं, और गलत चिप उन तक जाने का रास्ता है। -->
+    <string name="demo_result_review_body">टेस्ट के बाद परिणाम स्क्रीन पर आपका स्कोर, अगला कदम और नतीजे का अर्थ दिखता है। अपने जवाब जाँचने के लिए जवाब देखने के फ़िल्टर चिप इस्तेमाल करें: गलत पर टैप करें, ताकि सिर्फ़ गलत जवाब दिखें — आपके चुने विकल्पों और व्याख्या के साथ।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_result_review_demo_description">सजीव डेमो: परिणाम स्क्रीन पर एक ही स्क्रॉल सूची में स्कोर, अगला कदम, नतीजे का अर्थ और जवाब देखने के फ़िल्टर चिप दिखते हैं। एक उँगली गलत चिप पर टैप करती है, सूची पहले गलत जवाब तक स्क्रॉल होती है, और वह अपने विकल्पों, निशानों और व्याख्या के साथ दिखता है।</string>
+
+    <!-- दृश्य के शीर्षक कार्ड में दिखाया गया नमूना पेपर नाम। -->
+    <string name="demo_result_review_paper_name">सामान्य विज्ञान मॉक</string>
+
+    <!-- नमूना गलत सवाल और उसके चार विकल्प (विकल्प C सही है)। -->
+    <string name="demo_result_review_q2">पाँच लोगों को एक पंक्ति में कितने तरीकों से बैठाया जा सकता है, अगर उनमें से दो साथ बैठने की ज़िद करें?</string>
+    <string name="demo_result_review_q2_opt_a">120</string>
+    <string name="demo_result_review_q2_opt_b">24</string>
+    <string name="demo_result_review_q2_opt_c">48</string>
+    <string name="demo_result_review_q2_opt_d">240</string>
+    <string name="demo_result_review_q2_explanation">जोड़ी को एक इकाई मानें: 4! × 2! = 24 × 2 = 48 तरीके।</string>
+</resources>

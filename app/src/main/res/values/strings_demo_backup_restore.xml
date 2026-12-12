@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: backup & restore. Per-demo strings live in their own file so
+   future demo cards can be added in parallel without touching shared what's-new
+   chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_backup_restore_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_backup_restore_title">Back up and restore safely</string>
+
+    <!-- Plain-language copy for backup and restore. -->
+    <string name="demo_backup_restore_body">You can save a full backup of your library and settings, and you can export or share them without a backup file. The Backup &amp; data section holds Export all data, Share all data, Backup (zip), Share backup, Restore backup and Export logs, plus a storage report and the PDF export switches. Restoring replaces everything, so before it goes ahead the app reads what is in the backup and what is in your current library, and gives you a chance to back up first. Nothing is replaced until you confirm.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives, with the Backup &amp; data section already open listing every backup option. The finger scrolls to Restore backup and taps it; the system file picker it opens first is not shown. The confirmation dialog first shows that the backup is being read, so Replace everything stays disabled; the backup file, what the backup contains and what your current library contains then appear, with a note about settings and a Back up current library first button. No backup or restore is performed.</string>
+
+    <!-- Sample backup file name shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>
+
+    <!-- Sample backup date shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_date" tools:ignore="TypographyDashes">2026-05-10 09:30</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: rich blocks in the question editor. Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos. Every name is paired one-for-one in
+   values-hi/strings_demo_rich_blocks_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_rich_blocks_title">Rich blocks in the editor</string>
+
+    <!-- Plain-language copy for adding a table, formula, image or chemistry
+         block inside the editor. Says the scene shows part of the form. -->
+    <string name="demo_rich_blocks_body">Add a table, formula, image, or chemistry block right inside the question editor. This scene shows the block list and the block menu, not the whole editor form.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_rich_blocks_demo_description">Live demo: the main question editor screen is shown. The Add block button is tapped, the block menu opens with Text, Image, Table, Formula, and Chemistry options, Table is chosen, and a table block is inserted with one empty cell, ready to type in.</string>
+
+    <!-- Category value shown on the editor field. -->
+    <string name="demo_rich_blocks_category">Science</string>
+
+    <!-- The question text block's contents. -->
+    <string name="demo_rich_blocks_question_text">Compare the planets by their diameter.</string>
+</resources>

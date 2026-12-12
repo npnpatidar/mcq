@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: duplicate finder / merge (Batch 5). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_duplicate_merge_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_duplicate_merge_title">Find and merge duplicate questions</string>
+
+    <!-- Plain-language copy for the duplicate finder. Explains finding exact
+         duplicates, choosing which copy to keep, and that the kept card keeps
+         its schedule and review history. Notes that nothing is removed until
+         you choose an action. -->
+    <string name="demo_duplicate_merge_body">Browse can check your whole library for exact duplicate questions. If it finds any, you see each group and choose which copy to keep; a group can span papers. The card you keep keeps its study schedule and review history, and review history from copies in the same paper is merged into it. Copies in other papers are removed without their history being folded in. Nothing is removed until you choose an action.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (tap the icon-only Duplicates icon in Browse,
+         group shown, keeper chosen, guardrail visible) and that no merge or
+         delete is performed. -->
+    <string name="demo_duplicate_merge_demo_description">Live demo: on the Browse screen, tapping the Duplicates icon (two stacked documents, no visible label) opens the duplicate finder, a group of identical questions is shown, a different copy is chosen to keep, and the schedule-and-history guardrail stays visible. No merge or delete is performed.</string>
+
+    <!-- Sample paper title shown in the demo header. -->
+    <string name="demo_duplicate_merge_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- Sample question preview shown for the two duplicate candidates. -->
+    <string name="demo_duplicate_merge_question_preview">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+
+    <!-- The keeper preview the real finder puts on its merge action: the
+         question above cut to the 24 characters duplicateCandidatePreview shows,
+         with no number of the scene's own. -->
+    <string name="demo_duplicate_merge_keeper_preview">A car covers 240 km in …</string>
+
+    <!-- Another question shown in the Browse list so the screen looks like a real paper. -->
+    <string name="demo_duplicate_merge_other_question">Which gas is most abundant in Earth\'s atmosphere?</string>
+</resources>

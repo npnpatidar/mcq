@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: why-this-card labels. Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_why_this_card_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_why_this_card_title">Why this card appears</string>
+
+    <!-- Plain-language copy for the reason labels: what each label means for
+         the learner. Uses the same label names the Study screen shows,
+         including the relearning label and the simply-due card that shows
+         no label at all. -->
+    <string name="demo_why_this_card_body">Study now shows a small label above the question to tell you why that card came up. New question means you have not seen it before. Likely to be forgotten soon means it is a good time to review it. Learning step means the card is in a short-term step you are working through. Relearning after a lapse means the card was forgotten for a while and is being picked up again. A card that is simply due shows no label at all. You keep missing this one marks a card that keeps tripping you up, so you know it needs extra attention. The label is based on how you have done on that card, not a guess.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. The labels are not tappable; the finger only points at each in
+         turn, on a different card each time. -->
+    <string name="demo_why_this_card_demo_description">Live demo: the Study screen showing a different question card for each reason. The finger points to the label above each question in turn — New question, then Likely to be forgotten soon, then Learning step, then Relearning after a lapse, then a due card with no label, then You keep missing this one — so you can see how Study explains why a card appeared. The labels cannot be tapped; each card is simply shown.</string>
+
+    <!-- The scene's sample question, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_why_this_card_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- The Study chrome the scene draws around the card: the paper title and
+         the four options of the same sample question. They are this demo's own
+         copies — the study_bookmark card owns its own — because a scene reads
+         only the strings its own file declares
+         (WhatsNewDemoParityTest.everySceneReadsOnlyItsOwnDemoStrings). -->
+    <string name="demo_why_this_card_paper_title">Sample Bank — English + हिन्दी</string>
+    <string name="demo_why_this_card_option_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_why_this_card_option_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_why_this_card_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_why_this_card_option_d">All three states are compressible to the same degree.</string>
+
+    <!-- The at-risk card: a graduated card coming due, believed likely to be
+         forgotten soon. A simple single-correct sample stem. -->
+    <string name="demo_why_this_card_risk_question">Which planet is known as the Red Planet?</string>
+    <string name="demo_why_this_card_risk_option_a">Venus</string>
+    <string name="demo_why_this_card_risk_option_b">Mars</string>
+    <string name="demo_why_this_card_risk_option_c">Jupiter</string>
+    <string name="demo_why_this_card_risk_option_d">Saturn</string>
+
+    <!-- The learning-step card: a first-exposure card in its short-term step. -->
+    <string name="demo_why_this_card_learning_question">What is the SI unit of force?</string>
+    <string name="demo_why_this_card_learning_option_a">Joule</string>
+    <string name="demo_why_this_card_learning_option_b">Newton</string>
+    <string name="demo_why_this_card_learning_option_c">Watt</string>
+    <string name="demo_why_this_card_learning_option_d">Pascal</string>
+
+    <!-- The relearning card: a graduated card recovering after a lapse. -->
+    <string name="demo_why_this_card_relearning_question">Which gas do green plants take in for photosynthesis?</string>
+    <string name="demo_why_this_card_relearning_option_a">Oxygen</string>
+    <string name="demo_why_this_card_relearning_option_b">Carbon dioxide</string>
+    <string name="demo_why_this_card_relearning_option_c">Nitrogen</string>
+    <string name="demo_why_this_card_relearning_option_d">Hydrogen</string>
+
+    <!-- The simply-due card: no reason label is drawn above this question. -->
+    <string name="demo_why_this_card_due_question">What is 15 + 27?</string>
+    <string name="demo_why_this_card_due_option_a">32</string>
+    <string name="demo_why_this_card_due_option_b">42</string>
+    <string name="demo_why_this_card_due_option_c">52</string>
+    <string name="demo_why_this_card_due_option_d">62</string>
+
+    <!-- The tricky card, taken from the bundled sample paper (q-math-3). -->
+    <string name="demo_why_this_card_tricky_question">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+    <string name="demo_why_this_card_tricky_option_a">60 km/h</string>
+    <string name="demo_why_this_card_tricky_option_b">65 km/h</string>
+    <string name="demo_why_this_card_tricky_option_c">70 km/h</string>
+    <string name="demo_why_this_card_tricky_option_d">75 km/h</string>
+</resources>

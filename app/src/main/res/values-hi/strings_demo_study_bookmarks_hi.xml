@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study bookmarks (scoped). Hindi copy, names paired
+   one-for-one with values/strings_demo_study_bookmarks.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_study_bookmarks_title">अपने बुकमार्क का अध्ययन करें</string>
+
+    <!-- बुकमार्क स्क्रीन से बुकमार्क किए गए प्रश्नों का अध्ययन करने की सरल भाषा
+         में व्याख्या। -->
+    <string name="demo_study_bookmarks_body">सहेजे गए प्रश्नों का अभ्यास करना चाहते हैं? बुकमार्क स्क्रीन पर, उन्हें अध्ययन में खोलने के लिए ऊपर के अध्ययन बटन पर टैप करें। सत्र एक ही पेपर तक सीमित रहता है, इसलिए आप उसी पेपर के बुकमार्क किए गए प्रश्नों की समीक्षा करते हैं।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
+         जा सकता। -->
+    <string name="demo_study_bookmarks_demo_description">सजीव डेमो: मुख्य बुकमार्क स्क्रीन पर पेपर का दायरा और उसके बुकमार्क किए गए प्रश्न दिखते हैं। उँगली अध्ययन बटन पर टैप करती है और अध्ययन उसी पेपर के एक बुकमार्क किए गए प्रश्न पर खुल जाता है।</string>
+
+    <!-- डेमो में दायरे के रूप में दिखाया गया पेपर नाम। -->
+    <string name="demo_study_bookmarks_paper_name">Sample Bank — English + हिन्दी</string>
+
+    <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-sci-1) से लिया गया, ताकि डेमो पहचाना जा सके। -->
+    <string name="demo_study_bookmarks_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+
+    <!-- उसी बंडल किए गए सैंपल प्रश्न के नमूना विकल्प। -->
+    <string name="demo_study_bookmarks_option_a">गैस का आयतन निश्चित होता है, लेकिन आकार निश्चित नहीं होता।</string>
+    <string name="demo_study_bookmarks_option_b">द्रव अपना आयतन बनाए रखता है, लेकिन अपने पात्र का आकार ले लेता है।</string>
+    <string name="demo_study_bookmarks_option_c">ठोस का आकार और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_study_bookmarks_option_d">तीनों अवस्थाएँ एक समान मात्रा में संपीड्य हैं।</string>
+
+    <!-- दूसरा बुकमार्क किया गया प्रश्न, ताकि सूची एक ही प्रश्न को दो बार न दिखाए
+         (उसी बंडल किए गए सैंपल पेपर से, q-math-3)। -->
+    <string name="demo_study_bookmarks_question_two">एक कार 4 घंटे में 240 km और फिर 2 घंटे में 150 km तय करती है। पूरी यात्रा की औसत चाल क्या है?</string>
+</resources>

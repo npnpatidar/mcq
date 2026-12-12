@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bookmark from Browse and the Bookmarks screen. Hindi copy,
+   names paired one-for-one with values/strings_demo_bookmark_browse.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_bookmark_browse_title">ब्राउज़ से बुकमार्क</string>
+
+    <!-- Browse में बुकमार्क करने और Bookmarks स्क्रीन पर उसे ढूँढने की सरल भाषा
+         में व्याख्या। -->
+    <string name="demo_bookmark_browse_body">ब्राउज़ करते समय कोई प्रश्न सहेजना चाहते हैं? ब्राउज़ स्क्रीन पर, सूची में प्रश्न ढूँढें और उसे सहेजने के लिए उसकी पंक्ति पर बुकमार्क आइकन पर टैप करें। सहेजने पर आइकन भर जाता है। बुकमार्क हटाने के लिए उसी आइकन पर फिर से टैप करें। आपके सहेजे हुए प्रश्नों की सूची देखने के लिए बुकमार्क खोलें, फिर किसी एक को संदर्भ में खोलने के लिए उस पर टैप करें। बुकमार्क प्रश्न के साथ सहेजा जाता है, इसलिए वही बुकमार्क पढ़ाई और टेस्ट में भी दिखता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
+         जा सकता। -->
+    <string name="demo_bookmark_browse_demo_description">सजीव डेमो: मुख्य ब्राउज़ स्क्रीन पर प्रश्नों की सूची दिखती है। उँगली किसी प्रश्न पंक्ति के बुकमार्क आइकन पर टैप करती है और आइकन भर जाता है। फिर बुकमार्क स्क्रीन खुलती है और सूची में वही सहेजा हुआ प्रश्न दिखाती है। उँगली सहेजे हुए प्रश्न पर टैप करती है और वह ब्राउज़ में खुल जाता है।</string>
+
+    <!-- डेमो का अपना नमूना कार्ड, बंडल किए गए सैंपल पेपर (sample_paper.json:
+         q-sci-1) से लिया गया, ताकि डेमो पहचाना जा सके। -->
+    <string name="demo_bookmark_browse_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+
+    <!-- साथ आए नमूने पेपर का अपना शीर्षक, Browse के शीर्षक पट्टी पर और बुकमार्क के स्रोत के रूप में दिखाया गया। -->
+    <string name="demo_bookmark_browse_paper_name">Sample Bank — English + हिन्दी</string>
+
+    <!-- अस्ली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है (sample_paper.json: cat-science)। -->
+    <string name="demo_bookmark_browse_category">विज्ञान</string>
+
+    <!-- लक्ष्य पंक्ति के विकल्प, अस्ली कार्ड की तरह अपने पाठ के साथ (sample_paper.json: q-sci-1)। -->
+    <string name="demo_bookmark_browse_opt_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_bookmark_browse_opt_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_bookmark_browse_opt_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_bookmark_browse_opt_d">तीनों अवस्थाएँ समान संपीडित होती हैं।</string>
+
+    <!-- दूसरा नमूना प्रश्न, जिससे Browse सूची की दूसरी पंक्ति पहली का दोहरावेरन हो न कि केवल एक दोहरा गया हो। -->
+    <string name="demo_bookmark_browse_card_question_2">कौन-सी मात्रा में नापी की कृत मापी जाती है?</string>
+    <string name="demo_bookmark_browse_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
+    <string name="demo_bookmark_browse_library_title">MCQ App</string>
+    <string name="demo_bookmark_browse_open_menu">मेन्यू खोलें</string>
+</resources>

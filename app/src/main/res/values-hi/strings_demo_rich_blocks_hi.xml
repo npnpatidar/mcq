@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: rich blocks in the question editor. Hindi copy, names and
+   format specifiers paired one-for-one with
+   values/strings_demo_rich_blocks.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_rich_blocks_title">संपादक में रिच ब्लॉक</string>
+
+    <!-- संपादक के अंदर तालिका, सूत्र, चित्र या रसायन ब्लॉक जोड़ने की सरल
+         व्याख्या। बताता है कि दृश्य फ़ॉर्म का केवल एक हिस्सा दिखाता है। -->
+    <string name="demo_rich_blocks_body">प्रश्न संपादक के अंदर ही तालिका, सूत्र, चित्र या रसायन विज्ञान ब्लॉक जोड़ें। यह दृश्य ब्लॉक सूची और ब्लॉक मेनू दिखाता है, पूरा संपादक फ़ॉर्म नहीं।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_rich_blocks_demo_description">लाइव डेमो: मुख्य प्रश्न संपादक स्क्रीन दिखाई जाती है। \"ब्लॉक जोड़ें\" बटन दबाया जाता है, टेक्स्ट, चित्र, तालिका, सूत्र और रसायन विज्ञान विकल्पों वाला ब्लॉक मेनू खुलता है, तालिका चुनी जाती है, और एक तालिका ब्लॉक एक खाली सेल के साथ जुड़ जाता है, जिसमें लिखने के लिए तैयार है।</string>
+
+    <!-- संपादक फ़ील्ड पर दिखाया गया श्रेणी मान। -->
+    <string name="demo_rich_blocks_category">विज्ञान</string>
+
+    <!-- प्रश्न टेक्स्ट ब्लॉक की सामग्री। -->
+    <string name="demo_rich_blocks_question_text">ग्रहों की उनके व्यास के आधार पर तुलना करें।</string>
+</resources>

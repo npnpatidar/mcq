@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: import file preview and report. Hindi copy, names paired
+   one-for-one with values/strings_demo_import_preview.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_import_preview_title">इम्पोर्ट से पहले फ़ाइल जाँचें</string>
+
+    <!-- इम्पोर्ट पूर्वावलोकन और रिपोर्ट की सरल भाषा में व्याख्या। -->
+    <string name="demo_import_preview_body">लाइब्रेरी से शुरू करें और मेन्यू से इम्पोर्ट खोलें। फ़ाइल चुनें और कुछ भी जोड़ने से पहले आपको पूर्वावलोकन दिखेगा। पूर्वावलोकन में पेपर का विवरण, गिनती और बैज दिखते हैं, जैसे डुप्लिकेट या फ़्लैशकार्ड, ताकि आपको पता रहे क्या होगा। अगर फ़ाइल बड़ा बैंक है, तो पूर्वावलोकन में पहली पंक्तियाँ दिखती हैं, लेकिन पूरी फ़ाइल इम्पोर्ट होती है। इम्पोर्ट पर टैप करने के बाद रिपोर्ट दिखाती है कि क्या जोड़ा गया और क्या छोड़ा गया, साथ में नए पेपर की पढ़ाई या टेस्ट के एक्शन।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
+         जा सकता। -->
+    <string name="demo_import_preview_demo_description">सजीव डेमो: लाइब्रेरी स्क्रीन से मेन्यू खुलता है, इम्पोर्ट पर टैप होता है, और सिस्टम फ़ाइल पिकर खुलता है लेकिन दिखाया नहीं जाता। फिर 240 प्रश्नों के बड़े बैंक की फ़ाइल पूर्वावलोकन स्क्रीन दिखती है। पहले पेपर का विवरण दिखता है, फिर प्रश्नों की गिनती और बैज वाली पूर्वावलोकन पंक्तियाँ। उँगली इम्पोर्ट पर टैप करती है और आगे के एक्शन वाली पूरा होने की रिपोर्ट दिखती है।</string>
+
+    <!-- लाइब्रेरी स्क्रीन पर दिखाए गए नमूना पेपर। -->
+    <string name="demo_import_preview_library_paper_name">सामान्य विज्ञान</string>
+    <string name="demo_import_preview_library_paper_name_two">इतिहास की बुनियादी बातें</string>
+
+    <!-- पूर्वावलोकन में दिखाया गया नमूना पेपर विवरण। -->
+    <string name="demo_import_preview_paper_name">नमूना बैंक</string>
+    <string name="demo_import_preview_description">आयातित अभ्यास समुच्चय</string>
+    <string name="demo_import_preview_category_name">विज्ञान</string>
+
+    <!-- पूर्वावलोकन पंक्तियों में दिखाए गए नमूना प्रश्न। -->
+    <string name="demo_import_preview_question_new">चित्र में पानी के एक अणु को दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+    <!-- The sample asset's own water-molecule options, in its own order. -->
+    <string name="demo_import_preview_option_new_a">1</string>
+    <string name="demo_import_preview_option_new_b">2</string>
+    <string name="demo_import_preview_option_new_c">3</string>
+    <string name="demo_import_preview_option_new_d">6</string>
+    <string name="demo_import_preview_question_duplicate">बल की SI इकाई क्या है, और इसका प्रतीक क्या है?</string>
+
+    <!-- पूर्वावलोकन की फ़्लैशकार्ड डुप्लिकेट पंक्ति का पीछा: उसका उत्तर। -->
+    <string name="demo_import_preview_flashcard_back">न्यूटन (N)</string>
+
+    <!-- डेमो में दिखाए गए इम्पोर्ट बटन का लेबल। असली बटन का लेबल Kotlin में
+         बनता है (ImportViewModel.importButton(), ImportViewModel.kt:412-418);
+         इस कटी हुई बड़ी बैंक के लिए वह “240 प्रश्न इम्पोर्ट करें” पढ़ता है,
+         इसलिए यह डेमो बहुवचन उसी रूप को मात्रा-चयन से दोहराता है: 240 पर
+         “other” रूप पुरानी स्ट्रिंग जैसा ही पढ़ता है। -->
+    <plurals name="demo_import_preview_button_label">
+        <item quantity="one">%1$d प्रश्न इम्पोर्ट करें</item>
+        <item quantity="other">%1$d प्रश्न इम्पोर्ट करें</item>
+    </plurals>
+    <string name="demo_import_preview_button_importing">इम्पोर्ट हो रहा है…</string>
+</resources>

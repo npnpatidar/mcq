@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: daily goal (reporting-only) (Batch 10). Per-demo strings live in
+   their own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_daily_goal.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_daily_goal_title">दैनिक लक्ष्य</string>
+
+    <!-- Plain-language copy for the daily goal: a reporting-only count shown on
+         आँकड़े and Library, with the target set in सेटिंग्स. The last sentence
+         names the cut in the demo's सेटिंग्स redraw: the scene draws the goal
+         rows of the अध्ययन section and stops there, because the शेड्यूलर
+         controls below the goal would push the scene past the height the stage
+         fits at a readable size. -->
+    <string name="demo_daily_goal_body">आँकड़े स्क्रीन (सारांश टैब) पर आप देख सकते हैं कि आज आपने अपने तय किए लक्ष्य के मुकाबले कितनी समीक्षा की, जैसे आज 20 / 25 समीक्षा। सेटिंग्स में चालू करने तक यह लक्ष्य बंद रहता है; चालू करने पर गिनती वाली पंक्ति दिखती है। लक्ष्य पूरा होने पर बार भर जाता है, और आप सेटिंग्स में कभी भी लक्ष्य बदल सकते हैं — +/− टैप करें या संख्या लिखें। यह सिर्फ़ एक रिपोर्ट है — लक्ष्य पार होने के बाद भी आप पढ़ाई जारी रख सकते हैं। ऐप में सारांश सूची आज वाले कार्ड के नीचे भी जारी रहती है। डेमो में दिखावट और टेस्ट बंद स्टैंड-इन के रूप में दिखते हैं (असली सेटिंग्स हर अनुभाग खुले हुए खुलती है), और सेटिंग्स स्क्रीन पर अध्ययन अनुभाग की सिर्फ़ लक्ष्य पंक्तियाँ दिखती हैं: लक्ष्य के नीचे शेड्यूलर के नियंत्रण नहीं खींचे गए।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_daily_goal_demo_description">लाइव डेमो: आँकड़े स्क्रीन के सारांश टैब पर आज की दैनिक लक्ष्य प्रगति दिखती है, समीक्षा की गिनती बढ़कर लक्ष्य तक पहुँचती है, सारांश सूची स्क्रॉल होकर आज वाला कार्ड दिखाती है, फिर सेटिंग्स खुलती है और दैनिक लक्ष्य बदला जाता है, उसके बाद आँकड़े स्क्रीन वापस दिखती है। दिखावट और टेस्ट बंद स्टैंड-इन के रूप में दिखते हैं; असली सेटिंग्स हर अनुभाग खुले हुए खुलती है। सेटिंग्स स्क्रीन पर अध्ययन अनुभाग की सिर्फ़ लक्ष्य पंक्तियाँ दिखती हैं: लक्ष्य के नीचे शेड्यूलर के नियंत्रण नहीं खींचे गए।</string>
+
+    <!-- Paper name used inside the demo scene to make the Statistics screen feel real. -->
+    <string name="demo_daily_goal_paper_name">सामान्य अध्ययन</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="demo_quick_capture_title">लाइब्रेरी से त्वरित कैप्चर</string>
+    <string name="demo_quick_capture_body">लाइब्रेरी छोड़े बिना अपने बैंक में कोई प्रश्न सहेजें। मेनू से त्वरित कैप्चर खोलें, सामने का हिस्सा जोड़ें, और चाहें तो पीछे का भी, फिर कार्ड सहेजें।</string>
+    <string name="demo_quick_capture_demo_description">एनिमेशन: लाइब्रेरी स्क्रीन अपने पेपरों और ऊपर वाले मेनू के साथ दिखती है। एक उंगली और विकल्प बटन टैप करती है, मेनू खोलती है, और त्वरित कैप्चर टैप करती है। बैंक में सहेजें डायलॉग खुलता है। उंगली सामने वाले फ़ील्ड पर टैप करके प्रश्न लिखती है, पीछे वाले फ़ील्ड पर टैप करके उत्तर लिखती है, टैग फ़ील्ड पर टैप करके एक टैग लिखती है, फिर कार्ड सहेजें टैप करती है। डायलॉग बंद होता है और लाइब्रेरी के ऊपर ऐप की स्नैकबार के रूप में “कार्ड आपके बैंक में सहेजा गया” पुष्टि दिखती है। आखिरी फ़्रेम में यही पुष्टि दिखती रहती है।</string>
+    <string name="demo_quick_capture_paper_name">जीव विज्ञान</string>
+    <string name="demo_quick_capture_paper_name_2">इतिहास</string>
+    <string name="demo_quick_capture_front_value">कोशिका का पावरहाउस क्या है?</string>
+    <string name="demo_quick_capture_back_value">सूत्रकणिका (माइटोकॉन्ड्रिया)</string>
+    <string name="demo_quick_capture_tag_value">कोशिका विज्ञान</string>
+</resources>

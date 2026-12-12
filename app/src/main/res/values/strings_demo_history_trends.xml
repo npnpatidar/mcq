@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: History resume/weakest/hardest/trends (Batch 10). Per-demo
+   strings live in their own file so future demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_history_trends_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_history_trends_title">History: resume, weak spots, and trends</string>
+
+    <!-- Plain-language copy: resume an attempt, weakest opens a scoped study,
+         hardest retests a mistakes pool (not the one exact question), and
+         trends show progress. -->
+    <string name="demo_history_trends_body">History keeps your progress in one place. Tap Resume on an unfinished test to carry on where you left off, tap an attempt to open it again, see trends over time, and spot your weakest categories and hardest questions. Tap a weakest category to study just that category, and tap a hardest question to retest a mistakes pool — not that one exact question. Tapping a weakest or hardest row works when its paper and category still exist. Each list continues in the app; the demo shows one row of each.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_history_trends_demo_description">Live demo: the main History screen shows an unfinished test, then trends, the weakest categories, the hardest questions and the attempts list. Resume is tapped and the test reopens, a trend is highlighted, the list scrolls to the weakest row and Study opens scoped to that category, the hardest row starts a mistakes retest, and an attempt row reopens its result. Each list continues in the app; the demo shows one row of each, and tapping a weakest or hardest row works when its paper and category still exist.</string>
+
+    <!-- Sample trend row. Its meta, attempts/best and delta lines are built
+         from the real History strings; only the trend's own title is demo copy. -->
+    <string name="demo_history_trends_trend_title">Sample Paper</string>
+
+    <!-- Sample weakest category row. The mastery line is the real
+         history_mastery_line; only the category and paper names are demo copy. -->
+    <string name="demo_history_trends_weakest_category">Algebra</string>
+    <string name="demo_history_trends_weakest_paper">Sample Paper</string>
+
+    <!-- Sample hardest question row. Its wrong/skipped line is the real
+         history_wrong_skipped_line. -->
+    <string name="demo_history_trends_hardest_question">Which gas is needed for photosynthesis?</string>
+
+    <!-- Sample attempt row (resume an attempt). Its family · type line and
+         correct count are the real History strings. -->
+    <string name="demo_history_trends_attempt_title">Sample Paper</string>
+
+    <!-- The scoped Study view shown after tapping the weakest row. -->
+    <string name="demo_history_trends_study_scope">Algebra</string>
+    <string name="demo_history_trends_study_paper">Sample Paper</string>
+    <string name="demo_history_trends_study_cue">Studying this category only, so you can focus on the weak spot.</string>
+
+    <!-- A sample question from the weakest category, on the scoped Study card. -->
+    <string name="demo_history_trends_study_card_question">Solve for x: 2x + 6 = 14</string>
+
+    <!-- One-line captions on the resumed-test and mistakes-retest destination cards. -->
+    <string name="demo_history_trends_resumed_line">Your test resumes exactly where you left off.</string>
+    <string name="demo_history_trends_mistakes_line">A fresh test drawn from your mistakes only.</string>
+</resources>

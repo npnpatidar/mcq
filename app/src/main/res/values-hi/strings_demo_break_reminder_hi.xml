@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: break reminder (Batch 3). Hindi copy, names and format
+   specifiers paired one-for-one with values/strings_demo_break_reminder.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_break_reminder_title">ब्रेक का सुझाव</string>
+
+    <!-- ब्रेक रिमाइंडर की सरल भाषा में व्याख्या। -->
+    <string name="demo_break_reminder_body">जब आप पढ़ाई करते हैं, तो मुख्य पढ़ाई स्क्रीन बताती रहती है कि आपने कितने कार्ड देख लिए हैं। आपने जितने कार्ड देखे हैं, हर 10 कार्ड पूरे होने पर वहीं एक ब्रेक का सुझाव दिखता है। बैठक और दोनों घड़ियाँ रोकने के लिए “थोड़ा ब्रेक लें” टैप करें, या चलते रहने के लिए “बंद करें” टैप करें। जब आप तैयार हों, तो वहीं से आगे बढ़ने के लिए “जारी रखें” टैप करें।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए। -->
+    <string name="demo_break_reminder_demo_description">सजीव डेमो: मुख्य पढ़ाई स्क्रीन पर, 10 कार्ड देखने के बाद स्टडी घड़ी के नीचे ब्रेक का सुझाव दिखता है, उँगली “थोड़ा ब्रेक लें” पर टैप करती है, और बैठक दोनों घड़ियाँ रुकने और “जारी रखें” बटन के साथ रुक जाती है।</string>
+
+    <!-- बैठक का पेपर शीर्षक, वहीं दिखाया गया जहाँ असली पढ़ाई हेडर दिखाता
+         है। हेडर में शीर्षक के नीचे स्कोप लेबल आता है, और पूरे पेपर की बैठक
+         में कोई नहीं, इसलिए दृश्य दूसरी पंक्ति नहीं बनाता। -->
+    <string name="demo_break_reminder_paper_title">भूगोल की बुनियादी बातें</string>
+
+    <!-- डेमो का अपना नमूना कार्ड। -->
+    <string name="demo_break_reminder_card_question">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+
+    <!-- डेमो कार्ड के नमूना विकल्प। -->
+    <string name="demo_break_reminder_option_a">शुक्र</string>
+    <string name="demo_break_reminder_option_b">मंगल</string>
+    <string name="demo_break_reminder_option_c">बृहस्पति</string>
+    <string name="demo_break_reminder_option_d">शनि</string>
+
+</resources>

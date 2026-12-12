@@ -1,0 +1,21 @@
+<resources>
+    <string name="demo_category_scope_title">Filter Browse by category</string>
+    <string name="demo_category_scope_body">Narrow Browse to one category. Open the category filter, pick a category, and the list updates right away to show only questions in that category.</string>
+    <string name="demo_category_scope_demo_description">Animation: on the main Browse screen, the category filter is opened, Chemistry is picked from the list, and the question list filters to show only the Chemistry questions. The last frame leaves Chemistry selected on the Browse screen.</string>
+    <string name="demo_category_scope_paper_title">Sample Bank — English + हिन्दी</string>
+    <string name="demo_category_scope_category_chemistry">Chemistry</string>
+    <string name="demo_category_scope_category_physics">Physics</string>
+    <string name="demo_category_scope_category_biology">Biology</string>
+    <string name="demo_category_scope_tag_important">Important</string>
+    <!-- The options of the full row, drawn with their text as the real card does. -->
+    <string name="demo_category_scope_opt_a">1</string>
+    <string name="demo_category_scope_opt_b">2</string>
+    <string name="demo_category_scope_opt_c">3</string>
+    <string name="demo_category_scope_opt_d">6</string>
+    <string name="demo_category_scope_q1">The spectrum runs from violet down to red. Which formula links the energy of a single photon to its frequency?</string>
+    <string name="demo_category_scope_q2">Which of these chemical equations are balanced?</string>
+    <string name="demo_category_scope_q3">Use the table to answer: which element has the atomic number 17?</string>
+    <string name="demo_category_scope_q4">Which part of the cell controls its activities and contains genetic material?</string>
+    <!-- Explanation of the full row (sample_paper.json: q-sci-2). -->
+    <string name="demo_category_scope_explanation">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
+</resources>

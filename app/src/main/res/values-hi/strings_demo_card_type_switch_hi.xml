@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: card type switch MCQ to Flashcard (confirm). Hindi copy,
+   names and format specifiers paired one-for-one with
+   values/strings_demo_card_type_switch.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_card_type_switch_title">सवाल को फ़्लैशकार्ड बनाएँ</string>
+
+    <!-- सरल भाषा में व्याख्या: ब्राउज़ से शुरू करें, सवाल खोलें, प्रकार बदलें,
+         और पुष्टि करें क्योंकि विकल्प हट जाएँगे; पीछे लिखा उत्तर बनता है। -->
+    <string name="demo_card_type_switch_body">अपनी ब्राउज़ सूची से कोई सवाल खोलें और संपादक में उसका प्रकार बदलें। अगर विकल्पों में कुछ लिखा है और आप बहुविकल्पीय सवाल को फ़्लैशकार्ड में बदलते हैं, तो ऐप पहले पूछता है क्योंकि वे हटा दिए जाएँगे। पीछे जो आप लिखेंगे वही कार्ड का उत्तर बनेगा।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। -->
+    <string name="demo_card_type_switch_demo_description">सजीव डेमो: किसी पेपर की ब्राउज़ सूची। एक बहुविकल्पीय सवाल संपादक में खोला जाता है, फ़्लैशकार्ड प्रकार टैप किया जाता है, विकल्प हटाने से पहले पुष्टि पूछी जाती है, बदलें टैप होता है, और सवाल फ़्लैशकार्ड बन जाता है: विकल्प चले जाते हैं और पीछे खाली होता है, जो उत्तर के लिए तैयार है, और सहेजें उस उत्तर का इंतज़ार करता है।</string>
+
+    <!-- डेमो में ब्राउज़ स्क्रीन पर दिखने वाला पेपर नाम। -->
+    <string name="demo_card_type_switch_paper_name">विज्ञान</string>
+
+    <!-- ब्राउज़ सूची और संपादक में दिखने वाला नमूना सवाल और विकल्प। -->
+    <string name="demo_card_type_switch_question">किस ग्रह को लाल ग्रह कहा जाता है?</string>
+    <string name="demo_card_type_switch_option_one">शुक्र</string>
+    <string name="demo_card_type_switch_option_two">मंगल</string>
+
+    <!-- ब्राउज़ सूची में दूसरा सवाल, ताकि सूची असली लगे। -->
+    <string name="demo_card_type_switch_other_question">सौरमंडल में कितने ग्रह हैं?</string>
+    <string name="demo_card_type_switch_other_option_one">सात</string>
+    <string name="demo_card_type_switch_other_option_two">आठ</string>
+
+    <!-- ब्राउज़ सूची में तीसरा सवाल, ताकि सूची असली लगे। -->
+    <string name="demo_card_type_switch_third_question">पौधे हवा से कौन-सी गैस लेते हैं?</string>
+    <string name="demo_card_type_switch_third_option_one">ऑक्सीजन</string>
+    <string name="demo_card_type_switch_third_option_two">कार्बन डाइऑक्साइड</string>
+</resources>

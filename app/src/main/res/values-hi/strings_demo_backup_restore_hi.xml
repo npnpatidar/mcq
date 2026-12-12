@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: backup & restore (Hindi). Paired one-for-one with
+   values/strings_demo_backup_restore.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_backup_restore_title">सुरक्षित बैकअप और रीस्टोर</string>
+
+    <!-- Plain-language copy for backup and restore. -->
+    <string name="demo_backup_restore_body">आप अपनी लाइब्रेरी और सेटिंग्स का पूरा बैकअप सेव कर सकते हैं, और बैकअप फ़ाइल के बिना ही उन्हें एक्सपोर्ट या शेयर भी कर सकते हैं। बैकअप और डेटा सेक्शन में सभी डेटा एक्सपोर्ट करें, सभी डेटा शेयर करें, बैकअप (zip), बैकअप शेयर करें, बैकअप बहाल करें और लॉग एक्सपोर्ट करें — साथ में स्टोरेज रिपोर्ट और PDF एक्सपोर्ट के स्विच हैं। रीस्टोर करने पर सब कुछ बदल जाता है, इसलिए आगे बढ़ने से पहले ऐप बैकअप में क्या है और आपकी मौजूदा लाइब्रेरी में क्या है, दोनों पढ़ता है, और पहले बैकअप लेने का मौका भी देता है। आपकी पुष्टि के बिना कुछ भी नहीं बदला जाता।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_backup_restore_demo_description">लाइव डेमो: सेटिंग्स स्क्रीन दिखाती है कि बैकअप और रीस्टोर कहाँ है, और बैकअप और डेटा सेक्शन पहले से खुला होकर बैकअप के हर विकल्प को दिखाता है। उंगली बैकअप बहाल करें तक स्क्रॉल करके उस पर टैप करती है; वह जो सिस्टम फ़ाइल पिकर पहले खोलता है, वह नहीं दिखाया जाता। पुष्टि संवाद पहले दिखाता है कि बैकअप पढ़ा जा रहा है, इसलिए सब बदल देना बंद रहता है; फिर बैकअप फ़ाइल, बैकअप में क्या है और आपकी मौजूदा लाइब्रेरी में क्या है, सेटिंग्स के बारे में एक नोट और पहले वर्तमान लाइब्रेरी का बैकअप लें बटन के साथ दिखते हैं। कोई बैकअप या रीस्टोर नहीं किया जाता।</string>
+
+    <!-- Sample backup file name shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>
+
+    <!-- Sample backup date shown in the confirmation dialog. -->
+    <string name="demo_backup_restore_sample_date" tools:ignore="TypographyDashes">2026-05-10 09:30</string>
+</resources>

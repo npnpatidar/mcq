@@ -1,0 +1,11 @@
+<resources>
+    <string name="demo_test_setup_title">टेस्ट सेट करें</string>
+    <string name="demo_test_setup_body">टेस्ट का प्रकार, कितने प्रश्न शामिल करने हैं, और समय-सीमा चुनें। फिर टेस्ट शुरू करने के लिए शुरू करें दबाएँ। सेटअप शीट पर रन का सार और वो शर्तें दिखती हैं जो लागू होंगी, जैसे तुरंत फीडबैक, प्रश्नों का क्रम और नेगेटिव मार्किंग।</string>
+    <string name="demo_test_setup_demo_description">सजीव डेमो: टेस्ट शुरू करने की शीट पर एक पेपर के साथ प्रकार, प्रश्नों की संख्या, समय और शर्तें दिखती हैं। उँगली बैलेंस्ड चुनती है, शीट के अपने प्रीसेट में से 50 प्रश्न चुनती है, फिर समय बदलती है। उसी शीट का अगला हिस्सा सार लाइन और पाँच शर्तें दिखाता है, और दबाएँ पर टैप करती है, जिससे टेस्ट स्क्रीन पर टेस्ट शुरू होता है। आखिरी फ़्रेम में सेटअप शीट शुरू करने के लिए तैयार रहती है।</string>
+    <string name="demo_test_setup_paper_name">सामान्य विज्ञान</string>
+    <!-- The first question of the run the Start action begins. -->
+    <string name="demo_test_setup_question">शरीर में रक्त प्रवाह के लिए कौन सा अंग पंप करता है?</string>
+    <string name="demo_test_setup_option_a">हृदय</string>
+    <string name="demo_test_setup_option_b">यकृत</string>
+    <string name="demo_test_setup_option_c">फेफड़े</string>
+</resources>

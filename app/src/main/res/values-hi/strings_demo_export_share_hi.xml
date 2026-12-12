@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: export/share selection. Hindi copy, names paired one-for-one
+   with values/strings_demo_export_share.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_export_share_title">चयनित प्रश्न एक्सपोर्ट करें</string>
+
+    <!-- चयन को एक्सपोर्ट या साझा करने की सरल भाषा में व्याख्या। -->
+    <string name="demo_export_share_body">ब्राउज़ स्क्रीन से चुनें पर टैप करें, जिन प्रश्नों को चाहिए उन्हें चुनें, फिर एक्सपोर्ट करें पर टैप करें। PDF, वेब पेज या JSON जैसा फ़ॉर्मैट चुनें, और फिर फ़ाइल को अपने डिवाइस पर सेव करें या किसी दूसरे ऐप से साझा करें। हर फ़ॉर्मैट के साथ एक छोटी जानकारी दिखती है, ताकि आपको पता रहे उसमें क्या शामिल है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा
+         जा सकता। -->
+    <string name="demo_export_share_demo_description">सजीव डेमो: ब्राउज़ स्क्रीन खुलती है, उँगली चुनें पर टैप करती है, दो प्रश्न चुनती है, एक्सपोर्ट करें पर टैप करती है, एक फ़ॉर्मैट चुनती है, और फ़ाइल में सेव करें व साझा करें के विकल्प दिखते हैं।</string>
+
+    <!-- डेमो में दिखाया गया नमूना संदर्भ। -->
+    <string name="demo_export_share_paper_name">Sample Bank — English + हिन्दी</string>
+    <string name="demo_export_share_question_one">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_export_share_question_two">बल की SI इकाई क्या है, और उसका प्रतीक क्या है?</string>
+
+    <!-- असली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है
+         (sample_paper.json: cat-science)। -->
+    <string name="demo_export_share_category">विज्ञान</string>
+
+    <!-- दोनों पंक्तियों के विकल्प-पंक्तियाँ, जो असली कार्ड की तरह अपने पाठ के
+         साथ दिखाई जाती हैं। पहली पंक्ति में तरल और ठोस के कथन सही हैं; दूसरी
+         पंक्ति में न्यूटन, जिसका प्रतीक N है, सही उत्तर है। -->
+    <string name="demo_export_share_opt_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_export_share_opt_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_export_share_opt_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_export_share_opt_d">तीनों अवस्थाएँ समान मात्रा में संपीड़ित हो सकती हैं।</string>
+    <string name="demo_export_share_opt_e">वाट, W।</string>
+    <string name="demo_export_share_opt_f">न्यूटन, N।</string>
+    <string name="demo_export_share_opt_g">पास्कल, Pa।</string>
+    <string name="demo_export_share_opt_h">जूल, J।</string>
+    <string name="demo_export_share_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
+</resources>

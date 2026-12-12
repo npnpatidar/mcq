@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: study bookmarks (scoped). Per-demo strings live in their
+   own file so future demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in
+   values-hi/strings_demo_study_bookmarks_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_study_bookmarks_title">Study your bookmarks</string>
+
+    <!-- Plain-language copy for studying bookmarked questions from the
+         Bookmarks screen. -->
+    <string name="demo_study_bookmarks_body">Want to practise the questions you saved? On the Bookmarks screen, tap the Study button at the top to open them in Study. The session stays inside one paper, so you review that paper\'s bookmarked questions.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_study_bookmarks_demo_description">Live demo: the main Bookmarks screen shows a paper scope and its bookmarked questions. The finger taps the Study button and Study opens on a bookmarked question from that paper.</string>
+
+    <!-- Paper name shown as the scope in the demo. -->
+    <string name="demo_study_bookmarks_paper_name">Sample Bank — English + हिन्दी</string>
+
+    <!-- The scene's own sample card, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1) so the demo stays recognisable. -->
+    <string name="demo_study_bookmarks_card_question">Which two statements about the states of matter are correct?</string>
+
+    <!-- Sample options for the bookmarked question, taken from the same
+         bundled sample paper question. -->
+    <string name="demo_study_bookmarks_option_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_study_bookmarks_option_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_study_bookmarks_option_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_study_bookmarks_option_d">All three states are compressible to the same degree.</string>
+
+    <!-- A second bookmarked question, so the list does not show one question
+         twice (from the same bundled sample paper, q-math-3). -->
+    <string name="demo_study_bookmarks_question_two">A car covers 240 km in 4 hours and then 150 km in 2 hours. What is its average speed for the whole journey?</string>
+</resources>

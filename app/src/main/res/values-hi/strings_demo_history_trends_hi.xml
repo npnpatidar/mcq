@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: History resume/weakest/hardest/trends (Batch 10). Per-demo
+   strings live in their own file so future demo cards can be added in parallel
+   without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_history_trends.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_history_trends_title">इतिहास: फिर से शुरू करें, कमज़ोर जगहें, और रुझान</string>
+
+    <!-- Plain-language copy: resume an attempt, weakest opens a scoped study,
+         hardest retests a mistakes pool (not the one exact question), and
+         trends show progress. -->
+    <string name="demo_history_trends_body">इतिहास आपकी प्रगति एक जगह रखता है। अधूरे टेस्ट पर फिर शुरू करें टैप करके आप वहीं से आगे बढ़ सकते हैं जहाँ छोड़ा था, किसी प्रयास पर टैप करके उसे फिर खोल सकते हैं, समय के साथ रुझान देख सकते हैं, और अपनी सबसे कमज़ोर श्रेणियाँ व सबसे कठिन प्रश्न पहचान सकते हैं। किसी सबसे कमज़ोर श्रेणी पर टैप करें ताकि सिर्फ उसी श्रेणी की पढ़ाई हो, और किसी सबसे कठिन प्रश्न पर टैप करें ताकि गलतियों के पूल से दोबारा अभ्यास हो — वही एक सवाल नहीं। किसी सबसे कमज़ोर या सबसे कठिन पंक्ति पर टैप तभी काम करता है जब उसका पेपर और श्रेणी अभी मौजूद हो। ऐप में हर सूची आगे भी जारी रहती है; डेमो में हर सूची की एक-एक पंक्ति दिखती है।</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_history_trends_demo_description">लाइव डेमो: मुख्य इतिहास स्क्रीन पर एक अधूरा टेस्ट, फिर रुझान, सबसे कमज़ोर श्रेणियाँ, सबसे कठिन प्रश्न और प्रयासों की सूची दिखती है। फिर शुरू करें टैप होता है और टेस्ट फिर खुलता है, एक रुझान हाइलाइट होता है, सूची सबसे कमज़ोर पंक्ति तक स्क्रॉल होकर पढ़ाई सिर्फ उसी श्रेणी के लिए खुलती है, सबसे कठिन पंक्ति गलतियों से दोबारा अभ्यास शुरू करती है, और प्रयास पंक्ति उसका नतीजा फिर खोलती है। ऐप में हर सूची आगे भी जारी रहती है; डेमो में हर सूची की एक-एक पंक्ति दिखती है, और किसी सबसे कमज़ोर या सबसे कठिन पंक्ति पर टैप तभी काम करता है जब उसका पेपर और श्रेणी अभी मौजूद हो।</string>
+
+    <!-- Sample trend row. Its meta, attempts/best and delta lines come from the
+         real History strings; only the trend's own title is demo copy. -->
+    <string name="demo_history_trends_trend_title">सैंपल पेपर</string>
+
+    <!-- Sample weakest category row. The mastery line is the real
+         history_mastery_line; only the category and paper names are demo copy. -->
+    <string name="demo_history_trends_weakest_category">बीजगणित</string>
+    <string name="demo_history_trends_weakest_paper">सैंपल पेपर</string>
+
+    <!-- Sample hardest question row. Its wrong/skipped line is the real
+         history_wrong_skipped_line. -->
+    <string name="demo_history_trends_hardest_question">प्रकाश-संश्लेषण के लिए कौन-सी गैस ज़रूरी है?</string>
+
+    <!-- Sample attempt row (resume an attempt). Its family · type line and its
+         correct count are the real History strings. -->
+    <string name="demo_history_trends_attempt_title">सैंपल पेपर</string>
+
+    <!-- The scoped Study view shown after tapping the weakest row. -->
+    <string name="demo_history_trends_study_scope">बीजगणित</string>
+    <string name="demo_history_trends_study_paper">सैंपल पेपर</string>
+    <string name="demo_history_trends_study_cue">सिर्फ इसी श्रेणी की पढ़ाई हो रही है, ताकि आप कमज़ोर जगह पर ध्यान दे सकें।</string>
+
+    <!-- A sample question from the weakest category, on the scoped Study card. -->
+    <string name="demo_history_trends_study_card_question">x का मान निकालें: 2x + 6 = 14</string>
+
+    <!-- One-line captions on the resumed-test and mistakes-retest destination cards. -->
+    <string name="demo_history_trends_resumed_line">आपका टेस्ट बिल्कुल वहीं से फिर शुरू होता है जहाँ आपने छोड़ा था।</string>
+    <string name="demo_history_trends_mistakes_line">सिर्फ़ आपकी गलतियों से बना एक नया टेस्ट।</string>
+</resources>

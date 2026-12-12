@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: tags and difficulty/marks in the question editor (Batch 8).
+   Per-demo strings live in their own file so future demo cards can be added in
+   parallel without touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_tags_difficulty_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_tags_difficulty_title">Add tags and set difficulty and marks</string>
+
+    <!-- Plain-language copy for tags, difficulty and marks. Says how to add a
+         tag as a chip, that the spelling you type is kept, that the same tag
+         is not kept twice, and that difficulty and marks are set in the same
+         form. The scene shows only this part of the form. -->
+    <string name="demo_tags_difficulty_body">When you edit a question, you can add tags one at a time. Type a tag and tap Add to turn it into a chip; your spelling is kept, and the same tag is not added twice. You can also set the question\'s difficulty and marks in the same form. This scene shows that part of the form, not the whole editor.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. Names the real flow (the tags area of the editor, a tag typed
+         and added as a chip, then the difficulty and marks changed). -->
+    <string name="demo_tags_difficulty_demo_description">Live demo: in the question editor, a tag is typed and added as a chip, then the difficulty is picked from its menu and the marks are typed.</string>
+
+    <!-- The tag draft typed into the Add tag field before it is added. -->
+    <string name="demo_tags_difficulty_tag_draft">Algebra</string>
+
+    <!-- The tag shown on the chip after it is added. The editor keeps the
+         spelling the learner typed and folds only for the duplicate rule, so
+         the chip carries the same word as the draft. -->
+    <string name="demo_tags_difficulty_tag_added">Algebra</string>
+</resources>

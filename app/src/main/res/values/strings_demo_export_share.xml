@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: export/share selection. Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_export_share_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_export_share_title">Export selected questions</string>
+
+    <!-- Plain-language copy for exporting or sharing a selection. -->
+    <string name="demo_export_share_body">From the Browse screen, tap Select, pick the questions you want, then tap Export. Choose a format like PDF, web page, or JSON, and then save the file to your device or share it with another app. Each format shows a short note so you know what it includes.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_export_share_demo_description">Live demo: the Browse screen opens, the finger taps Select, picks two questions, taps Export, chooses a format, and the Save to file and Share options are shown.</string>
+
+    <!-- Sample context shown in the scene. -->
+    <string name="demo_export_share_paper_name">Sample Bank — English + हिन्दी</string>
+    <string name="demo_export_share_question_one">Which two statements about the states of matter are correct?</string>
+    <string name="demo_export_share_question_two">What is the SI unit of force, and what is its symbol?</string>
+
+    <!-- The category the real question card draws at its top
+         (sample_paper.json: cat-science). -->
+    <string name="demo_export_share_category">Science</string>
+
+    <!-- The option lines of the two rows, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements of the
+         first row; the newton, whose symbol is N, is the correct answer of the
+         second. -->
+    <string name="demo_export_share_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_export_share_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_export_share_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_export_share_opt_d">All three states are compressible to the same degree.</string>
+    <string name="demo_export_share_opt_e">The watt, W.</string>
+    <string name="demo_export_share_opt_f">The newton, N.</string>
+    <string name="demo_export_share_opt_g">The pascal, Pa.</string>
+    <string name="demo_export_share_opt_h">The joule, J.</string>
+    <!-- Explanation of the first row (sample_paper.json: q-sci-1). -->
+    <string name="demo_export_share_explanation">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
+</resources>

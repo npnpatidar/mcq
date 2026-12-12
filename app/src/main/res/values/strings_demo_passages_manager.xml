@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: passages manager. Per-demo strings live in their own file
+   so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_passages_manager_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. Matches the Passages screen title. -->
+    <string name="demo_passages_manager_title">Passages</string>
+
+    <!-- Plain-language copy for the passages manager: what a passage is and
+         how to open the manager, inspect questions, and add a new passage. -->
+    <string name="demo_passages_manager_body">A passage keeps related questions together. Open Passages from the menu to see them in one place. Expand a passage to see its questions, or tap + to add a new one.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not read. -->
+    <string name="demo_passages_manager_demo_description">Live demo: on the Library screen the menu opens and Passages is tapped. The Passages screen shows a passage. Show questions is tapped to reveal its member questions, then the add button is tapped to open a new passage.</string>
+
+    <!-- The sample passage (passage-1) and its member questions shown in the scene. -->
+    <string name="demo_passages_manager_passage_title">The Water Cycle</string>
+    <string name="demo_passages_manager_passage_preview">Water moves from the sea to the sky and back again as rain.</string>
+    <string name="demo_passages_manager_member_one">According to the passage, what keeps the water cycle running?</string>
+    <string name="demo_passages_manager_member_two">Using the passage\'s table, which two steps of the cycle take place up in the sky?</string>
+
+    <!-- Sample papers shown on the Library screen in the demo. The card's meta
+         line is the real summary (question plural, minutes, negative
+         marking), so these cards carry no meta stand-in of their own. -->
+    <string name="demo_passages_manager_library_paper_title">Science</string>
+    <string name="demo_passages_manager_library_paper_title_two">History</string>
+
+    <!-- New-passage editor fields shown in the demo. -->
+    <string name="demo_passages_manager_editor_category">Science</string>
+</resources>

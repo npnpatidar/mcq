@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: result review through the real filter chips. Per-demo strings
+   live in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_result_review_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_result_review_title">Review your test answers</string>
+
+    <!-- Plain-language copy: the result screen carries the review filter chips,
+         and the Wrong chip is the way into the answers. -->
+    <string name="demo_result_review_body">After a test, the result screen shows your score, the next step and what the result means. To check your answers, use the review filter chips: tap Wrong to see only the wrong answers, with the options you picked and the explanation.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_result_review_demo_description">Live demo: the result screen shows the score, the next step, what the result means, and the review filter chips in one scrolling list. A finger taps the Wrong chip, the list scrolls to the first wrong answer, and it shows its options, verdict markers and explanation.</string>
+
+    <!-- Sample paper name shown in the scene's header card. -->
+    <string name="demo_result_review_paper_name">General science mock</string>
+
+    <!-- Sample wrong question and its four options (option C is correct). -->
+    <string name="demo_result_review_q2">In how many ways can five people be seated in a row if two of them insist on sitting together?</string>
+    <string name="demo_result_review_q2_opt_a">120</string>
+    <string name="demo_result_review_q2_opt_b">24</string>
+    <string name="demo_result_review_q2_opt_c">48</string>
+    <string name="demo_result_review_q2_opt_d">240</string>
+    <string name="demo_result_review_q2_explanation">Treat the pair as one unit: 4! × 2! = 24 × 2 = 48 ways.</string>
+</resources>

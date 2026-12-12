@@ -1,0 +1,20 @@
+<resources>
+    <string name="demo_category_scope_title">श्रेणी के हिसाब से ब्राउज़ फ़िल्टर करें</string>
+    <string name="demo_category_scope_body">ब्राउज़ को एक श्रेणी तक सीमित करें। श्रेणी फ़िल्टर खोलें, कोई श्रेणी चुनें, और सूची तुरंत बदलकर सिर्फ़ उसी श्रेणी के सवाल दिखाती है।</string>
+    <string name="demo_category_scope_demo_description">एनिमेशन: मुख्य ब्राउज़ स्क्रीन पर श्रेणी फ़िल्टर खोला जाता है, सूची में से रसायन विज्ञान चुना जाता है, और सवालों की सूची फ़िल्टर होकर सिर्फ़ रसायन विज्ञान के सवाल दिखाती है। आखिरी फ़्रेम में ब्राउज़ स्क्रीन पर रसायन विज्ञान चुना हुआ रहता है।</string>
+    <string name="demo_category_scope_paper_title">Sample Bank — English + हिन्दी</string>
+    <string name="demo_category_scope_category_chemistry">रसायन विज्ञान</string>
+    <string name="demo_category_scope_category_physics">भौतिकी</string>
+    <string name="demo_category_scope_category_biology">जीव विज्ञान</string>
+    <string name="demo_category_scope_tag_important">महत्वपूर्ण</string>
+    <!-- पूरी पंक्ति के विकल्प, अस्ली कार्ड की तरह अपने पाठ के साथ। -->
+    <string name="demo_category_scope_opt_a">1</string>
+    <string name="demo_category_scope_opt_b">2</string>
+    <string name="demo_category_scope_opt_c">3</string>
+    <string name="demo_category_scope_opt_d">6</string>
+    <string name="demo_category_scope_q1">स्पेक्ट्रम बैंगनी से लाल की ओर जाता है। कौन-सा सूत्र एक फ़ोटॉन की ऊर्जा को उसकी आवृत्ति से जोड़ता है?</string>
+    <string name="demo_category_scope_q2">इनमें से कौन-से रासायनिक समीकरण संतुलित हैं?</string>
+    <string name="demo_category_scope_q3">तालिका का उपयोग करके बताइए: किस तत्व का परमाणु क्रमांक 17 है?</string>
+    <string name="demo_category_scope_q4">कोशिका का कौन-सा भाग उसकी क्रियाओं को नियंत्रित करता है और आनुवंशिक पदार्थ रखता है?</string>
+    <string name="demo_category_scope_explanation">पानी के एक अणु में एक ऑक्सीजन परमाणु और दो हाइड्रोजन परमाणु होते हैं — कुल तीन परमाणु।</string>
+</resources>

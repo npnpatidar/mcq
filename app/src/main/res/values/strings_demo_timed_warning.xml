@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: timed warning (Batch 11). Per-demo strings live in their own
+   file so future demo cards can be added in parallel without touching shared
+   what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_timed_warning_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_timed_warning_title">Time warnings in tests</string>
+
+    <!-- Plain-language copy for timed-test warnings: both real thresholds. -->
+    <string name="demo_timed_warning_body">During a timed test, you get a warning at 5 minutes left and again at 1 minute left, before the test submits on its own.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_timed_warning_demo_description">Live demo: on the main timed test screen an option is selected, the timer counts down past 5 minutes left, a five-minute warning appears with a Dismiss button, and the finger dismisses it. The timer counts on, turns red at 1 minute left, a one-minute warning appears, and the finger dismisses that too while the test carries on. The parked frame leaves the one-minute warning on screen, so a stage that is not running still shows the feature.</string>
+
+    <!-- The scene's own sample paper name, shown in the top bar like a real
+         timed test. -->
+    <string name="demo_timed_warning_paper_title">Science mock test</string>
+
+    <!-- The scene's own sample question, a stand-in for the question on screen
+         during a timed test. -->
+    <string name="demo_timed_warning_question">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Sample answer options for the demo question. -->
+    <string name="demo_timed_warning_option_a">2 atoms</string>
+    <string name="demo_timed_warning_option_b">3 atoms</string>
+    <string name="demo_timed_warning_option_c">4 atoms</string>
+</resources>

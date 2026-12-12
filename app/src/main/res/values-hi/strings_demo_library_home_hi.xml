@@ -1,0 +1,21 @@
+<resources>
+    <string name="demo_library_home_title">आपकी लाइब्रेरी होम</string>
+    <string name="demo_library_home_body">आपके पेपर लाइब्रेरी स्क्रीन पर रहते हैं। एक पेपर कार्ड पर प्रश्नों की गिनती और समय-सीमा दिखती है, साथ में पढ़ाई, टेस्ट और ब्राउज़। नया पेपर जोड़ने के लिए + पर टैप करें, और प्रश्न इम्पोर्ट करने के लिए मेन्यू का इस्तेमाल करें। यही मेन्यू इतिहास, सत्र, आँकड़े, बुकमार्क, टैग, खोज, अनुच्छेद, सेटिंग्स और AI स्कीमाएँ खोलता है, और फिर हर पेपर की सूची दिखाता है।</string>
+    <string name="demo_library_home_demo_description">एनिमेशन: लाइब्रेरी होम पर दैनिक लक्ष्य गेज, एक सुरक्षित टेस्ट, और असली गिनती व एक्शन वाला एक पेपर कार्ड दिखता है। एक उंगली पेपर पर पढ़ाई टैप करती है और उस पेपर की पढ़ाई स्क्रीन खुलती है, ब्राउज़ टैप करती है और ब्राउज़ स्क्रीन खुलती है, + बटन टैप करती है और नया पेपर डायलॉग खुलता है, फिर मेन्यू खोलकर इम्पोर्ट टैप करती है, जिससे सिस्टम फ़ाइल पिकर खुलता है (दिखाया नहीं जाता)। मेन्यू ड्रॉअर हर गंतव्य को असली क्रम में दिखाता है और उसके बाद पेपर सूची के लिए एक पंक्ति। आखिरी फ़्रेम में लाइब्रेरी होम रहता है और पढ़ाई एक्शन हाइलाइट रहता है।</string>
+    <string name="demo_library_home_paper_name">सामान्य विज्ञान</string>
+    <!-- The canonical demo paper's description, the line its real card shows. -->
+    <string name="demo_library_home_paper_description">स्कूल के पाठ्यक्रम के भौतिकी, रसायन और जीव विज्ञान के प्रश्न।</string>
+    <!-- The study screen the card\'s Study action opens. -->
+    <string name="demo_library_home_study_question">किस ग्रह का वर्ष सबसे छोटा है?</string>
+    <string name="demo_library_home_study_option_a">बुध</string>
+    <string name="demo_library_home_study_option_b">शुक्र</string>
+    <string name="demo_library_home_study_option_c">मंगल</string>
+    <!-- The browse screen the card\'s Browse action opens. -->
+    <string name="demo_library_home_browse_category">भौतिकी</string>
+    <string name="demo_library_home_browse_question">कौन सा बल ग्रह को कक्षण में रखता है?</string>
+    <string name="demo_library_home_browse_option_a">गुरुत्वाकर्षण</string>
+    <string name="demo_library_home_browse_option_b">घर्षण</string>
+    <string name="demo_library_home_browse_option_c">चुंबकत्व</string>
+    <!-- The drawer\'s Import action opens the system file picker, which no
+         scene draws, so no import form strings live here any more. -->
+</resources>

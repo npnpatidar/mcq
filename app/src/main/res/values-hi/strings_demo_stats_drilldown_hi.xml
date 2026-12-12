@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: Stats scope, tabs and card drill-down. Per-demo strings live
+   in their own file so future demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values/strings_demo_stats_drilldown.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- what's-new कार्ड पर दिखने वाला फ़ीचर शीर्षक। -->
+    <string name="demo_stats_drilldown_title">आँकड़ों में गहराई से देखें</string>
+
+    <!-- सरल भाषा में विवरण: प्रगति स्क्रीन से शुरू करें, दायरा चुनें, टैब बदलें,
+         श्रेणी पंक्ति पर टैप करें और विवरण देखें। -->
+    <string name="demo_stats_drilldown_body">आँकड़े स्क्रीन Overview टैब पर खुलती है, जहाँ साफ़-साफ़ का एक सच और आज की संख्याएँ दिखती हैं। एक पेपर चुनें, प्रगति या याद-दर टैब पर जाएँ, फिर किसी श्रेणी की पंक्ति पर टैप करके उसके पीछे वाला कार्ड खोलें। विवरण में उस कार्ड की स्मृति और दोहराई का इतिहास दिखता है, और हर हिस्सा तभी दिखता है जब दिखाने के लिए डेटा हो। याद-दर में श्रेणी कार्ड रुझान और अंशांकन कार्डों के नीचे है, इसलिए डेमो उसे स्क्रॉल करके दिखाता है। हर टैब में इस मंच से ज़्यादा कार्ड होते हैं।</string>
+
+    <!-- डेमो क्या दिखाता है, स्क्रीन रीडर के लिए: ऐनिमेशन खुद नहीं पढ़ा जाता। -->
+    <string name="demo_stats_drilldown_demo_description">सजीव डेमो: आँकड़े स्क्रीन Overview टैब पर खुलती है, टैब पंक्ति बग़ल में स्क्रॉल होकर प्रगति टैब दिखाती है और वह चुना जाता है, एक पेपर चुना जाता है, याद-दर टैब में पहले उसके रुझान और अंशांकन कार्ड दिखते हैं, सूची श्रेणी पंक्तियों तक नीचे स्क्रॉल होती है, एक कमज़ोर श्रेणी पंक्ति पर टैप किया जाता है, और उस कार्ड का विवरण दिखता है।</string>
+
+    <!-- दृश्य में दायरा चिप पर दिखने वाला पेपर नाम। -->
+    <string name="demo_stats_drilldown_paper_name">विज्ञान \u2014 कक्षा 6</string>
+
+    <!-- याद-दर झलक में मज़बूत श्रेणी की पंक्ति। -->
+    <string name="demo_stats_drilldown_category_strong">सजीव जगत</string>
+
+    <!-- याद-दर झलक में कमज़ोर श्रेणी की पंक्ति, जिस पर उंगली टैप करती है। -->
+    <string name="demo_stats_drilldown_category_weak">पदार्थ और सामग्री</string>
+
+    <!-- याद-दर झलक में एक और श्रेणी की पंक्ति। -->
+    <string name="demo_stats_drilldown_category_mid">पृथ्वी और अंतरिक्ष</string>
+
+    <!-- कार्ड विवरण शीट में दिखने वाला नमूना प्रश्न। -->
+    <string name="demo_stats_drilldown_card_question">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+
+    <!-- शीट में दिखती एक इतिहास पंक्ति के नीचे का विवरण। -->
+    <string name="demo_stats_drilldown_one_review_shown">एक समीक्षा दिखती है — ऐप में शीट सभी दिखाती है।</string>
+
+    <!-- Again KPI का अंतर, असली Progress टैब के signed points की तरह
+         ("%1$s pts")। उस संक्षेप के लिए कोई असली resource नहीं है — स्थानीय
+         points resource (stats_honest_headline_points) हिन्दी में वही
+         "%1$s अंक" देता है — इसलिए डेमो अपना format रखता है और parity test
+         उसे असली स्रोतों से पिन करता है। "+2" डालने पर "+2 अंक" दिखता है। -->
+    <string name="demo_stats_drilldown_again_delta">%1$s अंक</string>
+</resources>

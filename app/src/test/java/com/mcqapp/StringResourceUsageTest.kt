@@ -81,6 +81,9 @@ class StringResourceUsageTest {
     private fun isRenderedViaLocal(before: String, src: String, offset: Int): Boolean {
         if (renderingSinkCalls.any { before.endsWith("$it(") }) return true
         if (renderingAssignments.any { before.endsWith(it) }) return true
+        // Direct measurement: the resource itself is an argument bound to a
+        // parameter the enclosing helper forwards into TextMeasurer.measure.
+        if (measuredAt(src, offset)) return true
 
         val hoisted = Regex("""\bval\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*$""")
             .find(before)?.groupValues?.get(1) ?: return false
@@ -103,6 +106,10 @@ class StringResourceUsageTest {
                 val prior = src.substring(0, at).trimEnd()
                 if (renderingAssignments.any { prior.endsWith(it) }) return true
                 if (enclosingCall(src, at)?.first in renderingSinkCalls) return true
+                // Measurement consumption: bound to a parameter the enclosing
+                // helper forwards into TextMeasurer.measure (see below). The
+                // function's name alone never counts.
+                if (measuredAt(src, at)) return true
 
                 // The local may be returned from a helper that is itself called
                 // inside a sink (e.g. exportTitle() -> exportSelection(...)).
@@ -136,6 +143,88 @@ class StringResourceUsageTest {
         Regex("""\b${Regex.escape(function)}\s*\(""").findAll(src).any { call ->
             enclosingCall(src, call.range.first)?.first in renderingSinkCalls
         }
+
+    /** Parameter names of [function] declared in [src], in declaration order. */
+    private fun functionParamNames(function: String, src: String): List<String> {
+        val decl = Regex("""\bfun\s+${Regex.escape(function)}\s*(?:<[^>]*>)?\s*\(""")
+            .find(src) ?: return emptyList()
+        return callArguments(src, decl.range.last).mapNotNull { arg ->
+            Regex("""([A-Za-z_][A-Za-z0-9_]*)\s*:""").find(arg)?.groupValues?.get(1)
+        }
+    }
+
+    /**
+     * Parameters of [function] that reach a text-measurer call in its body:
+     * an argument of a `measurer.measure(...)` receiver call (bounded by the
+     * next `fun` declaration). A parameter merely named like a measuring
+     * helper, or one the helper discards, is not included — the body must
+     * actually forward it into the measure call, as a local
+     * `measureText(text, ...) = textMeasurer.measure(AnnotatedString(text), ...)`
+     * helper does. Only the helper's own body is searched, never later functions.
+     */
+    private fun paramsForwardedToTextMeasurer(function: String?, src: String): Set<String> {
+        if (function == null) return emptySet()
+        val decl = Regex("""\bfun\s+${Regex.escape(function)}\s*(?:<[^>]*>)?\s*\(""")
+            .find(src) ?: return emptySet()
+        val params = functionParamNames(function, src)
+        if (params.isEmpty()) return emptySet()
+        val nextFun = Regex("""\bfun\s+[A-Za-z_][A-Za-z0-9_]*\s*(?:<[^>]*>)?\s*\(""")
+            .findAll(src, decl.range.last + 1).firstOrNull()?.range?.first ?: src.length
+        val forwarded = mutableSetOf<String>()
+        for (call in Regex("""[A-Za-z_][A-Za-z0-9_.]*\.\s*measure\s*\(""")
+            .findAll(src, decl.range.last + 1)) {
+            if (call.range.first >= nextFun) break
+            // The receiver must read as a text measurer (`textMeasurer.measure(`),
+            // not any unrelated `.measure(` on another receiver.
+            val receiver = call.value.substringBeforeLast('.')
+            if (!receiver.contains("measur", ignoreCase = true)) continue
+            for (arg in callArguments(src, call.range.last)) {
+                forwarded += params.filter { param ->
+                    Regex("""\b${Regex.escape(param)}\b""").containsMatchIn(arg)
+                }
+            }
+        }
+        return forwarded
+    }
+
+    /**
+     * The parameter a use at [useAt] binds to inside the call opening at
+     * [openParen] to [function]: the `name =` starting its argument when
+     * named, otherwise the parameter at the argument's top-level position.
+     */
+    private fun boundParamName(src: String, useAt: Int, openParen: Int, function: String): String? {
+        var depth = 0
+        var commas = 0
+        var segmentStart = openParen + 1
+        for (i in openParen + 1 until useAt) {
+            when (src[i]) {
+                '(', '{', '[' -> depth++
+                ')', '}', ']' -> depth--
+                ',' -> if (depth == 0) {
+                    commas++
+                    segmentStart = i + 1
+                }
+            }
+        }
+        val prefix = src.substring(segmentStart, useAt).trim()
+        Regex("""^([A-Za-z_][A-Za-z0-9_]*)\s*=$""").find(prefix)
+            ?.let { return it.groupValues[1] }
+        return functionParamNames(function, src).getOrNull(commas)
+    }
+
+    /**
+     * True when the use at [useAt] is bound to a parameter its enclosing
+     * function forwards into `TextMeasurer.measure` — genuine measurement
+     * consumption (the string is measured to lay out the screen, as the
+     * What's New stage-height calculation does), recognised only through
+     * that proven forwarding, never through the callee's name alone.
+     */
+    private fun measuredAt(src: String, useAt: Int): Boolean {
+        val enclosing = enclosingCall(src, useAt) ?: return false
+        val name = enclosing.first ?: return false
+        val param = boundParamName(src, useAt, enclosing.second, name) ?: return false
+        return param in paramsForwardedToTextMeasurer(name, src)
+    }
 
     /**
      * `segmentLabels = listOf(stringResource(...), ...)` is a chart legend: the
@@ -406,6 +495,57 @@ AndroidView(modifier = Modifier.semantics { contentDescription = editorLabel })"
 val answer = 42"""
         val offset = src.indexOf("stringResource(R.string.saved")
         assertFalse("a hoisted resource never consumed must still be reported", checkRendered(src, offset))
+    }
+
+    /**
+     * A hoisted badge string measured through a text measurer: consumed by a
+     * local helper forwarding it into `TextMeasurer.measure`. That is a
+     * genuine runtime use, so it must not be reported — but only because the
+     * helper demonstrably forwards its parameter there.
+     */
+    @Test
+    fun aHoistedStringMeasuredThroughTheTextMeasurerIsConsumed() {
+        val src = """val badgeText = stringResource(R.string.whats_new_badge)
+fun measureText(text: String, style: TextStyle, maxWidthPx: Int) =
+    textMeasurer.measure(AnnotatedString(text), style, constraints = Constraints(0, maxWidthPx, 0, Int.MAX_VALUE))
+val badgeResult = measureText(badgeText, badgeStyle, pageContentWidthPx)"""
+        val offset = src.indexOf("stringResource(R.string.whats_new_badge")
+        assertTrue("a string measured by the text measurer is consumed", checkRendered(src, offset))
+    }
+
+    /** The same consumption inline, as a loop measurement passing its string straight to the helper does. */
+    @Test
+    fun aStringMeasuredDirectlyThroughTheTextMeasurerHelperIsConsumed() {
+        val src = """fun measureText(text: String, style: TextStyle, maxWidthPx: Int) =
+    textMeasurer.measure(AnnotatedString(text), style, constraints = Constraints(0, maxWidthPx, 0, Int.MAX_VALUE))
+val titleHeight = measureText(stringResource(R.string.whats_new_title), titleStyle, pageContentWidthPx)"""
+        val offset = src.indexOf("stringResource(R.string.whats_new_title")
+        assertTrue("a string measured inline is consumed", checkRendered(src, offset))
+    }
+
+    /**
+     * The sink is the proven forwarding, not the name: a `measureText`
+     * helper that never reaches `TextMeasurer.measure` discards its
+     * argument, so a string handed to it must still be reported.
+     */
+    @Test
+    fun aStringPassedToANonMeasuringMeasureTextIsStillReported() {
+        val src = """val badgeText = stringResource(R.string.whats_new_badge)
+fun measureText(text: String): Int = text.length
+val badgeResult = measureText(badgeText)"""
+        val offset = src.indexOf("stringResource(R.string.whats_new_badge")
+        assertFalse("a string passed to a discarding measureText must still be reported", checkRendered(src, offset))
+    }
+
+    /** Only the forwarded parameter counts: a string bound to a discarded parameter is still reported. */
+    @Test
+    fun aStringBoundToADiscardedParameterOfAMeasuringFunctionIsStillReported() {
+        val src = """val badgeText = stringResource(R.string.whats_new_badge)
+fun measureText(label: String, text: String) =
+    textMeasurer.measure(AnnotatedString(text), style, constraints = Constraints(0, maxWidthPx, 0, Int.MAX_VALUE))
+val badgeResult = measureText(badgeText, "fixed")"""
+        val offset = src.indexOf("stringResource(R.string.whats_new_badge")
+        assertFalse("a string bound to the discarded label parameter must still be reported", checkRendered(src, offset))
     }
 
     @Test

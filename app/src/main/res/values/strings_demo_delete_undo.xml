@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: per-row delete with Undo (Batch 4). Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_delete_undo_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_delete_undo_title">Delete a question with Undo</string>
+
+    <!-- Plain-language copy: starts on the Browse list; delete is never one
+         tap, confirm comes first, then the row is removed and a snackbar offers
+         Undo. -->
+    <string name="demo_delete_undo_body">On the Browse list, deleting a question is never one tap. Tap the delete icon on a question row, then confirm. The question is removed, and a message at the bottom gives you an Undo button to bring it back.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_delete_undo_demo_description">Live demo: the Browse screen showing a list of questions. The delete icon on a question row is tapped, a confirmation asks to delete the question, Delete is tapped, the question disappears and a message at the bottom appears with an Undo button, and then Undo is tapped to bring the question back.</string>
+
+    <!-- Small paper title shown in the demo header, to look like Browse. -->
+    <string name="demo_delete_undo_paper_title">Science</string>
+
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+         (sample_paper.json) so the demo stays recognisable. -->
+    <string name="demo_delete_undo_card_question">Which two statements about the states of matter are correct?</string>
+    <string name="demo_delete_undo_card_question_two">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- The category the real question card draws at its top
+         (sample_paper.json: cat-science). -->
+    <string name="demo_delete_undo_category">Science</string>
+
+    <!-- Short explanation line shown under the first question row, for a genuine
+         Browse look. -->
+    <string name="demo_delete_undo_explanation">A gas spreads to fill its container; a solid keeps its shape.</string>
+
+    <!-- The second row's own explanation: the real card shows each question's
+         own back, never one shared line. -->
+    <string name="demo_delete_undo_explanation_two">Water has three atoms in each molecule, so the answer is three.</string>
+
+    <!-- The option lines of the first row, drawn with their text as the real
+         card draws them. A liquid and a solid are the correct statements. -->
+    <string name="demo_delete_undo_opt_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_delete_undo_opt_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_delete_undo_opt_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_delete_undo_opt_d">All three states are compressible to the same degree.</string>
+</resources>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: browse search and collapsible filters. Per-demo strings
+   live in their own file so demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_browse_search_hi.xml.
+-->
+<resources>
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_browse_search_title">Search and filters</string>
+
+    <!-- Plain-language copy for Browse search and the collapsible filter row:
+         what the search does, that filters can be tucked away, and that clearing
+         the search brings the full list back. -->
+    <string name="demo_browse_search_body">Looking for one question in a long list? In Browse, type a word in the search box to narrow the list to the questions that match it. Tap the arrow beside the search to show or hide the filters, and tap the cross to clear your search and see the full list again.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_browse_search_demo_description">Live demo: on the Browse screen, the full question list is shown, the filters are opened, the word water is typed in the search box, the list narrows to one matching question, then the search is cleared to show the full list again.</string>
+
+    <!-- The scene's own sample cards, taken from the bundled sample paper
+         (sample_paper.json: q-sci-1, q-sci-2) so the demo stays recognisable.
+         The water question is the one the search narrows to. -->
+    <string name="demo_browse_search_card_other">Which two statements about the states of matter are correct?</string>
+    <string name="demo_browse_search_card_match">The diagram shows one molecule of water. How many atoms does it contain?</string>
+
+    <!-- Options for the q-sci-1 sample row (states of matter). -->
+    <string name="demo_browse_search_q1_a">A gas has a fixed volume but no fixed shape.</string>
+    <string name="demo_browse_search_q1_b">A liquid keeps its volume but takes the shape of its container.</string>
+    <string name="demo_browse_search_q1_c">A solid has both a fixed shape and a fixed volume.</string>
+    <string name="demo_browse_search_q1_d">All three states are compressible to the same degree.</string>
+
+    <!-- The category title the real Browse card draws at the top of a row,
+         read from the paper's own category (sample_paper.json: cat-science). -->
+    <string name="demo_browse_search_category_science">Science</string>
+
+    <!-- Tags of the two sample rows, shown on the tag strip (sample_paper.json:
+         q-sci-1: states-of-matter, multi-correct; q-sci-2: atoms, image-question). -->
+    <string name="demo_browse_search_tag_states_of_matter">states-of-matter</string>
+    <string name="demo_browse_search_tag_multi_correct">multi-correct</string>
+    <string name="demo_browse_search_tag_atoms">atoms</string>
+    <string name="demo_browse_search_tag_image_question">image-question</string>
+
+    <!-- Options for the q-sci-2 sample row (water molecule). -->
+    <string name="demo_browse_search_q2_a">1</string>
+    <string name="demo_browse_search_q2_b">2</string>
+    <string name="demo_browse_search_q2_c">3</string>
+    <string name="demo_browse_search_q2_d">6</string>
+    <!-- Paper title the real Browse top bar shows (browse_title is only its fallback). -->
+    <string name="demo_browse_search_paper_title">Sample Bank — English + हिन्दी</string>
+
+    <!-- Explanations of the two sample rows (sample_paper.json: q-sci-1, q-sci-2), drawn by the real card under a lightbulb. -->
+    <string name="demo_browse_search_explanation_q1">Liquids and solids both have definite volume, and only solids have a definite shape.</string>
+    <string name="demo_browse_search_explanation_q2">One water molecule has one oxygen atom and two hydrogen atoms — three atoms in total.</string>
+</resources>

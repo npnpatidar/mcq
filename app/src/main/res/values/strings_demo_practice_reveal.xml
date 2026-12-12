@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: practice-mode reveal with explanation. Per-demo strings live
+   in their own file so demo cards can be added in parallel without touching
+   shared what's-new chrome or other demos.
+   Every name is paired one-for-one in values-hi/strings_demo_practice_reveal_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_practice_reveal_title">See the answer in practice</string>
+
+    <!-- Plain-language copy for practice-mode instant feedback: answers are
+         shown instantly, with no Show answer tap. -->
+    <string name="demo_practice_reveal_body">In practice mode, answers are shown instantly: the correct option is marked and you can read the explanation as soon as you pick — there is no Show answer button to tap.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_practice_reveal_demo_description">Animation: the Test practice screen shows a question under its answers-shown-instantly banner. The top bar carries the paper title, the time remaining, Save &amp; exit and the flag and bookmark toggles. The correct option is already marked and the explanation is already visible. The finger picks an option, which fills its radio button, then points at the explanation. The pinned bottom rows show Previous, the answered count and the Next button, with Submit test alone in the second row and no Show answer button. The last frame leaves the picked option, its tick and the explanation visible.</string>
+
+    <!-- The paper title shown in the demo top bar. -->
+    <string name="demo_practice_reveal_paper_title">General Science</string>
+
+    <!-- The scene's own sample question. -->
+    <string name="demo_practice_reveal_question">A car covers 240 km in 4 hours, then 150 km in 2 hours. What is its average speed?</string>
+
+    <!-- Sample options for the question. Option B is the correct one. -->
+    <string name="demo_practice_reveal_option_a">60 km/h</string>
+    <string name="demo_practice_reveal_option_b">65 km/h</string>
+    <string name="demo_practice_reveal_option_c">70 km/h</string>
+    <string name="demo_practice_reveal_option_d">75 km/h</string>
+
+    <!-- Sample explanation shown instantly in practice. -->
+    <string name="demo_practice_reveal_explanation">Average speed is total distance over total time: 390 \u00f7 6 = 65 km/h. The mean of the two leg speeds would be wrong, because the legs took different times.</string>
+</resources>

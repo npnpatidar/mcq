@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: bulk move/copy with disclosure (Batch 4). Hindi copy, names
+   and format specifiers paired one-for-one with
+   values/strings_demo_bulk_move_copy.xml.
+-->
+<resources>
+    <!-- सुविधा का शीर्षक। -->
+    <string name="demo_bulk_move_copy_title">सवालों को एक साथ मूव या कॉपी करें</string>
+
+    <!-- बल्क मूव/कॉपी की सरल भाषा में व्याख्या। ब्राउज़ से शुरू होकर चुनना,
+         मूव खोलना, मूव/कॉपी चुनना, गंतव्य पेपर और श्रेणी चुनना, और दूसरे पेपर
+         में ले जाते समय चेतावनी क्या बताती है — यह सब बताता है। -->
+    <string name="demo_bulk_move_copy_body">ब्राउज़ में, चुनें दबाएँ, फिर जिन सवालों को ले जाना है उन्हें चुनें। मूव डायलॉग खोलने के लिए मूव दबाएँ। आप मूव और कॉपी के बीच बदल सकते हैं, फिर गंतव्य पेपर और उसके अंदर की श्रेणी चुनें। अगर आप सवाल दूसरे पेपर में ले जाते हैं, तो ऐप पहले चेतावनी देता है: हर कार्ड का शेड्यूल और समीक्षा इतिहास उसके साथ जाता है। अगर उस सवाल के लिए गंतव्य पेपर में पहले से कार्ड है, तो गंतव्य कार्ड का अपना इतिहास रखा जाता है और उस सवाल का स्रोत इतिहास वहीं छूट जाता है।</string>
+
+    <!-- डेमो में क्या दिखता है, स्क्रीन रीडर के लिए: एनिमेशन खुद नहीं पढ़ा जा
+         सकता। असली प्रवाह (ब्राउज़ सूची, चुनें, सवाल चुनना, मूव, मूव/कॉपी दिखाना,
+         अलग गंतव्य पेपर चुनना, चेतावनी, श्रेणी चुनना, पुष्टि) और चेतावनी बताता है। -->
+    <string name="demo_bulk_move_copy_demo_description">सजीव डेमो: ब्राउज़ सूची खुलती है, चुनें दबाया जाता है, दो सवाल चुने जाते हैं, मूव खोला जाता है, कॉपी और मूव दिखाए जाते हैं, अलग गंतव्य पेपर चुना जाता है, दूसरे पेपर की चेतावनी दिखती है, एक गंतव्य श्रेणी चुनी जाती है, और मूव होने की पुष्टि दिखती है।</string>
+
+    <!-- डेमो ब्राउज़ शीर्ष पट्टी में दिखाया गया पेपर शीर्षक (स्रोत पेपर)। -->
+    <string name="demo_bulk_move_copy_source_paper">Sample Bank — English + हिन्दी</string>
+
+    <!-- चयन सूची में दिखाए गए नमूना सवाल (बंडल किए गए नमूना पेपर के असली
+         q-sci-1 और q-sci-2)। -->
+    <string name="demo_bulk_move_copy_question_one">पदार्थ की अवस्थाओं के बारे में कौन-से दो कथन सही हैं?</string>
+    <string name="demo_bulk_move_copy_question_two">चित्र में पानी का एक अणु दिखाया गया है। इसमें कितने परमाणु हैं?</string>
+
+    <!-- असली प्रश्न कार्ड अपने शीर्ष पर जो श्रेणी शीर्षक दिखाता है
+         (sample_paper.json: cat-science)। -->
+    <string name="demo_bulk_move_copy_category">विज्ञान</string>
+
+    <!-- दोनों पंक्तियों के विकल्प-पंक्तियाँ, जो असली कार्ड की तरह अपने पाठ के
+         साथ दिखाई जाती हैं। पहली पंक्ति में तरल और ठोस के कथन सही हैं; पानी
+         के एक अणु में तीन परमाणु होते हैं। -->
+    <string name="demo_bulk_move_copy_q1_a">गैस का आयतन निश्चित होता है लेकिन आकृति नहीं।</string>
+    <string name="demo_bulk_move_copy_q1_b">तरल अपना आयतन रखता है और बत्ते के आकृति ले लेता है।</string>
+    <string name="demo_bulk_move_copy_q1_c">ठोस का आकृति और आयतन दोनों निश्चित होते हैं।</string>
+    <string name="demo_bulk_move_copy_q1_d">तीनों अवस्थाएँ समान मात्रा में संपीड़ित हो सकती हैं।</string>
+    <string name="demo_bulk_move_copy_q2_a">1</string>
+    <string name="demo_bulk_move_copy_q2_b">2</string>
+    <string name="demo_bulk_move_copy_q2_c">3</string>
+    <string name="demo_bulk_move_copy_q2_d">6</string>
+
+    <!-- मूव डायलॉग में दिखाया गया नमूना गंतव्य पेपर (दूसरा पेपर, ताकि चेतावनी
+         दिखे)। -->
+    <string name="demo_bulk_move_copy_other_paper">अभ्यास पेपर B</string>
+
+    <!-- मूव डायलॉग में दिखाए गए नमूना गंतव्य श्रेणी नाम। -->
+    <string name="demo_bulk_move_copy_destination_algebra">बीजगणित (12)</string>
+    <string name="demo_bulk_move_copy_destination_geometry">ज्यामिति (8)</string>
+    <string name="demo_bulk_move_copy_explanation">द्रव और ठोस दोनों का आयतन निश्चित होता है, और केवल ठोस की आकृति निश्चित होती है।</string>
+</resources>

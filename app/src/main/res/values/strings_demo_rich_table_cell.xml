@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   What's new demo: rich table cells (formula, image, structure). Per-demo
+   strings live in their own file so demo cards can be added in parallel without
+   touching shared what's-new chrome or other demos. Every name is paired
+   one-for-one in values-hi/strings_demo_rich_table_cell_hi.xml.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Feature title shown on the what's-new card. -->
+    <string name="demo_rich_table_cell_title">Formulas and structures in table cells</string>
+
+    <!-- Plain-language copy for inserting a formula, image or structure into a
+         table cell while editing. The scene shows the cell editor and its
+         structure dialog, not the full near-screen dialog chrome. -->
+    <string name="demo_rich_table_cell_body">Insert a formula, image, or structure into a table cell while editing. The cell menu opens the structure dialog, and the token only lands in the cell after you tap Insert.</string>
+
+    <!-- What the demo shows, for screen readers: the animation itself is not
+         read. -->
+    <string name="demo_rich_table_cell_demo_description">Live demo: a table cell is opened for editing. The cell menu opens the structure dialog, Insert is tapped, and the cell then keeps its text and shows the structure token.</string>
+
+    <!-- First row of the small table: two cell chips, the same as every other
+         cell (a real table block draws no header row). -->
+    <string name="demo_rich_table_cell_col_name">Name</string>
+    <string name="demo_rich_table_cell_col_structure">Structure</string>
+
+    <!-- Second row, first cell: the compound the table is about. -->
+    <string name="demo_rich_table_cell_water">Water</string>
+
+    <!-- Second row, second cell: the cell's own contents before the token
+         lands — distinct from its neighbour, so the insert visibly adds the
+         token to text that is already there. -->
+    <string name="demo_rich_table_cell_cell_text">H₂O</string>
+
+    <!-- The question the table belongs to. -->
+    <string name="demo_rich_table_cell_question_text">Complete the table for the compound.</string>
+
+    <!-- The category shown on the cell editor's category field. Owned by this
+         demo: the rich_blocks card has its own copy, and a scene reads only
+         the strings its own file declares (WhatsNewDemoParityTest). -->
+    <string name="demo_rich_table_cell_category">Science</string>
+</resources>

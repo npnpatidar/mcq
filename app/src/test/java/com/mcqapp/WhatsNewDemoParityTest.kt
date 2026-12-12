@@ -611,31 +611,30 @@ class WhatsNewDemoParityTest {
     }
 
     /**
-     * The version label is a contract, not decoration: a released feature
-     * carries the literal version that shipped it, and an unreleased demo
-     * carries the current build. `hidden_cards` shipped 0.0.82 — the release
-     * notes and the string file's own comment both say so, and the
-     * instrumented test pins the same label on the page — so a card that
-     * silently moves to `BuildConfig.VERSION_NAME`, or the other way round,
-     * fails here.
+     * The version label is a contract, not decoration: every card labels
+     * itself with the current build's version, so the label always matches
+     * the running app. The owner opened the first demo of 0.0.87 and found
+     * 0.0.82 on `hidden_cards` — the one card that carried a literal shipped
+     * version — so no card may carry a quoted literal again, and
+     * `hidden_cards` is pinned with the rest.
      */
     @Test
-    fun onlyTheReleasedDemoCarriesALiteralVersionLabel() {
+    fun everyCardLabelsItselfWithTheCurrentBuildVersion() {
         val cards = registryCards()
         assertEquals(
-            "exactly one card carries a literal version label",
-            listOf("hidden_cards"),
+            "no card carries a literal version label",
+            emptyList<String>(),
             cards.filter { it.versionLabel.startsWith("\"") }.map { it.id }
         )
         assertEquals(
-            "the released card carries the version that shipped it",
-            "\"0.0.82\"",
-            cards.first { it.id == "hidden_cards" }.versionLabel
+            "every card labels itself with the current build",
+            cards.size,
+            cards.count { it.versionLabel == "BuildConfig.VERSION_NAME" }
         )
         assertEquals(
-            "every other card labels itself with the current build",
-            cards.size - 1,
-            cards.count { it.versionLabel == "BuildConfig.VERSION_NAME" }
+            "hidden_cards labels itself with the current build like every other card",
+            "BuildConfig.VERSION_NAME",
+            cards.first { it.id == "hidden_cards" }.versionLabel
         )
     }
 

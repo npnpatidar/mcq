@@ -113,9 +113,9 @@ class WhatsNewUiTest {
         // composed while the page is on top.
         compose.onNodeWithTag("whats_new_title")
             .assertTextEquals(app.getString(R.string.whats_new_title))
-        // Hidden-cards demo is pinned to its shipped release version, not the current build.
+        // Every card, hidden_cards included, labels itself with the current build version.
         compose.onNodeWithTag(hiddenCardsVersionTag)
-            .assertTextEquals(app.getString(R.string.version, "0.0.82"))
+            .assertTextEquals(app.getString(R.string.version, BuildConfig.VERSION_NAME))
         // The first demo of the first section is already on the first
         // vertical pager page: no scrolling brings it into view.
         compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_title))

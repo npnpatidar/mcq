@@ -484,10 +484,44 @@ class WhatsNewDemoParityTest {
     @Test
     fun theScreenUsesVerticalSectionsAndHorizontalDemos() {
         val screen = source("WhatsNewScreen.kt")
-        assertTrue("screen must render sections vertically", screen.contains("LazyColumn"))
-        assertTrue("screen must page demos horizontally within a section", screen.contains("HorizontalPager"))
+        // Sections are vertical pager pages, one section per page, snapped:
+        // a vertical swipe settles on a whole section and never rests half
+        // on two of them. The old continuous vertical list — and the
+        // measured section height it needed — must be gone.
+        assertTrue("screen must page sections vertically", screen.contains("VerticalPager("))
+        assertFalse("screen must not scroll sections continuously", screen.contains("LazyColumn"))
+        assertFalse(
+            "screen must not measure section height for a scrolling list",
+            screen.contains("sectionHeight") || screen.contains("BoxWithConstraints")
+        )
+        assertTrue(
+            "the vertical pager state must count sections",
+            screen.contains("rememberPagerState(pageCount = { sections.size })")
+        )
+        val verticalPagerAt = screen.indexOf("VerticalPager(")
+        val sectionCallAt = screen.indexOf("DemoCategorySection(", verticalPagerAt)
+        assertTrue(
+            "the vertical pager must render a section per page",
+            verticalPagerAt >= 0 && sectionCallAt > verticalPagerAt
+        )
+        val horizontalPagerAt = screen.indexOf("HorizontalPager(", sectionCallAt)
+        val verticalPagerBlock = screen.substring(
+            verticalPagerAt,
+            if (horizontalPagerAt >= 0) horizontalPagerAt else screen.length
+        )
+        assertTrue(
+            "each vertical pager page must be the section for that page",
+            verticalPagerBlock.contains("sections[page]")
+        )
+        assertTrue(
+            "each section must fill its vertical pager page",
+            // After the section call, not merely anywhere in the block: the
+            // pager's own Modifier.fillMaxSize() must not satisfy this.
+            verticalPagerBlock.substringAfter("DemoCategorySection(")
+                .contains("Modifier.fillMaxSize()")
+        )
+        assertTrue("screen must page demos horizontally within a section", screen.contains("HorizontalPager("))
         assertTrue("screen must group by demoSections()", screen.contains("demoSections()"))
-        assertTrue("screen must size sections to the viewport height", screen.contains("height(sectionHeight)"))
         // The stage is the weighted child of the pager page (pager height
         // minus the section header and the title strip); no fixed stage
         // height and no body strip remain on the page, and the description

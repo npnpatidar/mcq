@@ -4,19 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -81,14 +77,16 @@ internal fun whatsNewDescriptionCloseTag(cardId: String): String = "whats_new_de
  * file + one per-demo string pair + one registry entry) without editing this
  * screen or other demos.
  *
- * Layout: vertical scroll between feature sections, horizontal paging between
- * demos inside a section. Each section fills the viewport height, and inside
- * it the demo stage takes all the height left in the pager page after the
+ * Layout: vertical snap paging between feature sections, horizontal paging
+ * between demos inside a section. One section is one vertical pager page and
+ * fills that page, so a vertical swipe settles on a whole section — the page
+ * never rests half on one section and half on the next. Inside a section the
+ * demo stage takes all the height left in the horizontal pager page after the
  * section header and the card's one-row strip (badge pill, version and
  * single-line title side by side): the stage is the weighted child of the
- * pager page, at the page's full width, measured exactly with no scaling —
- * so the stage fills the whole screen below the title and reads like a
- * genuine app screen rather than a small preview strip.
+ * horizontal pager page, at the page's full width, measured exactly with no
+ * scaling — so the stage fills the whole screen below the title and reads
+ * like a genuine app screen rather than a small preview strip.
  *
  * The card's written description ([DemoCardDef.bodyRes]) is not on the page:
  * tapping the demo title opens it in a popup dialog. The title is a button
@@ -106,6 +104,7 @@ internal fun whatsNewDescriptionCloseTag(cardId: String): String = "whats_new_de
 @Composable
 internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = Modifier) {
     val sections = demoSections()
+    val sectionPagerState = rememberPagerState(pageCount = { sections.size })
     Scaffold(
         modifier = modifier.testTag(WHATS_NEW_PAGE_TAG),
         topBar = {
@@ -130,30 +129,24 @@ internal fun WhatsNewScreen(navController: NavController, modifier: Modifier = M
             )
         }
     ) { padding ->
-        BoxWithConstraints(
+        // One feature section per vertical pager page: the pager fills the
+        // area below the top bar (the Scaffold padding, applied once), each
+        // page fills the pager, and the snap fling settles on a whole page,
+        // so the page never rests half on two sections. Inside a section the
+        // horizontal pager page gives its remaining height to the weighted
+        // stage (see DemoPage), so no stage height is measured or plumbed
+        // here either: pager height minus the section header and the title
+        // strip is the stage, at the pager page's full width.
+        VerticalPager(
+            state = sectionPagerState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-        ) {
-            val sectionHeight = maxHeight
-            // Each section is one viewport tall, and inside a section the
-            // pager page gives its remaining height to the weighted stage
-            // (see DemoPage), so no stage height is measured or plumbed here:
-            // pager height minus the section header and the title strip is
-            // the stage, at the pager page's full width.
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 12.dp)
-            ) {
-                items(sections, key = { it.category.name }) { section ->
-                    DemoCategorySection(
-                        section = section,
-                        modifier = Modifier
-                            .fillParentMaxWidth()
-                            .height(sectionHeight)
-                    )
-                }
-            }
+        ) { page ->
+            DemoCategorySection(
+                section = sections[page],
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -301,8 +294,9 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
         // The stage is the weighted child: it takes all the pager page's
         // height the strip above leaves, at the page's full width, measured
         // exactly through FixedSizeDemo. The pager height is bounded (the
-        // section is one viewport tall and gives the pager the remaining
-        // height by weight), so the stage's height is finite on every card.
+        // section is one vertical pager page tall and gives the horizontal
+        // pager the remaining height by weight), so the stage's height is
+        // finite on every card.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -367,16 +361,18 @@ private fun DemoPage(card: DemoCardDef, modifier: Modifier = Modifier) {
  *
  * ## The stage contract — one rule for all 52 scenes
  *
- * 1. **The stage fills the pager page.** The height is the pager height
- *    minus the section header and the card's one-row strip (badge pill,
- *    version and single-line title): in `DemoPage` the stage is the weighted
- *    child, so it gets exactly that remainder, and the width is the pager
- *    page's `fillMaxWidth`. No scene contributes to either, and no stage
- *    height is measured or plumbed through the page: the description text
- *    is not on the page at all — it is in the dialog that tapping the title
- *    opens — so no card's body can take height from the stage. The weighted
- *    height is always bounded because the pager height is: the section is
- *    one viewport tall and the pager is its weighted child.
+ * 1. **The stage fills the pager page.** The height is the horizontal pager
+ *    height minus the section header and the card's one-row strip (badge
+ *    pill, version and single-line title): in `DemoPage` the stage is the
+ *    weighted child, so it gets exactly that remainder, and the width is the
+ *    pager page's `fillMaxWidth`. No scene contributes to either, and no
+ *    stage height is measured or plumbed through the page: the description
+ *    text is not on the page at all — it is in the dialog that tapping the
+ *    title opens — so no card's body can take height from the stage. The
+ *    weighted height is always bounded because the pager height is: the
+ *    section is one vertical pager page tall (one section per page, snapped,
+ *    never resting half on the next section) and the horizontal pager is its
+ *    weighted child.
  * 2. **Content taller than the stage scrolls inside the scene, opt-in per
  *    region.** A scene wraps exactly the region that scrolls on the real
  *    screen in the kit's scroll viewport (`Modifier.viewport(scroll)` in

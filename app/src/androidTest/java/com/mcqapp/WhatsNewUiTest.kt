@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,8 +36,10 @@ import org.junit.runner.RunWith
  * depends on a frame, a step or a timing. What is pinned is the wiring (the
  * row opens the page), the copy (title, version), the accessibility seam —
  * the stage exposes the written description, because the animation itself
- * cannot be read — the stage filling the pager page, and the demo body text
- * living only in the dialog that tapping the demo title opens.
+ * cannot be read — the stage filling the pager page, sections paging
+ * vertically whole (one section per page, never resting half on the next),
+ * and the demo body text living only in the dialog that tapping the demo
+ * title opens.
  */
 @RunWith(AndroidJUnit4::class)
 class WhatsNewUiTest {
@@ -97,6 +100,10 @@ class WhatsNewUiTest {
     // its registry id.
     private val studyCheckStageTag = "whats_new_demo_stage_study_check"
 
+    // The first card of the next section (Browse, after Study): the stage a
+    // vertical page turn lands on.
+    private val browseSearchStageTag = "whats_new_demo_stage_browse_search"
+
     @Test
     fun theSettingsRowOpensTheWhatsNewPage() {
         openSettings()
@@ -109,8 +116,9 @@ class WhatsNewUiTest {
         // Hidden-cards demo is pinned to its shipped release version, not the current build.
         compose.onNodeWithTag(hiddenCardsVersionTag)
             .assertTextEquals(app.getString(R.string.version, "0.0.82"))
+        // The first demo of the first section is already on the first
+        // vertical pager page: no scrolling brings it into view.
         compose.onNodeWithText(app.getString(R.string.demo_hidden_cards_title))
-            .performScrollTo()
             .assertIsDisplayed()
         // The body text is not on the page: it lives in the title-tap dialog.
         assertTrue(
@@ -164,7 +172,7 @@ class WhatsNewUiTest {
     fun theDemoStageIsPresentAndSpeaksItsWrittenDescription() {
         openSettings()
         openWhatsNew()
-        compose.onNodeWithTag(hiddenCardsStageTag).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(hiddenCardsStageTag).assertIsDisplayed()
         // What TalkBack reads instead of the animation. The stage clears its
         // scene's semantics, so this description is the only way in.
         compose.onNodeWithContentDescription(app.getString(R.string.demo_hidden_cards_demo_description))
@@ -221,6 +229,57 @@ class WhatsNewUiTest {
             "every demo stage must have the same height",
             firstSize.height,
             secondSize.height
+        )
+    }
+
+    /**
+     * Sections page vertically, whole: one swipe up from the Study section
+     * lands on the Browse section as a full page — its first demo's stage is
+     * displayed at the same size, and the Study stage is gone rather than
+     * resting half-visible beside it.
+     *
+     * Regression: sections used to sit in a continuous vertical list, so a
+     * swipe could leave the page resting with half of one section's demo showing
+     * and half of the next. The stage's own scrolling region cannot consume
+     * this swipe: at the size the stage now fills, the hidden-cards card
+     * content fits its viewport, so the upward drag is unconsumed there and
+     * the vertical pager turns the page.
+     */
+    @Test
+    fun aVerticalSwipePagesToTheNextSectionWhole() {
+        openSettings()
+        openWhatsNew()
+        compose.waitForIdle()
+        waitForTag(hiddenCardsStageTag)
+        compose.waitForIdle()
+        compose.onNodeWithTag(hiddenCardsStageTag).assertIsDisplayed()
+        compose.waitForIdle()
+        // Re-fetch after the waits: a settled stage, not one still being
+        // laid out after the page arrived.
+        val firstSize = compose.onNodeWithTag(hiddenCardsStageTag).fetchSemanticsNode().size
+
+        // Page up to the next section: Browse, whose first demo is
+        // browse_search.
+        compose.onNodeWithTag(hiddenCardsStageTag).performTouchInput { swipeUp() }
+        waitForTag(browseSearchStageTag)
+        compose.waitForIdle()
+        compose.onNodeWithTag(browseSearchStageTag).assertIsDisplayed()
+        compose.waitForIdle()
+        val secondSize = compose.onNodeWithTag(browseSearchStageTag).fetchSemanticsNode().size
+
+        assertEquals(
+            "the next section's stage must be a whole page at the same width",
+            firstSize.width,
+            secondSize.width
+        )
+        assertEquals(
+            "the next section's stage must be a whole page at the same height",
+            firstSize.height,
+            secondSize.height
+        )
+        assertTrue(
+            "the first section must not rest half-visible after the page turn",
+            compose.onAllNodesWithTag(hiddenCardsStageTag).fetchSemanticsNodes().isEmpty()
         )
     }
 

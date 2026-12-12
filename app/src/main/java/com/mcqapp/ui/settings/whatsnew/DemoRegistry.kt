@@ -80,11 +80,14 @@ internal data class DemoCardDef(
  *
  * ## Scene height rule
  *
- * Every demo plays in the stage that fills the pager page: the stage height
- * is the pager height minus the section header and the card's one-row strip
- * (badge pill, version and single-line title side by side) — the weighted
- * child in `DemoPage` — and the stage width is the pager page's full width,
- * so the stage fills the whole screen below the title. No stage height is
+ * Every demo plays in the stage that fills the pager page: sections are
+ * vertical pager pages (one section per page, snapped — the page never
+ * rests half on two sections) and demos are horizontal pager pages inside
+ * their section, so the stage height is the horizontal pager height minus
+ * the section header and the card's one-row strip (badge pill, version and
+ * single-line title side by side) — the weighted child in `DemoPage` — and
+ * the stage width is the pager page's full width, so the stage fills the
+ * whole screen below the title. No stage height is
  * measured or plumbed, and the card body is not on the page: tapping the
  * demo title opens a popup dialog with that card's [DemoCardDef.bodyRes]
  * description, so no card's texts can take height from the stage. The

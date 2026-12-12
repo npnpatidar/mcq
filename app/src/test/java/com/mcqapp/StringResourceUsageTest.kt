@@ -158,9 +158,9 @@ class StringResourceUsageTest {
      * an argument of a `measurer.measure(...)` receiver call (bounded by the
      * next `fun` declaration). A parameter merely named like a measuring
      * helper, or one the helper discards, is not included — the body must
-     * actually forward it into the measure call, as WhatsNewScreen's local
+     * actually forward it into the measure call, as a local
      * `measureText(text, ...) = textMeasurer.measure(AnnotatedString(text), ...)`
-     * does. Only the helper's own body is searched, never later functions.
+     * helper does. Only the helper's own body is searched, never later functions.
      */
     private fun paramsForwardedToTextMeasurer(function: String?, src: String): Set<String> {
         if (function == null) return emptySet()
@@ -498,10 +498,10 @@ val answer = 42"""
     }
 
     /**
-     * The What's New stage-height measurement: a hoisted badge string is
-     * consumed by a local helper forwarding it into `TextMeasurer.measure`.
-     * That is a genuine runtime use, so it must not be reported — but only
-     * because the helper demonstrably forwards its parameter there.
+     * A hoisted badge string measured through a text measurer: consumed by a
+     * local helper forwarding it into `TextMeasurer.measure`. That is a
+     * genuine runtime use, so it must not be reported — but only because the
+     * helper demonstrably forwards its parameter there.
      */
     @Test
     fun aHoistedStringMeasuredThroughTheTextMeasurerIsConsumed() {
@@ -513,7 +513,7 @@ val badgeResult = measureText(badgeText, badgeStyle, pageContentWidthPx)"""
         assertTrue("a string measured by the text measurer is consumed", checkRendered(src, offset))
     }
 
-    /** The same consumption inline, as the loop measurements in WhatsNewScreen pass theirs. */
+    /** The same consumption inline, as a loop measurement passing its string straight to the helper does. */
     @Test
     fun aStringMeasuredDirectlyThroughTheTextMeasurerHelperIsConsumed() {
         val src = """fun measureText(text: String, style: TextStyle, maxWidthPx: Int) =

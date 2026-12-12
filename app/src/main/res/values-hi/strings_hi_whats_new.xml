@@ -13,6 +13,8 @@
     <!-- पेज का शीर्षक और संस्करण के बगल में “नया” का चिह्न। -->
     <string name="whats_new_title">नया क्या है</string>
     <string name="whats_new_badge">नया</string>
+    <!-- किसी डेमो कार्ड के शीर्षक का बोला गया लेबल: शीर्षक पर टैप करने से उस डेमो के विवरण वाला पॉप-अप खुलता है। -->
+    <string name="whats_new_show_description">विवरण दिखाएँ</string>
     <!-- नया क्या है पेज पर श्रेणी शीर्षक। -->
     <string name="whats_new_category_study">अध्ययन</string>
     <string name="whats_new_category_browse">ब्राउज़</string>

@@ -80,21 +80,17 @@ internal data class DemoCardDef(
  *
  * ## Scene height rule
  *
- * Every demo plays in the one fixed stage: a single height computed once per
- * screen in `WhatsNewScreen` — the viewport height minus the section chrome,
- * the tallest card's compact one-row strip (badge pill, version and
- * single-line title side by side), the fixed `BODY_STRIP_HEIGHT` body strip
- * (about two visible body lines) and DemoPage's two remaining 10 dp gaps,
- * clamped to 280–1400 dp — plumbed to every card at the pager page's full
- * width, so the stage fills the screen. The card body sits in its
- * fixed-height scroll strip below the stage and scrolls there for longer
- * texts, so no card's texts can squeeze it: the stage is never squeezed.
- * Fixed-height children cannot squeeze, so below about a 440 dp viewport —
- * where the 280 dp floor binds — strip, stage and body strip together
- * overflow the pager and clip at its bottom; that floor case is accepted
- * rather than reintroducing per-card variance in the stage height. The
- * scene is measured exactly at that size and drawn at the app's own text
- * size — never scaled to fit, so no step, phase or locale can change a
+ * Every demo plays in the stage that fills the pager page: the stage height
+ * is the pager height minus the section header and the card's one-row strip
+ * (badge pill, version and single-line title side by side) — the weighted
+ * child in `DemoPage` — and the stage width is the pager page's full width,
+ * so the stage fills the whole screen below the title. No stage height is
+ * measured or plumbed, and the card body is not on the page: tapping the
+ * demo title opens a popup dialog with that card's [DemoCardDef.bodyRes]
+ * description, so no card's texts can take height from the stage. The
+ * stage's TalkBack description stays [DemoCardDef.demoDescriptionRes]. The
+ * scene is measured exactly at the stage size and drawn at the app's own
+ * text size — never scaled to fit, so no step, phase or locale can change a
  * demo's width. See `FixedSizeDemo`'s KDoc (`WhatsNewScreen.kt`) for the
  * rule and `WhatsNewDemoParityTest` for the guard. Content taller than the
  * stage scrolls inside the scene instead of clipping or shrinking: the
@@ -102,7 +98,7 @@ internal data class DemoCardDef(
  * `DemoScroll` viewport (`Modifier.viewport(scroll)`, driven by
  * `scrollToTarget` before the finger re-reads its target) and keeps the
  * chrome outside that region fixed. A real dialog's own list cap stays a
- * legitimate sub-viewport bound inside the fixed stage. Content
+ * legitimate sub-viewport bound inside the stage. Content
  * that does not fit must scroll in its real region or be trimmed with
  * the trim documented in the scene; undocumented overflow clips
  * visibly (audit-forcing).

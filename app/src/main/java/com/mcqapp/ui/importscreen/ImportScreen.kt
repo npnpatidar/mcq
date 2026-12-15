@@ -42,6 +42,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,13 +137,17 @@ fun ImportScreen(
     // Parse-time diagnostics: rows the reader skipped, not fatal.
     val parseWarnings = remember(state.parseWarnings) { state.parseWarnings }
     val report = state.importReport
+    // Captured here, in the main composition: inside the AlertDialog below,
+    // LocalLifecycleOwner is the Activity (dialog composition root), which
+    // stays RESUMED during a Nav exit and would never drop the second tap.
+    val navOwner = LocalLifecycleOwner.current
     state.error?.let { error ->
         AlertDialog(
             onDismissRequest = { },
             title = { Text(stringResource(R.string.cannot_open_file)) },
             text = { Text(error) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(onClick = dropUnlessResumed(navOwner) {
                     viewModel.dismissError()
                     navController.popBackStack()
                 }) { Text(stringResource(R.string.go_back)) }
@@ -269,7 +275,7 @@ fun ImportScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.import_questions)) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = dropUnlessResumed { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }

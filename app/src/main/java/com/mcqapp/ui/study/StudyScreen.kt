@@ -81,6 +81,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -338,7 +339,7 @@ fun StudyScreen(
                     onOpenScope = { showScopeDialog = true }
                 )
             } else {
-                BackOnlyBar(onBack = { navController.popBackStack() })
+                BackOnlyBar(onBack = dropUnlessResumed { navController.popBackStack() })
             }
         }
     ) { padding ->
@@ -356,7 +357,7 @@ fun StudyScreen(
                 state.loadError != null -> StudyLoadError(
                     message = state.loadError ?: "",
                     onRetry = { viewModel.retry() },
-                    onDone = { navController.popBackStack() }
+                    onDone = dropUnlessResumed { navController.popBackStack() }
                 )
                 state.finished -> StudySummary(
                     state = state,
@@ -370,7 +371,7 @@ fun StudyScreen(
                             )
                         )
                     },
-                    onDone = { navController.popBackStack() }
+                    onDone = dropUnlessResumed { navController.popBackStack() }
                 )
                 // The body owns the scroll position and the card's viewport-
                 // visibility flag. Without this key a long card scrolled to its

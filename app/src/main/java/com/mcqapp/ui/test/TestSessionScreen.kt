@@ -60,6 +60,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -225,7 +226,10 @@ fun TestSessionScreen(
     // write. Popping now clears it and cancels the write (the Room transaction
     // rolls back), so navigation is a no-op until the attempt is durable. After
     // the save lands the very same call pops normally.
-    val popBack: () -> Unit = {
+    // dropUnlessResumed at the definition (main composition, so the dialog
+    // caller is covered too): a second tap while exiting must not pop one
+    // destination too many, exactly as on Browse's back arrow.
+    val popBack = dropUnlessResumed {
         if (!state.saving && !state.exiting) navController.popBackStack()
     }
 

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mcqapp.McqApplication
@@ -1207,7 +1208,7 @@ fun PassagesScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.passages)) },
                 navigationIcon = {
-                    IconButton(onClick = {
+                    IconButton(onClick = dropUnlessResumed {
                         // Back abandons the edit: cancel any in-flight write
                         // first so it cannot land after we navigate away.
                         viewModel.cancelPending()

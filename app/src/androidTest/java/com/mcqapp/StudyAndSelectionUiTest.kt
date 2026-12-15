@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -1650,6 +1651,120 @@ class StudyAndSelectionUiTest {
         compose.onNodeWithTag("browse-list")
             .performScrollToNode(hasText("UITest ui-cbrowse-q2?", substring = true))
         waitFor("UITest ui-cbrowse-q2?")
+    }
+
+    /**
+     * Owner repro (2026-12-15): Back from Browse, then a second tap at the
+     * same top-left spot "instantly" blanked the app (white window, live
+     * process, no top bar). The second tap landed on the still-exiting,
+     * still-composed Browse back arrow and popped the library start
+     * destination too, leaving the NavHost with no destination. The arrow
+     * is now dropUnlessResumed-guarded: once Browse's lifecycle drops below
+     * RESUMED (exiting) the tap is dropped and Library is what remains. The
+     * clock is paused between taps so the exit transition cannot finish and
+     * dispose Browse before tap two — the same window the owner's second
+     * tap fell into on device.
+     */
+    @Test
+    fun doubleTapBackFromBrowseLandsOnLibraryNotBlank() {
+        seedPaper(
+            "ui-blank-browse", "UIBlankBrowse Paper", "ui-blank-browse-cat",
+            single("ui-blank-browse-q", "ui-blank-browse-cat")
+        )
+        compose.setContent { McqNavHost(repository = repository) }
+        compose.onNodeWithTag("paper-browse-ui-blank-browse").performScrollTo().performClick()
+        waitFor("UITest ui-blank-browse-q?")
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Back").performClick()
+        // One frame: the pop is applied and Browse's lifecycle is capped
+        // below RESUMED, but the exit transition has barely started, so the
+        // back arrow is still composed — exactly where tap two lands.
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        // Library, not a blank window: its card and hamburger are displayed
+        // and the drawer is closed (its item is off-screen).
+        compose.onNodeWithTag("paper-title-ui-blank-browse").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription(app.getString(R.string.open_menu))
+            .assertIsDisplayed()
+        compose.onNodeWithText("History").assertIsNotDisplayed()
+    }
+
+    /**
+     * Sibling latent path, opening phase: system Back while the Library
+     * drawer is still animating open (targetValue already Open, settled
+     * currentValue still Closed) must close the drawer. Material3's own
+     * predictive handler is gated on the settled value, so at HEAD nothing
+     * intercepted Back in this window and it popped the library start
+     * destination past the drawer, blanking the NavHost. The clock is
+     * paused and advanced only a few frames after the hamburger tap, so
+     * Back is pressed deterministically inside the opening animation —
+     * the stage Library's BackHandler (keyed on targetValue too) covers.
+     */
+    @Test
+    fun systemBackDuringDrawerOpeningClosesDrawerAndStaysOnLibrary() {
+        seedPaper(
+            "ui-blank-drawer", "UIBlankDrawer Paper", "ui-blank-drawer-cat",
+            single("ui-blank-drawer-q", "ui-blank-drawer-cat")
+        )
+        compose.setContent { McqNavHost(repository = repository) }
+        compose.onNodeWithTag("paper-title-ui-blank-drawer").performScrollTo().assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription(app.getString(R.string.open_menu)).performClick()
+        // A few frames into the ~256 ms opening animation: the open has
+        // started (target Open) but has not settled (current still Closed).
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        // Dispatch Back without an idle wait (the paused clock would freeze
+        // the animation); the helper's waitForIdle is for a running clock.
+        compose.activityRule.scenario.onActivity {
+            it.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("paper-title-ui-blank-drawer").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("History").assertIsNotDisplayed() }.isSuccess
+        }
+
+        // Still on Library and usable: the drawer reopens.
+        compose.onNodeWithContentDescription(app.getString(R.string.open_menu)).performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("History").assertIsDisplayed() }.isSuccess
+        }
+    }
+
+    /**
+     * Settled-open stage of the same path: Back with the drawer fully open
+     * closes it and stays on Library. (At HEAD the settled stage could
+     * already be saved by Material3's predictive handler winning LIFO over
+     * the NavHost callback, so this case pins behaviour rather than
+     * discriminating the fix — the opening-phase test above does that.)
+     */
+    @Test
+    fun systemBackWithDrawerSettledOpenClosesDrawerAndStaysOnLibrary() {
+        seedPaper(
+            "ui-blank-drawer-settled", "UIBlankDrawerSettled Paper", "ui-blank-drawer-settled-cat",
+            single("ui-blank-drawer-settled-q", "ui-blank-drawer-settled-cat")
+        )
+        compose.setContent { McqNavHost(repository = repository) }
+        compose.onNodeWithTag("paper-title-ui-blank-drawer-settled")
+            .performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithContentDescription(app.getString(R.string.open_menu)).performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("History").assertIsDisplayed() }.isSuccess
+        }
+        pressSystemBack()
+        compose.onNodeWithTag("paper-title-ui-blank-drawer-settled")
+            .performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithText("History").assertIsNotDisplayed() }.isSuccess
+        }
     }
 
     /**

@@ -67,6 +67,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
@@ -425,7 +426,10 @@ fun BrowseScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
+                    // dropUnlessResumed: a second tap while this destination is
+                    // exiting (< RESUMED) must not pop the library start
+                    // destination too, which empties the NavHost (blank window).
+                    IconButton(onClick = dropUnlessResumed {
                         if (selectionMode) {
                             selectionMode = false
                             selectedIds = emptySet()

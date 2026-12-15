@@ -58,6 +58,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -144,7 +146,13 @@ fun QuestionEditorScreen(
             else -> viewModel.setCardType(type)
         }
     }
-    val requestLeave: () -> Unit = {
+    // Captured in the main composition for the leave dialog's Discard guard:
+    // inside an AlertDialog, LocalLifecycleOwner is the Activity, which stays
+    // RESUMED during a Nav exit and would never drop the second tap.
+    val navOwner = LocalLifecycleOwner.current
+    // dropUnlessResumed: the clean path pops directly, so a second tap/Back
+    // while this destination is exiting must not pop one destination too many.
+    val requestLeave = dropUnlessResumed {
         when {
             state.busy -> Unit
             state.isDirty -> showLeaveDialog = true
@@ -826,7 +834,7 @@ fun QuestionEditorScreen(
                     TextButton(onClick = { showLeaveDialog = false }) {
                         Text(stringResource(R.string.cancel))
                     }
-                    TextButton(onClick = {
+                    TextButton(onClick = dropUnlessResumed(navOwner) {
                         showLeaveDialog = false
                         navController.popBackStack()
                     }) {

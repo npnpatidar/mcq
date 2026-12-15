@@ -3,6 +3,7 @@ package com.mcqapp.ui.library
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -149,6 +150,16 @@ fun LibraryScreen(
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // Back while the drawer is open — or still animating open, when the
+    // settled currentValue has not flipped yet and targetValue already has —
+    // closes the drawer. Without this, Back pops this start destination and
+    // the NavHost is left with no destination at all (blank white window).
+    BackHandler(
+        enabled = drawerState.currentValue == DrawerValue.Open ||
+            drawerState.targetValue == DrawerValue.Open
+    ) {
+        scope.launch { drawerState.close() }
+    }
     val context = LocalContext.current
     // The top bar's overflow menu (reload the bundled sample). Plain
     // saveable state would reopen the menu after a rotation, which no one

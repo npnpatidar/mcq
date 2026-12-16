@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.SelectAll
@@ -404,6 +406,14 @@ fun BrowseScreen(
     // own text is saveable (a rotation mid-typing must not lose the label).
     var showAddTagDialog by rememberSaveable { mutableStateOf(false) }
     var addTagInput by rememberSaveable { mutableStateOf("") }
+    // Go-to-question dialog state, saveable like the add-tag dialog's so a
+    // rotation mid-typing keeps both the dialog and the typed number.
+    var showGoToQuestionDialog by rememberSaveable { mutableStateOf(false) }
+    var goToQuestionInput by rememberSaveable { mutableStateOf("") }
+    // Collected above the Scaffold (not inside its content) so the top bar
+    // can hide its go-to-question action while the current results are
+    // empty; the content below reads the same instance.
+    val items = viewModel.pagingData.collectAsLazyPagingItems()
 
     Scaffold(
         topBar = {
@@ -641,6 +651,26 @@ fun BrowseScreen(
                                 contentDescription = stringResource(R.string.duplicates_title)
                             )
                         }
+                        // Go to a numbered question in the current results.
+                        // Icon-only like its neighbours, and hidden while
+                        // there is nothing to jump to (selection mode never
+                        // reaches this branch). A buried overflow item would
+                        // cost the same icon slot for its menu button, so
+                        // the action stays one tap away.
+                        if (items.itemCount > 0) {
+                            IconButton(
+                                onClick = {
+                                    goToQuestionInput = ""
+                                    showGoToQuestionDialog = true
+                                },
+                                modifier = Modifier.testTag("browse-go-to-question")
+                            ) {
+                                Icon(
+                                    Icons.Default.MyLocation,
+                                    contentDescription = stringResource(R.string.browse_go_to_question)
+                                )
+                            }
+                        }
                         // A checklist reads as "pick rows", and dropping the
                         // label keeps the title reachable at 320 dp. The same
                         // string still names the action for TalkBack.
@@ -661,8 +691,6 @@ fun BrowseScreen(
             )
         }
     ) { padding ->
-        val items = viewModel.pagingData.collectAsLazyPagingItems()
-
         // The field shows what was typed; the list's query follows 300 ms later.
         var searchInput by remember { mutableStateOf("") }
         // Whether the field holds the user's focus: the sync-back below must
@@ -839,6 +867,26 @@ fun BrowseScreen(
                 }
             }
         }
+        // Explicit jumps (the go-to dialog and a released scrollbar drag):
+        // a 1-based question number, consumed once here. Question n sits at
+        // lazy index n (the sticky header owns 0), and the scroll offsets by
+        // the measured header height exactly like the deep link above.
+        // Keying on that height means a request made before the header was
+        // laid out retries once it is measured; clearing after applying
+        // keeps it a single scrollToItem per request, which is what lets
+        // paging jump straight to far rows instead of walking there.
+        // Saveable so a jump requested just before a rotation is not lost.
+        var pendingJumpQuestion by rememberSaveable { mutableStateOf<Int?>(null) }
+        LaunchedEffect(pendingJumpQuestion, listHasRows, controlsHeaderHeightPx) {
+            val target = pendingJumpQuestion ?: return@LaunchedEffect
+            if (!listHasRows || controlsHeaderHeightPx <= 0) return@LaunchedEffect
+            if (target !in 1..items.itemCount) {
+                pendingJumpQuestion = null
+                return@LaunchedEffect
+            }
+            listState.scrollToItem(target, scrollOffset = -controlsHeaderHeightPx)
+            pendingJumpQuestion = null
+        }
         // Keep the rows around the viewport loaded, cards and passages
         // included. A row that is already complete when it scrolls in cannot
         // grow under the finger, and a passage header is known before its row
@@ -884,530 +932,548 @@ fun BrowseScreen(
                     viewModel.clearAllBookmarks { changed -> onBulkDone(changed, true) }
                 }
             )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    // Stable anchor for tests that must scroll a row into view: a
-                    // lazy list only composes what the viewport holds, so a row
-                    // below the fold has no semantics until the list is scrolled.
-                    .testTag("browse-list"),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // A later refresh keeps the controls composed and notes the load
-                // above the list instead of replacing the screen (K1).
-                if (showLoading) {
-                    item(key = "browse-loading", contentType = "loading") {
-                        Text(
-                            stringResource(R.string.loading),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                // Pinned so search, the chips and the category filter stay reachable
-                // deep in a long paper. A sticky header is still item 0 in the
-                // LazyColumn's index space (cards start at 1), so the deep-link
-                // scrollToItem(index + 1) and browseWindow's lazyIndex-1 mapping
-                // are unchanged. The opaque surface keeps rows scrolling under the
-                // header from showing through its gaps.
-                stickyHeader(key = "browse-controls") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .testTag("browse-controls-header")
-                            .onSizeChanged { controlsHeaderHeightPx = it.height }
-                    ) {
-                        // Search stays visible and sticky at item 0; only the
-                        // chips + category panel below it collapses. The toggle is
-                        // its own button to the right of the field, not a trailing
-                        // icon — the clear-text X already owns that slot.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.OutlinedTextField(
-                                // The field shows what was typed; the list follows 300 ms
-                                // later, so the filter does not run on every keystroke.
-                                value = searchInput,
-                                onValueChange = { searchInput = it },
-                                label = {
-                                    // singleLine=true holds the field's own text to one
-                                    // line, but the LABEL is a separate Text: a long
-                                    // copy ("Search text, tags, options, explanations,
-                                    // passages" and its Hindi counterpart) wraps to two
-                                    // or three lines and grows the field with it, even
-                                    // though nothing the learner types can. One
-                                    // ellipsized line keeps the sticky header short.
-                                    Text(
-                                        stringResource(R.string.search_text_tags_options),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                singleLine = true,
-                                trailingIcon = {
-                                    if (searchInput.isNotEmpty()) {
-                                        IconButton(onClick = { searchInput = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    // Tagged so an instrumentation test can reach the
-                                    // field after the list has been scrolled to the end.
-                                    .testTag("browse-search")
-                                    .onFocusChanged { searchFocused = it.isFocused }
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            IconButton(
-                                onClick = { filtersExpanded = !filtersExpanded },
-                                modifier = Modifier.testTag("browse-filter-toggle")
-                            ) {
-                                Icon(
-                                    if (filtersExpanded) Icons.Default.KeyboardArrowUp
-                                    else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = stringResource(
-                                        if (filtersExpanded) R.string.r2_browse_hide_filters
-                                        else R.string.r2_browse_show_filters
-                                    )
-                                )
-                            }
-                        }
-                        // The active tag is readable even with the panel collapsed:
-                        // a filtered list that looks otherwise normal must say why
-                        // rows are missing. It appears only when a tag is active.
-                        if (filterState.tagFoldeds.isNotEmpty()) {
+            // The scrollbar overlays the list's end edge, so the list sits
+            // in a Box that carries the column weight; the thumb is drawn
+            // over the list (last child) without joining its semantics.
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // Stable anchor for tests that must scroll a row into view: a
+                        // lazy list only composes what the viewport holds, so a row
+                        // below the fold has no semantics until the list is scrolled.
+                        .testTag("browse-list"),
+                    // End gutter reserves the scrollbar's 48 dp hit strip so no row
+                    // (and no sticky-header control) sits under it. The header's
+                    // height is unchanged; only its width is inset.
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp,
+                        end = BROWSE_SCROLLBAR_HIT_WIDTH_DP.dp,
+                        top = 8.dp,
+                        bottom = 16.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // A later refresh keeps the controls composed and notes the load
+                    // above the list instead of replacing the screen (K1).
+                    if (showLoading) {
+                        item(key = "browse-loading", contentType = "loading") {
                             Text(
-                                stringResource(R.string.r2_browse_tag_active, activeTagName),
+                                stringResource(R.string.loading),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier
-                                    .padding(top = 4.dp)
-                                    .testTag("browse-tag-active")
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        // Composed only while expanded: a collapsed visit keeps the
-                        // chips and category dropdown out of semantics entirely.
-                        if (filtersExpanded) {
-                            Spacer(Modifier.height(8.dp))
-                            // Match-in is part of the collapsible filter area (hidden when
-                            // collapsed) so search field stays visible but filter controls
-                            // do not consume space permanently.
+                    }
+                    // Pinned so search, the chips and the category filter stay reachable
+                    // deep in a long paper. A sticky header is still item 0 in the
+                    // LazyColumn's index space (cards start at 1), so the deep-link
+                    // scrollToItem(index + 1) and browseWindow's lazyIndex-1 mapping
+                    // are unchanged. The opaque surface keeps rows scrolling under the
+                    // header from showing through its gaps.
+                    stickyHeader(key = "browse-controls") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface)
+                                .testTag("browse-controls-header")
+                                .onSizeChanged { controlsHeaderHeightPx = it.height }
+                        ) {
+                            // Search stays visible and sticky at item 0; only the
+                            // chips + category panel below it collapses. The toggle is
+                            // its own button to the right of the field, not a trailing
+                            // icon — the clear-text X already owns that slot.
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .testTag("browse-match-chips")
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                MatchInFilterChips(
-                                    selected = filterState.matchFields,
-                                    onToggle = viewModel::toggleMatchField,
-                                    onSelectAll = viewModel::selectAllMatchFields
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            // ONE horizontally scrolling strip, like the match-in strip
-                            // above it and the tag strip below it: a wrapping FlowRow
-                            // stacked the four card filters over several lines on a
-                            // 320 dp phone (~150-190 dp), pushing the first card out
-                            // of the viewport and making the lesser chips need a
-                            // scroll of their own. Under horizontalScroll the Row's
-                            // incoming max width is infinite, so the chips lay out
-                            // inline and the strip scrolls sideways instead. Unlike
-                            // the match-in strip, this one is INSIDE the stickyHeader
-                            // — a horizontal scrollable nested in the list's own
-                            // scroll region, which keeps it pinned while the list
-                            // stays the only vertical scrollable and browseWindow's
-                            // lazyIndex-1 mapping is unchanged.
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .testTag("browse-filter-strip"),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                val allCardFiltersOn = filterState.cardFilters.isEmpty()
-                                val allLabel = stringResource(R.string.r2_browse_filter_all)
-                                val allDesc = stringResource(
-                                    R.string.search_match_chip_state,
-                                    allLabel,
-                                    stringResource(
-                                        if (allCardFiltersOn) R.string.search_match_chip_on
-                                        else R.string.search_match_chip_off
-                                    )
-                                )
-                                FilterChip(
-                                    selected = allCardFiltersOn,
-                                    onClick = { viewModel.clearCardFilters() },
-                                    label = { Text(allLabel, style = MaterialTheme.typography.labelSmall) },
-                                    modifier = Modifier
-                                        .testTag("browse-filter-all")
-                                        .semantics { contentDescription = allDesc }
-                                )
-                                listOf(
-                                    stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
-                                    stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
-                                    null to BrowseListFilter.UNCATEGORIZED
-                                ).forEach { (label, kind) ->
-                                    val isOn = kind in filterState.cardFilters
-                                    val chipLabel = label ?: stringResource(R.string.uncategorized)
-                                    val state = stringResource(
-                                        if (isOn) R.string.search_match_chip_on
-                                        else R.string.search_match_chip_off
-                                    )
-                                    val description = stringResource(
-                                        R.string.search_match_chip_state,
-                                        chipLabel,
-                                        state
-                                    )
-                                    FilterChip(
-                                        selected = isOn,
-                                        onClick = { viewModel.toggleCardFilter(kind) },
-                                        label = {
-                                            Text(
-                                                chipLabel,
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .testTag("browse-filter-${kind.name.lowercase()}")
-                                            .semantics { contentDescription = description }
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            // One horizontal line of chips, not a FlowRow: a paper
-                            // with dozens of tags must not push the search field
-                            // and the first card off a 320 dp phone. The first
-                            // chip is the clear action ("all tags"), so a chosen
-                            // tag can always be undone without typing.
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .testTag("browse-tag-chips")
-                            ) {
-                                val availableFolded = tagCounts.map { it.tagFolded }
-                                val allTagsLabel = stringResource(R.string.r2_browse_tag_all)
-                                val allTagsOn = availableFolded.isNotEmpty() &&
-                                    filterState.tagFoldeds.containsAll(availableFolded.toSet()) &&
-                                    filterState.tagFoldeds.size == availableFolded.toSet().size
-                                val allTagsDescription = stringResource(
-                                    R.string.r2_browse_tag_chip_state,
-                                    allTagsLabel,
-                                    stringResource(
-                                        if (allTagsOn) R.string.r2_browse_tag_chip_on
-                                        else R.string.r2_browse_tag_chip_off
-                                    )
-                                )
-                                FilterChip(
-                                    selected = allTagsOn,
-                                    onClick = { viewModel.toggleAllTags(availableFolded) },
+                                androidx.compose.material3.OutlinedTextField(
+                                    // The field shows what was typed; the list follows 300 ms
+                                    // later, so the filter does not run on every keystroke.
+                                    value = searchInput,
+                                    onValueChange = { searchInput = it },
                                     label = {
+                                        // singleLine=true holds the field's own text to one
+                                        // line, but the LABEL is a separate Text: a long
+                                        // copy ("Search text, tags, options, explanations,
+                                        // passages" and its Hindi counterpart) wraps to two
+                                        // or three lines and grows the field with it, even
+                                        // though nothing the learner types can. One
+                                        // ellipsized line keeps the sticky header short.
                                         Text(
-                                            allTagsLabel,
-                                            style = MaterialTheme.typography.labelSmall
+                                            stringResource(R.string.search_text_tags_options),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     },
+                                    singleLine = true,
+                                    trailingIcon = {
+                                        if (searchInput.isNotEmpty()) {
+                                            IconButton(onClick = { searchInput = "" }) {
+                                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear_search))
+                                            }
+                                        }
+                                    },
                                     modifier = Modifier
-                                        .testTag("browse-tag-chip-all")
-                                        .semantics { contentDescription = allTagsDescription }
+                                        .weight(1f)
+                                        // Tagged so an instrumentation test can reach the
+                                        // field after the list has been scrolled to the end.
+                                        .testTag("browse-search")
+                                        .onFocusChanged { searchFocused = it.isFocused }
                                 )
-                                if (filterState.tagFoldeds.size >= 2) {
-                                    FilterChip(
-                                        selected = filterState.tagMatchMode == TagMatchMode.AND,
-                                        onClick = {
-                                            viewModel.setTagMatchMode(
-                                                if (filterState.tagMatchMode == TagMatchMode.OR) {
-                                                    TagMatchMode.AND
-                                                } else {
-                                                    TagMatchMode.OR
-                                                }
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = when (filterState.tagMatchMode) {
-                                                    TagMatchMode.OR -> stringResource(R.string.r2_browse_tag_mode_or)
-                                                    TagMatchMode.AND -> stringResource(R.string.r2_browse_tag_mode_and)
-                                                },
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("browse-tag-match-mode")
-                                    )
-                                }
-                                tagCounts.forEach { count ->
-                                    val isOn = count.tagFolded in filterState.tagFoldeds
-                                    val state = stringResource(
-                                        if (isOn) R.string.r2_browse_tag_chip_on
-                                        else R.string.r2_browse_tag_chip_off
-                                    )
-                                    val description = stringResource(
-                                        R.string.r2_browse_tag_chip_state,
-                                        count.tag,
-                                        state
-                                    )
-                                    FilterChip(
-                                        selected = isOn,
-                                        onClick = { viewModel.toggleTagFilter(count.tagFolded) },
-                                        label = {
-                                            Text(
-                                                stringResource(
-                                                    R.string.r2_browse_tag_chip,
-                                                    count.tag,
-                                                    count.count
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .testTag("browse-tag-chip-${count.tagFolded}")
-                                            .semantics { contentDescription = description }
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(
+                                    onClick = { filtersExpanded = !filtersExpanded },
+                                    modifier = Modifier.testTag("browse-filter-toggle")
+                                ) {
+                                    Icon(
+                                        if (filtersExpanded) Icons.Default.KeyboardArrowUp
+                                        else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = stringResource(
+                                            if (filtersExpanded) R.string.r2_browse_hide_filters
+                                            else R.string.r2_browse_show_filters
+                                        )
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            // One category at a time: a paper with dozens of categories
-                            // otherwise needs endless scrolling to reach a single one.
-                            ExposedDropdownMenuBox(
-                                expanded = categoryMenuOpen,
-                                onExpandedChange = { categoryMenuOpen = it }
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedCategoryLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text(stringResource(R.string.category)) },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
-                                    },
+                            // The active tag is readable even with the panel collapsed:
+                            // a filtered list that looks otherwise normal must say why
+                            // rows are missing. It appears only when a tag is active.
+                            if (filterState.tagFoldeds.isNotEmpty()) {
+                                Text(
+                                    stringResource(R.string.r2_browse_tag_active, activeTagName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier
+                                        .padding(top = 4.dp)
+                                        .testTag("browse-tag-active")
+                                )
+                            }
+                            // Composed only while expanded: a collapsed visit keeps the
+                            // chips and category dropdown out of semantics entirely.
+                            if (filtersExpanded) {
+                                Spacer(Modifier.height(8.dp))
+                                // Match-in is part of the collapsible filter area (hidden when
+                                // collapsed) so search field stays visible but filter controls
+                                // do not consume space permanently.
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        // Tagged: the field shows a category title, and a
-                                        // scoped list renders that same title as a row
-                                        // label, so text alone is not unique.
-                                        .testTag("browse-category-filter")
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = categoryMenuOpen,
-                                    onDismissRequest = { categoryMenuOpen = false }
+                                        .horizontalScroll(rememberScrollState())
+                                        .testTag("browse-match-chips")
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.all_categories)) },
-                                        onClick = {
-                                            viewModel.updateCategoryFilter(null)
-                                            categoryMenuOpen = false
-                                        }
+                                    MatchInFilterChips(
+                                        selected = filterState.matchFields,
+                                        onToggle = viewModel::toggleMatchField,
+                                        onSelectAll = viewModel::selectAllMatchFields
                                     )
-                                    flatCategories.forEach { (node, depth) ->
-                                        DropdownMenuItem(
-                                            text = {
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                // ONE horizontally scrolling strip, like the match-in strip
+                                // above it and the tag strip below it: a wrapping FlowRow
+                                // stacked the four card filters over several lines on a
+                                // 320 dp phone (~150-190 dp), pushing the first card out
+                                // of the viewport and making the lesser chips need a
+                                // scroll of their own. Under horizontalScroll the Row's
+                                // incoming max width is infinite, so the chips lay out
+                                // inline and the strip scrolls sideways instead. Unlike
+                                // the match-in strip, this one is INSIDE the stickyHeader
+                                // — a horizontal scrollable nested in the list's own
+                                // scroll region, which keeps it pinned while the list
+                                // stays the only vertical scrollable and browseWindow's
+                                // lazyIndex-1 mapping is unchanged.
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .testTag("browse-filter-strip"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val allCardFiltersOn = filterState.cardFilters.isEmpty()
+                                    val allLabel = stringResource(R.string.r2_browse_filter_all)
+                                    val allDesc = stringResource(
+                                        R.string.search_match_chip_state,
+                                        allLabel,
+                                        stringResource(
+                                            if (allCardFiltersOn) R.string.search_match_chip_on
+                                            else R.string.search_match_chip_off
+                                        )
+                                    )
+                                    FilterChip(
+                                        selected = allCardFiltersOn,
+                                        onClick = { viewModel.clearCardFilters() },
+                                        label = { Text(allLabel, style = MaterialTheme.typography.labelSmall) },
+                                        modifier = Modifier
+                                            .testTag("browse-filter-all")
+                                            .semantics { contentDescription = allDesc }
+                                    )
+                                    listOf(
+                                        stringResource(R.string.r2_browse_filter_no_answer) to BrowseListFilter.NO_ANSWER,
+                                        stringResource(R.string.r2_browse_filter_no_explanation) to BrowseListFilter.NO_EXPLANATION,
+                                        null to BrowseListFilter.UNCATEGORIZED
+                                    ).forEach { (label, kind) ->
+                                        val isOn = kind in filterState.cardFilters
+                                        val chipLabel = label ?: stringResource(R.string.uncategorized)
+                                        val state = stringResource(
+                                            if (isOn) R.string.search_match_chip_on
+                                            else R.string.search_match_chip_off
+                                        )
+                                        val description = stringResource(
+                                            R.string.search_match_chip_state,
+                                            chipLabel,
+                                            state
+                                        )
+                                        FilterChip(
+                                            selected = isOn,
+                                            onClick = { viewModel.toggleCardFilter(kind) },
+                                            label = {
                                                 Text(
-                                                    stringResource(R.string.label).repeat(depth) + node.title,
+                                                    chipLabel,
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                             },
-                                            onClick = {
-                                                viewModel.updateCategoryFilter(node.id)
-                                                categoryMenuOpen = false
-                                            }
+                                            modifier = Modifier
+                                                .testTag("browse-filter-${kind.name.lowercase()}")
+                                                .semantics { contentDescription = description }
                                         )
                                     }
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                // One horizontal line of chips, not a FlowRow: a paper
+                                // with dozens of tags must not push the search field
+                                // and the first card off a 320 dp phone. The first
+                                // chip is the clear action ("all tags"), so a chosen
+                                // tag can always be undone without typing.
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .testTag("browse-tag-chips")
+                                ) {
+                                    val availableFolded = tagCounts.map { it.tagFolded }
+                                    val allTagsLabel = stringResource(R.string.r2_browse_tag_all)
+                                    val allTagsOn = availableFolded.isNotEmpty() &&
+                                        filterState.tagFoldeds.containsAll(availableFolded.toSet()) &&
+                                        filterState.tagFoldeds.size == availableFolded.toSet().size
+                                    val allTagsDescription = stringResource(
+                                        R.string.r2_browse_tag_chip_state,
+                                        allTagsLabel,
+                                        stringResource(
+                                            if (allTagsOn) R.string.r2_browse_tag_chip_on
+                                            else R.string.r2_browse_tag_chip_off
+                                        )
+                                    )
+                                    FilterChip(
+                                        selected = allTagsOn,
+                                        onClick = { viewModel.toggleAllTags(availableFolded) },
+                                        label = {
+                                            Text(
+                                                allTagsLabel,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .testTag("browse-tag-chip-all")
+                                            .semantics { contentDescription = allTagsDescription }
+                                    )
+                                    if (filterState.tagFoldeds.size >= 2) {
+                                        FilterChip(
+                                            selected = filterState.tagMatchMode == TagMatchMode.AND,
+                                            onClick = {
+                                                viewModel.setTagMatchMode(
+                                                    if (filterState.tagMatchMode == TagMatchMode.OR) {
+                                                        TagMatchMode.AND
+                                                    } else {
+                                                        TagMatchMode.OR
+                                                    }
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = when (filterState.tagMatchMode) {
+                                                        TagMatchMode.OR -> stringResource(R.string.r2_browse_tag_mode_or)
+                                                        TagMatchMode.AND -> stringResource(R.string.r2_browse_tag_mode_and)
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("browse-tag-match-mode")
+                                        )
+                                    }
+                                    tagCounts.forEach { count ->
+                                        val isOn = count.tagFolded in filterState.tagFoldeds
+                                        val state = stringResource(
+                                            if (isOn) R.string.r2_browse_tag_chip_on
+                                            else R.string.r2_browse_tag_chip_off
+                                        )
+                                        val description = stringResource(
+                                            R.string.r2_browse_tag_chip_state,
+                                            count.tag,
+                                            state
+                                        )
+                                        FilterChip(
+                                            selected = isOn,
+                                            onClick = { viewModel.toggleTagFilter(count.tagFolded) },
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.r2_browse_tag_chip,
+                                                        count.tag,
+                                                        count.count
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .testTag("browse-tag-chip-${count.tagFolded}")
+                                                .semantics { contentDescription = description }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                // One category at a time: a paper with dozens of categories
+                                // otherwise needs endless scrolling to reach a single one.
+                                ExposedDropdownMenuBox(
+                                    expanded = categoryMenuOpen,
+                                    onExpandedChange = { categoryMenuOpen = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = selectedCategoryLabel,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(stringResource(R.string.category)) },
+                                        trailingIcon = {
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuOpen)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            // Tagged: the field shows a category title, and a
+                                            // scoped list renders that same title as a row
+                                            // label, so text alone is not unique.
+                                            .testTag("browse-category-filter")
+                                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = categoryMenuOpen,
+                                        onDismissRequest = { categoryMenuOpen = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.all_categories)) },
+                                            onClick = {
+                                                viewModel.updateCategoryFilter(null)
+                                                categoryMenuOpen = false
+                                            }
+                                        )
+                                        flatCategories.forEach { (node, depth) ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(R.string.label).repeat(depth) + node.title,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
+                                                },
+                                                onClick = {
+                                                    viewModel.updateCategoryFilter(node.id)
+                                                    categoryMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            // The empty state is not part of the collapsible panel: a
+                            // filter that matches nothing must explain itself even
+                            // while the chips + category are hidden.
+                            if (!refreshing && items.itemCount == 0) {
+                                val unfiltered = filterState.cardFilters.isEmpty() &&
+                                    filterState.query.isBlank() && categoryFilterIds.isEmpty() &&
+                                    filterState.tagFoldeds.isEmpty()
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stringResource(
+                                        if (unfiltered) R.string.no_questions_in_this_paper
+                                        else R.string.no_questions_match_this_filter
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(vertical = 16.dp)
+                                )
                             }
                         }
-                        // The empty state is not part of the collapsible panel: a
-                        // filter that matches nothing must explain itself even
-                        // while the chips + category are hidden.
-                        if (!refreshing && items.itemCount == 0) {
-                            val unfiltered = filterState.cardFilters.isEmpty() &&
-                                filterState.query.isBlank() && categoryFilterIds.isEmpty() &&
-                                filterState.tagFoldeds.isEmpty()
-                            Spacer(Modifier.height(8.dp))
+                    }
+                    items(
+                        count = items.itemCount,
+                        key = items.itemKey { it.id },
+                        contentType = { "question" }
+                    ) { index ->
+                        val question = items[index]
+                        if (question == null) {
+                            // A row whose page has not been loaded yet. The list knows
+                            // the paper's whole length (placeholders are on), so the
+                            // number is already the right one; the block stands in —
+                            // card-shaped, so that the page landing does not resize the
+                            // row under the scroll — until the page arrives, so a
+                            // deep-link jump or a fast fling never leaves a blank gap
+                            // where questions are.
+                            BrowseRowSkeleton(index = index + 1)
+                            return@items
+                        }
+                        val context = state.categoryContexts[question.categoryId]
+                        val categoryList = context?.refs.orEmpty()
+                        // Index and enable state are precomputed once per window; the
+                        // tap handlers below still compute the new order on demand.
+                        val moves = state.rowMoves[question.id]
+                        // A section's first/last rows carry the category moves (their
+                        // own question is pinned at the edge anyway), matched by id
+                        // from the category's context rather than a rendered index.
+                        val isCategoryFirst = categorySectionMoveEnabled && context != null &&
+                            context.firstId == question.id
+                        val isCategoryLast = categorySectionMoveEnabled && context != null &&
+                            context.lastId == question.id
+                        val moveOrder: (Boolean) -> Unit = { up ->
+                            com.mcqapp.domain.PassageReorder
+                                .moveQuestion(categoryList, question.id, up, { it.id }, { it.passageId })
+                                ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                        }
+                        // Header inline above the first member of each passage group;
+                        // later members carry a small label so the membership is
+                        // visible mid-group too.
+                        val passageId = question.passageId
+                        val isPassageFirst = passageId != null &&
+                            state.passageFirstIds[passageId] == question.id
+                        val passage = passageId?.let { state.passages[it] }
+                        if (isPassageFirst && passage != null) {
+                            PassageHeaderCard(
+                                passage = passage,
+                                canMoveUp = questionMoveEnabled && moves?.passageCanMoveUp == true,
+                                canMoveDown = questionMoveEnabled && moves?.passageCanMoveDown == true,
+                                onEdit = {
+                                    navController.navigate(
+                                        com.mcqapp.ui.navigation.passagesRoute(passageId)
+                                    )
+                                },
+                                onMoveUp = {
+                                    com.mcqapp.domain.PassageReorder
+                                        .movePassageBlock(categoryList, passageId, up = true, { it.id }, { it.passageId })
+                                        ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                                },
+                                onMoveDown = {
+                                    com.mcqapp.domain.PassageReorder
+                                        .movePassageBlock(categoryList, passageId, up = false, { it.id }, { it.passageId })
+                                        ?.let { viewModel.renumberCategory(question.categoryId, it) }
+                                }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        } else if (passageId != null && passage != null) {
                             Text(
                                 stringResource(
-                                    if (unfiltered) R.string.no_questions_in_this_paper
-                                    else R.string.no_questions_match_this_filter
+                                    R.string.in_passage_label,
+                                    passage.title.takeIf { it.isNotBlank() }
+                                        ?: stringResource(R.string.passage)
                                 ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(vertical = 16.dp)
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
+                            Spacer(Modifier.height(2.dp))
+                        }
+                        // The row's full card, read with the viewport window (ahead of
+                        // the row becoming visible) rather than by the row itself: a
+                        // card fetched when its row composes grows after it has been
+                        // laid out, which is what the scroll felt like while it settled.
+                        val rowContent = state.contentById[question.id]
+                        rowContent?.let { content ->
+                            BrowseQuestionCard(
+                                index = index + 1,
+                                question = content,
+                                categoryTitle = categoryTitles[question.categoryId],
+                                selectionMode = selectionMode,
+                                selected = question.id in selectedIds,
+                                bookmarked = question.id in bookmarkedIds,
+                                onToggleBookmark = { viewModel.toggleBookmark(question.id) },
+                                // Where the term matched, stamped by the SQL itself so a
+                                // row found only through a wrong answer option, a tag or
+                                // its passage says so instead of looking like a question
+                                // about the word. Only a non-zero code yields a pill.
+                                matchKind = MatchField.of(question.matchKind),
+                                onMoveToPosition = {
+                                    movePositionId = question.id
+                                    positionText = (state.categoryContexts[question.categoryId]?.refs
+                                        ?.indexOfFirst { it.id == question.id } ?: 0).plus(1).toString()
+                                },
+                                highlighted = question.id == highlightId,
+                                moveUpIsCategory = isCategoryFirst,
+                                moveDownIsCategory = isCategoryLast,
+                                canMoveUp = if (isCategoryFirst) {
+                                    categoryMove(question.categoryId, true)
+                                } else {
+                                    questionMoveEnabled && moves?.canMoveUp == true
+                                },
+                                canMoveDown = if (isCategoryLast) {
+                                    categoryMove(question.categoryId, false)
+                                } else {
+                                    questionMoveEnabled && moves?.canMoveDown == true
+                                },
+                                onMoveUp = {
+                                    if (isCategoryFirst) viewModel.moveCategory(question.categoryId, -1)
+                                    else moveOrder(true)
+                                },
+                                onMoveDown = {
+                                    if (isCategoryLast) viewModel.moveCategory(question.categoryId, +1)
+                                    else moveOrder(false)
+                                },
+                                onToggleSelect = {
+                                    if (rangeMode) {
+                                        if (rangeAnchor == null) {
+                                            rangeAnchor = question.id
+                                            selectedIds = selectedIds + question.id
+                                        } else {
+                                            selectedIds = viewModel.selectRange(rangeAnchor, question.id, selectedIds)
+                                            rangeAnchor = null
+                                        }
+                                    } else {
+                                        selectedIds = selectedIds.toMutableSet().apply {
+                                            if (!add(question.id)) remove(question.id)
+                                        }
+                                    }
+                                },
+                                onEdit = {
+                                    viewModel.openEditor(question.id) { cursor ->
+                                        com.mcqapp.ui.editor.EditorSession.startCursor(cursor)
+                                        navController.navigate(
+                                            com.mcqapp.ui.navigation.editorRoute(question.id, paperId, question.categoryId)
+                                        )
+                                    }
+                                },
+                                // B1: a single row delete asks for the same confirmation
+                                // as the bulk action, with a count of one. No one-tap
+                                // destructive action.
+                                onDelete = {
+                                    pendingDeleteIds = BrowseDeleteConfirmation.request(
+                                        pendingDeleteIds, setOf(question.id)
+                                    )
+                                }
+                            )
+                        }
+                        if (rowContent == null) {
+                            // The ref has landed but its card has not. The seat used to
+                            // hold the stem text: that reads as a card that lost its
+                            // options, and a three-line stem is not the card's shape, so
+                            // the row resized the moment the card arrived. A card-shaped
+                            // block keeps the height instead, and the request below
+                            // covers the one case the window cannot — a landing between
+                            // two equal windows, where nothing new is emitted and the row
+                            // would otherwise wait for a read that never comes.
+                            BrowseRowSkeleton(index = index + 1)
+                            LaunchedEffect(question.id) { viewModel.requestRow(question) }
                         }
                     }
                 }
-                items(
-                    count = items.itemCount,
-                    key = items.itemKey { it.id },
-                    contentType = { "question" }
-                ) { index ->
-                    val question = items[index]
-                    if (question == null) {
-                        // A row whose page has not been loaded yet. The list knows
-                        // the paper's whole length (placeholders are on), so the
-                        // number is already the right one; the block stands in —
-                        // card-shaped, so that the page landing does not resize the
-                        // row under the scroll — until the page arrives, so a
-                        // deep-link jump or a fast fling never leaves a blank gap
-                        // where questions are.
-                        BrowseRowSkeleton(index = index + 1)
-                        return@items
-                    }
-                    val context = state.categoryContexts[question.categoryId]
-                    val categoryList = context?.refs.orEmpty()
-                    // Index and enable state are precomputed once per window; the
-                    // tap handlers below still compute the new order on demand.
-                    val moves = state.rowMoves[question.id]
-                    // A section's first/last rows carry the category moves (their
-                    // own question is pinned at the edge anyway), matched by id
-                    // from the category's context rather than a rendered index.
-                    val isCategoryFirst = categorySectionMoveEnabled && context != null &&
-                        context.firstId == question.id
-                    val isCategoryLast = categorySectionMoveEnabled && context != null &&
-                        context.lastId == question.id
-                    val moveOrder: (Boolean) -> Unit = { up ->
-                        com.mcqapp.domain.PassageReorder
-                            .moveQuestion(categoryList, question.id, up, { it.id }, { it.passageId })
-                            ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                    }
-                    // Header inline above the first member of each passage group;
-                    // later members carry a small label so the membership is
-                    // visible mid-group too.
-                    val passageId = question.passageId
-                    val isPassageFirst = passageId != null &&
-                        state.passageFirstIds[passageId] == question.id
-                    val passage = passageId?.let { state.passages[it] }
-                    if (isPassageFirst && passage != null) {
-                        PassageHeaderCard(
-                            passage = passage,
-                            canMoveUp = questionMoveEnabled && moves?.passageCanMoveUp == true,
-                            canMoveDown = questionMoveEnabled && moves?.passageCanMoveDown == true,
-                            onEdit = {
-                                navController.navigate(
-                                    com.mcqapp.ui.navigation.passagesRoute(passageId)
-                                )
-                            },
-                            onMoveUp = {
-                                com.mcqapp.domain.PassageReorder
-                                    .movePassageBlock(categoryList, passageId, up = true, { it.id }, { it.passageId })
-                                    ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                            },
-                            onMoveDown = {
-                                com.mcqapp.domain.PassageReorder
-                                    .movePassageBlock(categoryList, passageId, up = false, { it.id }, { it.passageId })
-                                    ?.let { viewModel.renumberCategory(question.categoryId, it) }
-                            }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    } else if (passageId != null && passage != null) {
-                        Text(
-                            stringResource(
-                                R.string.in_passage_label,
-                                passage.title.takeIf { it.isNotBlank() }
-                                    ?: stringResource(R.string.passage)
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                    }
-                    // The row's full card, read with the viewport window (ahead of
-                    // the row becoming visible) rather than by the row itself: a
-                    // card fetched when its row composes grows after it has been
-                    // laid out, which is what the scroll felt like while it settled.
-                    val rowContent = state.contentById[question.id]
-                    rowContent?.let { content ->
-                        BrowseQuestionCard(
-                            index = index + 1,
-                            question = content,
-                            categoryTitle = categoryTitles[question.categoryId],
-                            selectionMode = selectionMode,
-                            selected = question.id in selectedIds,
-                            bookmarked = question.id in bookmarkedIds,
-                            onToggleBookmark = { viewModel.toggleBookmark(question.id) },
-                            // Where the term matched, stamped by the SQL itself so a
-                            // row found only through a wrong answer option, a tag or
-                            // its passage says so instead of looking like a question
-                            // about the word. Only a non-zero code yields a pill.
-                            matchKind = MatchField.of(question.matchKind),
-                            onMoveToPosition = {
-                                movePositionId = question.id
-                                positionText = (state.categoryContexts[question.categoryId]?.refs
-                                    ?.indexOfFirst { it.id == question.id } ?: 0).plus(1).toString()
-                            },
-                            highlighted = question.id == highlightId,
-                            moveUpIsCategory = isCategoryFirst,
-                            moveDownIsCategory = isCategoryLast,
-                            canMoveUp = if (isCategoryFirst) {
-                                categoryMove(question.categoryId, true)
-                            } else {
-                                questionMoveEnabled && moves?.canMoveUp == true
-                            },
-                            canMoveDown = if (isCategoryLast) {
-                                categoryMove(question.categoryId, false)
-                            } else {
-                                questionMoveEnabled && moves?.canMoveDown == true
-                            },
-                            onMoveUp = {
-                                if (isCategoryFirst) viewModel.moveCategory(question.categoryId, -1)
-                                else moveOrder(true)
-                            },
-                            onMoveDown = {
-                                if (isCategoryLast) viewModel.moveCategory(question.categoryId, +1)
-                                else moveOrder(false)
-                            },
-                            onToggleSelect = {
-                                if (rangeMode) {
-                                    if (rangeAnchor == null) {
-                                        rangeAnchor = question.id
-                                        selectedIds = selectedIds + question.id
-                                    } else {
-                                        selectedIds = viewModel.selectRange(rangeAnchor, question.id, selectedIds)
-                                        rangeAnchor = null
-                                    }
-                                } else {
-                                    selectedIds = selectedIds.toMutableSet().apply {
-                                        if (!add(question.id)) remove(question.id)
-                                    }
-                                }
-                            },
-                            onEdit = {
-                                viewModel.openEditor(question.id) { cursor ->
-                                    com.mcqapp.ui.editor.EditorSession.startCursor(cursor)
-                                    navController.navigate(
-                                        com.mcqapp.ui.navigation.editorRoute(question.id, paperId, question.categoryId)
-                                    )
-                                }
-                            },
-                            // B1: a single row delete asks for the same confirmation
-                            // as the bulk action, with a count of one. No one-tap
-                            // destructive action.
-                            onDelete = {
-                                pendingDeleteIds = BrowseDeleteConfirmation.request(
-                                    pendingDeleteIds, setOf(question.id)
-                                )
-                            }
-                        )
-                    }
-                    if (rowContent == null) {
-                        // The ref has landed but its card has not. The seat used to
-                        // hold the stem text: that reads as a card that lost its
-                        // options, and a three-line stem is not the card's shape, so
-                        // the row resized the moment the card arrived. A card-shaped
-                        // block keeps the height instead, and the request below
-                        // covers the one case the window cannot — a landing between
-                        // two equal windows, where nothing new is emitted and the row
-                        // would otherwise wait for a read that never comes.
-                        BrowseRowSkeleton(index = index + 1)
-                        LaunchedEffect(question.id) { viewModel.requestRow(question) }
-                    }
-                }
+                // Last child of the Box, so the thumb draws (and hit-tests) over
+                // the list's end edge; it joins none of the list's semantics.
+                BrowseListScrollbar(
+                    listState = listState,
+                    onJumpToQuestion = { pendingJumpQuestion = it }
+                )
             }
         }
 
@@ -2105,6 +2171,29 @@ fun BrowseScreen(
             )
         }
 
+        // Jump to a numbered question in the current results. Confirming
+        // hands the number to the pending-jump effect above the list, which
+        // owns the single scrollToItem (and its header offset). Dismiss only
+        // on a real empty result (refresh settled at 0). A transient 0 during
+        // rotation or an in-flight refresh must not close the dialog or lose
+        // the typed number.
+        LaunchedEffect(items.itemCount, items.loadState.refresh) {
+            val refreshDone = items.loadState.refresh is LoadState.NotLoading
+            if (items.itemCount <= 0 && refreshDone) showGoToQuestionDialog = false
+        }
+        if (showGoToQuestionDialog) {
+            BrowseGoToQuestionDialog(
+                questionCount = items.itemCount,
+                input = goToQuestionInput,
+                onInputChange = { goToQuestionInput = it },
+                onDismiss = { showGoToQuestionDialog = false },
+                onConfirm = { question ->
+                    pendingJumpQuestion = question
+                    showGoToQuestionDialog = false
+                }
+            )
+        }
+
         // Duplicate finder: exact duplicates grouped by content hash and
         // confirmed element-by-element. The chosen card keeps its schedule.
         if (showDuplicatesDialog) {
@@ -2315,7 +2404,9 @@ private fun BrowseQuestionCard(
     highlighted: Boolean = false
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("browse-row-${question.id}"),
         colors = androidx.compose.material3.CardDefaults.cardColors(
             containerColor = if (highlighted) MaterialTheme.colorScheme.tertiaryContainer
             else MaterialTheme.colorScheme.surface
@@ -2455,7 +2546,13 @@ private fun BrowseQuestionCard(
 
             Spacer(Modifier.height(8.dp))
             if (!selectionMode) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Scrollable so the six-button row never clips on a narrow screen
+                // (the 48 dp scrollbar gutter narrows the card, and the row is
+                // already wider than a 320 dp card at icon size).
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (canMoveUp || canMoveDown) {
                         // Double arrows mark a section move: the button
                         // carries the whole category past its sibling, like

@@ -944,12 +944,11 @@ fun BrowseScreen(
                         // lazy list only composes what the viewport holds, so a row
                         // below the fold has no semantics until the list is scrolled.
                         .testTag("browse-list"),
-                    // End gutter reserves the scrollbar's 48 dp hit strip so no row
-                    // (and no sticky-header control) sits under it. The header's
-                    // height is unchanged; only its width is inset.
+                    // The scrollbar is a slim overlay at the end edge, so the list
+                    // keeps its normal 16 dp end padding.
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 16.dp,
-                        end = BROWSE_SCROLLBAR_HIT_WIDTH_DP.dp,
+                        end = 16.dp,
                         top = 8.dp,
                         bottom = 16.dp
                     ),
@@ -2547,8 +2546,7 @@ private fun BrowseQuestionCard(
             Spacer(Modifier.height(8.dp))
             if (!selectionMode) {
                 // Scrollable so the six-button row never clips on a narrow screen
-                // (the 48 dp scrollbar gutter narrows the card, and the row is
-                // already wider than a 320 dp card at icon size).
+                // (the row is already wider than a 320 dp card at icon size).
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

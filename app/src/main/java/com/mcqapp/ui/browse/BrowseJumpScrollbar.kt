@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,19 +61,15 @@ import kotlin.math.roundToLong
 internal const val BROWSE_GO_TO_INPUT_MAX_LENGTH = 10
 
 /**
- * Horizontal hit/drag width of the draggable scrollbar thumb.
+ * Width of the Browse scrollbar thumb.
  *
- * 48 dp, the standard touch-target size. The list reserves this much space at
- * its end edge as a gutter so the strip never sits over card content; the
- * action buttons are left-aligned and do not reach the strip, but the gutter
- * keeps card text and the strip apart. The visible thumb stays
- * [BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP] wide and is drawn at the screen edge;
- * only this hit strip is the touch affordance.
+ * 14 dp, drawn as a slim overlay pill at the list's end edge (inside the list's
+ * natural 16 dp margin). The same 14 dp is the drag/hit area — no wider
+ * invisible band, so a vertical swipe that starts near the right edge is not
+ * swallowed. The owner accepts the pill sitting over content; the minimum thumb
+ * height stays 48 dp for a usable drag target.
  */
-internal const val BROWSE_SCROLLBAR_HIT_WIDTH_DP = 48
-
-/** Visible thumb width, smaller than the hit strip so the thumb reads as a handle. */
-internal const val BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP = 8
+internal const val BROWSE_SCROLLBAR_THUMB_WIDTH_DP = 14
 
 /**
  * The 1-based question number in [input] when it names a row of the current
@@ -259,9 +254,10 @@ internal fun BrowseGoToQuestionDialog(
  * the finger lifts ([onJumpToQuestion]). On a million-row paper a jump per
  * drag event would fire a paging reload per event; one jump on release
  * reloads only the page around the target. The drag strip is the thumb
- * itself (48 dp wide, at least 48 dp tall in the drag dimension), so taps
- * elsewhere on a card's own actions are untouched; [detectVerticalDragGestures]
- * only takes the gesture past touch slop.
+ * itself ([BROWSE_SCROLLBAR_THUMB_WIDTH_DP] dp wide, at least 48 dp tall in
+ * the drag dimension), drawn over the list's end margin, so taps on a card's
+ * own actions are untouched; [detectVerticalDragGestures] only takes the
+ * gesture past touch slop.
  *
  * Accessibility: the thumb is a drag-only affordance with no TalkBack
  * adjustment action, so it is deliberately not the accessible path — the
@@ -358,8 +354,10 @@ internal fun BrowseListScrollbar(
                     .align(Alignment.TopEnd)
                     // Inset from the end edge with padding, not a negative x
                     // offset: in RTL TopEnd is the left edge, and a fixed
-                    // negative shift would push the bubble off screen.
-                    .padding(end = 12.dp)
+                    // negative shift would push the bubble off screen. 18 dp
+                    // clears the 14 dp scrollbar pill so the transient bubble
+                    // does not overlap it at the list's end edge.
+                    .padding(end = 18.dp)
                     .offset { IntOffset(0, bubbleTopPx.roundToInt()) }
                     // The bubble repeats what the thumb already describes, and
                     // it changes on every drag event. Clearing the surface drops
@@ -384,8 +382,16 @@ internal fun BrowseListScrollbar(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset { IntOffset(0, thumbTopPx.roundToInt()) }
-                .width(BROWSE_SCROLLBAR_HIT_WIDTH_DP.dp)
+                .width(BROWSE_SCROLLBAR_THUMB_WIDTH_DP.dp)
                 .height(with(density) { thumbHeightPx.toFloat().toDp() })
+                .clip(RoundedCornerShape(4.dp))
+                .background(
+                    if (dragFraction != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    }
+                )
                 .pointerInput(listState) {
                     detectVerticalDragGestures(
                         onDragStart = {
@@ -420,21 +426,6 @@ internal fun BrowseListScrollbar(
                 }
                 .semantics { contentDescription = thumbDescription }
                 .testTag("browse-scrollbar-thumb")
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(
-                        if (dragFraction != null) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                        }
-                    )
-            )
-        }
+        )
     }
 }

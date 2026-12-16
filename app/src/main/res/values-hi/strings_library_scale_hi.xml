@@ -38,6 +38,15 @@
     <string name="browse_position_range">स्थान (1–%1$d)</string>
     <string name="browse_position_reachable_range">स्थान (%1$d–%2$d)</string>
     <string name="browse_moved_to_position">स्थान %1$d पर ले जाया गया</string>
+
+    <!-- प्रश्न संख्या पर जाएँ और सूची स्क्रॉलबार बबल। -->
+    <string name="browse_go_to_question">प्रश्न पर जाएँ…</string>
+    <string name="browse_go_to_question_title">प्रश्न पर जाएँ</string>
+    <string name="browse_go_to_question_action">जाएँ</string>
+    <string name="browse_go_to_question_number">प्रश्न संख्या</string>
+    <string name="browse_go_to_question_range">मौजूदा परिणामों में 1 से %1$d तक</string>
+    <string name="browse_go_to_question_invalid">1 से %1$d तक का नंबर डालें</string>
+    <string name="browse_scrollbar_bubble">#%1$d</string>
     <string name="browse_export_progress_preparing" tools:ignore="PluralsCandidate">%1$d प्रश्न तैयार किए जा रहे हैं…</string>
     <string name="browse_export_progress_rendering">फ़ाइल बनाई जा रही है…</string>
     <string name="browse_cancel_export">रद्द करें</string>

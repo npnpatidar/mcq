@@ -38,6 +38,15 @@
     <string name="browse_position_range">Position (1–%1$d)</string>
     <string name="browse_position_reachable_range">Position (%1$d–%2$d)</string>
     <string name="browse_moved_to_position">Moved to position %1$d</string>
+
+    <!-- Go to question number and the list scrollbar bubble. -->
+    <string name="browse_go_to_question">Go to question…</string>
+    <string name="browse_go_to_question_title">Go to question</string>
+    <string name="browse_go_to_question_action">Go</string>
+    <string name="browse_go_to_question_number">Question number</string>
+    <string name="browse_go_to_question_range">1 to %1$d in current results</string>
+    <string name="browse_go_to_question_invalid">Enter a number from 1 to %1$d</string>
+    <string name="browse_scrollbar_bubble">#%1$d</string>
     <string name="browse_export_progress_preparing" tools:ignore="PluralsCandidate">Preparing %1$d questions…</string>
     <string name="browse_export_progress_rendering">Rendering the file…</string>
     <string name="browse_cancel_export">Cancel</string>

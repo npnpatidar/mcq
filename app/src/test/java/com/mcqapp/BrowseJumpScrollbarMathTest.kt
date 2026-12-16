@@ -280,15 +280,25 @@ class BrowseJumpScrollbarMathTest {
             "the bubble must stay out of TalkBack's merged tree",
             scrollbar.contains("clearAndSetSemantics { }")
         )
-        // Hit width is 48 dp (owner decision) and the list reserves the same
-        // gutter so no card sits under the strip; both widths are named constants.
-        assertTrue(scrollbar.contains("internal const val BROWSE_SCROLLBAR_HIT_WIDTH_DP = 48"))
-        assertTrue(scrollbar.contains("internal const val BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP = 8"))
-        assertTrue(scrollbar.contains(".width(BROWSE_SCROLLBAR_HIT_WIDTH_DP.dp)"))
-        assertTrue(scrollbar.contains(".width(BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP.dp)"))
+        // The thumb is a 14 dp overlay pill: the list keeps its normal 16 dp end
+        // padding and the same 14 dp is the visible/hit width (no reserved strip).
+        assertTrue(scrollbar.contains("internal const val BROWSE_SCROLLBAR_THUMB_WIDTH_DP = 14"))
+        assertTrue(scrollbar.contains(".width(BROWSE_SCROLLBAR_THUMB_WIDTH_DP.dp)"))
+        assertFalse(
+            "the old 48dp hit-width constant must not come back",
+            scrollbar.contains("BROWSE_SCROLLBAR_HIT_WIDTH_DP")
+        )
+        assertFalse(
+            "the old separate visible-width constant must not come back",
+            scrollbar.contains("BROWSE_SCROLLBAR_VISIBLE_WIDTH_DP")
+        )
         assertTrue(
-            "the 48 dp gutter must be reserved (end content padding uses the hit width)",
-            screen.contains("end = BROWSE_SCROLLBAR_HIT_WIDTH_DP.dp")
+            "the list must keep normal 16 dp end padding (no extra reserved strip)",
+            screen.contains("end = 16.dp,")
+        )
+        assertFalse(
+            "the list end padding must not use the old scrollbar-width constant",
+            screen.contains("BROWSE_SCROLLBAR_HIT_WIDTH_DP")
         )
         // RTL-safe placement: the end edge, no hard-coded left/right.
         assertTrue(scrollbar.contains("Alignment.TopEnd"))

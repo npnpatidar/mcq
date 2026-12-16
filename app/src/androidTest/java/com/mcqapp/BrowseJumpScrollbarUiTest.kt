@@ -331,40 +331,44 @@ class BrowseJumpScrollbarUiTest {
     }
 
     @Test
-    fun scrollbarThumbReserves48dpGutterAndRowContentStaysLeftOfIt() {
+    fun scrollbarOverlaysEndMarginWithoutExtraStrip() {
         open()
         awaitRow("JumpItem 1")
         val thumbBounds = compose.onNodeWithTag(THUMB_TAG).fetchSemanticsNode().boundsInRoot
         val listBounds = compose.onNodeWithTag("browse-list").fetchSemanticsNode().boundsInRoot
         val rowBounds = compose.onNodeWithTag("browse-row-$PAPER-q1")
             .fetchSemanticsNode().boundsInRoot
-        val gutterPx = with(compose.density) { 48.dp.toPx() }
+        val normalEndPaddingPx = with(compose.density) { 16.dp.toPx() }
+        val thumbWidthPx = with(compose.density) { 14.dp.toPx() }
+        val oldStripPx = with(compose.density) { 48.dp.toPx() }
         // Tolerance: 2 px. dp->px rounding can shift a laid-out edge by 1 px on
-        // non-integer densities; 2 px is tight enough to catch a missing/wrong
-        // gutter (48 dp is far larger) while staying stable across densities.
+        // non-integer densities; 2 px is tight enough to catch a 48dp reserved
+        // strip regression (32dp difference) while staying stable across densities.
         val pxTolerance = 2f
 
-        // The strip's left edge is exactly 48 dp from the list's end edge (the
-        // reserved gutter). Checked directly, not inferred via width+right.
-        val expectedThumbLeft = listBounds.right - gutterPx
+        // No extra reserved strip: the row ends at the normal 16dp list padding,
+        // not 48dp inward. This is the owner-reported regression ("shifted to left").
+        val expectedRowRight = listBounds.right - normalEndPaddingPx
         assertTrue(
-            "thumb left ${thumbBounds.left} must be ${gutterPx}px (48dp) from list right ${listBounds.right} " +
-                "(expected left $expectedThumbLeft, tolerance ${pxTolerance}px)",
-            abs(thumbBounds.left - expectedThumbLeft) <= pxTolerance
+            "row right ${rowBounds.right} must be ${normalEndPaddingPx}px (16dp) from list right " +
+                "${listBounds.right} (expected $expectedRowRight, tolerance ${pxTolerance}px); " +
+                "a 48dp reserved strip would place it at ${listBounds.right - oldStripPx}",
+            abs(rowBounds.right - expectedRowRight) <= pxTolerance
         )
         assertTrue(
-            "thumb hit width expected ${gutterPx}px, was ${thumbBounds.width} (tolerance ${pxTolerance}px)",
-            abs(thumbBounds.width - gutterPx) <= pxTolerance
+            "row right ${rowBounds.right} must not be pushed in by a 48dp reserved strip " +
+                "(list right ${listBounds.right})",
+            rowBounds.right >= listBounds.right - oldStripPx + 10f
         )
-        // The thumb sits at the list's end edge (visible thumb is 8dp inside the 48dp hit box).
+
+        // The pill is a 14dp overlay at the screen edge, inside the natural margin.
+        assertTrue(
+            "thumb width expected ${thumbWidthPx}px (14dp), was ${thumbBounds.width} (tolerance ${pxTolerance}px)",
+            abs(thumbBounds.width - thumbWidthPx) <= pxTolerance
+        )
         assertTrue(
             "thumb right ${thumbBounds.right} should align with list right ${listBounds.right} (tolerance ${pxTolerance}px)",
             abs(thumbBounds.right - listBounds.right) <= pxTolerance
-        )
-        // The gutter is reserved: the row itself ends at or before the strip's left edge.
-        assertTrue(
-            "row right ${rowBounds.right} must not enter the 48dp gutter (thumb left ${thumbBounds.left}, tolerance ${pxTolerance}px)",
-            rowBounds.right <= thumbBounds.left + pxTolerance
         )
     }
 
@@ -375,11 +379,9 @@ class BrowseJumpScrollbarUiTest {
         compose.onNodeWithTag(THUMB_TAG).assertIsDisplayed()
 
         // A real touch (not semantics performClick) so hit testing is exercised.
-        // The 48 dp end gutter narrows the card to ~315 dp on a 411 dp device
-        // (411 - 16 list start - 48 gutter - 32 card padding) while the six
-        // action buttons need 6*48 + 5*8 = 328 dp, so the delete button (last,
-        // centre at 5*56+24 = 304 dp into the row) is partly clipped when the
-        // horizontalScroll row sits at offset 0. Bring it fully into view first;
+        // The action row can be wider than a narrow card (six 48dp buttons plus
+        // spacing), so the delete button may sit past the visible edge when the
+        // horizontalScroll row is at offset 0. Bring it fully into view first;
         // performScrollTo() moves the scrollable row (semantics), the tap below
         // is a real touch, so hit-testing through the overlay/strip is still what
         // is proven. The delete button is the target (not a more-visible sibling)

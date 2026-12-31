@@ -1504,21 +1504,33 @@ class BackupRestorer(private val db: AppDatabase) {
                 // Nested transactions join this one. The content's own
                 // bookmarks/attempts are absent; the progress file's are
                 // injected through the same session handlers. Attempts stream
-                // page by page from the still-open progress archive.
-                StreamingImporter(
-                    db,
-                    updateAnswersOnDuplicate = updateAnswersOnDuplicate,
-                    preserveIds = true
-                ).importInTransaction(
-                    source = { digestingContent },
-                    extraBookmarks = head.progress.bookmarks,
-                    extraAttemptsStream = { emitPage ->
-                        SnapshotFormat.readAttemptsStreaming(
-                            input = progressZip.stream(),
-                            onPage = emitPage
-                        )
-                    }
-                )
+                // page by page from the still-open progress archive. A content
+                // parse failure from JsonPull/LegacyParser surfaces as
+                // IllegalArgumentException; map it to the snapshot's clean
+                // invalid error so the transaction rolls back.
+                try {
+                    StreamingImporter(
+                        db,
+                        updateAnswersOnDuplicate = updateAnswersOnDuplicate,
+                        preserveIds = true
+                    ).importInTransaction(
+                        source = { digestingContent },
+                        extraBookmarks = head.progress.bookmarks,
+                        extraAttemptsStream = { emitPage ->
+                            SnapshotFormat.readAttemptsStreaming(
+                                input = progressZip.stream(),
+                                onPage = emitPage
+                            )
+                        }
+                    )
+                } catch (e: SnapshotFormat.Invalid) {
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    throw SnapshotFormat.Invalid(
+                        "The snapshot's content file is unreadable: " +
+                            (e.message ?: "malformed JSON")
+                    )
+                }
                 // The parser stops at the end of the JSON value; drain any
                 // trailing bytes so the digest covers the whole entry.
                 drainAll(digestingContent)

@@ -112,11 +112,13 @@ class SafSnapshotFolderTest {
     }
 
     @Test
-    fun providerRuntimeFailureIsMappedToSnapshotStorageException() = runBlocking {
-        docs.throwOnCreate = UnsupportedOperationException("no provider")
-        assertThrows(SnapshotStorageException::class.java) {
-            runBlocking {
-                folder.write(name, "payload".toByteArray().inputStream())
+    fun providerRuntimeFailureIsMappedToSnapshotStorageException() {
+        runBlocking {
+            docs.throwOnCreate = UnsupportedOperationException("no provider")
+            assertThrows(SnapshotStorageException::class.java) {
+                runBlocking {
+                    folder.write(name, "payload".toByteArray().inputStream())
+                }
             }
         }
     }

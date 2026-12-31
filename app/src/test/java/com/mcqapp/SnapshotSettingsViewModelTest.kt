@@ -134,6 +134,14 @@ class SnapshotSettingsViewModelTest {
         assertTrue("timed out waiting for $description", condition())
     }
 
+    private fun settleSchedulerSeed() {
+        // SettingsViewModel's init launches repository.schedulerConfigNow(),
+        // which on a fresh install writes the first-start grading keys. Wait
+        // for that seed (and serialise with it via the store's mutex) before
+        // taking a baseline snapshot or asserting a snapshot write result.
+        dbBlocking { repository.schedulerConfigNow() }
+    }
+
     private fun seedLibrary() {
         dbBlocking {
             repository.ensurePaperAndCategory(paperId, "Snapshot VM Paper", categoryId, "Snapshot VM Cat")
@@ -163,6 +171,7 @@ class SnapshotSettingsViewModelTest {
     fun noFolderLoadsWithoutListingBackupActions() {
         val viewModel = SettingsViewModel(app)
         awaitCondition("snapshot state to load") { viewModel.snapshotUi.value.loaded }
+        settleSchedulerSeed()
         val ui = viewModel.snapshotUi.value
         assertFalse(ui.folderConfigured)
         assertNull(ui.folderName)
@@ -178,6 +187,7 @@ class SnapshotSettingsViewModelTest {
         val viewModel = SettingsViewModel(app)
         awaitCondition("snapshot state to load") { viewModel.snapshotUi.value.loaded }
         assertFalse(viewModel.snapshotUi.value.folderConfigured)
+        settleSchedulerSeed()
 
         viewModel.setSnapshotFolder(Uri.parse("in-memory://snapshots"))
         awaitCondition("first snapshot to finish") {
@@ -205,6 +215,7 @@ class SnapshotSettingsViewModelTest {
         folder.permitted = false
         val viewModel = SettingsViewModel(app)
         awaitCondition("snapshot state to load") { viewModel.snapshotUi.value.loaded }
+        settleSchedulerSeed()
 
         viewModel.setSnapshotFolder(Uri.parse("in-memory://refused"))
         awaitCondition("failed first snapshot") {
@@ -225,12 +236,18 @@ class SnapshotSettingsViewModelTest {
     @Test
     fun backupNowSkipsUnchangedAndWritesChangedProgress() {
         seedLibrary()
+        // Create the ViewModel first and let its fresh-install scheduler
+        // seed land before taking the baseline snapshot; otherwise settings.json
+        // changes underneath the baseline and the next run is correctly Written.
+        val viewModel = SettingsViewModel(app)
+        awaitCondition("snapshot state to load") { viewModel.snapshotUi.value.loaded }
+        settleSchedulerSeed()
         dbBlocking { manager.setFolderUri("in-memory://snapshots") }
         val first = dbBlocking { manager.writeSnapshot() }
         assertTrue(first is SnapshotWriteResult.Written)
         val writesBefore = folder.writes.size
+        assertEquals(1, snapshotNames().size)
 
-        val viewModel = SettingsViewModel(app)
         awaitCondition("pre-existing folder state") {
             val ui = viewModel.snapshotUi.value
             ui.loaded && ui.folderConfigured && ui.lastSnapshotAt != null
@@ -242,6 +259,7 @@ class SnapshotSettingsViewModelTest {
                 viewModel.snapshotUi.value.actionFeedback == SnapshotActionFeedback.UNCHANGED
         }
         assertEquals("unchanged run must not write a file", writesBefore, folder.writes.size)
+        assertEquals(1, snapshotNames().size)
 
         dbBlocking {
             repository.saveQuestion(
@@ -279,6 +297,7 @@ class SnapshotSettingsViewModelTest {
             awaitCondition("folder state") {
                 viewModel.snapshotUi.value.loaded && viewModel.snapshotUi.value.folderConfigured
             }
+            settleSchedulerSeed()
             viewModel.openSnapshotRestorePicker()
             awaitCondition("snapshot list") {
                 val list = viewModel.snapshotList.value
@@ -327,6 +346,7 @@ class SnapshotSettingsViewModelTest {
         awaitCondition("folder state") {
             viewModel.snapshotUi.value.loaded && viewModel.snapshotUi.value.folderConfigured
         }
+        settleSchedulerSeed()
         viewModel.openSnapshotRestorePicker()
         awaitCondition("snapshot list") {
             val list = viewModel.snapshotList.value
@@ -364,6 +384,7 @@ class SnapshotSettingsViewModelTest {
             R.string.snapshot_status_error_permission,
             snapshotErrorRes(viewModel.snapshotUi.value)
         )
+        settleSchedulerSeed()
         assertNull(
             "permission loss must cancel the hourly job instead of waking it forever",
             shadowOf(jobScheduler()).getPendingJob(SnapshotScheduler.JOB_ID)
@@ -399,6 +420,7 @@ class SnapshotSettingsViewModelTest {
             val ui = viewModel.snapshotUi.value
             ui.loaded && ui.folderConfigured && !ui.permissionLost
         }
+        settleSchedulerSeed()
         folder.permitted = false
         viewModel.refreshSnapshotState()
         awaitCondition("permission loss after resume refresh") {
@@ -420,6 +442,7 @@ class SnapshotSettingsViewModelTest {
             val ui = viewModel.snapshotUi.value
             ui.loaded && ui.folderConfigured && ui.folderMissing
         }
+        settleSchedulerSeed()
         val ui = viewModel.snapshotUi.value
         assertNull("the raw content:// URI must not be shown as the folder name", ui.folderName)
         assertEquals(R.string.snapshot_status_error_folder_missing, snapshotErrorRes(ui))
@@ -453,6 +476,7 @@ class SnapshotSettingsViewModelTest {
         awaitCondition("configured folder") {
             viewModel.snapshotUi.value.loaded && viewModel.snapshotUi.value.folderConfigured
         }
+        settleSchedulerSeed()
         viewModel.removeSnapshotFolder()
         awaitCondition("folder removed") {
             !viewModel.busy.value &&
@@ -473,6 +497,7 @@ class SnapshotSettingsViewModelTest {
         seedLibrary()
         val viewModel = SettingsViewModel(app)
         awaitCondition("snapshot state to load") { viewModel.snapshotUi.value.loaded }
+        settleSchedulerSeed()
         val first = Uri.parse("content://com.mcqapp.test/tree/first")
         val second = Uri.parse("content://com.mcqapp.test/tree/second")
 

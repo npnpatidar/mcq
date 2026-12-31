@@ -2,6 +2,7 @@ package com.mcqapp.ui.settings.whatsnew
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,40 +36,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
+import com.mcqapp.domain.StorageInfo
 import com.mcqapp.ui.settings.SwitchSettingRow
 import kotlinx.coroutines.delay
 
 /** The Backup & data section header (where Backup/Restore lives). */
 private const val TARGET_BACKUP_SECTION = "backup-section"
 
-/** The Backup (full zip) action in the Backup & data section. */
+/** The automatic snapshot restore action in the Backup & data section. */
+private const val TARGET_SNAPSHOT_RESTORE = "snapshot-restore"
+
+/** The newest row in the snapshot restore picker. */
+private const val TARGET_SNAPSHOT_ROW = "snapshot-row"
+
+/** The Backup (full zip) action in the Manual backup file group. */
 private const val TARGET_BACKUP = "backup"
 
-/** The Restore backup action in the Backup & data section. */
+/** The Restore backup action in the Manual backup file group. */
 private const val TARGET_RESTORE = "restore"
 
 /**
  * The backup-and-restore feature, played as a scene a script loops through.
  *
- * Restoring a backup replaces the whole library and settings, so the real app
- * opens a confirmation before doing anything destructive. The confirmation shows
- * what is in the chosen backup and what is in the current library, warns that
- * settings are applied only after the library replacement commits, and offers a
- * "Back up current library first" action.
+ * Settings → Backup & data is drawn in its real three groups (BackupDataSection.kt):
+ * Automatic backup (chosen folder, last snapshot, Back up now, Change/Remove
+ * folder, Restore from snapshot), Manual backup file (Backup (zip), Share
+ * backup, Restore backup), and Export and share (Export all data, Share all
+ * data, Export Logs), followed by the storage report and the PDF export
+ * switches.
  *
- * The scene starts on the main Settings screen so the learner sees where
- * Backup/Restore lives. Both the Appearance and Backup & data sections start
- * expanded, exactly as the real Settings screen opens them
- * (SettingsScreen.kt:207,210): the Backup & data section shows every one of
- * its real actions in order inside the scrolling Settings page. The finger
- * scrolls to Restore backup and taps it; the system file picker that the
- * real action opens first is not shown (the finger hides for that beat, and
- * the confirmation opens as it does once a file is picked). Backup (zip)
- * likewise opens a picker, so the finger does not tap it. No backup or
+ * Restoring a snapshot replaces the whole library and settings, so the real
+ * app lists the folder's snapshots newest first, disables any row whose library
+ * file is missing, and opens a confirmation showing the snapshot's contents
+ * and the current library's counts before anything is replaced. The finger
+ * scrolls to Restore from snapshot and taps it; the restore picker opens with
+ * two sample rows (one restorable, one missing its library file); the finger
+ * picks the newest row and the confirmation opens with the counts. The system
+ * folder and file pickers the real actions open are not shown. No backup or
  * restore is performed.
  *
  * The scene uses the same strings the real settings and backup/restore UI uses,
@@ -80,10 +90,11 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
     val finger = remember { DemoFinger() }
     val targets = remember { DemoTargets() }
     // The Settings page body scrolls on the real screen
-    // (SettingsScreen.kt:230-233); the top bar stays fixed outside it.
+    // (SettingsScreen.kt:239-245); the top bar stays fixed outside it.
     val pageScroll = remember { DemoScroll() }
-    var dialogOpen by remember { mutableStateOf(false) }
-    // The backup's manifest preview, read when the confirmation opens. Until it
+    var pickerOpen by remember { mutableStateOf(false) }
+    var confirmOpen by remember { mutableStateOf(false) }
+    // The snapshot's counts preview, read when the confirmation opens. Until it
     // is read the real dialog shows "Measuring…" and Replace everything stays
     // disabled.
     var previewReady by remember { mutableStateOf(false) }
@@ -92,9 +103,10 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
         active = active,
         finalFrame = {
             // The explanatory frame: the Backup & data section is open and the
-            // restore confirmation is showing the guardrails, with the
-            // manifest read and the confirm action enabled.
-            dialogOpen = true
+            // snapshot restore confirmation is showing the counts and the
+            // settings note, with the confirm action enabled.
+            pickerOpen = false
+            confirmOpen = true
             previewReady = true
             finger.hide()
         },
@@ -102,7 +114,8 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
             // Reset so every pass starts on the main Settings screen, with
             // the Backup & data section already expanded, as it opens in
             // real life.
-            dialogOpen = false
+            pickerOpen = false
+            confirmOpen = false
             previewReady = false
             finger.hide()
             pageScroll.state.scrollTo(0)
@@ -112,28 +125,35 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
             finger.show(targets.center(TARGET_BACKUP_SECTION) + Offset(0f, 140f))
             finger.moveTo(targets.center(TARGET_BACKUP_SECTION))
             delay(900)
-            // 2. Scroll the Settings page to Restore backup and tap it.
-            // Backup (zip) opens the system file picker, which this scene
-            // never shows, so the finger does not tap it.
+            // 2. Scroll the Settings page to Restore from snapshot and tap it.
+            // Backup (zip) and Restore backup open system file pickers, which
+            // this scene never shows, so the finger does not tap them.
             finger.hide()
-            pageScroll.scrollToTarget(targets, TARGET_RESTORE)
-            finger.show(targets.center(TARGET_RESTORE) + Offset(0f, 140f))
-            finger.moveTo(targets.center(TARGET_RESTORE))
+            pageScroll.scrollToTarget(targets, TARGET_SNAPSHOT_RESTORE)
+            finger.show(targets.center(TARGET_SNAPSHOT_RESTORE) + Offset(0f, 140f))
+            finger.moveTo(targets.center(TARGET_SNAPSHOT_RESTORE))
             finger.tap()
-            // 3. The real Restore action opens the system file picker first
-            // (SettingsScreen.kt:325); that picker is not shown, so the
-            // finger hides while a file is picked off-scene.
+            // 3. The picker opens and lists the folder's snapshots newest first.
             finger.hide()
             delay(800)
-            // 4. The confirmation opens while the manifest is still being
-            // read, so the confirm action stays disabled.
-            dialogOpen = true
+            pickerOpen = true
+            delay(800)
+            // 4. Pick the newest snapshot; its library file is present.
+            finger.show(targets.center(TARGET_SNAPSHOT_ROW) + Offset(0f, 140f))
+            finger.moveTo(targets.center(TARGET_SNAPSHOT_ROW))
+            finger.tap()
+            finger.hide()
+            delay(700)
+            // 5. The confirmation opens while the snapshot is still being
+            // inspected, so the confirm action stays disabled.
+            pickerOpen = false
+            confirmOpen = true
             delay(900)
-            // 5. The manifest is read: the counts appear, and Replace
-            // everything becomes available beside the back-up-first guardrail.
+            // 6. The snapshot is read: the counts appear, and Replace
+            // everything becomes available.
             previewReady = true
             delay(2400)
-            // Final frame holds the guardrail dialog. No backup or restore is performed.
+            // Final frame holds the confirmation dialog. No backup or restore is performed.
             finger.hide()
             delay(600)
         }
@@ -224,12 +244,115 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                             )
                         }
 
-                        // Every action of the real section, in its real order
-                        // (BackupDataSection.kt:62-266).
+                        // The real section in its real grouped order
+                        // (BackupDataSection.kt:82-421).
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.data),
+                            text = stringResource(R.string.automatic_backup_title),
                             style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.automatic_backup_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        // A configured folder: the real section shows its name,
+                        // last snapshot status, then Back up now, Change folder,
+                        // Remove folder and Restore from snapshot.
+                        Text(
+                            text = stringResource(
+                                R.string.snapshot_folder_name,
+                                stringResource(R.string.demo_backup_restore_sample_folder)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.snapshot_status_last,
+                                stringResource(R.string.demo_backup_restore_sample_date),
+                                StorageInfo.formatBytes(1_240_000L)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.snapshot_backup_now),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.snapshot_change_folder),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.snapshot_remove_folder),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.snapshot_restore_open),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .demoTarget(targets, TARGET_SNAPSHOT_RESTORE)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider()
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.manual_backup_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.manual_backup_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.backup_full),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .demoTarget(targets, TARGET_BACKUP)
+                        )
+                        // Unbounded, as the real help text is: truncating
+                        // it to two lines would cut the description off.
+                        Text(
+                            text = stringResource(R.string.backup_full_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.share_backup),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BackupActionButton(
+                            label = stringResource(R.string.restore_backup),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .demoTarget(targets, TARGET_RESTORE)
+                        )
+                        Text(
+                            text = stringResource(R.string.restore_backup_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider()
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.export_share_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.export_share_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         BackupActionButton(
@@ -252,86 +375,53 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                         )
                         Spacer(Modifier.height(8.dp))
                         BackupActionButton(
-                            label = stringResource(R.string.backup_full),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .demoTarget(targets, TARGET_BACKUP)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        // Unbounded, as the real help text is: truncating
-                        // it to two lines would cut the description off.
-                        Text(
-                            text = stringResource(R.string.backup_full_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        BackupActionButton(
-                            label = stringResource(R.string.share_backup),
+                            label = stringResource(R.string.export_logs),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(8.dp))
-                        BackupActionButton(
-                            label = stringResource(R.string.restore_backup),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .demoTarget(targets, TARGET_RESTORE)
-                            )
-                            Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.r2_backup_export_logs_warning),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = stringResource(R.string.restore_backup_description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = stringResource(R.string.storage),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.height(8.dp))
-                            BackupActionButton(
-                                label = stringResource(R.string.export_logs),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = stringResource(R.string.r2_backup_export_logs_warning),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.storage),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = {}) {
-                                    Text(stringResource(R.string.refresh))
-                                }
+                            TextButton(onClick = {}) {
+                                Text(stringResource(R.string.refresh))
                             }
-                            Spacer(Modifier.height(8.dp))
-                            // The storage report in its initial state: still
-                            // being measured, as the real section first shows.
-                            Text(
-                                text = stringResource(R.string.measuring),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = stringResource(R.string.pdf_export),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            SwitchSettingRow(
-                                label = stringResource(R.string.two_column_layout),
-                                help = stringResource(R.string.flow_questions_down_the_left_column_then_the_right),
-                                checked = false,
-                                onChange = {}
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            SwitchSettingRow(
-                                label = stringResource(R.string.refresh_answers_on_re_import),
-                                help = stringResource(R.string.update_answers_help),
-                                checked = false,
-                                onChange = {}
-                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        // The storage report in its initial state: still
+                        // being measured, as the real section first shows.
+                        Text(
+                            text = stringResource(R.string.measuring),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.pdf_export),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SwitchSettingRow(
+                            label = stringResource(R.string.two_column_layout),
+                            help = stringResource(R.string.flow_questions_down_the_left_column_then_the_right),
+                            checked = false,
+                            onChange = {}
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SwitchSettingRow(
+                            label = stringResource(R.string.refresh_answers_on_re_import),
+                            help = stringResource(R.string.update_answers_help),
+                            checked = false,
+                            onChange = {}
+                        )
                     }
                 }
 
@@ -344,61 +434,99 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
             }
         }
 
-        if (dialogOpen) {
-            // The real restore confirmation is an AlertDialog whose buttons
-            // sit in the dialog's own slots (SettingsScreen.kt:404-429):
-            // Replace everything alone as confirm, and a dismiss column of
-            // "Back up current library first…" over Cancel.
+        if (pickerOpen) {
+            // The real snapshot restore picker (SnapshotBackupDialogs.kt):
+            // Restore from snapshot title, newest-first rows with counts and
+            // size, a disabled row with its missing-library note, and Close.
             AlertDialog(
                 onDismissRequest = {},
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                title = { Text(stringResource(R.string.restore_backup)) },
+                title = { Text(stringResource(R.string.snapshot_restore_title)) },
+                text = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        DemoSnapshotRow(
+                            dateRes = R.string.demo_backup_restore_sample_date,
+                            papers = 12,
+                            questions = 240,
+                            reviews = 180,
+                            attempts = 40,
+                            sizeBytes = 1_240_000L,
+                            enabled = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .demoTarget(targets, TARGET_SNAPSHOT_ROW)
+                        )
+                        HorizontalDivider()
+                        DemoSnapshotRow(
+                            dateRes = R.string.demo_backup_restore_sample_date_older,
+                            papers = 12,
+                            questions = 240,
+                            reviews = 178,
+                            attempts = 40,
+                            sizeBytes = 1_180_000L,
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {}) {
+                        Text(stringResource(R.string.close))
+                    }
+                }
+            )
+        }
+
+        if (confirmOpen) {
+            // The real snapshot restore confirmation is an AlertDialog
+            // (SnapshotBackupDialogs.kt): Replace everything alone as confirm,
+            // Cancel as dismiss, the shared wipe/settings copy, the snapshot's
+            // counts and the current library's counts.
+            AlertDialog(
+                onDismissRequest = {},
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                title = { Text(stringResource(R.string.snapshot_restore_confirm_title)) },
                 text = {
                     Column {
                         Text(stringResource(R.string.restore_backup_confirm))
                         Spacer(Modifier.height(8.dp))
-                    if (!previewReady) {
-                        // What the real dialog shows while the backup's
-                        // manifest is still being read.
+                        if (!previewReady) {
+                            // What the real dialog shows while the snapshot's
+                            // counts are still being read.
+                            Text(
+                                text = stringResource(R.string.measuring),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    R.string.data_honesty_restore_manifest,
+                                    stringResource(R.string.demo_backup_restore_sample_date),
+                                    12,
+                                    240,
+                                    180
+                                ),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.data_honesty_restore_current,
+                                    8,
+                                    150,
+                                    96
+                                ),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.measuring),
+                            text = stringResource(R.string.data_honesty_restore_settings_note),
                             style = MaterialTheme.typography.bodySmall
                         )
-                    } else {
-                        Text(
-                            text = stringResource(
-                                R.string.data_honesty_restore_file,
-                                stringResource(R.string.demo_backup_restore_sample_file)
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.data_honesty_restore_manifest,
-                                stringResource(R.string.demo_backup_restore_sample_date),
-                                12,
-                                240,
-                                180
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.data_honesty_restore_current,
-                                8,
-                                150,
-                                96
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.data_honesty_restore_settings_note),
-                        style = MaterialTheme.typography.bodySmall
-                    )
                     }
                 },
                 confirmButton = {
@@ -410,22 +538,57 @@ internal fun BackupRestoreDemo(active: Boolean, modifier: Modifier = Modifier) {
                     }
                 },
                 dismissButton = {
-                    Column {
-                        // Guardrail: back up the current library before
-                        // replacing it, stacked over Cancel in the dismiss
-                        // slot, as the real dialog lays them out.
-                        TextButton(onClick = {}) {
-                            Text(stringResource(R.string.data_honesty_restore_backup_first))
-                        }
-                        TextButton(onClick = {}) {
-                            Text(stringResource(R.string.cancel))
-                        }
+                    TextButton(onClick = {}) {
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             )
         }
 
         finger.Draw()
+    }
+}
+
+/** One snapshot row, drawn like the real picker's row (SnapshotBackupDialogs.kt). */
+@Composable
+private fun DemoSnapshotRow(
+    @StringRes dateRes: Int,
+    papers: Int,
+    questions: Int,
+    reviews: Int,
+    attempts: Int,
+    sizeBytes: Long,
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clickable(enabled = enabled, onClick = {})
+            .padding(vertical = 10.dp)
+    ) {
+        Text(
+            text = stringResource(dateRes),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        val counts = listOf(
+            pluralStringResource(R.plurals.snapshot_count_papers, papers, papers),
+            pluralStringResource(R.plurals.snapshot_count_questions, questions, questions),
+            pluralStringResource(R.plurals.snapshot_count_reviews, reviews, reviews),
+            pluralStringResource(R.plurals.snapshot_count_attempts, attempts, attempts)
+        ).joinToString(" · ")
+        Text(
+            text = "$counts · ${StorageInfo.formatBytes(sizeBytes)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (!enabled) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.snapshot_list_missing_blob),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 }
 

@@ -106,12 +106,24 @@ class StreamingImporter(
      */
     suspend fun importInTransaction(
         source: () -> InputStream,
-        onProgress: ((Int) -> Unit)? = null
-    ): ImportReport = importHere(source, onProgress)
+        onProgress: ((Int) -> Unit)? = null,
+        /**
+         * Progress carried beside the content by a split snapshot restore:
+         * applied through the same session handlers the file's own tail uses,
+         * after the content parse and before [StreamingImportSession.finish],
+         * so bookmarks/attempts land in the same transaction with the same
+         * dedupe and stats behaviour. Attempts arrive through a paging
+         * callback so a long attempt history never lives whole in memory.
+         */
+        extraBookmarks: List<String> = emptyList(),
+        extraAttemptsStream: (suspend (suspend (List<AttemptDto>) -> Unit) -> Unit)? = null
+    ): ImportReport = importHere(source, onProgress, extraBookmarks, extraAttemptsStream)
 
     private suspend fun importHere(
         source: () -> InputStream,
-        onProgress: ((Int) -> Unit)?
+        onProgress: ((Int) -> Unit)?,
+        extraBookmarks: List<String> = emptyList(),
+        extraAttemptsStream: (suspend (suspend (List<AttemptDto>) -> Unit) -> Unit)? = null
     ): ImportReport {
         val session = StreamingImportSession(
             db, json, updateAnswersOnDuplicate, batchSize, overrides, onProgress, captureSchedules,
@@ -224,6 +236,11 @@ class StreamingImporter(
             parser.join(2000)
         }
         errorRef.get()?.let { throw it }
+        // Same order the normal stream uses: bookmarks, then attempts, then
+        // the tail/finish. Both reference the questions the content just
+        // wrote, so they run after the parse has completed.
+        if (extraBookmarks.isNotEmpty()) session.onBookmarks(extraBookmarks)
+        extraAttemptsStream?.invoke { page -> session.onAttempts(page) }
         tailRef.get()?.let { session.finish(it) }
         return session.report()
     }

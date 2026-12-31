@@ -36,8 +36,13 @@ or Anki (.apkg).
    time sinks, and per-question review with explanations.
 7. **Track progress** — **Statistics** (drawer) has nine tabs: Overview, Retention,
    Workload, Sessions, Memory, Cards, Guessing, Tests, Progress.
-8. **Back up** — Settings → **Backup & data** → **Backup (zip)**. The zip restores the
-   exact state (papers, schedules, attempts, settings, themes).
+8. **Back up** — Settings → **Backup & data** → **Automatic backup** → **Choose
+   folder…** once; the app writes an hourly progress snapshot into that folder and
+   the library file only when the library changes (point an external sync app such
+   as Syncthing or FolderSync at the folder if you want it off-device). The
+   portable single-file **Backup (zip)** under **Manual backup file** restores the
+   exact state (papers, schedules, attempts, settings, themes) on this or another
+   device.
 
 ---
 
@@ -89,7 +94,7 @@ or Anki (.apkg).
 | **Passages** | `passages` | List of passages with member counts. Create/Edit/Delete/Move. The editor takes a title, category, rich body blocks (text/image/table/math/chemistry, with editable rich table cells) and an optional picture. Tap member → opens in Browse. Delete guarded if members exist. |
 | **Bookmarks** | `bookmarks` | Paged list. Tap → opens in Browse (reading list). Remove icon. Export (all bookmarks as pseudo-paper). |
 | **Search** | `search` | Query field, 3 scope chips (All / Questions / Options). 300 ms debounce. Results: preview + paper title → tap opens in Browse. |
-| **Settings** | `settings` | Five collapsible sections (all expanded by default): Appearance, Tests, Study/Spaced repetition, Backup & data, About. |
+| **Settings** | `settings` | Collapsible sections (most expanded by default; AI schemas and What's new start collapsed): Appearance, Tests, Study/Spaced repetition, Backup & data (Automatic backup, Manual backup file, Export and share, Storage, PDF export), AI schemas, What's new, About. |
 
 **Drawer order:** History → Sessions → Statistics → Bookmarks → Search → Passages → Settings →
 per-paper category trees (expandable, tri-state checkboxes, Study/Test buttons when
@@ -2232,6 +2237,147 @@ same kind of data.
 
 ## Backup & Restore
 
+Settings → **Backup & data** is grouped into three sections, in this order:
+**Automatic backup** (local-folder snapshots), **Manual backup file** (the
+portable single-file `.zip`) and **Export and share** (JSON exports and logs),
+followed by the storage report and the PDF export switches. The manual backup
+and export actions are unchanged; older backup files still restore. The old
+`Data` heading is gone.
+
+### Automatic backup (local-folder snapshots)
+
+**Choose folder…** asks for a folder with the system folder picker (SAF
+`ACTION_OPEN_DOCUMENT_TREE`) and persists read/write access to that tree. The
+app makes **no network calls** for snapshots; the folder stays on this device
+unless you point an external sync app (for example Syncthing or FolderSync) at
+it to sync it to WebDAV or cloud storage. Snapshot files are **unencrypted**.
+On Android 11+ the folder picker cannot grant access to the root of internal
+storage, the top-level `Download` folder, or `Android/data` and `Android/obb`;
+pick a regular subfolder such as `Documents/MCQ backups`.
+
+**What is written**
+
+| File | Written when | Contents |
+|------|--------------|----------|
+| `content-<hash16>.zip` | Only when the library changes | Content blob: `manifest.json` and `content.json` (papers, categories, questions and passages; no scheduling, bookmarks or attempts). The content hash is the **SHA-256 of the `content.json` bytes**; `<hash16>` is its first 16 lowercase hex characters. |
+| `progress-<deviceId8>-<yyyyMMdd-HHmmss>.zip` | Every hourly run that finds progress changed, and on **Back up now** | Progress snapshot, entries written in fixed order: `manifest.json` → `progress.json` (bookmarks only) → `settings.json` → `attempts.json` (attempts streamed as their own JSON array of `AttemptDto`, not inside `progress.json`) → `study.json` (study rows streamed: schedules, review log, paper metadata, panels, blueprints, grading versions, study sessions and the in-progress test). The timestamp in the name is UTC. |
+
+Restore expects that fixed entry order; a missing, out-of-order or re-packed part is refused.
+
+The progress change hash covers the study, progress, attempts and settings
+payloads and **excludes the manifest** (`exportedAt` changes on every run), so an
+unchanged library and progress produce no new file. The write is refused before
+touching the folder if grading settings moved while it was being built (the
+next hourly run retries). If the content blob the last snapshot needs was
+deleted outside the app, or its manifest hash does not match, it is rewritten
+and read back for verification (one retry, then a clean failure). Writes go
+through a `.tmp` file and rename where the folder provider supports it
+(otherwise a direct-write fallback); the hourly job and a manual run are
+serialised so they cannot race.
+
+**Status and controls**
+
+- Before a folder is chosen: **Choose folder…** only. If that folder's
+  permission cannot be kept, the operation fails with `Could not keep access to
+  that folder. Choose it again.`
+- With a folder configured: `Folder: <name>` (or `Folder no longer exists` when
+  the tree has gone), then `Last snapshot: <date> · <size>` (or `No snapshot
+  yet`), plus **Back up now**, **Change folder…**, **Remove folder** and
+  **Restore from snapshot…**. **Back up now** runs the same snapshot as the
+  hourly job; `Snapshot saved` confirms it, and an unchanged library shows
+  `Nothing changed — no new snapshot needed`.
+- **Remove folder** asks for confirmation (`Automatic backups will stop.
+  Snapshot files already in the folder will not be deleted.`) and then cancels
+  the job and forgets the folder. Existing snapshot files are left in place.
+- If the persisted folder permission is lost, the status line reads
+  `Folder access was lost. Choose the folder again to resume automatic backups.`
+  If the folder no longer exists it reads `The snapshot folder no longer exists.
+  Choose a new folder to resume automatic backups.` In either state **Back up
+  now** and **Restore from snapshot…** are disabled while **Change folder…** and
+  **Remove folder** stay available. A failed write shows `The last snapshot could
+  not be saved.`
+- On app start the schedule is reconciled with the stored folder and permission:
+  a configured folder whose permission is still held keeps the hourly job (it is
+  re-scheduled only when the pending job is absent or stale, so its period is
+  not restarted); no folder or a lost permission cancels it. A job stopped by
+  the system cancels its in-flight write and is left for the next period rather
+  than asking for an immediate retry.
+
+**Scheduling and offline model**
+
+- Hourly backups use the framework `JobScheduler` only — no WorkManager and no
+  new dependency: job id `7100`, a 1-hour periodic interval, persisted across
+  reboots (`RECEIVE_BOOT_COMPLETED`, a normal permission, plus the job service
+  declared in the manifest). There is no network, charging or idle constraint.
+- Timing is best effort. The app's own help says it saves about hourly while the
+  phone is on and Android may delay it; `JobScheduler` is inexact and Doze or
+  battery optimisations may delay a run past the hour. This is not an exact
+  alarm.
+- Only names matching our exact `content-<16 hex>.zip` and
+  `progress-<8 hex>-<yyyyMMdd-HHmmss>.zip` patterns (and their `.tmp` writes) are
+  listed, read, written or deleted. Foreign files in the chosen folder are never
+  touched. The progress name carries an 8-character device id so two devices
+  sharing a folder do not overwrite each other's progress files.
+
+**Retention**
+
+- Progress snapshots kept: the union of the newest **48 hourly** snapshots and
+  the newest snapshot of each **local calendar day in the last 14 days** (today
+  inclusive). Everything else matching the progress name pattern is deleted.
+- Stale `.tmp` snapshot writes older than 24 hours (left by an interrupted
+  write) are cleaned up; a fresh temp is left alone.
+- Content blobs kept: every `content-<hash16>.zip` referenced by a kept progress
+  snapshot, plus the current one. Unreferenced blobs are pruned.
+- The folder is re-listed after progress deletions, so a snapshot whose delete
+  failed still keeps its referenced blob while unreferenced blobs are still
+  pruned. Content-blob pruning is skipped for that round only when a kept
+  progress manifest cannot be read (or has an invalid content hash) or the
+  folder cannot be re-listed — keeping an unused blob is harmless; deleting a
+  referenced one is data loss. Foreign files and unparseable names are never
+  selected.
+- Retention is folder-wide across devices: multiple devices writing to the same
+  folder share the 48-hourly / 14-daily budget, so one device per folder is
+  recommended (the device id in progress file names prevents files overwriting
+  each other, but retention is shared).
+
+**Restore from snapshot**
+
+1. **Restore from snapshot…** opens the picker. It lists the folder's readable
+   progress snapshots **newest first**, each with its local date and time, paper,
+   question, review and attempt counts, and its size.
+2. A row whose content blob is missing is disabled with `Library file missing —
+   cannot restore this snapshot`. Unreadable or foreign files are skipped. A lost
+   permission shows `Folder access was lost. Choose the folder again, then try
+   restoring.`; a folder that cannot be read shows `The snapshot folder could not
+   be read.` with **Retry**; an empty folder shows `No snapshots in this folder
+   yet`.
+3. Choosing a restorable row opens `Restore this snapshot?`. The confirmation
+   shows `This wipes the current library and every setting, then restores the
+   backup. Continue?`, the snapshot's date and counts, the current library's
+   counts, and the note that the library is replaced first and settings are
+   applied only after that replacement has committed. Until the preview loads it
+   shows `Measuring…` and **Replace everything** is disabled; **Cancel** closes
+   without changing anything.
+4. **Replace everything** restores the split pair with the same wipe + replay
+   transaction as a manual backup. Before any table is wiped it validates the
+   progress head (`manifest.json`, `progress.json`, `settings.json`), the content
+   manifest, and that the two manifests' `contentHash` values match. It then
+   wipes and replays every user table in one Room transaction: `content.json` is
+   streamed through the importer while its SHA-256 is computed and checked
+   against the content manifest (a mismatch throws and rolls the transaction back
+   before commit), bookmarks come from `progress.json`, attempts are streamed
+   page by page from `attempts.json`, and `study.json` rows are streamed in
+   batches with card hashes reconciled. The database restore therefore either
+   commits completely or leaves the database unchanged. Settings and the
+   in-progress test are applied after commit, and a post-commit failure is
+   reported as a **partial restore** (library succeeded), never as a failed
+   restore. The success report reuses **Restore backup** / the restore report
+   flow and partial-note wording. The storage report refreshes on success. A
+   failure shows `Restore failed` with `Could not restore this snapshot. It may
+   be missing or damaged, or the folder may be unavailable.` (or the over-size
+   message past the 256 MB zip cap).
+5. Restoring does not delete or modify existing snapshots or blobs in the folder.
+
 ### Full Backup (`.zip`)
 
 **File name:** `mcqapp-backup.zip` (fixed name for both Save and Share).
@@ -2292,7 +2438,7 @@ same kind of data.
 }
 ```
 
-### Export Flow (Settings → Backup)
+### Export Flow (Settings → Backup & data → Manual backup file → Backup (zip) / Share backup (zip))
 
 1. **Snapshot reads** (short, no transaction held across the write):
    - app version, every paper row (id, `createdAt`, `sortOrder`), in-progress test
@@ -2311,7 +2457,7 @@ same kind of data.
    `BACKUP_RULE_MOVED`) so a retry produces an honest one.
 4. Zip saved through the picker or Share sheet (Save / Share).
 
-### Restore Flow (Settings → Restore Backup)
+### Restore Flow (Settings → Backup & data → Manual backup file → Restore backup)
 
 **Entry point:** `BackupRestorer.restoreStreaming(inputStream, ...)` (streaming) or `restore(backup, ...)` (decoded).
 
@@ -2332,15 +2478,25 @@ same kind of data.
 
 | Dialog | Title | Message | Buttons |
 |--------|-------|---------|---------|
-| **Restore confirmation** | `Restore backup` | `This wipes the current library and every setting, then restores the backup. Continue?` | `Replace everything` / Cancel |
-| **Restore success** | `Restore backup` | `Restored X papers, Y questions, Z attempts, N schedules, M reviews.` + newer-app note + partial note | OK |
-| **Restore failure** | `Restore failed` | `Couldn’t restore the backup. Please try again.` — or, past the zip cap, `That backup is too large to restore (over 256 MB). It may be corrupt.` | OK |
+| **Snapshot restore picker** | `Restore from snapshot` | Rows newest first with date, counts and size; missing-library rows disabled with `Library file missing — cannot restore this snapshot`; loading/empty/error lines | `Close` |
+| **Snapshot restore confirmation** | `Restore this snapshot?` | `This wipes the current library and every setting, then restores the backup. Continue?` + snapshot and current-library counts + settings note (or `Measuring…`) | `Replace everything` / `Cancel` |
+| **Manual restore confirmation** | `Restore backup` | `This wipes the current library and every setting, then restores the backup. Continue?` + file, manifest and current-library counts + settings note (or `Measuring…`) | `Replace everything` / `Cancel`, with `Back up current library first…` above Cancel |
+| **Restore success** | `Restore backup` | `Restored X papers, Y questions, Z attempts, N schedules, M reviews.` + newer-app note + partial note (shared by manual and snapshot restore) | OK |
+| **Restore failure** | `Restore failed` | `Couldn’t restore the backup. Please try again.` — or, past the zip cap, `That backup is too large to restore (over 256 MB). It may be corrupt.` For snapshots the generic line is `Could not restore this snapshot. It may be missing or damaged, or the folder may be unavailable.` | OK |
 
 The precise cause never reaches the dialog: `Not an mcqapp backup (found
 format 'X').`, `This backup is missing content.json — it may be truncated.`,
 the newer-app note and the repacked-order note are logged only, and the user
 sees the one generic sentence above. Exception detail is deliberately kept out
 of user-facing copy.
+
+### Snapshot Dialogs & Copy
+
+| Dialog | Title | Body / Help | Buttons |
+|--------|-------|-------------|---------|
+| **Remove folder** | `Remove folder?` | `Automatic backups will stop. Snapshot files already in the folder will not be deleted.` | `Remove` / `Cancel` |
+| **Snapshot picker** | `Restore from snapshot` | `Loading snapshots…`; `No snapshots in this folder yet`; `Library file missing — cannot restore this snapshot`; `Folder access was lost. Choose the folder again, then try restoring.`; `The snapshot folder could not be read.` + `Retry` | `Close` |
+| **Snapshot confirmation** | `Restore this snapshot?` | `This wipes the current library and every setting, then restores the backup. Continue?`; counts; settings note; failure `Could not restore this snapshot. It may be missing or damaged, or the folder may be unavailable.` | `Replace everything` / `Cancel` |
 
 ### Merge vs Replace Semantics
 
@@ -2368,8 +2524,10 @@ snapshot**; restoring it must reproduce that exact state.
 ## Settings — Every Control Explained
 
 Route: `settings` (drawer row **Settings**). Screen: vertical scroll, 16 dp
-padding, 12 dp between sections. Five collapsible `Card` sections, **all
-expanded by default** (`rememberSaveable { mutableStateOf(true) }`). Header row
+padding, 12 dp between sections. Collapsible `Card` sections: Appearance,
+Tests, Study / Spaced repetition, Backup & data and About start expanded
+(`rememberSaveable { mutableStateOf(true) }`); AI question schemas and What's
+new start collapsed. Header row
 = chevron + title, `toggleable(Role.Button)` (TalkBack exposes expanded state).
 
 ### Section Order & Test Tags
@@ -2627,23 +2785,49 @@ Data-flow: `SettingsViewModel.updateSchedulerConfig(config)` sanitises a knob ed
 
 ### 4. Backup & Data
 
-**Body order:** Heading `Data` → 5 full-width `Button`s and `Export Logs` (all `enabled = !busy`) interleaved with 5 description lines → Heading `Storage` + `Refresh` → Heading `PDF export` + 2 switches.
+**Body order:** Heading `Automatic backup` + help + folder/status controls → divider → Heading `Manual backup file` + help + the three manual backup buttons interleaved with their description lines → divider → Heading `Export and share` + help + `Export all data (JSON)` with its two help lines, `Share all data (JSON)` and `Export Logs` with its warning → Heading `Storage` + `Refresh` + the storage report → Heading `PDF export` + 2 switches. All action buttons are full-width; the manual and export actions are unchanged from before, and the removed `Data` heading no longer exists.
 
-#### 4.1 Buttons
+#### 4.1 Automatic Backup Group
 
-| # | Label | Enabled | Action | System Dialog / Result |
-|---|-------|---------|--------|------------------------|
-| 1 | `Export all data (JSON)` | `!busy` | `CreateDocument("application/json")`, name `mcq-export.json` → streams `Exporter.exportAllTo` (includes papers, categories, questions, passages, bookmarks, attempts, **and** `scheduling` map) | System save dialog; success **silent** |
-| 2 | `Share all data (JSON)` | `!busy` | Renders JSON to `cacheDir/shared/mcq-export.json`, then `ACTION_SEND` chooser `Share file` | Chooser |
-| 3 | `Backup (zip)` | `!busy` | `CreateDocument("application/zip")`, name `mcqapp-backup.zip` → full zip: `manifest` (dbVersion, appVersion, exportedAt, counts), `content` (bank JSON without scheduling), `study.json` (card states, review log, paper createdAt+sortOrder, in-progress test, panels, blueprints, grading versions, study sessions), `settings.json` (all DataStore prefs except `in_progress_test` and `install_first_start_new`) | System save dialog; success **silent** |
-| 4 | `Share backup (zip)` | `!busy` | Same zip to `cacheDir/shared/mcqapp-backup.zip`, then `Share file` chooser | Chooser |
-| 5 | `Restore backup` | `!busy` | `OpenDocument("application/zip", "application/octet-stream")` → **confirmation dialog first** | See below |
-| 6 | `Export Logs` | `!busy` | Shares app's log file via `FileProvider` + `ACTION_SEND` (`text/plain`), chooser title `Export Logs` | See failures |
+The group shows a single state at a time, driven by `SnapshotBackupUiState`:
 
-**Restore Confirmation Dialog:**
+- `!loaded`: `Loading backup status…`
+- Loaded, no folder: `Choose folder…`
+- Loaded, folder configured: `Folder: <name>` (or `Folder no longer exists` when the tree is gone), then `Last snapshot: <date> · <size>` or `No snapshot yet` (with an error line appended on permission loss, a missing folder or a failed write, and a feedback line after a manual run), then the four controls below.
+
+| Control | Enabled | Action / Result |
+|---------|---------|-----------------|
+| `Choose folder…` | `!busy` | `OpenDocumentTree()` → persists read/write tree permission (failure: `Could not keep access to that folder. Choose it again.`), stores the folder URI in the `snapshot` DataStore, schedules the hourly job, runs a first snapshot; `Snapshot saved` / `Nothing changed — no new snapshot needed` / error line |
+| `Back up now` | `!busy && !permissionLost && !folderMissing` | Runs the same snapshot write as the hourly job; feedback line |
+| `Change folder…` | `!busy` | `OpenDocumentTree()` → persists the new folder, stores it, schedules the job, runs a first snapshot |
+| `Remove folder` | `!busy` | Opens `Remove folder?` confirmation (`Automatic backups will stop. Snapshot files already in the folder will not be deleted.` / `Remove` / `Cancel`); on confirm clears the folder URI, cancels the job, keeps folder files intact |
+| `Restore from snapshot…` | `!busy && !permissionLost && !folderMissing` | Opens the snapshot restore picker (see §Backup & Restore → Restore from snapshot) |
+
+Exact status/feedback/error copy:
+- `Loading backup status…` · `No snapshot yet`
+- `Folder: %1$s` · `Folder no longer exists` · `Last snapshot: %1$s · %2$s`
+- `Folder access was lost. Choose the folder again to resume automatic backups.`
+- `The snapshot folder no longer exists. Choose a new folder to resume automatic backups.`
+- `The last snapshot could not be saved.`
+- `Snapshot saved` · `Nothing changed — no new snapshot needed`
+- Picker/confirmation copy: `Restore from snapshot`, `Restore this snapshot?`, `Loading snapshots…`, `No snapshots in this folder yet`, `Library file missing — cannot restore this snapshot`, `Folder access was lost. Choose the folder again, then try restoring.`, `The snapshot folder could not be read.`, `Retry`, `Close`, row action label `Restore this snapshot`, and the shared wipe/counts/settings note/`Replace everything`/`Cancel`. A restored snapshot reuses the manual restore report dialog (`Restore backup`).
+
+#### 4.2 Manual Backup File and Export Buttons
+
+| Group | Label | Enabled | Action | System Dialog / Result |
+|-------|-------|---------|--------|------------------------|
+| Manual backup file | `Backup (zip)` | `!busy` | `CreateDocument("application/zip")`, name `mcqapp-backup.zip` → full zip: `manifest` (dbVersion, appVersion, exportedAt, counts), `content` (bank JSON without scheduling), `study.json` (card states, review log, paper createdAt+sortOrder, in-progress test, panels, blueprints, grading versions, study sessions), `settings.json` (all DataStore prefs except `in_progress_test` and `install_first_start_new`) | System save dialog; success **silent** |
+| Manual backup file | `Share backup (zip)` | `!busy` | Same zip to `cacheDir/shared/mcqapp-backup.zip`, then `Share file` chooser | Chooser |
+| Manual backup file | `Restore backup` | `!busy` | `OpenDocument("application/zip", "application/octet-stream")` → **confirmation dialog first** | See below |
+| Export and share | `Export all data (JSON)` | `!busy` | `CreateDocument("application/json")`, name `mcq-export.json` → streams `Exporter.exportAllTo` (includes papers, categories, questions, passages, bookmarks, attempts, **and** `scheduling` map) | System save dialog; success **silent** |
+| Export and share | `Share all data (JSON)` | `!busy` | Renders JSON to `cacheDir/shared/mcq-export.json`, then `ACTION_SEND` chooser `Share file` | Chooser |
+| Export and share | `Export Logs` | `!busy` | Shares app's log file via `FileProvider` + `ACTION_SEND` (`text/plain`), chooser title `Export Logs` | See failures |
+
+**Manual Restore Confirmation Dialog:**
 - Title: `Restore backup`
 - Body: `This wipes the current library and every setting, then restores the backup. Continue?`
-- Confirm: `Replace everything` | Dismiss: `Cancel`
+- Shows the file name, the backup manifest counts and current library counts while loading (`Measuring…`), plus the settings-apply note.
+- Confirm: `Replace everything` (disabled until the manifest is read) | Dismiss: `Back up current library first…` over `Cancel`
 
 **Restore Execution + Feedback:**
 - One atomic DB transaction (wipe by schema enumeration, then streamed import); settings applied after DB commit — settings failure = partial restore.
@@ -2664,19 +2848,23 @@ Data-flow: `SettingsViewModel.updateSchedulerConfig(config)` sanitises a knob ed
 - `Your study settings changed while the backup was being written, so the saved settings and study history would not match. No file was saved — please try again.`
 - Share: `Could not prepare the file to share.` / `No app can share this file.`
 - Export Logs: `No log file exists yet.` / `No app can handle this share.`
+- Snapshot restore: title `Restore failed`, body `Could not restore this snapshot. It may be missing or damaged, or the folder may be unavailable.` (or the over-size message).
 - No exception text is interpolated anywhere; the detail is log-only.
 
-#### 4.2 Description/Help Lines (Exact, Render Order)
+#### 4.3 Description/Help Lines (Exact, Render Order)
 
 | Position | Text |
 |----------|------|
-| under `Export all data (JSON)` | `Backs up every paper, category, question, passage, bookmark, attempt and card schedule to one JSON file. Re-import it anywhere to restore content and history. Settings and the review log are only in the zip backup.` |
-| under `Export all data (JSON)` | `Single-paper JSON and ZIP exports contain questions only - study progress is not included. Use Full Backup or Export All Data JSON to keep schedules and review history.` |
+| under `Automatic backup` | `Pick a folder once. While the phone is on, the app saves a progress snapshot about hourly (Android may delay it). An unchanged run writes nothing, and the library file is written only when your library changes. Files stay on this device unless an external sync app (such as Syncthing or FolderSync) syncs that folder to cloud storage or WebDAV. On Android 11+, the folder picker cannot choose the Download folder or internal-storage root. You can restore any snapshot from that folder.` |
+| under `Manual backup file` | `A portable single-file backup to move to another device or keep as an archive. You can also restore older standalone backup files here; the automatic snapshots above are the recommended routine.` |
 | under `Backup (zip)` | `Everything — papers, questions, schedules, review history, attempts, bookmarks and settings — in one readable zip. Restores exactly the state it was taken from.` |
 | under `Restore backup` | `Replaces the whole library and all settings with the backup's contents. Anything added since the backup is gone.` |
+| under `Export and share` | `These export your content for sharing or re-importing; they are not a full backup of your library and settings.` |
+| under `Export all data (JSON)` | `Backs up every paper, category, question, passage, bookmark, attempt and card schedule to one JSON file. Re-import it anywhere to restore content and history. Settings and the review log are only in the zip backup.` |
+| under `Export all data (JSON)` | `Single-paper JSON and ZIP exports contain questions only - study progress is not included. Use Full Backup or Export All Data JSON to keep schedules and review history.` |
 | under `Export Logs` | `This file may contain paper titles and error details, including stack traces. Check it before sharing.` |
 
-#### 4.3 Storage
+#### 4.4 Storage
 
 - Heading `Storage` + `Refresh` button → `refreshStorage()` re-runs `repository.storageReport()`. Also loaded once in ViewModel constructor.
 - While `storage == null`: `Measuring…`
@@ -2693,7 +2881,7 @@ Data-flow: `SettingsViewModel.updateSchedulerConfig(config)` sanitises a knob ed
 - Expand toggle (only when > 10 papers): `Show all N papers` / `Show fewer`.
 - Footnote: `Image weight counts embedded pictures; large banks shrink automatically at import.`
 
-#### 4.4 PDF Export Switches
+#### 4.5 PDF Export Switches
 
 | # | Label | Help | Default | Key | Tag |
 |---|-------|------|---------|-----|-----|
@@ -2703,12 +2891,12 @@ Data-flow: `SettingsViewModel.updateSchedulerConfig(config)` sanitises a knob ed
 - `Two-column layout`: read at export time (`LibraryViewModel`, `BookmarksViewModel`, `BrowseViewModel` call `repository.pdfTwoColumn().first()` per export) → applies to **subsequent exports** from any screen.
 - `Refresh answers on re-import`: read at import time (`LibraryViewModel`, `ImportViewModel`, `Importer`, `BackupRestorer`) → affects **future imports/restores only**.
 
-#### 4.5 Failure Dialogs
+#### 4.6 Failure Dialogs
 
 Each operation supplies its own title through `SettingsOperationError.titleRes`:
 `Export failed`, `Backup failed`, `Restore failed`, `Theme import failed` or the
 `Export Logs` title. The generic `Export failed` fallback is used only when no
-title was supplied. Messages are the fixed sentences listed in §4.1; exception
+title was supplied. Messages are the fixed sentences listed in §4.2; exception
 detail is logged, never rendered.
 
 ---
@@ -2820,6 +3008,20 @@ before it clears anything. The next config read re-probes the restored
 database, which is what stops a backup that predates the marker landing in a
 formerly-fresh install from inheriting that install's correctness-only rule.
 
+### DataStore (Automatic backup state)
+The local-folder snapshot state lives in its own Preferences DataStore file
+`snapshot` (`datastore/snapshot.preferences_pb`), **not** in `settings`:
+folder URI, a random device id used in progress file names, last snapshot/check
+metadata, last content and progress hashes, last size and last error. It is
+device-local and must not travel, so it is never exported into `settings.json`
+and is **excluded from Android cloud backup and device-to-device transfer by the
+allow-list**: `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml`
+include only `sharedpref` and `datastore/settings.preferences_pb`, leaving the
+database, diagnostic logs, external files and every other DataStore file
+(including `snapshot.preferences_pb`) out. The database exclusion is unchanged;
+local-folder snapshots are user-driven files in the chosen folder, not part of
+Android's cloud backup.
+
 ### Room Database (`mcq.db`)
 Tables: papers, categories, questions, options, passages, attempts, attempt
 results, bookmarks, card_state, review_log, panels, blueprints, in_progress_test,
@@ -2911,7 +3113,7 @@ Expand toggle at > 10 papers. Footnote: `Image weight counts embedded pictures; 
 
 ## Logs & Debugging
 
-**Diagnostic Logs Export:** Settings → Backup & data → **Export Logs**.
+**Diagnostic Logs Export:** Settings → Backup & data → **Export and share** → **Export Logs**.
 - Source: `Logger.logFilePath()` (internal rotating log, ~1 MB). If null:
   `No log file exists yet.`
 - Share: `FileProvider` URI, `ACTION_SEND`, `text/plain`, `FLAG_GRANT_READ_URI_PERMISSION`. Chooser title: `Export Logs`.

@@ -525,6 +525,14 @@ object McqBackupFormat {
     }
 
     /**
+     * The study file, streamed row by row for a caller outside the backup zip
+     * readers — the split snapshot restore reuses exactly this parser so its
+     * rows decode with the same serializers and defaults as a full backup.
+     */
+    internal suspend fun readStudyStreaming(entry: InputStream, sink: StreamingSink) =
+        readStudy(entry, sink)
+
+    /**
      * A part small enough to hold whole (the manifest, the settings). Reading
      * those as text is what keeps their counts and preferences exactly the
      * bytes [write] produced; the two big parts never come through here.
@@ -1426,6 +1434,212 @@ class BackupRestorer(private val db: AppDatabase) {
     }
 
     /**
+     * Restores a split snapshot: a progress snapshot stream and the content
+     * blob stream its manifest names. Same promise as [restoreStreaming] — one
+     * transaction wipes and replaces the library, content streams through the
+     * importer, study rows land in bounded batches, and every validation
+     * failure leaves the database untouched — with bookmarks and attempts
+     * injected from the progress file through the importer's session so they
+     * behave like a full backup's tail.
+     *
+     * The progress archive's small parts (manifest, progress.json,
+     * settings.json) and the content manifest are validated before the wipe;
+     * the content entry is then streamed as the archive is read, and
+     * study.json is streamed row by row from the still-open progress stream.
+     * Neither archive nor bank is ever held whole.
+     */
+    suspend fun restoreSnapshot(
+        progressInput: InputStream,
+        contentInput: InputStream,
+        updateAnswersOnDuplicate: Boolean = false,
+        applySettings: suspend (McqBackupFormat.SettingsFile) -> Unit = {},
+        applyInProgress: suspend (String?) -> Unit = {},
+        renderPartialNote: (List<RestorePartial>) -> String = { RestorePartialCopy.fallback(it) }
+    ): String {
+        var inProgress: String? = null
+        var schedules = 0
+        var reviews = 0
+        val cards = ArrayList<CardStateEntity>(BATCH)
+        val logs = ArrayList<ReviewLogEntity>(BATCH)
+
+        suspend fun flushCards() {
+            if (cards.isEmpty()) return
+            db.cardStateDao().upsertAll(cards.toList())
+            cards.clear()
+        }
+
+        suspend fun flushLogs() {
+            if (logs.isEmpty()) return
+            db.reviewLogDao().insertAll(logs.toList())
+            logs.clear()
+        }
+
+        val started = System.currentTimeMillis()
+        Logger.i("BACKUP", "Restoring from a split progress snapshot")
+        val progressZip = SnapshotFormat.SnapshotZip(progressInput)
+        val contentZip = SnapshotFormat.SnapshotZip(contentInput)
+        val manifest: SnapshotFormat.ProgressManifest
+        val settings: McqBackupFormat.SettingsFile
+        try {
+            val head = SnapshotFormat.readProgressHead(progressZip)
+            val contentManifest = SnapshotFormat.readContentHead(contentZip)
+            if (contentManifest.contentHash != head.manifest.contentHash) {
+                throw SnapshotFormat.Invalid(
+                    "The snapshot's content file does not belong to this progress snapshot " +
+                        "(content hash mismatch)."
+                )
+            }
+            manifest = head.manifest
+            settings = head.settings
+            db.withTransaction {
+                wipeAllTables()
+                // The content entry is hashed as it streams, so a corrupted
+                // or swapped content payload (valid zip and manifest, wrong
+                // bytes) is refused before this transaction commits.
+                val contentDigest = java.security.MessageDigest.getInstance("SHA-256")
+                val digestingContent = DigestingInputStream(
+                    contentZip.stream(),
+                    contentDigest
+                )
+                // Nested transactions join this one. The content's own
+                // bookmarks/attempts are absent; the progress file's are
+                // injected through the same session handlers. Attempts stream
+                // page by page from the still-open progress archive.
+                StreamingImporter(
+                    db,
+                    updateAnswersOnDuplicate = updateAnswersOnDuplicate,
+                    preserveIds = true
+                ).importInTransaction(
+                    source = { digestingContent },
+                    extraBookmarks = head.progress.bookmarks,
+                    extraAttemptsStream = { emitPage ->
+                        SnapshotFormat.readAttemptsStreaming(
+                            input = progressZip.stream(),
+                            onPage = emitPage
+                        )
+                    }
+                )
+                // The parser stops at the end of the JSON value; drain any
+                // trailing bytes so the digest covers the whole entry.
+                drainAll(digestingContent)
+                val actualContentHash = SnapshotFormat.hex(contentDigest.digest())
+                if (actualContentHash != contentManifest.contentHash) {
+                    throw SnapshotFormat.Invalid(
+                        "The snapshot's content file does not match its manifest " +
+                            "(content hash mismatch)."
+                    )
+                }
+                contentZip.drain()
+                val studyEntry = progressZip.nextEntry()
+                if (studyEntry != SnapshotFormat.STUDY) {
+                    throw SnapshotFormat.Invalid(
+                        "This progress snapshot is missing ${SnapshotFormat.STUDY} — " +
+                            "it may be truncated."
+                    )
+                }
+                McqBackupFormat.readStudyStreaming(
+                    progressZip.stream(),
+                    object : McqBackupFormat.StreamingSink {
+                        override suspend fun cardState(row: McqBackupFormat.CardStateRow) {
+                            cards += row.toEntity()
+                            schedules++
+                            if (cards.size >= BATCH) flushCards()
+                        }
+
+                        override suspend fun reviewLog(row: McqBackupFormat.ReviewLogRow) {
+                            logs += row.toEntity()
+                            reviews++
+                            if (logs.size >= BATCH) flushLogs()
+                        }
+
+                        override suspend fun paperCreated(row: McqBackupFormat.PaperCreated) {
+                            db.paperDao().updateCreatedAt(row.id, row.createdAt)
+                            row.sortOrder?.let { db.paperDao().updateSortOrder(row.id, it) }
+                        }
+
+                        override suspend fun panel(row: McqBackupFormat.PanelRow) {
+                            restorePanel(row)
+                        }
+
+                        override suspend fun blueprint(row: McqBackupFormat.BlueprintRow) {
+                            restoreBlueprint(row)
+                        }
+
+                        override suspend fun gradingVersion(row: McqBackupFormat.GradingVersionRow) {
+                            db.gradingRulesDao().insertVersion(row.toEntity())
+                        }
+
+                        override suspend fun studySession(row: McqBackupFormat.StudySessionRow) {
+                            db.studySessionDao().insert(row.toEntity())
+                        }
+
+                        override suspend fun inProgressTest(json: String?) {
+                            inProgress = json
+                        }
+                    }
+                )
+                progressZip.drain()
+                flushCards()
+                flushLogs()
+                reconcileRestoredCardHashes()
+            }
+        } catch (e: SnapshotFormat.Invalid) {
+            throw e
+        } catch (e: McqBackupFormat.Invalid) {
+            throw SnapshotFormat.Invalid(e.message ?: "This snapshot is unreadable.")
+        } catch (e: ZipLimitException) {
+            throw SnapshotFormat.Invalid("The snapshot is too large to read (${e.message}).")
+        } catch (e: IOException) {
+            throw SnapshotFormat.Invalid("Not a readable snapshot zip: ${e.message}")
+        } finally {
+            runCatching { contentZip.close() }
+            runCatching { progressZip.close() }
+        }
+        val elapsed = System.currentTimeMillis() - started
+        val runtime = Runtime.getRuntime()
+        val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / 1048576
+        Logger.i(
+            "BACKUP",
+            "Restored ${manifest.papers} papers, ${manifest.questions} questions, " +
+                "$schedules card states, $reviews reviews in ${elapsed}ms, heap " +
+                "${usedMb}MB/${runtime.maxMemory() / 1048576}MB"
+        )
+        // Same partial-restore semantics as restoreStreaming: the database
+        // restore has committed; a caller-owned preference failure is reported
+        // as a partial restore, never as a failed one.
+        val partial = mutableListOf<RestorePartial>()
+        try {
+            applySettings(settings)
+        } catch (e: Exception) {
+            partial.add(
+                RestorePartialCopy.flagged(RestorePartial.SETTINGS, e) {
+                    Logger.e("BACKUP", "Settings restore failed", it)
+                }
+            )
+        }
+        try {
+            applyInProgress(inProgress)
+        } catch (e: Exception) {
+            partial.add(
+                RestorePartialCopy.flagged(RestorePartial.IN_PROGRESS, e) {
+                    Logger.e("BACKUP", "Resume-snapshot restore failed", it)
+                }
+            )
+        }
+        val attemptNote = if (manifest.attempts > 0) ", ${manifest.attempts} attempts" else ""
+        val newerAppNote = if (manifest.dbVersion > db.openHelper.readableDatabase.version) {
+            " Note: the backup was taken on a newer app (database v" +
+                "${manifest.dbVersion}, v${db.openHelper.readableDatabase.version} " +
+                "here); its study rows may use fields this version ignores."
+        } else {
+            ""
+        }
+        val partialNote = if (partial.isEmpty()) "" else " " + renderPartialNote(partial)
+        return "Restored ${manifest.papers} papers, ${manifest.questions} questions" +
+            "$attemptNote, $schedules schedules, $reviews reviews." + newerAppNote + partialNote
+    }
+
+    /**
      * Makes every restored schedule carry its question's current hash.
      *
      * A backup taken before database v29 stores a one-option question and the
@@ -1553,5 +1767,36 @@ class BackupRestorer(private val db: AppDatabase) {
          * megabytes.
          */
         const val BATCH = 2000
+    }
+}
+
+/**
+ * Hashes bytes as they pass through, without closing the underlying entry
+ * stream (the zip owns it). The parser may read only to the end of the JSON
+ * value, so the caller drains the rest before checking the digest.
+ */
+private class DigestingInputStream(
+    private val delegate: InputStream,
+    private val digest: java.security.MessageDigest
+) : InputStream() {
+    override fun read(): Int {
+        val b = delegate.read()
+        if (b >= 0) digest.update(b.toByte())
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val n = delegate.read(b, off, len)
+        if (n > 0) digest.update(b, off, n)
+        return n
+    }
+
+    override fun close() = Unit
+}
+
+private fun drainAll(input: InputStream) {
+    val buf = ByteArray(64 * 1024)
+    while (input.read(buf) >= 0) {
+        // Counted into the digest and dropped.
     }
 }

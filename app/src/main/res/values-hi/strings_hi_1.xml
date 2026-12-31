@@ -115,7 +115,6 @@
         <item quantity="one">%d कठिन</item>
         <item quantity="other">%d कठिन</item>
     </plurals>
-    <string name="data">डेटा</string>
     <string name="decrease_label">%1$s घटाएँ</string>
     <string name="delete">हटाएँ</string>
     <string name="delete_category">श्रेणी हटाएँ</string>

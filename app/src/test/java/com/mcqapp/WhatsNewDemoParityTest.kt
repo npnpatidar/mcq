@@ -1098,7 +1098,8 @@ class WhatsNewDemoParityTest {
         "backup_restore" to listOf(
             "ui/settings/BackupDataSection.kt",
             "ui/settings/SettingsScreen.kt",
-            "ui/settings/AppearanceSection.kt"
+            "ui/settings/AppearanceSection.kt",
+            "ui/settings/SnapshotBackupDialogs.kt"
         ),
         "bookmark_browse" to listOf(
             "ui/browse/BrowseScreen.kt",

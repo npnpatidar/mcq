@@ -3,6 +3,7 @@ package com.mcqapp.ui.settings
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mcqapp.AppLocale
@@ -18,6 +19,11 @@ import com.mcqapp.data.backup.writeBackupOrDrop
 import com.mcqapp.data.io.Exporter
 import com.mcqapp.data.repository.AppLanguage
 import com.mcqapp.data.repository.McqRepository
+import com.mcqapp.data.snapshot.SnapshotFolderPermissions
+import com.mcqapp.data.snapshot.SnapshotManager
+import com.mcqapp.data.snapshot.SnapshotScheduler
+import com.mcqapp.data.snapshot.SnapshotState
+import com.mcqapp.data.snapshot.SnapshotWriteResult
 import com.mcqapp.domain.DailyGoal
 import com.mcqapp.domain.FsrsFitResult
 import com.mcqapp.ui.theme.AppTheme
@@ -41,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.OutputStream
@@ -225,6 +232,373 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun clearRestorePreview() {
         _restorePreview.value = null
+    }
+
+    // --- Automatic snapshots into a local folder ---
+
+    private val snapshotManager: SnapshotManager
+        get() = getApplication<McqApplication>().snapshotManager
+
+    private val _snapshotUi = MutableStateFlow(SnapshotBackupUiState())
+    internal val snapshotUi: StateFlow<SnapshotBackupUiState> = _snapshotUi.asStateFlow()
+
+    private val _snapshotList = MutableStateFlow(SnapshotListUiState())
+    internal val snapshotList: StateFlow<SnapshotListUiState> = _snapshotList.asStateFlow()
+
+    private var snapshotListRequest = 0L
+
+    private val _snapshotRestoreTarget = MutableStateFlow<String?>(null)
+    internal val snapshotRestoreTarget: StateFlow<String?> = _snapshotRestoreTarget.asStateFlow()
+
+    private val _snapshotRestorePreview = MutableStateFlow<RestorePreviewInfo?>(null)
+    internal val snapshotRestorePreview: StateFlow<RestorePreviewInfo?> =
+        _snapshotRestorePreview.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            snapshotManager.stateFlow().collect { state -> applySnapshotState(state) }
+        }
+    }
+
+    private var snapshotStateSeen = false
+    private var lastSeenFolderUri: String? = null
+
+    private suspend fun applySnapshotState(state: SnapshotState) {
+        val configured = !state.folderUri.isNullOrBlank()
+        val folderChanged = snapshotStateSeen && lastSeenFolderUri != state.folderUri
+        snapshotStateSeen = true
+        lastSeenFolderUri = state.folderUri
+        // SnapshotPreferences keeps the last snapshot/error fields across a
+        // folder change (Phase 1), so only show them while they belong to the
+        // current folder and not in the gap before the first run writes one.
+        val showStoredRun = configured && !folderChanged
+        val permissionHeld = configured && snapshotManager.checkFolderPermission()
+        val displayName = if (configured && permissionHeld) {
+            snapshotManager.folderDisplayName()
+        } else {
+            null
+        }
+        val permissionLost = configured && !permissionHeld
+        // A persisted permission is not a guarantee the tree still exists: a
+        // moved or deleted folder answers no display name. Treat that as
+        // unavailable instead of showing the raw content:// URI as its name.
+        val folderMissing = configured && permissionHeld && displayName == null
+        if (permissionLost || folderMissing) {
+            SnapshotScheduler.cancel(getApplication())
+        }
+        _snapshotUi.update { current ->
+            current.copy(
+                loaded = true,
+                folderConfigured = configured,
+                folderName = displayName,
+                permissionLost = permissionLost,
+                folderMissing = folderMissing,
+                lastSnapshotAt = if (showStoredRun) state.lastSnapshotAt else null,
+                lastSnapshotBytes = if (showStoredRun) state.lastSnapshotBytes else null,
+                persistedError = showStoredRun && state.lastError != null
+            )
+        }
+    }
+
+    private suspend fun refreshSnapshotFolderState() {
+        applySnapshotState(snapshotManager.state())
+    }
+
+    /** Re-checks persisted permission and folder availability on resume. */
+    fun refreshSnapshotState() {
+        viewModelScope.launch {
+            try {
+                refreshSnapshotFolderState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w("SETTINGS", "Could not refresh snapshot state", e)
+            }
+        }
+    }
+
+    private fun applySnapshotWriteResult(result: SnapshotWriteResult) {
+        val feedback = snapshotActionFeedback(result)
+        if (feedback == SnapshotActionFeedback.PERMISSION_LOST) {
+            SnapshotScheduler.cancel(getApplication())
+        }
+        _snapshotUi.update { current ->
+            current.copy(
+                actionFeedback = feedback,
+                permissionLost = current.permissionLost ||
+                    feedback == SnapshotActionFeedback.PERMISSION_LOST
+            )
+        }
+    }
+
+    /**
+     * Persists the picked folder, takes its persistent permission, schedules
+     * the hourly job and runs a first snapshot so the status line fills in.
+     */
+    fun setSnapshotFolder(uri: Uri) {
+        if (!operations.tryBegin()) return
+        viewModelScope.launch {
+            try {
+                val app = getApplication<McqApplication>()
+                val requested = uri.toString()
+                val oldUri = snapshotManager.state().folderUri
+                val granted = runCatching {
+                    app.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }.onFailure {
+                    Logger.w("SETTINGS", "Could not persist snapshot folder permission", it)
+                }.isSuccess
+                if (!granted || !SnapshotFolderPermissions.isHeld(app, requested)) {
+                    operations.fail(
+                        R.string.backup_failed,
+                        msg(R.string.snapshot_folder_permission_failed)
+                    )
+                    return@launch
+                }
+                if (!oldUri.isNullOrBlank() && oldUri != requested) {
+                    releaseSnapshotPermission(oldUri)
+                }
+                snapshotManager.setFolderUri(requested)
+                _snapshotUi.update { it.copy(actionFeedback = null) }
+                if (snapshotManager.checkFolderPermission()) {
+                    SnapshotScheduler.schedule(app)
+                } else {
+                    SnapshotScheduler.cancel(app)
+                }
+                val result = snapshotManager.writeSnapshot()
+                applySnapshotWriteResult(result)
+                refreshSnapshotFolderState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SETTINGS", "Could not set the snapshot folder", e)
+                _snapshotUi.update {
+                    it.copy(
+                        actionFeedback = SnapshotActionFeedback.FAILED,
+                        persistedError = true
+                    )
+                }
+            } finally {
+                operations.finish()
+            }
+        }
+    }
+
+    private fun releaseSnapshotPermission(uriString: String) {
+        runCatching {
+            getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                uriString.toUri(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.onFailure {
+            Logger.w("SETTINGS", "Could not release snapshot folder permission", it)
+        }
+    }
+
+    /** Manual run of the same snapshot the hourly job writes. */
+    fun backupSnapshotNow() {
+        if (!operations.tryBegin()) return
+        viewModelScope.launch {
+            try {
+                val result = snapshotManager.writeSnapshot()
+                applySnapshotWriteResult(result)
+                refreshSnapshotFolderState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SETTINGS", "Snapshot backup failed", e)
+                _snapshotUi.update {
+                    it.copy(
+                        actionFeedback = SnapshotActionFeedback.FAILED,
+                        persistedError = true
+                    )
+                }
+            } finally {
+                operations.finish()
+            }
+        }
+    }
+
+    /** Stops automatic backups and forgets the folder; files stay in place. */
+    fun removeSnapshotFolder() {
+        if (!operations.tryBegin()) return
+        viewModelScope.launch {
+            try {
+                val oldUri = snapshotManager.state().folderUri
+                snapshotManager.setFolderUri(null)
+                if (!oldUri.isNullOrBlank()) releaseSnapshotPermission(oldUri)
+                SnapshotScheduler.cancel(getApplication())
+                snapshotListRequest++
+                _snapshotList.value = SnapshotListUiState()
+                _snapshotRestoreTarget.value = null
+                _snapshotRestorePreview.value = null
+                _snapshotUi.update {
+                    it.copy(
+                        actionFeedback = null,
+                        persistedError = false,
+                        permissionLost = false,
+                        lastSnapshotAt = null,
+                        lastSnapshotBytes = null
+                    )
+                }
+                refreshSnapshotFolderState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SETTINGS", "Could not remove the snapshot folder", e)
+                _snapshotUi.update {
+                    it.copy(
+                        actionFeedback = SnapshotActionFeedback.FAILED,
+                        persistedError = true
+                    )
+                }
+            } finally {
+                operations.finish()
+            }
+        }
+    }
+
+    fun openSnapshotRestorePicker() {
+        val request = ++snapshotListRequest
+        _snapshotList.value = SnapshotListUiState(visible = true, loading = true)
+        viewModelScope.launch {
+            try {
+                if (!snapshotManager.checkFolderPermission()) {
+                    if (request == snapshotListRequest) {
+                        _snapshotList.value = SnapshotListUiState(
+                            visible = true,
+                            error = SnapshotListError.PERMISSION_LOST
+                        )
+                    }
+                    return@launch
+                }
+                val entries = withContext(Dispatchers.IO) { snapshotManager.listSnapshots() }
+                // listSnapshots() collapses an unreadable/missing tree to an
+                // empty list; a missing display name distinguishes that from a
+                // genuinely empty folder for the picker's error state.
+                val folderMissing = entries.isEmpty() &&
+                    withContext(Dispatchers.IO) { snapshotManager.folderDisplayName() == null }
+                if (request == snapshotListRequest) {
+                    _snapshotList.value = if (folderMissing) {
+                        SnapshotListUiState(
+                            visible = true,
+                            error = SnapshotListError.READ_FAILED
+                        )
+                    } else {
+                        SnapshotListUiState(
+                            visible = true,
+                            entries = entries
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SETTINGS", "Could not list snapshots", e)
+                if (request == snapshotListRequest) {
+                    _snapshotList.value = SnapshotListUiState(
+                        visible = true,
+                        error = SnapshotListError.READ_FAILED
+                    )
+                }
+            }
+        }
+    }
+
+    fun retrySnapshotList() {
+        openSnapshotRestorePicker()
+    }
+
+    fun dismissSnapshotRestorePicker() {
+        snapshotListRequest++
+        _snapshotList.value = SnapshotListUiState()
+    }
+
+    fun prepareSnapshotRestore(name: String) {
+        _snapshotRestoreTarget.value = name
+        _snapshotRestorePreview.value = null
+        _snapshotList.value = SnapshotListUiState()
+        viewModelScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) {
+                    val entry = snapshotManager.listSnapshots().firstOrNull { it.name == name }
+                        ?: throw IllegalStateException("Snapshot not listed: $name")
+                    if (!snapshotCanRestore(entry)) {
+                        throw IllegalStateException("Snapshot content file is missing: $name")
+                    }
+                    val db = repository.db()
+                    snapshotPreviewInfo(
+                        entry = entry,
+                        currentPapers = db.paperDao().getAll().size,
+                        currentQuestions = db.questionDao().countQuestions(),
+                        currentReviews = db.reviewLogDao().countAll()
+                    )
+                }
+                if (_snapshotRestoreTarget.value == name) {
+                    _snapshotRestorePreview.value = info
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.e("SETTINGS", "Could not read snapshot preview", e)
+                if (_snapshotRestoreTarget.value == name) {
+                    _snapshotRestoreTarget.value = null
+                    _snapshotRestorePreview.value = null
+                    operations.fail(
+                        R.string.restore_failed,
+                        msg(R.string.snapshot_restore_failed)
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelSnapshotRestore() {
+        _snapshotRestoreTarget.value = null
+        _snapshotRestorePreview.value = null
+    }
+
+    fun confirmSnapshotRestore() {
+        val name = _snapshotRestoreTarget.value ?: return
+        if (_snapshotRestorePreview.value == null) return
+        _snapshotRestoreTarget.value = null
+        _snapshotRestorePreview.value = null
+        viewModelScope.launch {
+            _snapshotUi.update { it.copy(actionFeedback = null) }
+            runTrackedSnapshotRestore(name)
+        }
+    }
+
+    private suspend fun runTrackedSnapshotRestore(name: String) {
+        operations.runRestore(
+            errorTitleRes = R.string.restore_failed,
+            tooLargeResId = R.string.final_restore_too_large,
+            tooLargeArgs = listOf(com.mcqapp.data.SafeZip.MAX_TOTAL_BYTES / (1024 * 1024)),
+            genericResId = R.string.snapshot_restore_failed,
+            renderError = { resId, args -> msg(resId, *args.toTypedArray()) },
+            onSuccess = { refreshStorage() },
+            restore = { restoreSnapshotFromFolder(name) }
+        )
+    }
+
+    /** The folder restore core: same split-restore wiring as the file restore. */
+    private suspend fun restoreSnapshotFromFolder(name: String): String {
+        val updateAnswers = repository.updateAnswersOnDuplicate().first()
+        return withContext(Dispatchers.IO) {
+            snapshotManager.restoreSnapshot(
+                name = name,
+                updateAnswersOnDuplicate = updateAnswers,
+                applySettings = { repository.settingsRestore(it) },
+                applyInProgress = { snapshot -> repository.restoreTestProgress(snapshot) },
+                renderPartialNote = { items ->
+                    RestorePartialCopy.localized(items) { resId -> msg(resId) }
+                }
+            )
+        }
     }
 
     /**

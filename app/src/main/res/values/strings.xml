@@ -591,7 +591,6 @@
     <string name="attempts">Attempts</string>
     <string name="blank_fields_keep_existing_values">Blank fields keep existing values.</string>
     <string name="categories">Categories</string>
-    <string name="data">Data</string>
     <string name="explanation">Explanation</string>
     <string name="flow_questions_down_the_left_column_then_the_right">Flow questions down the left column, then the right</string>
     <string name="hardest_questions">Hardest questions</string>

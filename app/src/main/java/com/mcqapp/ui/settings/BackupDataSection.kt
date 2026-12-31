@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,11 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mcqapp.R
 import com.mcqapp.domain.StorageInfo
+import com.mcqapp.ui.common.LocalAnnouncer
 
 @Composable
 fun BackupDataSection(
@@ -32,6 +37,7 @@ fun BackupDataSection(
     pdfTwoColumn: Boolean,
     busy: Boolean,
     expanded: Boolean,
+    snapshotUi: SnapshotBackupUiState,
     onExpandedChange: (Boolean) -> Unit,
     onUpdateAnswersChange: (Boolean) -> Unit,
     onPdfTwoColumnChange: (Boolean) -> Unit,
@@ -41,9 +47,15 @@ fun BackupDataSection(
     onShareAllClick: () -> Unit,
     onShareBackupClick: () -> Unit,
     onRestoreClick: () -> Unit,
+    onChooseSnapshotFolder: () -> Unit,
+    onChangeSnapshotFolder: () -> Unit,
+    onRemoveSnapshotFolder: () -> Unit,
+    onBackupSnapshotNow: () -> Unit,
+    onOpenSnapshotRestore: () -> Unit,
     onExportLogsError: (Int, String) -> Unit
 ) {
     var showAllPapers by rememberSaveable { mutableStateOf(false) }
+    var showRemoveSnapshotConfirm by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     // SE2: onClick is not a composable scope, so resolve these here. The old
     // code shipped hardcoded English messages and chooser title.
@@ -51,40 +63,152 @@ fun BackupDataSection(
     val noLogFileMessage = stringResource(R.string.r2_backup_no_log_file)
     val noShareAppMessage = stringResource(R.string.r2_backup_no_share_app)
 
+    val feedbackRes = snapshotActionMessageRes(snapshotUi.actionFeedback)
+    val feedbackText = if (feedbackRes != null) stringResource(feedbackRes) else null
+    val errorRes = snapshotErrorRes(snapshotUi)
+    val errorText = if (errorRes != null) stringResource(errorRes) else null
+    val announcer = LocalAnnouncer.current
+    val actionAnnouncement = feedbackText ?: if (snapshotUi.actionFeedback != null) errorText else null
+    LaunchedEffect(snapshotUi.actionFeedback) {
+        actionAnnouncement?.let { announcer.announce(it) }
+    }
+
     CollapsibleSettingsSection(
         titleRes = R.string.settings_section_backup_data,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
         testTag = "settings-section-backup-data"
     ) {
-        Text(stringResource(R.string.data), style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = onExportClick,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.export_all_data_json))
-        }
         Text(
-            stringResource(R.string.export_all_help),
-            style = MaterialTheme.typography.bodySmall
+            stringResource(R.string.automatic_backup_title),
+            style = MaterialTheme.typography.titleSmall
         )
-        // H2: a single-paper export carries content only; say so here so the
-        // full-backup choice and the per-paper choice are not confused.
         Text(
-            stringResource(R.string.r2_backup_paper_export_content_only),
+            stringResource(R.string.automatic_backup_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = onShareAllClick,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.share_all_data))
+
+        val controls = snapshotControls(snapshotUi, busy)
+        if (!snapshotUi.loaded) {
+            Text(
+                stringResource(R.string.snapshot_status_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("snapshot-status")
+            )
+        } else if (controls.showChooseFolder) {
+            Button(
+                onClick = onChooseSnapshotFolder,
+                enabled = controls.chooseFolderEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("snapshot-choose-folder")
+            ) {
+                Text(stringResource(R.string.snapshot_choose_folder))
+            }
+        } else if (controls.showConfiguredControls) {
+            val folderLabel = if (snapshotUi.folderMissing) {
+                stringResource(R.string.snapshot_folder_missing)
+            } else {
+                snapshotUi.folderName?.let {
+                    stringResource(R.string.snapshot_folder_name, it)
+                }
+            }
+            if (folderLabel != null) {
+                Text(
+                    folderLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("snapshot-folder-name")
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            val statusText = when {
+                snapshotUi.lastSnapshotAt != null -> stringResource(
+                    R.string.snapshot_status_last,
+                    formatSnapshotDateTime(snapshotUi.lastSnapshotAt),
+                    snapshotSizeLabel(snapshotUi.lastSnapshotBytes ?: 0L)
+                )
+                else -> stringResource(R.string.snapshot_status_none)
+            }
+            val combinedStatus = if (errorText != null) {
+                "${statusText}\n${errorText}"
+            } else {
+                statusText
+            }
+            Text(
+                combinedStatus,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (errorText != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.testTag("snapshot-status")
+            )
+            if (feedbackText != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    feedbackText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("snapshot-result")
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onBackupSnapshotNow,
+                enabled = controls.backupNowEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("snapshot-backup-now")
+            ) {
+                Text(stringResource(R.string.snapshot_backup_now))
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onChangeSnapshotFolder,
+                enabled = controls.changeFolderEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("snapshot-change-folder")
+            ) {
+                Text(stringResource(R.string.snapshot_change_folder))
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { showRemoveSnapshotConfirm = true },
+                enabled = controls.removeFolderEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("snapshot-remove-folder")
+            ) {
+                Text(stringResource(R.string.snapshot_remove_folder))
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onOpenSnapshotRestore,
+                enabled = controls.restoreEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("snapshot-restore-open")
+            ) {
+                Text(stringResource(R.string.snapshot_restore_open))
+            }
         }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.manual_backup_title),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(
+            stringResource(R.string.manual_backup_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = onBackupClick,
@@ -119,6 +243,46 @@ fun BackupDataSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.export_share_title),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(
+            stringResource(R.string.export_share_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onExportClick,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.export_all_data_json))
+        }
+        Text(
+            stringResource(R.string.export_all_help),
+            style = MaterialTheme.typography.bodySmall
+        )
+        // H2: a single-paper export carries content only; say so here so the
+        // full-backup choice and the per-paper choice are not confused.
+        Text(
+            stringResource(R.string.r2_backup_paper_export_content_only),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = onShareAllClick,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.share_all_data))
+        }
         Spacer(Modifier.height(8.dp))
         Button(
             enabled = !busy,
@@ -263,6 +427,30 @@ fun BackupDataSection(
             checked = updateAnswersOnDuplicate,
             onChange = onUpdateAnswersChange,
             testTag = "setting-update-answers"
+        )
+    }
+
+    if (showRemoveSnapshotConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRemoveSnapshotConfirm = false },
+            title = { Text(stringResource(R.string.snapshot_remove_confirm_title)) },
+            text = { Text(stringResource(R.string.snapshot_remove_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    modifier = Modifier.testTag("snapshot-remove-confirm"),
+                    onClick = {
+                        showRemoveSnapshotConfirm = false
+                        onRemoveSnapshotFolder()
+                    }
+                ) {
+                    Text(stringResource(R.string.remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveSnapshotConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
         )
     }
 }

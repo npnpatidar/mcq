@@ -96,6 +96,19 @@ internal data class GradingGuard(
 )
 
 /**
+ * Reads the guard fields out of a settings snapshot. Shared by the manual
+ * backup and the split-snapshot writer, which only have the exported
+ * [McqBackupFormat.SettingsFile] and must re-read the live one to prove the
+ * pair still describes one instant.
+ */
+internal fun McqBackupFormat.SettingsFile.gradingGuard(): GradingGuard = GradingGuard(
+    easySeconds = (preferences["anki_fast_seconds"]?.value as? JsonPrimitive)?.content,
+    slowSeconds = (preferences["anki_slow_seconds"]?.value as? JsonPrimitive)?.content,
+    gradingVersion = (preferences["ladder_version"]?.value as? JsonPrimitive)?.content,
+    correctnessOnly = (preferences["correctness_only"]?.value as? JsonPrimitive)?.content
+)
+
+/**
  * Every DataStore-backed preference in one place: appearance, behaviour
  * toggles, the Anki-parity scheduler options and the resume snapshot.
  * Split out of [McqRepository] so the repository's Room half can stay about
@@ -964,12 +977,7 @@ internal class SettingsStore(
      * the row at the restored id describes the restored pair.
      */
     internal fun gradingGuard(snapshot: McqBackupFormat.SettingsFile): GradingGuard =
-        GradingGuard(
-            easySeconds = snapshot.text(schedKey("fast_seconds").name),
-            slowSeconds = snapshot.text(schedKey("slow_seconds").name),
-            gradingVersion = snapshot.text(ladderVersionKey.name),
-            correctnessOnly = snapshot.text(correctnessOnlyKey.name)
-        )
+        snapshot.gradingGuard()
 
     /** One preference's value as the export wrote it, or null when absent. */
     private fun McqBackupFormat.SettingsFile.text(name: String): String? =

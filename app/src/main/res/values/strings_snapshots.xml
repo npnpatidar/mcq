@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Automatic local-folder snapshots: chosen folder, status, manual run, restore picker. -->
+    <string name="automatic_backup_title">Automatic backup</string>
+    <string name="automatic_backup_help">Pick a folder once. While the phone is on, the app saves a progress snapshot about hourly (Android may delay it). An unchanged run writes nothing, and the library file is written only when your library changes. Files stay on this device unless an external sync app (such as Syncthing or FolderSync) syncs that folder to cloud storage or WebDAV. On Android 11+, the folder picker cannot choose the Download folder or internal-storage root. You can restore any snapshot from that folder.</string>
+    <string name="snapshot_choose_folder">Choose folder…</string>
+    <string name="snapshot_change_folder">Change folder…</string>
+    <string name="snapshot_remove_folder">Remove folder</string>
+    <string name="snapshot_backup_now">Back up now</string>
+    <string name="snapshot_restore_open">Restore from snapshot…</string>
+    <string name="snapshot_folder_name">Folder: %1$s</string>
+    <string name="snapshot_status_loading">Loading backup status…</string>
+    <string name="snapshot_status_none">No snapshot yet</string>
+    <string name="snapshot_status_last">Last snapshot: %1$s · %2$s</string>
+    <string name="snapshot_status_error_permission">Folder access was lost. Choose the folder again to resume automatic backups.</string>
+    <string name="snapshot_status_error_folder_missing">The snapshot folder no longer exists. Choose a new folder to resume automatic backups.</string>
+    <string name="snapshot_status_error_write">The last snapshot could not be saved.</string>
+    <string name="snapshot_folder_missing">Folder no longer exists</string>
+    <string name="snapshot_folder_permission_failed">Could not keep access to that folder. Choose it again.</string>
+    <string name="snapshot_result_written">Snapshot saved</string>
+    <string name="snapshot_result_unchanged">Nothing changed — no new snapshot needed</string>
+    <string name="snapshot_remove_confirm_title">Remove folder?</string>
+    <string name="snapshot_remove_confirm_message">Automatic backups will stop. Snapshot files already in the folder will not be deleted.</string>
+    <string name="snapshot_restore_title">Restore from snapshot</string>
+    <string name="snapshot_restore_row_action">Restore this snapshot</string>
+    <string name="snapshot_restore_confirm_title">Restore this snapshot?</string>
+    <string name="snapshot_list_loading">Loading snapshots…</string>
+    <string name="snapshot_list_empty">No snapshots in this folder yet</string>
+    <string name="snapshot_list_error_permission">Folder access was lost. Choose the folder again, then try restoring.</string>
+    <string name="snapshot_list_error_read">The snapshot folder could not be read.</string>
+    <string name="snapshot_list_missing_blob">Library file missing — cannot restore this snapshot</string>
+    <string name="snapshot_restore_failed">Could not restore this snapshot. It may be missing or damaged, or the folder may be unavailable.</string>
+    <plurals name="snapshot_count_papers">
+        <item quantity="one">%1$d paper</item>
+        <item quantity="other">%1$d papers</item>
+    </plurals>
+    <plurals name="snapshot_count_questions">
+        <item quantity="one">%1$d question</item>
+        <item quantity="other">%1$d questions</item>
+    </plurals>
+    <plurals name="snapshot_count_reviews">
+        <item quantity="one">%1$d review</item>
+        <item quantity="other">%1$d reviews</item>
+    </plurals>
+    <plurals name="snapshot_count_attempts">
+        <item quantity="one">%1$d attempt</item>
+        <item quantity="other">%1$d attempts</item>
+    </plurals>
+    <string name="manual_backup_title">Manual backup file</string>
+    <string name="manual_backup_help">A portable single-file backup to move to another device or keep as an archive. You can also restore older standalone backup files here; the automatic snapshots above are the recommended routine.</string>
+    <string name="export_share_title">Export and share</string>
+    <string name="export_share_help">These export your content for sharing or re-importing; they are not a full backup of your library and settings.</string>
+</resources>

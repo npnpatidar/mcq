@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -94,6 +98,10 @@ fun SettingsScreen(
     val restoreReport by viewModel.restoreReport.collectAsStateWithLifecycle()
     val restorePreview by viewModel.restorePreview.collectAsStateWithLifecycle()
     val shareRequest by viewModel.shareRequest.collectAsStateWithLifecycle()
+    val snapshotUi by viewModel.snapshotUi.collectAsStateWithLifecycle()
+    val snapshotList by viewModel.snapshotList.collectAsStateWithLifecycle()
+    val snapshotRestoreTarget by viewModel.snapshotRestoreTarget.collectAsStateWithLifecycle()
+    val snapshotRestorePreview by viewModel.snapshotRestorePreview.collectAsStateWithLifecycle()
     // After a restore this is the fresh library, so the first surviving paper
     // is the one the completion dialog can offer to study/open. An empty
     // backup leaves the list empty and the dialog falls back to Open library.
@@ -110,6 +118,19 @@ fun SettingsScreen(
     // resource is read again in the new language.
     LaunchedEffect(Unit) {
         viewModel.languageChanged.collect { AppLocale.recreate(context) }
+    }
+
+    // A persisted tree permission can be revoked outside the app (or the
+    // folder deleted) while Settings is open; re-check when the screen resumes.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshSnapshotState()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Restore/export/reset/storage failures surface in an error dialog already;
@@ -173,6 +194,11 @@ fun SettingsScreen(
             showRestoreConfirm = true
             viewModel.prepareRestore(uri)
         }
+    }
+    val snapshotFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        uri?.let { viewModel.setSnapshotFolder(it) }
     }
     // A manifest that cannot be read leaves no preview. Close the confirm and
     // forget the picked uri so an enabled "replace everything" button can never
@@ -318,6 +344,7 @@ fun SettingsScreen(
                 pdfTwoColumn = pdfTwoColumn,
                 busy = busy,
                 expanded = backupExpanded,
+                snapshotUi = snapshotUi,
                 onExpandedChange = { backupExpanded = it },
                 onUpdateAnswersChange = { viewModel.setUpdateAnswersOnDuplicate(it) },
                 onPdfTwoColumnChange = { viewModel.setPdfTwoColumn(it) },
@@ -327,6 +354,11 @@ fun SettingsScreen(
                 onShareAllClick = { viewModel.shareAll() },
                 onShareBackupClick = { viewModel.shareBackup() },
                 onRestoreClick = { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                onChooseSnapshotFolder = { snapshotFolderLauncher.launch(null) },
+                onChangeSnapshotFolder = { snapshotFolderLauncher.launch(null) },
+                onRemoveSnapshotFolder = { viewModel.removeSnapshotFolder() },
+                onBackupSnapshotNow = { viewModel.backupSnapshotNow() },
+                onOpenSnapshotRestore = { viewModel.openSnapshotRestorePicker() },
                 onExportLogsError = { titleRes, message ->
                     viewModel.reportOperationError(titleRes, message)
                 }
@@ -451,6 +483,21 @@ fun SettingsScreen(
                     }) { Text(stringResource(R.string.cancel)) }
                 }
             }
+        )
+    }
+    if (snapshotList.visible) {
+        SnapshotRestorePickerDialog(
+            state = snapshotList,
+            onDismiss = { viewModel.dismissSnapshotRestorePicker() },
+            onRetry = { viewModel.retrySnapshotList() },
+            onSelect = { viewModel.prepareSnapshotRestore(it) }
+        )
+    }
+    if (snapshotRestoreTarget != null) {
+        SnapshotRestoreConfirmDialog(
+            preview = snapshotRestorePreview,
+            onConfirm = { viewModel.confirmSnapshotRestore() },
+            onDismiss = { viewModel.cancelSnapshotRestore() }
         )
     }
     restoreReport?.let { report ->

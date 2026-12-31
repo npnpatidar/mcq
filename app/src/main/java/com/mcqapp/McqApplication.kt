@@ -17,6 +17,8 @@ import com.mcqapp.data.anki.AnkiTempFiles
 import com.mcqapp.data.local.AppDatabase
 import com.mcqapp.data.repository.AppLanguage
 import com.mcqapp.data.repository.McqRepository
+import com.mcqapp.data.snapshot.SnapshotManager
+import com.mcqapp.data.snapshot.SnapshotScheduler
 import com.mcqapp.util.Logger
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -132,9 +134,36 @@ open class McqApplication : Application() {
     @VisibleForTesting
     internal open val syncsAppLocaleAtStartup: Boolean = true
 
+    /**
+     * Whether `onCreate` reconciles the hourly snapshot job with the stored
+     * folder. Tests opt out so no android-job state leaks between classes.
+     */
+    @VisibleForTesting
+    internal open val schedulesSnapshotsAtStartup: Boolean = true
+
     /** The production wiring: a new install is one whose database is empty. */
     val repository: McqRepository by lazy {
         McqRepository(AppDatabase.get(this), this, startupScope)
+    }
+
+    /**
+     * Test seam for the Settings snapshot UI: a manager backed by an in-memory
+     * folder and a seeded database. Production leaves it null.
+     */
+    @VisibleForTesting
+    internal var snapshotManagerForTests: SnapshotManager? = null
+
+    /** Backup snapshots into the user-picked SAF folder. */
+    val snapshotManager: SnapshotManager
+        get() = snapshotManagerForTests ?: productionSnapshotManager
+
+    private val productionSnapshotManager: SnapshotManager by lazy {
+        SnapshotManager.production(
+            context = this,
+            db = repository.db(),
+            readSettings = { repository.settingsSnapshot() },
+            readInProgress = { repository.testProgressForBackup() }
+        )
     }
 
     override fun onCreate() {
@@ -197,6 +226,16 @@ open class McqApplication : Application() {
                         AppLocale.applyPlatform(this@McqApplication, language)
                     }
                 }.onFailure { Logger.e("APP", "Could not sync app language", it) }
+            }
+        }
+
+        // Keep the hourly snapshot job alive across restarts and drop it when
+        // the folder was cleared or its permission revoked. Cheap: reads only
+        // the snapshot DataStore on IO, never opens the database.
+        if (schedulesSnapshotsAtStartup) {
+            startupScope.launch {
+                runCatching { SnapshotScheduler.syncFromPreferences(this@McqApplication) }
+                    .onFailure { Logger.e("APP", "Could not sync snapshot schedule", it) }
             }
         }
     }

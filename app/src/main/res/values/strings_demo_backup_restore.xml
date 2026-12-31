@@ -7,18 +7,21 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
     <!-- Feature title shown on the what's-new card. -->
-    <string name="demo_backup_restore_title">Back up and restore safely</string>
+    <string name="demo_backup_restore_title">Automatic backup and safe restore</string>
 
     <!-- Plain-language copy for backup and restore. -->
-    <string name="demo_backup_restore_body">You can save a full backup of your library and settings, and you can export or share them without a backup file. The Backup &amp; data section holds Export all data, Share all data, Backup (zip), Share backup, Restore backup and Export logs, plus a storage report and the PDF export switches. Restoring replaces everything, so before it goes ahead the app reads what is in the backup and what is in your current library, and gives you a chance to back up first. Nothing is replaced until you confirm.</string>
+    <string name="demo_backup_restore_body">Choose a folder once and the app writes an hourly progress snapshot there, while the library file is written only when your library changes. Files stay on this device unless you use an external sync app such as Syncthing or FolderSync. Backup &amp; data is now in three groups: Automatic backup (folder, Back up now, Change folder, Remove folder, Restore from snapshot), Manual backup file (Backup (zip), Share backup (zip), Restore backup) and Export and share (Export all data (JSON), Share all data (JSON), Export Logs), plus the storage report and the PDF export switches. Older backup files still restore from Restore backup. Restoring replaces everything, so the app shows what is in the snapshot and what is in your current library and waits for your confirmation. Snapshots are not encrypted.</string>
 
     <!-- What the demo shows, for screen readers: the animation itself is not
          read. -->
-    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives, with the Backup &amp; data section already open listing every backup option. The finger scrolls to Restore backup and taps it; the system file picker it opens first is not shown. The confirmation dialog first shows that the backup is being read, so Replace everything stays disabled; the backup file, what the backup contains and what your current library contains then appear, with a note about settings and a Back up current library first button. No backup or restore is performed.</string>
+    <string name="demo_backup_restore_demo_description">Live demo: the Settings screen shows where Backup and restore lives, with the Backup &amp; data section already open in its three groups: Automatic backup, Manual backup file and Export and share. The finger scrolls to Restore from snapshot and taps it; the picker lists snapshots newest first with counts and size, and a row whose library file is missing is disabled. The finger picks the newest snapshot; the confirmation first shows that the snapshot is being read, so Replace everything stays disabled, then the snapshot contents and your current library counts appear with a note about settings. No backup or restore is performed.</string>
 
-    <!-- Sample backup file name shown in the confirmation dialog. -->
-    <string name="demo_backup_restore_sample_file" tools:ignore="TypographyDashes">mcqapp-backup-2026-05-10.zip</string>
+    <!-- Sample folder name shown in the Automatic backup status line. -->
+    <string name="demo_backup_restore_sample_folder">Phone backup folder</string>
 
-    <!-- Sample backup date shown in the confirmation dialog. -->
+    <!-- Sample snapshot date shown in the picker and confirmation. -->
     <string name="demo_backup_restore_sample_date" tools:ignore="TypographyDashes">2026-05-10 09:30</string>
+
+    <!-- Older sample snapshot date shown as a disabled picker row. -->
+    <string name="demo_backup_restore_sample_date_older" tools:ignore="TypographyDashes">2026-05-09 21:00</string>
 </resources>

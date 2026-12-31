@@ -35,8 +35,18 @@ class Exporter(private val db: AppDatabase) {
      *   never a map in memory either. The backup zip passes [false]: it carries
      *   the rows verbatim in `study.json`, which this map cannot express, and
      *   writing both would double the review data in the file.
+     * @param withBookmarks write the bookmarks tail. Snapshots pass [false]:
+     *   bookmarks live in the small progress snapshot so a bookmark change does
+     *   not change the content blob's hash.
+     * @param withAttempts write the attempts tail. Snapshots pass [false] for
+     *   the same reason as [withBookmarks].
      */
-    suspend fun exportAllTo(writer: java.io.BufferedWriter, withScheduling: Boolean = true) {
+    suspend fun exportAllTo(
+        writer: java.io.BufferedWriter,
+        withScheduling: Boolean = true,
+        withBookmarks: Boolean = true,
+        withAttempts: Boolean = true
+    ) {
         Logger.i("EXPORT", "Streaming export of all papers")
         writer.write("{\"version\":$JSON_EXPORT_VERSION,\"papers\":[")
         val papers = db.paperDao().getAll()
@@ -68,9 +78,29 @@ class Exporter(private val db: AppDatabase) {
             writer.write("]}")
         }
         writer.write("],\"bookmarks\":[")
-        // One id at a time, keyset-paged. Encoding the whole list built a
-        // second copy of it as a single String, and reading it built a list;
-        // re-import restores a set, so the order here is immaterial.
+        if (withBookmarks) writeBookmarks(writer)
+        writer.write("],\"attempts\":[")
+        if (withAttempts) writeAttempts(writer)
+        writer.write("],\"warnings\":[],\"scheduling\":{")
+        if (withScheduling) writeScheduling(writer)
+        writer.write("},\"passages\":[")
+        val allPassages = db.passageDao().getAll()
+        allPassages.forEachIndexed { pIndex, passage ->
+            if (pIndex > 0) writer.write(",")
+            writer.write(json.encodeToString(PassageDto.serializer(), passage.toPassageDto()))
+        }
+        writer.write("]}")
+        writer.flush()
+        Logger.i("EXPORT", "Streamed ${papers.size} papers, ${allPassages.size} passages")
+    }
+
+    /**
+     * One id at a time, keyset-paged. Encoding the whole list built a second
+     * copy of it as a single String, and reading it built a list; re-import
+     * restores a set, so the order here is immaterial. Also called by the
+     * snapshot writer for the progress snapshot's `progress.json` tail.
+     */
+    internal suspend fun writeBookmarks(writer: java.io.BufferedWriter) {
         var firstBookmark = true
         var afterBookmarkId = ""
         while (true) {
@@ -84,7 +114,13 @@ class Exporter(private val db: AppDatabase) {
             afterBookmarkId = page.last()
             if (page.size < EXPORT_PAGE) break
         }
-        writer.write("],\"attempts\":[")
+    }
+
+    /**
+     * The attempts tail, one DTO at a time. Shared by the whole-bank export
+     * and the snapshot progress file so both carry the identical shape.
+     */
+    internal suspend fun writeAttempts(writer: java.io.BufferedWriter) {
         val attempts = db.attemptDao().getAllAttempts()
         attempts.forEachIndexed { aIndex, attempt ->
             if (aIndex > 0) writer.write(",")
@@ -132,17 +168,6 @@ class Exporter(private val db: AppDatabase) {
                 )
             )
         }
-        writer.write("],\"warnings\":[],\"scheduling\":{")
-        if (withScheduling) writeScheduling(writer)
-        writer.write("},\"passages\":[")
-        val allPassages = db.passageDao().getAll()
-        allPassages.forEachIndexed { pIndex, passage ->
-            if (pIndex > 0) writer.write(",")
-            writer.write(json.encodeToString(PassageDto.serializer(), passage.toPassageDto()))
-        }
-        writer.write("]}")
-        writer.flush()
-        Logger.i("EXPORT", "Streamed ${papers.size} papers, ${allPassages.size} passages")
     }
 
     /**

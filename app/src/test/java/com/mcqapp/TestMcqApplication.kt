@@ -22,4 +22,6 @@ class TestMcqApplication : McqApplication() {
     // Locale sync writes through the platform per-app locale API and would
     // reconfigure a Robolectric activity; no test needs it.
     override val syncsAppLocaleAtStartup: Boolean = false
+    // No snapshot folder is configured in unit tests; don't touch JobScheduler.
+    override val schedulesSnapshotsAtStartup: Boolean = false
 }

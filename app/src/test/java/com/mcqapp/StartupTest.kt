@@ -191,6 +191,8 @@ class StartupTest {
  * drops the cached database so the probe opens this test's own empty file.
  */
 class FreshStartupApplication : McqApplication() {
+    override val schedulesSnapshotsAtStartup: Boolean = false
+
     override fun onCreate() {
         // Robolectric can create the custom Application before a method rule is
         // effective. Guard the whole setup here so its DataStore/SQLite work
@@ -226,6 +228,8 @@ class FreshStartupApplication : McqApplication() {
  * production probe must answer "not new". Everything else is [McqApplication].
  */
 class UpgradeStartupApplication : McqApplication() {
+    override val schedulesSnapshotsAtStartup: Boolean = false
+
     override fun onCreate() {
         // See FreshStartupApplication: this setup can run before the method
         // rule, so it owns an explicit hard watchdog as well.

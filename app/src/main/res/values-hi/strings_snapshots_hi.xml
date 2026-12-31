@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- स्वचालित लोकल-फ़ोल्डर स्नैपशॉट: चुना फ़ोल्डर, स्थिति, मैन्युअल बैकअप, बहाली सूची। -->
+    <string name="automatic_backup_title">स्वचालित बैकअप</string>
+    <string name="automatic_backup_help">एक बार फ़ोल्डर चुनें। फ़ोन चालू रहने पर ऐप लगभग हर घंटे प्रगति का स्नैपशॉट सहेजता है (Android इसे विलंबित कर सकता है)। कुछ नहीं बदला होने पर कुछ नहीं लिखा जाता, और लाइब्रेरी फ़ाइल तभी लिखी जाती है जब आपकी लाइब्रेरी बदलती है। फ़ाइलें इसी डिवाइस पर रहती हैं, जब तक कोई बाहरी सिंक ऐप (जैसे Syncthing या FolderSync) उस फ़ोल्डर को क्लाउड स्टोरेज या WebDAV से सिंक नहीं करता। Android 11+ पर फ़ोल्डर पिकर से Download फ़ोल्डर या इंटरनल-स्टोरेज रूट नहीं चुना जा सकता। आप उस फ़ोल्डर से कोई भी स्नैपशॉट बहाल कर सकते हैं।</string>
+    <string name="snapshot_choose_folder">फ़ोल्डर चुनें…</string>
+    <string name="snapshot_change_folder">फ़ोल्डर बदलें…</string>
+    <string name="snapshot_remove_folder">फ़ोल्डर हटाएँ</string>
+    <string name="snapshot_backup_now">अभी बैकअप लें</string>
+    <string name="snapshot_restore_open">स्नैपशॉट से बहाल करें…</string>
+    <string name="snapshot_folder_name">फ़ोल्डर: %1$s</string>
+    <string name="snapshot_status_loading">बैकअप स्थिति लोड हो रही है…</string>
+    <string name="snapshot_status_none">अभी कोई स्नैपशॉट नहीं</string>
+    <string name="snapshot_status_last">पिछला स्नैपशॉट: %1$s · %2$s</string>
+    <string name="snapshot_status_error_permission">फ़ोल्डर की अनुमति चली गई। स्वचालित बैकअप फिर शुरू करने के लिए फ़ोल्डर दोबारा चुनें।</string>
+    <string name="snapshot_status_error_folder_missing">स्नैपशॉट फ़ोल्डर अब मौजूद नहीं है। स्वचालित बैकअप फिर शुरू करने के लिए नया फ़ोल्डर चुनें।</string>
+    <string name="snapshot_status_error_write">पिछला स्नैपशॉट सहेजा नहीं जा सका।</string>
+    <string name="snapshot_folder_missing">फ़ोल्डर अब मौजूद नहीं है</string>
+    <string name="snapshot_folder_permission_failed">उस फ़ोल्डर तक पहुँच बनाए नहीं रख सकी। इसे दोबारा चुनें।</string>
+    <string name="snapshot_result_written">स्नैपशॉट सहेजा गया</string>
+    <string name="snapshot_result_unchanged">कुछ नहीं बदला — नए स्नैपशॉट की ज़रूरत नहीं</string>
+    <string name="snapshot_remove_confirm_title">फ़ोल्डर हटाएँ?</string>
+    <string name="snapshot_remove_confirm_message">स्वचालित बैकअप रुक जाएँगे। फ़ोल्डर में पहले से मौजूद स्नैपशॉट फ़ाइलें नहीं हटाई जाएँगी।</string>
+    <string name="snapshot_restore_title">स्नैपशॉट से बहाल करें</string>
+    <string name="snapshot_restore_row_action">यह स्नैपशॉट बहाल करें</string>
+    <string name="snapshot_restore_confirm_title">यह स्नैपशॉट बहाल करें?</string>
+    <string name="snapshot_list_loading">स्नैपशॉट लोड हो रहे हैं…</string>
+    <string name="snapshot_list_empty">इस फ़ोल्डर में अभी कोई स्नैपशॉट नहीं है</string>
+    <string name="snapshot_list_error_permission">फ़ोल्डर की अनुमति चली गई। फ़ोल्डर दोबारा चुनें, फिर बहाल करने की कोशिश करें।</string>
+    <string name="snapshot_list_error_read">स्नैपशॉट फ़ोल्डर पढ़ा नहीं जा सका।</string>
+    <string name="snapshot_list_missing_blob">लाइब्रेरी फ़ाइल नहीं मिली — यह स्नैपशॉट बहाल नहीं हो सकता</string>
+    <string name="snapshot_restore_failed">यह स्नैपशॉट बहाल नहीं हो सका। हो सकता है यह नहीं मिले या ख़राब हो, या फ़ोल्डर उपलब्ध न हो।</string>
+    <plurals name="snapshot_count_papers">
+        <item quantity="one">%1$d पेपर</item>
+        <item quantity="other">%1$d पेपर</item>
+    </plurals>
+    <plurals name="snapshot_count_questions">
+        <item quantity="one">%1$d प्रश्न</item>
+        <item quantity="other">%1$d प्रश्न</item>
+    </plurals>
+    <plurals name="snapshot_count_reviews">
+        <item quantity="one">%1$d समीक्षा</item>
+        <item quantity="other">%1$d समीक्षाएँ</item>
+    </plurals>
+    <plurals name="snapshot_count_attempts">
+        <item quantity="one">%1$d प्रयास</item>
+        <item quantity="other">%1$d प्रयास</item>
+    </plurals>
+    <string name="manual_backup_title">मैन्युअल बैकअप फ़ाइल</string>
+    <string name="manual_backup_help">दूसरे डिवाइस पर ले जाने या संग्रह की तरह रखने के लिए एक पोर्टेबल सिंगल-फ़ाइल बैकअप। आप यहाँ पुरानी अलग बैकअप फ़ाइलें भी बहाल कर सकते हैं; ऊपर दिए स्वचालित स्नैपशॉट अनुशंसित तरीका हैं।</string>
+    <string name="export_share_title">निर्यात और साझा करें</string>
+    <string name="export_share_help">ये निर्यात आपकी सामग्री साझा करने या दोबारा आयात करने के लिए हैं; ये आपकी लाइब्रेरी और सेटिंग्स का पूरा बैकअप नहीं हैं।</string>
+</resources>

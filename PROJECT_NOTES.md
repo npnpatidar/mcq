@@ -236,6 +236,111 @@ code or copy changes.
   is a NUL and ids are not sanitised, so a hand-edited id containing a NUL could collapse
   that distinction; that is a crafted-file scenario, not an honest one.
 
+## Local-folder snapshots (automatic backup)
+
+- Settings → Backup & data is grouped into **Automatic backup** (local-folder
+  snapshots), **Manual backup file** (Backup (zip), Share backup, Restore
+  backup) and **Export and share** (Export all data, Share all data, Export
+  logs), followed by storage and PDF export. The old `Data` heading string was
+  removed. Manual backup/export behaviour is unchanged; old backup files still
+  restore.
+- Snapshot state lives in its own Preferences DataStore file `snapshot`
+  (`snapshot.preferences_pb`), not `settings.preferences_pb`: folder URI,
+  random device id, last snapshot/check metadata, hashes, last size and last
+  error. It is deliberately excluded from Android cloud backup and
+  device-to-device transfer because both `res/xml/backup_rules.xml` and
+  `res/xml/data_extraction_rules.xml` are allow-lists containing only
+  `sharedpref` and `datastore/settings.preferences_pb`; it is also never written
+  into `settings.json`. The database/logs/external exclusion is unchanged;
+  local-folder snapshots are user-driven files in the chosen folder, not
+  Android cloud backup.
+- Split format (version 1, `SnapshotFormat`): a reusable content blob
+  `content-<hash16>.zip` (`manifest.json` + `content.json`, the bank export
+  without scheduling/bookmarks/attempts) plus a
+  `progress-<deviceId8>-<yyyyMMdd-HHmmss>.zip` progress snapshot carrying
+  schedules, review log, attempts, bookmarks, settings and study sessions.
+  The progress snapshot's entries are written and required in fixed order:
+  `manifest.json` → `progress.json` (bookmarks only) → `settings.json` →
+  `attempts.json` (a streamed JSON array of `AttemptDto` in pages of 25, its own
+  entry, not inside `progress.json`) → `study.json` (streamed study rows). A
+  missing, out-of-order or re-packed part is refused. The content blob is
+  written only when the library changes; its hash is the SHA-256 of the
+  `content.json` bytes (`<hash16>` = first 16 lowercase hex). The progress
+  snapshot is written when progress changed; its change hash is the SHA-256 of
+  the study, bookmarks, attempts and settings payloads (each prefixed with its
+  entry name and a NUL separator) with the manifest deliberately excluded
+  (`exportedAt` changes every run), so unchanged progress writes nothing. An
+  existing content blob is trusted only if its manifest hash matches; a missing,
+  truncated or garbage blob is rewritten and read back (one retry, then a clean
+  failure). A write is refused before touching the folder if grading settings
+  moved while it was being built (`GradingSettingsMovedException`), so the next
+  hourly run retries. Progress filenames use UTC timestamps and an 8-character
+  device id; no hard one-device-per-folder restriction is coded, only
+  non-colliding progress names and hash-shared content blobs.
+- Retention (`SnapshotRetention`): keep the union of the newest **48 hourly**
+  progress snapshots and the newest snapshot of each **local calendar day in
+  the last 14 days** (today inclusive); delete the rest. Clean up stale `.tmp`
+  snapshot writes older than 24 hours (fresh temps belong to a write in flight).
+  Keep every content blob referenced by a kept progress snapshot (plus the
+  current one) and prune unreferenced `content-<hash16>.zip` blobs after
+  re-listing the folder, so a failed progress delete still keeps its blob
+  referenced while unreferenced blobs are still pruned. If any kept progress
+  manifest is unreadable or its content hash is invalid, or the folder cannot be
+  re-listed, skip content pruning for that round. Only exact managed names
+  (`content-<16 hex>.zip`, `progress-<8 hex>-<yyyyMMdd-HHmmss>.zip` and their
+  `.tmp`) are ever read, written or deleted; foreign files are untouched.
+  Writes go via `.tmp` + rename with a direct-write fallback. Retention is
+  folder-wide across devices: all progress snapshots in the folder share the
+  48-hourly / 14-daily budget, so one device per folder is recommended even
+  though device ids keep file names from colliding.
+- Scheduling (`SnapshotScheduler`): framework `JobScheduler` only — no
+  WorkManager and no new dependencies (SAF + JobScheduler). Job id **7100**,
+  1-hour periodic interval, persisted across reboots; manifest declares the
+  normal `RECEIVE_BOOT_COMPLETED` permission and `SnapshotJobService` with
+  `BIND_JOB_SERVICE`. No network/charging/idle constraint. **Best effort only**:
+  JobScheduler is inexact and Doze/battery optimisations may delay a run; it is
+  not an exact alarm. `McqApplication.onCreate` reconciles on startup via
+  `SnapshotScheduler.syncFromPreferences` (reads only the snapshot DataStore on
+  IO): schedule when a folder is configured and its persisted read/write tree
+  permission is held (only if the pending job is absent or stale, so an existing
+  period is not restarted), cancel when not. `SnapshotJobService.onStopJob`
+  cancels its in-flight write and returns false (no immediate retry; the next
+  period recurs). Choosing/Changing a folder takes persistable permission, sets
+  the URI, schedules and runs a first snapshot. The hourly and manual runs share
+  one `Mutex` so they cannot race.
+- Restore (`SnapshotManager.restoreSnapshot` → `BackupRestorer.restoreSnapshot`):
+  the picker lists readable progress snapshots newest first with counts and
+  size; rows whose content blob is missing are disabled; foreign/unreadable
+  snapshots are skipped. The confirmation shows snapshot and current-library
+  counts and the settings-apply note. `Replace everything` validates the
+  progress head (`manifest.json`, `progress.json`, `settings.json`), the content
+  manifest and cross-manifest `contentHash` equality BEFORE any table is wiped;
+  the streamed `content.json` payload's SHA-256 is then verified inside the
+  restore transaction before commit (a mismatch throws and rolls the transaction
+  back, leaving the DB unchanged). Wipe + replay happen in one Room transaction
+  (content streamed through the importer, bookmarks from `progress.json`,
+  attempts streamed page by page from `attempts.json`, study rows batched and
+  card hashes reconciled). Settings and the in-progress test are applied after
+  commit, and their failure is a **partial restore** with the same partial-note
+  semantics as a full backup restore. The success report reuses the restore
+  report flow (`Restore backup`). Restoring never deletes or edits existing
+  folder files.
+- Privacy/offline: the snapshot feature has no network code and snapshots are
+  **unencrypted**. They stay on the device unless the user's own external sync
+  app (for example Syncthing or FolderSync) syncs the chosen folder. Android
+  11+ `ACTION_OPEN_DOCUMENT_TREE` cannot grant the root of internal storage,
+  top-level Download, or `Android/data`/`Android/obb`; a regular subfolder is
+  needed, and the Automatic backup help says so for Download/root. Lost/revoked
+  tree permission, a missing folder and a failed write are clean state errors:
+  the status line explains (`Folder access was lost…`, `The snapshot folder no
+  longer exists…`, `The last snapshot could not be saved.`), the folder label
+  becomes `Folder no longer exists` when the tree is gone, Back up now and
+  Restore from snapshot are disabled while permission is lost/folder missing,
+  and Change/Remove folder remain available. A failed `takePersistableUriPermission`
+  reports `Could not keep access to that folder. Choose it again.` Remove folder
+  confirms and stops automatic backups without deleting files already in the
+  folder.
+
 ## Hosts and environment
 
 Two hosts have been used. `. /sdcard/repo/apk-build/env.sh` exports `JAVA_HOME`,

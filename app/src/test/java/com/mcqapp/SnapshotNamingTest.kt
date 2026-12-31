@@ -68,11 +68,46 @@ class SnapshotNamingTest {
         assertTrue(SnapshotNaming.isManagedName(progress))
         assertTrue(SnapshotNaming.isManagedName(content))
         assertFalse(SnapshotNaming.isManagedName("syncthing.tmp"))
-        assertFalse(SnapshotNaming.isManagedName("content-${hash.take(16)}.zip.tmp"))
-        assertEquals("$progress.tmp", SnapshotNaming.tempName(progress))
-        assertTrue(SnapshotNaming.isTempName("$progress.tmp"))
-        assertTrue(SnapshotNaming.isTempName("$content.tmp"))
+
+        val progressTemp = SnapshotNaming.tempName(progress)
+        val contentTemp = SnapshotNaming.tempName(content)
+        assertEquals("${progress.removeSuffix(".zip")}.tmp.zip", progressTemp)
+        assertEquals("${content.removeSuffix(".zip")}.tmp.zip", contentTemp)
+        assertTrue(progressTemp.endsWith(".zip"))
+        assertTrue(contentTemp.endsWith(".zip"))
+        assertEquals(
+            "non-.zip inputs fall back to appending .tmp",
+            "scratch.tmp",
+            SnapshotNaming.tempName("scratch")
+        )
+
+        val contentLegacyTemp = "$content.tmp"
+        val contentMangledLegacyTemp = "$contentLegacyTemp.zip"
+        val progressLegacyTemp = "$progress.tmp"
+        val progressMangledLegacyTemp = "$progressLegacyTemp.zip"
+        for (temp in listOf(
+            contentTemp,
+            contentLegacyTemp,
+            contentMangledLegacyTemp,
+            progressTemp,
+            progressLegacyTemp,
+            progressMangledLegacyTemp
+        )) {
+            assertTrue("$temp must be recognised as a temp", SnapshotNaming.isTempName(temp))
+            assertFalse("$temp must not be a managed final name", SnapshotNaming.isManagedName(temp))
+        }
+        assertNull(SnapshotNaming.parseContentName(contentTemp))
+        assertNull(SnapshotNaming.parseContentName(contentLegacyTemp))
+        assertNull(SnapshotNaming.parseContentName(contentMangledLegacyTemp))
+        assertNull(SnapshotNaming.parseProgressName(progressTemp))
+        assertNull(SnapshotNaming.parseProgressName(progressLegacyTemp))
+        assertNull(SnapshotNaming.parseProgressName(progressMangledLegacyTemp))
+
+        assertFalse(SnapshotNaming.isTempName("syncthing.tmp"))
         assertFalse(SnapshotNaming.isTempName("foreign.zip.tmp"))
+        assertFalse(SnapshotNaming.isTempName("foreign.tmp.zip"))
+        assertFalse(SnapshotNaming.isTempName(progress))
+        assertFalse(SnapshotNaming.isTempName(content))
     }
 
     @Test

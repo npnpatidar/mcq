@@ -48,9 +48,10 @@ interface SnapshotFolder {
 }
 
 /**
- * Writes [name] through `<name>.tmp` and renames it into place, falling back
- * to a direct write when rename is unavailable or fails. The temp is always
- * removed on failure; [open] supplies a fresh stream for the fallback.
+ * Writes [name] through its temp name — `<base>.tmp.zip` for a managed
+ * `<base>.zip` name ([SnapshotNaming.tempName]) — and renames it into place,
+ * falling back to a direct write when rename is unavailable or fails. The temp
+ * is always removed on failure; [open] supplies a fresh stream for the fallback.
  */
 internal suspend fun SnapshotFolder.writeAtomically(name: String, open: () -> InputStream) {
     require(SnapshotNaming.isManagedName(name) || SnapshotNaming.isTempName(name)) {

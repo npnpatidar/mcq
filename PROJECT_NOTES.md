@@ -279,8 +279,10 @@ code or copy changes.
   non-colliding progress names and hash-shared content blobs.
 - Retention (`SnapshotRetention`): keep the union of the newest **48 hourly**
   progress snapshots and the newest snapshot of each **local calendar day in
-  the last 14 days** (today inclusive); delete the rest. Clean up stale `.tmp`
-  snapshot writes older than 24 hours (fresh temps belong to a write in flight).
+  the last 14 days** (today inclusive); delete the rest. Clean up stale
+  `<name-without-.zip>.tmp.zip` snapshot writes (plus legacy `.tmp` and
+  provider-mangled `….tmp.zip` shapes) older than 24 hours (fresh temps belong
+  to a write in flight).
   Keep every content blob referenced by a kept progress snapshot (plus the
   current one) and prune unreferenced `content-<hash16>.zip` blobs after
   re-listing the folder, so a failed progress delete still keeps its blob
@@ -288,11 +290,12 @@ code or copy changes.
   manifest is unreadable or its content hash is invalid, or the folder cannot be
   re-listed, skip content pruning for that round. Only exact managed names
   (`content-<16 hex>.zip`, `progress-<8 hex>-<yyyyMMdd-HHmmss>.zip` and their
-  `.tmp`) are ever read, written or deleted; foreign files are untouched.
-  Writes go via `.tmp` + rename with a direct-write fallback. Retention is
-  folder-wide across devices: all progress snapshots in the folder share the
-  48-hourly / 14-daily budget, so one device per folder is recommended even
-  though device ids keep file names from colliding.
+  temp writes) are ever read, written or deleted; foreign files are untouched.
+  Writes go via `<name-without-.zip>.tmp.zip` + rename with a direct-write
+  fallback; the `.zip` ending keeps Android's SAF provider from appending one.
+  Retention is folder-wide across devices: all progress snapshots in the folder
+  share the 48-hourly / 14-daily budget, so one device per folder is recommended
+  even though device ids keep file names from colliding.
 - Scheduling (`SnapshotScheduler`): framework `JobScheduler` only — no
   WorkManager and no new dependencies (SAF + JobScheduler). Job id **7100**,
   1-hour periodic interval, persisted across reboots; manifest declares the

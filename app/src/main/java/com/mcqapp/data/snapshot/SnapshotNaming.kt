@@ -74,10 +74,40 @@ object SnapshotNaming {
         null
     }
 
-    fun tempName(name: String): String = "$name$TMP_SUFFIX"
+    /**
+     * The temporary name a snapshot is written under before being renamed into
+     * place: `<base>.tmp.zip` for a managed `<base>.zip` name. The temp keeps a
+     * `.zip` extension because Android's SAF provider (DocumentsUI /
+     * ExternalStorageProvider) appends an extension matching `application/zip`
+     * when `createDocument` is given a display name without one — a `<name>.tmp`
+     * temp would be created as `<name>.tmp.zip`. Non-`.zip` inputs fall back to
+     * appending `.tmp`.
+     */
+    fun tempName(name: String): String = if (name.endsWith(SUFFIX)) {
+        name.removeSuffix(SUFFIX) + TMP_SUFFIX + SUFFIX
+    } else {
+        name + TMP_SUFFIX
+    }
 
-    fun isTempName(name: String): Boolean =
-        name.endsWith(TMP_SUFFIX) && isManagedName(name.removeSuffix(TMP_SUFFIX))
+    /**
+     * True for a temp write of a managed snapshot in every shape we produce or
+     * a provider may have mangled it into:
+     *  - `<base>.tmp.zip` (current form: `.tmp` inserted before `.zip`),
+     *  - `<managed>.tmp` (legacy form),
+     *  - `<managed>.tmp.zip` (legacy `.tmp` name after a provider appended
+     *    `.zip`, e.g. `content-<hash16>.zip.tmp.zip`).
+     * No final managed name matches.
+     */
+    fun isTempName(name: String): Boolean {
+        if (name.endsWith(TMP_SUFFIX + SUFFIX)) {
+            val base = name.removeSuffix(TMP_SUFFIX + SUFFIX)
+            // Current form: base + ".zip" is the managed name; legacy mangled
+            // form: base itself is the managed name.
+            if (isManagedName(base + SUFFIX) || isManagedName(base)) return true
+        }
+        return name.endsWith(TMP_SUFFIX) &&
+            isManagedName(name.removeSuffix(TMP_SUFFIX))
+    }
 
     fun isManagedName(name: String): Boolean =
         parseContentName(name) != null || parseProgressName(name) != null

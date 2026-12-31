@@ -31,8 +31,9 @@ suspend fun pruneSnapshotFolder(
 ): PruneResult {
     val entries = folder.list()
     val entriesByName = entries.associateBy { it.name }
-    // Stale temp files from an interrupted write are ours (exact managed
-    // snapshot name + .tmp); a fresh temp belongs to a write still in flight.
+    // Stale temp files from an interrupted write are ours (current `.tmp.zip`,
+    // legacy `.tmp`, and provider-mangled legacy `.tmp.zip` shapes); a fresh
+    // temp belongs to a write still in flight.
     val staleTemps = entries.mapNotNull { file ->
         file.takeIf {
             SnapshotNaming.isTempName(it.name) &&

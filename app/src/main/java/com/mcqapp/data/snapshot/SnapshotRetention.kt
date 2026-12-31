@@ -20,7 +20,10 @@ object SnapshotRetention {
     const val HOURLY_KEEP = 48
     const val DAILY_DAYS = 14
 
-    /** Stale `*.tmp` snapshot writes older than this are cleaned up. */
+    /**
+     * Stale temp snapshot writes (`.tmp.zip`, legacy `.tmp` and provider-mangled
+     * legacy `.tmp.zip` shapes) older than this are cleaned up.
+     */
     const val TEMP_MAX_AGE_MS = 24L * 60L * 60L * 1000L
 
     data class Plan(

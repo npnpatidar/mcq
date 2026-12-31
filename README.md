@@ -2271,9 +2271,10 @@ touching the folder if grading settings moved while it was being built (the
 next hourly run retries). If the content blob the last snapshot needs was
 deleted outside the app, or its manifest hash does not match, it is rewritten
 and read back for verification (one retry, then a clean failure). Writes go
-through a `.tmp` file and rename where the folder provider supports it
-(otherwise a direct-write fallback); the hourly job and a manual run are
-serialised so they cannot race.
+through a temp file named `<name-without-.zip>.tmp.zip` and rename where the
+folder provider supports it (otherwise a direct-write fallback); the `.zip`
+ending stops Android's folder provider from appending an extension. The hourly
+job and a manual run are serialised so they cannot race.
 
 **Status and controls**
 
@@ -2314,7 +2315,7 @@ serialised so they cannot race.
   battery optimisations may delay a run past the hour. This is not an exact
   alarm.
 - Only names matching our exact `content-<16 hex>.zip` and
-  `progress-<8 hex>-<yyyyMMdd-HHmmss>.zip` patterns (and their `.tmp` writes) are
+  `progress-<8 hex>-<yyyyMMdd-HHmmss>.zip` patterns (and their temp writes) are
   listed, read, written or deleted. Foreign files in the chosen folder are never
   touched. The progress name carries an 8-character device id so two devices
   sharing a folder do not overwrite each other's progress files.
@@ -2324,8 +2325,10 @@ serialised so they cannot race.
 - Progress snapshots kept: the union of the newest **48 hourly** snapshots and
   the newest snapshot of each **local calendar day in the last 14 days** (today
   inclusive). Everything else matching the progress name pattern is deleted.
-- Stale `.tmp` snapshot writes older than 24 hours (left by an interrupted
-  write) are cleaned up; a fresh temp is left alone.
+- Stale temp snapshot writes older than 24 hours (left by an interrupted
+  write) are cleaned up; a fresh temp is left alone. Temp names are
+  `<name-without-.zip>.tmp.zip`; legacy `.tmp` and provider-mangled
+  `….tmp.zip` temp shapes are also recognised and pruned.
 - Content blobs kept: every `content-<hash16>.zip` referenced by a kept progress
   snapshot, plus the current one. Unreferenced blobs are pruned.
 - The folder is re-listed after progress deletions, so a snapshot whose delete

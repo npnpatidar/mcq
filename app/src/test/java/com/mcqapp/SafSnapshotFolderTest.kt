@@ -8,10 +8,12 @@ import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.mcqapp.data.snapshot.SafDocuments
 import com.mcqapp.data.snapshot.SafSnapshotFolder
+import com.mcqapp.data.snapshot.SnapshotNaming
 import com.mcqapp.data.snapshot.SnapshotStorageException
 import com.mcqapp.data.snapshot.writeAtomically
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -123,6 +125,40 @@ class SafSnapshotFolderTest {
         }
     }
 
+    @Test
+    fun providerExtensionAppendingStillWritesSnapshotViaTempNameEndingInZip() = runBlocking {
+        docs.appendZipExtension = true
+        val finalName = SnapshotNaming.progressName(SNAPSHOT_TEST_DEVICE, 1_800_000_000_000L)
+        val tempName = SnapshotNaming.tempName(finalName)
+        assertTrue(
+            "temp name must end with .zip so SAF has no extension to append",
+            tempName.endsWith(".zip")
+        )
+        assertFalse("temp name must not end with .tmp", tempName.endsWith(".tmp"))
+
+        folder.writeAtomically(finalName) { "payload".toByteArray().inputStream() }
+
+        assertEquals(listOf(tempName), docs.createRequestedNames)
+        assertEquals(mapOf(finalName to "payload"), docs.snapshotNamesToContent())
+        assertTrue(
+            "no temp document may remain",
+            docs.documents.values.none { it.displayName.contains(".tmp") }
+        )
+
+        // The old 0.0.92 temp shape (`<final>.tmp`) has no .zip extension and
+        // is mangled by this provider, which the strict check rejects — so the
+        // test proves the fix direction.
+        val oldTempName = "$finalName.tmp"
+        assertFalse(oldTempName.endsWith(".zip"))
+        assertThrows(SnapshotStorageException::class.java) {
+            runBlocking {
+                folder.write(oldTempName, "payload".toByteArray().inputStream())
+            }
+        }
+        assertEquals("mangled old temp must be deleted", 1, docs.documents.size)
+        assertEquals(mapOf(finalName to "payload"), docs.snapshotNamesToContent())
+    }
+
     private companion object {
         const val AUTHORITY = "com.mcqapp.test.documents"
     }
@@ -134,9 +170,11 @@ private class FakeSafDocuments : SafDocuments {
     data class Doc(val id: String, var displayName: String, var bytes: ByteArray)
 
     val documents = LinkedHashMap<String, Doc>()
+    val createRequestedNames = ArrayList<String>()
     var outputOpenCount = 0
     var mangleCreateNames = false
     var mangleRenameNames = false
+    var appendZipExtension = false
     var deleteReturnsFalse = false
     var throwOnCreate: RuntimeException? = null
 
@@ -196,7 +234,15 @@ private class FakeSafDocuments : SafDocuments {
 
     override fun createDocument(parent: Uri, mimeType: String, displayName: String): Uri? {
         throwOnCreate?.let { throw it }
-        val actual = if (mangleCreateNames) "$displayName (1)" else displayName
+        createRequestedNames += displayName
+        val withExtension = if (
+            appendZipExtension && mimeType == "application/zip" && !displayName.endsWith(".zip")
+        ) {
+            "$displayName.zip"
+        } else {
+            displayName
+        }
+        val actual = if (mangleCreateNames) "$withExtension (1)" else withExtension
         val id = UUID.randomUUID().toString()
         documents[id] = Doc(id, actual, ByteArray(0))
         return documentUri(id)

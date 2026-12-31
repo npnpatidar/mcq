@@ -67,20 +67,34 @@ class SnapshotPrunerTest {
     @Test
     fun prunesStaleManagedTempsButNeverAFreshOrForeignTemp() = runBlocking {
         val hash = snapshotHash("x")
-        val oldTempName = SnapshotNaming.progressName(SNAPSHOT_TEST_DEVICE, now - 2 * 86_400_000L)
-        val oldTemp = SnapshotNaming.tempName(oldTempName)
-        val freshTemp = SnapshotNaming.tempName(
-            SnapshotNaming.contentBlobName(hash)
+        val progressBase = SnapshotNaming.progressName(
+            SNAPSHOT_TEST_DEVICE,
+            now - 2 * 86_400_000L
         )
+        val contentBase = SnapshotNaming.contentBlobName(hash)
+        val newTemp = SnapshotNaming.tempName(progressBase)
+        val legacyTemp = "$progressBase.tmp"
+        val mangledLegacyTemp = "$legacyTemp.zip"
+        val freshTemp = SnapshotNaming.tempName(contentBase)
+        val staleMs = now - 25 * 3_600_000L
         val folder = InMemorySnapshotFolder()
-        folder.put(oldTemp, byteArrayOf(1), lastModifiedMs = now - 25 * 3_600_000L)
-        folder.put(freshTemp, byteArrayOf(2), lastModifiedMs = now - 3_600_000L)
-        folder.put("syncthing.tmp", byteArrayOf(3), lastModifiedMs = now - 25 * 3_600_000L)
+        folder.put(newTemp, byteArrayOf(1), lastModifiedMs = staleMs)
+        folder.put(legacyTemp, byteArrayOf(2), lastModifiedMs = staleMs)
+        folder.put(mangledLegacyTemp, byteArrayOf(3), lastModifiedMs = staleMs)
+        folder.put(freshTemp, byteArrayOf(4), lastModifiedMs = now - 3_600_000L)
+        folder.put("syncthing.tmp", byteArrayOf(5), lastModifiedMs = staleMs)
+        folder.put("foreign.tmp.zip", byteArrayOf(6), lastModifiedMs = staleMs)
         val result = pruneSnapshotFolder(folder, now, hash, zone)
-        assertEquals(listOf(oldTemp), result.deletedTemps)
-        assertFalse(folder.exists(oldTemp))
+        assertEquals(
+            setOf(newTemp, legacyTemp, mangledLegacyTemp),
+            result.deletedTemps.toSet()
+        )
+        assertFalse(folder.exists(newTemp))
+        assertFalse(folder.exists(legacyTemp))
+        assertFalse(folder.exists(mangledLegacyTemp))
         assertTrue("a fresh temp may belong to an in-flight write", folder.exists(freshTemp))
         assertTrue("foreign temps are never touched", folder.exists("syncthing.tmp"))
+        assertTrue("foreign .tmp.zip files are never touched", folder.exists("foreign.tmp.zip"))
     }
 
     @Test

@@ -164,6 +164,14 @@ class SafSnapshotFolder internal constructor(
      * Creates [name] and verifies the provider honoured it exactly. Some
      * providers silently append " (1)" to duplicates; that stray document is
      * deleted and the operation fails so [writeAtomically] can fall back.
+     *
+     * The display-name check stays deliberately strict. Android's SAF provider
+     * (DocumentsUI / ExternalStorageProvider) appends an extension matching
+     * `application/zip` when the requested display name has no extension it
+     * recognises for that MIME type — a temp named `content-….zip.tmp` was
+     * created as `content-….zip.tmp.zip` and every write failed here. Snapshot
+     * temp names therefore end in `.zip` ([SnapshotNaming.tempName]), so the
+     * provider has nothing to append and the check still catches duplicates.
      */
     private fun createDocumentChecked(name: String): Uri {
         val created = try {
